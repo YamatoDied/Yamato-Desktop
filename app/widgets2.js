@@ -1,0 +1,453 @@
+'use strict';
+/* YD Release - widgets2.js (loaded after music.js)
+   1) "%" widget (day / week / month / year progress) and a MUSIC widget (spectrum + now playing), installed / removed in the WIDGETS tab
+   2) WIDGETS tab: look of all widgets (corners, blur, background), clock and date settings (12/24 h, seconds, size, font, date format, analog dial)
+   3) free dragging of widgets on the desktop WITHOUT the edit mode; hold Shift while dragging = grid (snap) */
+
+Object.assign(i18n.EN, {tabSound: 'SOUND', tabFx: 'EFFECTS', tabSystem: 'SYSTEM', soundSub: 'Music visualization: bars, glowing screen edges (bass reacts strongest), colours and sensitivity.', fxSub: 'Effects of the mouse cursor and clicks.', systemSub: 'System panel, updates and the program itself.', secMove: 'POSITION', secWidgets: 'WIDGETS', tabWidgets: 'WIDGETS', elPct: 'Laptop battery', elMusicW: 'Music widget'});
+Object.assign(i18n.UA, {tabSound: 'ЗВУК', tabFx: 'ЕФЕКТИ', tabSystem: 'СИСТЕМА', soundSub: 'Візуалізація музики: смужки, світіння країв екрана (баси реагують найсильніше), кольори й чутливість.', fxSub: 'Ефекти курсора миші та натискань.', systemSub: 'Панель системи, оновлення та сама програма.', secMove: 'ПОЛОЖЕННЯ', secWidgets: 'ВІДЖЕТИ', tabWidgets: 'ВІДЖЕТИ', elPct: 'Заряд ноутбука', elMusicW: 'Віджет музики'});
+const W2L = {
+  pctT: ['// ВІДЖЕТ ЗАРЯДУ', '// BATTERY WIDGET'], pctSub: ['Заряд батареї ноутбука окремим віджетом.', 'Laptop battery as a separate widget.'],
+  mwT: ['// ВІДЖЕТ МУЗИКИ', '// MUSIC WIDGET'], mwSub: ['Спектр звуку й назва треку. Спектр читає звук, який грає комп’ютер.', 'Sound spectrum and track name. The spectrum reads the sound the computer plays.'],
+  inst: ['ВСТАНОВИТИ', 'INSTALL'], uninst: ['ДЕІНСТАЛЮВАТИ', 'UNINSTALL'], isOn: ['ВСТАНОВЛЕНО', 'INSTALLED'], isOff: ['НЕ ВСТАНОВЛЕНО', 'NOT INSTALLED'],
+  size: ['Розмір', 'Size'], dDay: ['День', 'Day'], dWeek: ['Тиждень', 'Week'], dMonth: ['Місяць', 'Month'], dYear: ['Рік', 'Year'],
+  stl: ['Вигляд', 'Style'], stBars: ['СМУЖКИ', 'BARS'], stRing: ['КІЛЬЦЯ', 'RINGS'], stBig: ['ЦИФРИ', 'NUMBERS'], dec: ['Знаків після коми', 'Decimals'],
+  eq: ['Спектр', 'Spectrum'], art: ['Обкладинка / іконка', 'Cover / icon'], lvl: ['Рівень гучності', 'Loudness level'], eqSt: ['Стиль спектра', 'Spectrum style'], eqBars: ['СМУЖКИ', 'BARS'], eqMir: ['ДЗЕРКАЛО', 'MIRROR'], eqDots: ['КРАПКИ', 'DOTS'],
+  lookT: ['ВИГЛЯД УСІХ ВІДЖЕТІВ', 'LOOK OF ALL WIDGETS'], lookSub: ['Діє на панелі, таймер, щоденні задачі, калькулятор, спінер та нові віджети.', 'Applies to panels, timer, daily tasks, calculator, spinner and the new widgets.'],
+  wsz: ['Розмір усіх віджетів (однаковий)', 'Size of all widgets (the same)'], rad: ['Заокруглення кутів', 'Corner radius'], blur: ['Розмиття фону (скло)', 'Background blur (glass)'], bg: ['Щільність фону (0 = як у теми)', 'Background strength (0 = theme default)'], bd: ['Рамка віджетів', 'Widget border'],
+  cxT: ['ЕФЕКТИ КУРСОРА', 'CURSOR EFFECTS'], cxSub: ['Ефект за мишею й ефект при натисканні. Працює лише на головному екрані.', 'An effect that follows the mouse and an effect on click. Main screen only.'],
+  cxCur: ['Ефект за курсором', 'Cursor effect'], cxCurs: ['ВИМК', 'OFF', 'СЛІД', 'TRAIL', 'ІСКРИ', 'SPARKLES', 'КОМЕТА', 'COMET', 'КІЛЬЦЕ', 'RING', 'БУЛЬБАШКИ', 'BUBBLES', 'АУРА', 'AURA'],
+  cxClk: ['Ефект при натисканні', 'Click effect'], cxClks: ['ВИМК', 'OFF', 'ХВИЛЯ', 'RIPPLE', 'ВИБУХ', 'BURST', 'ЗІРКИ', 'STARS', 'УДАР', 'SHOCKWAVE', 'КОНФЕТІ', 'CONFETTI'],
+  cxCol: ['Колір', 'Colour'], cxCols: ['ТЕМА', 'THEME', 'БІЛИЙ', 'LIGHT', 'ВЕСЕЛКА', 'RAINBOW', 'СВІЙ', 'CUSTOM'], cxHex: ['Свій колір', 'Custom colour'],
+  cxSz: ['Розмір ефекту', 'Effect size'], cxAm: ['Тривалість і щільність', 'Duration and density'],
+  wzT: ['РОЗМІР КОЖНОГО ВІДЖЕТА', 'SIZE OF EACH WIDGET'], wzSub: ['Наведи мишу на віджет і тягни його правий край, нижній край або кут. Ширина й висота ставляться окремо, розмір прилипає до опорних точок (ліній) і до розмірів інших віджетів. Alt = без прилипання, подвійний клік по ручці = розмір за замовчуванням, Esc = скасувати.', 'Hover a widget and drag its right edge, bottom edge or corner. Width and height are set separately and snap to guide lines and to the sizes of other widgets. Alt = no snapping, double-click a handle = default size, Esc = cancel.'],
+  wzOn: ['Ручки зміни розміру на віджетах', 'Resize handles on widgets'], wzOnS: ['З’являються, коли наводиш мишу на віджет.', 'They appear when you hover a widget.'], wzReset: ['СКИНУТИ РОЗМІРИ ВСІХ ВІДЖЕТІВ', 'RESET ALL WIDGET SIZES'],
+  fmT: ['ВІЛЬНЕ ПЕРЕСУВАННЯ', 'FREE MOVING'], fmSub: ['Тягни віджети мишею прямо на робочому столі, без режиму редагування. Шифт під час перетягування вмикає сітку.', 'Drag widgets with the mouse right on the desktop, no edit mode needed. Shift while dragging turns the grid on.'],
+  fmOn: ['Вільне пересування віджетів', 'Free moving of widgets'], fmOnS: ['Тягни за порожнє місце віджета (кнопки працюють як і раніше).', 'Drag by an empty spot of the widget (buttons work as before).'],
+  fmSh: ['Сітка по Shift', 'Grid on Shift'], fmShS: ['Тримай Shift під час перетягування: показується сітка й віджет прилипає до неї.', 'Hold Shift while dragging: the grid shows and the widget snaps to it.'], fmCell: ['Густота сітки', 'Grid density'], fmCells: ['ВЕЛИКА', 'COARSE', 'СЕРЕДНЯ', 'MEDIUM', 'ДРІБНА', 'FINE', 'ДУЖЕ ДРІБНА', 'VERY FINE'],
+  clkT: ['ГОДИННИКИ Й ДАТА', 'CLOCKS AND DATE'], clkSub: ['Налаштування цифрового й стрілкового годинників, дати.', 'Settings of the digital and analog clocks and the date.'],
+  h12: ['12-годинний формат (AM/PM)', '12-hour format (AM/PM)'], sec: ['Показувати секунди', 'Show seconds'], cs: ['Розмір цифрового годинника', 'Digital clock size'], font: ['Шрифт цифр', 'Digits font'],
+  fonts: ['ЗА ТЕМОЮ', 'THEME', 'МОНО', 'MONO', 'ТОНКИЙ', 'LIGHT', 'З ЗАСІЧКАМИ', 'SERIF', 'ВУЗЬКИЙ', 'NARROW'],
+  dfmt: ['Формат дати', 'Date format'], dfmts: ['ПОВНИЙ', 'LONG', 'КОРОТКИЙ', 'SHORT', 'ЦИФРАМИ', 'NUMERIC', 'СХОВАТИ', 'HIDE'],
+  as: ['Розмір стрілкового годинника', 'Analog clock size'], hand: ['Секундна стрілка', 'Second hand'], smooth: ['Плавний хід секундної', 'Smooth second hand'], ticks: ['Поділки циферблата', 'Dial marks'], tickN: ['4 ЗА ЗВИЧАЄМ', '4 DEFAULT', '12 ПОДІЛОК', '12 MARKS', 'БЕЗ ПОДІЛОК', 'NONE'],
+  reset: ['СКИНУТИ ЦІ НАЛАШТУВАННЯ', 'RESET THESE SETTINGS'], track: ['СИСТЕМНИЙ ЗВУК', 'SYSTEM AUDIO'], wait: ['Очікування звуку…', 'Waiting for sound…'], play: ['Звук грає', 'Sound is playing'], quiet: ['Тиша', 'Silence'], load: ['Гучність', 'Loudness'],
+  bLap: ['Заряд ноутбука', 'Laptop battery'], bLapS: ['Показується, якщо в пристрої є батарея.', 'Shown when the device has a battery.'], bDev: ['Заряд миші, навушників…', 'Mouse, headphones… battery'], bDevS2: ['Усі пристрої, які бачить ноутбук і які повідомляють рівень заряду (миша, навушники, клавіатура, геймпад…). Список оновлюється раз на хвилину; вимкни зайві нижче. Потрібен YamatoDesktop.exe 4.1.', 'All gadgets the laptop sees that report a battery level (mouse, headphones, keyboard, gamepad…). The list refreshes once a minute; switch off the ones you do not need below. Needs YamatoDesktop.exe 4.1.'], bDevS: ['Bluetooth-пристрої, які повідомляють рівень заряду (потрібен оновлений YamatoDesktop.exe: запусти Build.bat).', 'Bluetooth devices that report a battery level (needs the rebuilt YamatoDesktop.exe: run Build.bat).'], bLapN: ['Ноутбук', 'Laptop'],
+  batCh: ['Заряджається', 'Charging'], batFull: ['Повністю заряджено', 'Fully charged'], batDis: ['Від батареї', 'On battery'], batLeft: ['залишилось', 'left'], hh: ['г', 'h'], mm: ['хв', 'min'],
+  seek: ['Перемотування', 'Seek'], volT: ['Гучність', 'Volume'], mute: ['Без звуку', 'Mute'],
+  oldT: ['ІНШІ ВІДЖЕТИ (СТАРІ ПАНЕЛІ)', 'OTHER WIDGETS (OLD PANELS)'], oldSub: ['Старі панелі внизу: встановлюй, прибирай і міняй розмір так само, як нові.', 'The old bottom panels: install, remove and resize them the same way as the new ones.'],
+  oN: ['Нотатки й список справ.', 'Notes and to-do list.'], oA: ['ШІ-помічник (Ollama або хмара).', 'AI assistant (Ollama or cloud).'], oP: ['Прогрес дня, тижня й року та номер дня.', 'Day, week and year progress and the day number.'], oS: ['CPU, RAM, GPU, диск і мережа.', 'CPU, RAM, GPU, disk and network.'], oM: ['Плеєр Wallpaper Engine.', 'The Wallpaper Engine player.'],
+  ctl: ['Кнопки й повзунки (назад, пауза, далі, перемотка, гучність)', 'Buttons and sliders (back, pause, next, seek, volume)'], ctlS: ['Працюють з будь-яким плеєром: Spotify, браузер, YouTube… (окрема програма YamatoDesktop.exe).', 'Work with any player: Spotify, browser, YouTube… (standalone YamatoDesktop.exe).'],
+  hNoHost: ['Заряд ноутбука й гаджетів показує окрема програма YamatoDesktop.exe (у Wallpaper Engine цього немає).', 'Laptop and gadget battery is shown by the standalone YamatoDesktop.exe (Wallpaper Engine cannot do it).'],
+  hOld: ['Потрібен оновлений YamatoDesktop.exe: запусти Build.bat.', 'Needs the rebuilt YamatoDesktop.exe: run Build.bat.'],
+  hNoLap: ['У цьому пристрої немає батареї (це стаціонарний ПК?).', 'This device has no battery (a desktop PC?).'], hScan: ['Шукаю Bluetooth-гаджети…', 'Looking for Bluetooth gadgets…'],
+  bNoLvl: ['підключено, але не передає заряд', 'connected, but sends no battery level'], bOffl: ['не підключено зараз', 'not connected now'], bRef: ['ОНОВИТИ СПИСОК', 'REFRESH LIST'], bRefing: ['Шукаю пристрої…', 'Searching devices…'],
+  hNoDev: ['Гаджетів із рівнем заряду не знайдено. Підключи мишу/навушники по Bluetooth.', 'No gadget with a battery level found. Connect your mouse/headphones over Bluetooth.'],
+  mOld: ['Потрібен оновлений YamatoDesktop.exe (Build.bat)', 'Needs the rebuilt YamatoDesktop.exe (Build.bat)'], mNone: ['Нічого не грає', 'Nothing is playing'], mPaused: ['ПАУЗА', 'PAUSED'], mPlaying: ['ГРАЄ', 'PLAYING'],
+  noHost: ['Спектр працює в окремій програмі (YamatoDesktop.exe) або в Wallpaper Engine.', 'The spectrum works in the standalone program (YamatoDesktop.exe) or in Wallpaper Engine.']
+};
+const w2 = k => { const a = W2L[k]; return state.uiLang === 'UA' ? a[0] : a[1]; };
+const w2i = (k, i) => W2L[k][i * 2 + (state.uiLang === 'UA' ? 0 : 1)];
+const w2El = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
+const w2Ranges = {size: [.8, .9, 1, 1.1, 1.2]};
+
+/* ---------- battery widget (laptop) ---------- */
+let pctSig = '';
+const PB = {lap: null, dev: [], scan: false, t: 0, got: false, hostOk: null};
+function pbPoll(force) {
+  if (state.hidden.pct && !force) return;
+  if (!force && PB.t && performance.now() - PB.t < 15000) return; PB.t = performance.now();
+  const web = () => navigator.getBattery ? navigator.getBattery().then(b => { PB.lap = {p: Math.round(b.level * 100), c: !!b.charging, e: b.charging ? (isFinite(b.chargingTime) ? b.chargingTime : -1) : (isFinite(b.dischargingTime) ? b.dischargingTime : -1)}; }).catch(() => {}) : Promise.resolve();
+  if (HOST) fetch('/__battery' + (force ? '?force=1' : ''), {headers: {'X-YD': '1'}, cache: 'no-store'}).then(r => r.ok ? r.json() : Promise.reject(new Error('old exe'))).then(j => { PB.hostOk = true; PB.lap = j.lap || null; PB.dev = Array.isArray(j.dev) ? j.dev : []; PB.scan = !!j.scan; PB.busy = !!j.busy; if (PB.ui) PB.ui(); })
+    .catch(() => { PB.hostOk = false; return web(); }).then(() => { PB.got = true; });
+  else web().then(() => { PB.got = true; });
+}
+function pbSub() {
+  const L = PB.lap; if (!L) return '';
+  const f = s => { const m = Math.round(s / 60), h = Math.floor(m / 60); return (h ? h + ' ' + w2('hh') + ' ' : '') + (m % 60) + ' ' + w2('mm'); };
+  if (L.c) return '⚡ ' + (L.p >= 100 ? w2('batFull') : w2('batCh') + (L.e > 0 ? ' · ' + f(L.e) : ''));
+  return w2('batDis') + (L.e > 0 ? ' · ' + w2('batLeft') + ' ' + f(L.e) : '');
+}
+function pbIcon(n) {
+  n = String(n).toLowerCase();
+  if (/iphone|ipad|phone|телефон|galaxy|pixel|redmi|xiaomi|poco|oneplus|honor|huawei|oppo|realme|nothing|moto|sm-[a-z0-9]/.test(n)) return '\u{1F4F1}';
+  if (/buds|airpods|headphone|headset|навуш|wh-|wf-|jbl|sony|bose|beats|earbud|tws|freebuds|soundcore|anker/.test(n)) return '\u{1F3A7}';
+  if (/mouse|миш|mx master|mx anywhere|g\d{3}|razer|logitech|pebble|trackpad|trackball/.test(n)) return '\u{1F5B1}\uFE0F';
+  if (/keyboard|клав|k\d{3}|keychron|mx keys|craft/.test(n)) return '\u2328\uFE0F';
+  if (/speaker|колонк|soundbar|charge|flip|boom|xtreme/.test(n)) return '\u{1F50A}';
+  if (/watch|годинник|band|fit|mi band|garmin/.test(n)) return '\u231A';
+  if (/gamepad|controller|dualsense|dualshock|xbox|joy-con|джойстик/.test(n)) return '\u{1F3AE}';
+  return '\u{1F50B}';
+}
+function pbShown() { const P = state.pct, out = []; if (P.lap && PB.lap) out.push({k: 'l', n: '\u{1F4BB} ' + w2('bLapN'), p: PB.lap.p, c: PB.lap.c, lap: true}); if (P.dev) PB.dev.forEach((d, i) => { if (d.p >= 0 && !P.ex.includes(d.n)) out.push({k: 'd' + i, n: pbIcon(d.n) + ' ' + d.n, p: d.p, c: false}); }); return out; }
+function pctHint() { return pbShown().length || !PB.got ? '' : !HOST ? w2('hNoHost') : PB.hostOk === false ? w2('hOld') : w2('hNoLap'); }
+function pctBuild() {
+  const el = $('pctWidget'), P = state.pct, items = pbShown(), has = items.length;
+  let hint = pctHint(); if (!has && P.dev && !P.lap && HOST && PB.hostOk && PB.got) hint = PB.scan ? w2('hNoDev') : w2('hScan');
+  const sig = [P.st, state.uiLang, hint, items.map(i => i.k + i.n).join('~')].join('|');
+  if (sig === pctSig && el.firstChild) return; pctSig = sig;
+  let h = `<div class="w2-inner" id="pwInner"><div class="pw-head panel-head"><span>// BATTERY</span><span class="panel-code">LIVE</span></div>`;
+  if (has) {
+    const one = i => P.st === 1 ? `<div class="pw-ring" data-k="${i.k}"><svg viewBox="0 0 64 64"><circle class="pw-bgc" cx="32" cy="32" r="27" pathLength="100"/><circle class="pw-fgc" cx="32" cy="32" r="27" pathLength="100" stroke-dasharray="0 100"/></svg><b>0%</b><span>${w2Esc(i.n)}</span></div>`
+      : P.st === 2 ? `<div class="pw-big" data-k="${i.k}"><b>0%</b><span>${w2Esc(i.n)}</span></div>`
+      : `<div class="pw-row" data-k="${i.k}"><div><span>${w2Esc(i.n)}</span><b>0%</b></div><div class="bar"><i></i></div></div>`;
+    h += `<div class="pw-body pw-st${P.st}${P.st ? ' pw-grid' : ''}">${items.map(one).join('')}</div>`;
+    if (items[0].lap) h += `<div class="pw-sub" id="pwSub"></div>`;
+  }
+  if (hint) h += `<div class="pw-hint">${hint}</div>`;
+  el.innerHTML = h + '</div>';
+  w2Zoom();
+}
+function w2Esc(s) { return String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c])); }
+function pctTick() {
+  if (state.hidden.pct) return; pbPoll(); pctBuild();
+  const items = pbShown(); if (!items.length) return;
+  const root = $('pctWidget');
+  items.forEach(it => {
+    const n = root.querySelector('[data-k="' + it.k + '"]'); if (!n) return;
+    const v = Math.max(0, Math.min(100, it.p)), txt = Math.round(v) + '%', b = n.querySelector('b'); n.classList.toggle('pw-low', v <= 20 && !it.c);
+    if (b._v !== txt) { b._v = txt; b.textContent = txt; }
+    const bar = n.querySelector('.bar i'); if (bar) bar.style.width = v + '%';
+    const fg = n.querySelector('.pw-fgc'); if (fg) fg.setAttribute('stroke-dasharray', v.toFixed(2) + ' 100');
+  });
+  const sb = $('pwSub'), tx = pbSub(); if (sb && sb._v !== tx) { sb._v = tx; sb.textContent = tx; }
+}
+
+/* ---------- music widget ---------- */
+const W2A = {b: new Array(16).fill(0), lv: 0, we: false, weOk: false, col: '115,168,212', colT: 0, last: ''};
+let mwBuilt = false;
+function w2MusicWanted() { return !state.hidden.musicw && state.mw.eq === 1; }
+const MD = {ok: false, t: '', a: '', app: '', st: 0, pos: 0, pos0: 0, len: 0, n: -2, an: -2, art: '', at: 0, hostOk: null, busy: false, vol: -1, mute: 0, volHold: 0, drag: false, seekHold: 0, tlv: -1};
+const MW_ICO = {
+  prev: '<svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM20 5v14L9.5 12z"/></svg>',
+  next: '<svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM4 5v14l10.5-7z"/></svg>',
+  play: '<svg viewBox="0 0 24 24"><path d="M7 4.5v15l13-7.5z"/></svg>',
+  pause: '<svg viewBox="0 0 24 24"><path d="M6.5 4.5h4v15h-4zM13.5 4.5h4v15h-4z"/></svg>',
+  vol: '<svg viewBox="0 0 24 24"><path d="M3 9.5v5h4l5 4v-13l-5 4z"/><path d="M15.5 8.5a5 5 0 010 7M18 6a8.5 8.5 0 010 12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg>',
+  mute: '<svg viewBox="0 0 24 24"><path d="M3 9.5v5h4l5 4v-13l-5 4z"/><path d="M15.5 9.5l5 5M20.5 9.5l-5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>'
+};
+const mwPost = q => { if (HOST) fetch(q, {method: 'POST', headers: {'X-YD': '1'}}).catch(() => {}); };
+const mwCmd = (c, v) => mwPost('/__mediacmd?c=' + c + '&v=' + Math.max(0, Math.round(v)));
+function mwKey(k) {
+  mwPost('/__mediakey?k=' + k);
+  if (k === 'play') { const n = performance.now(); if (MD.st === 4) MD.pos0 += (n - MD.at) / 1000; MD.at = n; MD.st = MD.st === 4 ? 5 : 4; }
+  setTimeout(mdPoll, 400);
+}
+const mwFill = (el, pct) => el.style.setProperty('--v', Math.max(0, Math.min(100, pct)) + '%');
+let mwVolTimer = 0;
+function mwBuild() {
+  const el = $('mwWidget'); if (mwBuilt) return; mwBuilt = true;
+  el.innerHTML = `<div class="w2-inner" id="mwInner"><div class="pw-head panel-head"><span>// PLAYER</span><span id="mwSt" class="panel-code">AUDIO</span></div>
+    <div class="mw-body"><div id="mwAlbum" class="mw-album">&#9835;</div><div class="mw-main"><div id="mwTrack" class="mw-track"></div><div id="mwArtist" class="mw-artist"></div><div id="mwApp" class="mw-app"></div></div></div>
+    <div id="mwTl" class="mw-tl"><span id="mwPos">0:00</span><input id="mwSeek" class="mw-range" type="range" min="0" max="1000" value="0" aria-label="Seek"><span id="mwLen">0:00</span></div>
+    <div id="mwCtl" class="mw-ctl"><button type="button" data-k="prev" aria-label="Previous">${MW_ICO.prev}</button><button type="button" data-k="play" id="mwPlay" class="mw-big" aria-label="Play / pause">${MW_ICO.play}</button><button type="button" data-k="next" aria-label="Next">${MW_ICO.next}</button></div>
+    <div id="mwVol" class="mw-vol"><button type="button" id="mwMute" aria-label="Mute">${MW_ICO.vol}</button><input id="mwVolR" class="mw-range" type="range" min="0" max="100" value="50" aria-label="Volume"><span id="mwVolT">50%</span></div>
+    <canvas id="mwEq" class="mw-eq" width="360" height="72"></canvas><div id="mwLv" class="mw-lv"></div></div>`;
+  el.querySelectorAll('.mw-ctl button').forEach(b => { b.onclick = e => { e.stopPropagation(); mwKey(b.dataset.k); }; });
+  const sk = $('mwSeek'), vr = $('mwVolR');
+  sk.addEventListener('input', () => { MD.drag = true; mwFill(sk, sk.value / 10); $('mwPos').textContent = mwFmt(sk.value / 1000 * MD.len); });
+  sk.addEventListener('change', () => { const sec = Math.round(sk.value / 1000 * MD.len); MD.pos0 = sec; MD.at = performance.now(); MD.seekHold = MD.at + 2500; mwCmd('seek', sec); setTimeout(() => { MD.drag = false; setTimeout(mdPoll, 100); }, 300); });
+  vr.addEventListener('input', () => {
+    MD.vol = +vr.value; MD.mute = 0; MD.volHold = performance.now() + 2500; mwFill(vr, MD.vol); $('mwVolT').textContent = MD.vol + '%';
+    if (!mwVolTimer) mwVolTimer = setTimeout(() => { mwVolTimer = 0; mwCmd('vol', MD.vol); }, 110);   // many small steps while dragging, but not more than ~9 a second
+  });
+  $('mwMute').onclick = e => { e.stopPropagation(); MD.mute = MD.mute ? 0 : 1; MD.volHold = performance.now() + 2500; mwCmd('mute', 2); };
+  w2Zoom();
+}
+function mdPoll() {   // now playing + volume from the Windows media session (any player: Spotify, browser, ...)
+  if (!HOST || state.hidden.musicw || MD.busy) return; MD.busy = true; const t0 = performance.now();
+  fetch('/__media', {headers: {'X-YD': '1'}, cache: 'no-store'}).then(r => r.ok ? r.json() : Promise.reject(new Error('old exe'))).then(j => {
+    MD.hostOk = true;
+    if (typeof j.vol === 'number' && performance.now() > MD.volHold) { MD.vol = j.vol; MD.mute = j.mute ? 1 : 0; }
+    MD.ok = !!j.ok; if (!j.ok) { MD.t = MD.a = MD.app = ''; MD.st = 0; MD.pos = MD.pos0 = MD.len = 0; if (MD.art) MD.art = ''; MD.an = -2; return; }
+    const nt = j.t || '', nst = j.st | 0, nlen = j.len | 0, changed = nt !== MD.t || nst !== MD.st || nlen !== MD.len;
+    MD.t = nt; MD.a = j.a || j.al || ''; MD.app = (j.app || '').replace(/\.exe$/i, '').replace(/^.*!/, ''); MD.st = nst; MD.len = nlen;
+    const now = performance.now(), half = Math.min(400, (now - t0) / 2);   // the answer is already old by half of the round trip
+    if (!MD.drag && now > MD.seekHold) {   // the program sends whole seconds (cut down): the real position is about np + .5. Small drift is eased in gently (no visible jumps); only a real jump (seek / new track / pause) snaps.
+      const est = MD.pos0 + (MD.st === 4 ? (now - MD.at) / 1000 : 0), np = j.pos | 0, tgt = np + (MD.st === 4 ? .5 + half / 1000 : 0), diff = tgt - est;
+      if (changed || MD.st !== 4 || Math.abs(diff) > 1.6) { MD.pos0 = tgt; MD.at = now; }
+      else { MD.pos0 += diff * .2; }
+    }
+    if (j.an !== MD.an) { MD.an = j.an; fetch('/__mediaart', {headers: {'X-YD': '1'}, cache: 'no-store'}).then(r => r.text()).then(x => { MD.art = /^data:image\//.test(x) ? x : ''; }).catch(() => {}); }
+  }).catch(() => { MD.hostOk = false; MD.ok = false; }).then(() => { MD.busy = false; });
+}
+const mwFmt = s => { s = Math.max(0, Math.floor(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+if (!HOST && typeof window.wallpaperRegisterAudioListener === 'function') {   // Wallpaper Engine: 128 values (64 left + 64 right)
+  window.wallpaperRegisterAudioListener(a => {
+    if (!a || a.length < 64 || state.hidden.musicw) return; W2A.we = true;
+    let sum = 0; for (let i = 0; i < 16; i++) { let s = 0; for (let j = 0; j < 4; j++) s += (a[i * 4 + j] + (a[64 + i * 4 + j] || 0)) / 2; const v = Math.min(1, Math.sqrt(s / 4) * 1.15); W2A.b[i] += (v - W2A.b[i]) * .5; sum += v; }
+    W2A.lv = sum / 16;
+  });
+}
+function mwText() {
+  const T = $('mwTrack'), A = $('mwArtist'), S = $('mwSt'), P = $('mwApp'); if (!T) return;
+  const lvl = (typeof MX !== 'undefined' && MX.got) ? (MX.play ? w2i('play', 0) : w2i('quiet', 0)) : w2i('wait', 0);
+  let tr, ar, st, app = '';
+  if (HOST) {
+    if (MD.ok && (MD.t || MD.a)) { tr = MD.t || MD.app; ar = MD.a; app = MD.app; st = MD.st === 4 ? w2('mPlaying') : MD.st === 5 ? w2('mPaused') : 'AUDIO'; }
+    else if (MD.hostOk === false) { tr = w2('mOld'); ar = lvl; st = 'AUDIO'; }
+    else { tr = w2('mNone'); ar = lvl; st = 'IDLE'; }
+  } else { const t0 = $('track'), a0 = $('artist'); tr = t0 ? t0.textContent : w2i('track', 0); ar = a0 ? a0.textContent : ''; st = $('mediaStatus') ? $('mediaStatus').textContent : 'AUDIO'; }
+  if (T._v !== tr) { T._v = tr; T.textContent = tr; } if (A._v !== ar) { A._v = ar; A.textContent = ar; } if (P._v !== app) { P._v = app; P.textContent = app; }
+  if (S._v !== st) { S._v = st; S.textContent = st; }
+  const al = $('mwAlbum'); al.style.display = state.mw.art ? '' : 'none';
+  if (state.mw.art) {
+    if (HOST) { const h = MD.art ? `<img alt="" src="${MD.art}">` : '&#9835;'; if (al._h !== h) { al._h = h; al.innerHTML = h; } }
+    else if ($('album')) { const h = $('album').innerHTML; if (al._h !== h) { al._h = h; al.innerHTML = h; } }
+  }
+  const lv = $('mwLv'); lv.style.display = state.mw.lvl ? '' : 'none';
+  $('mwEq').style.display = state.mw.eq ? '' : 'none';
+  const live = HOST && state.mw.ctl && MD.hostOk !== false;
+  $('mwCtl').style.display = live ? '' : 'none';
+  const pl = $('mwPlay'); if (pl) { const ic = MD.st === 4 ? 'pause' : 'play'; if (pl._i !== ic) { pl._i = ic; pl.innerHTML = MW_ICO[ic]; } }
+  const tl = $('mwTl'), showTl = live && MD.ok && MD.len > 0; tl.style.display = showTl ? '' : 'none';
+  mwTimeline();
+  const vb = $('mwVol'), showV = live && MD.vol >= 0; vb.style.display = showV ? '' : 'none';
+  if (showV) {
+    const vr = $('mwVolR'); if (document.activeElement !== vr) { vr.value = MD.vol; mwFill(vr, MD.vol); }
+    const t2 = MD.mute ? '0%' : MD.vol + '%'; if ($('mwVolT')._v !== t2) { $('mwVolT')._v = t2; $('mwVolT').textContent = t2; }
+    const ic = MD.mute ? 'mute' : 'vol', mb = $('mwMute'); if (mb._i !== ic) { mb._i = ic; mb.innerHTML = MW_ICO[ic]; }
+  }
+}
+function mwTimeline() {   // runs every frame: the slider moves smoothly instead of once a second
+  if (MD.drag || !$('mwTl') || $('mwTl').style.display === 'none' || !(MD.len > 0)) return;
+  const pos = Math.min(MD.len, Math.max(0, MD.pos0 + (MD.st === 4 ? (performance.now() - MD.at) / 1000 : 0))), v = Math.round(pos / MD.len * 1000);
+  if (v === MD.tlv && Math.floor(pos) === MD.tls) return; MD.tlv = v; MD.tls = Math.floor(pos);
+  const sk = $('mwSeek'); sk.value = v; mwFill(sk, v / 10);
+  const a = mwFmt(pos), b = mwFmt(MD.len), pe = $('mwPos'), le = $('mwLen'); if (pe._v !== a) { pe._v = a; pe.textContent = a; } if (le._v !== b) { le._v = b; le.textContent = b; }
+}
+function mwDraw() {
+  const cv = $('mwEq'); if (!cv || !state.mw.eq) return; const g = cv.getContext('2d'), W = cv.width, H = cv.height, N = 16, st = state.mw.st;
+  const src = HOST && typeof MX !== 'undefined' ? MX.tb : null; let sum = 0;
+  const now2 = performance.now(), dt2 = Math.min(80, now2 - (W2A.t || now2)), k2 = dt2 / 32, gn = Math.max(.15, Math.min(3, ((state.music && state.music.gain) || 60) / 100)); W2A.t = now2;   // 4.1: same sensitivity as the music settings, calmer rise and fall
+  for (let i = 0; i < N; i++) { const tgt = src ? Math.min(1, (src[i] || 0) * gn) : W2A.b[i]; if (src) W2A.b[i] += (tgt - W2A.b[i]) * (tgt > W2A.b[i] ? 1 - Math.pow(.62, k2) : 1 - Math.pow(.9, k2)); sum += W2A.b[i]; }
+  W2A.lv = sum / N;
+  if (performance.now() - W2A.colT > 1500) { W2A.colT = performance.now(); const c = getComputedStyle(document.documentElement).getPropertyValue('--a').trim(); if (c) W2A.col = c; }
+  g.clearRect(0, 0, W, H); const gap = 6, bw = (W - gap * (N - 1)) / N;
+  for (let i = 0; i < N; i++) {
+    const v = Math.max(.04, Math.min(1, W2A.b[i])), x = i * (bw + gap); g.fillStyle = `rgba(${W2A.col},${.45 + v * .55})`;
+    if (st === 1) { const h = v * H / 2; g.fillRect(x, H / 2 - h, bw, h * 2); }
+    else if (st === 2) { const n = Math.max(1, Math.round(v * 6)); for (let k = 0; k < n; k++) { g.beginPath(); g.arc(x + bw / 2, H - 6 - k * 11, Math.min(bw / 2, 4.5), 0, 6.283); g.fill(); } }
+    else { const h = v * H; g.fillRect(x, H - h, bw, h); }
+  }
+  const pc = Math.round(W2A.lv * 100); if (state.mw.lvl) { const t = `${w2('load')} ${pc}%`; const lv = $('mwLv'); if (lv._v !== t) { lv._v = t; lv.textContent = t; } }
+}
+function mwLoop() {
+  const on = !state.hidden.musicw && !document.hidden;
+  if (on) { mwBuild(); const n = performance.now(); if (n - (mwLoop._d || 0) > 33) { mwLoop._d = n; mwDraw(); } mwTimeline(); }   // the bars ~30 fps, the time and the slider every frame
+  if (on) requestAnimationFrame(mwLoop); else setTimeout(mwLoop, 600);
+}
+
+/* ---------- apply everything ---------- */
+function w2Zoom() { const a = $('pwInner'), b = $('mwInner'); if (a) a.style.zoom = w2Ranges.size[state.pct.size]; if (b) b.style.zoom = w2Ranges.size[state.mw.size]; }
+let w2CkSig = '';
+function w2Apply() {
+  const B = document.body, r = document.documentElement.style, L = state.wl, C = state.clk, F = state.fm;
+  r.setProperty('--wgs', (Math.max(.7, Math.min(1.35, innerWidth / 1920)) * L.sz / 100).toFixed(3)); r.setProperty('--w2r', L.r + 'px'); r.setProperty('--w2bl', L.bl + 'px'); r.setProperty('--w2ba', (L.bg / 100).toFixed(2));
+  B.classList.toggle('w2-r', L.r > 0); B.classList.toggle('w2-bl', L.bl > 0); B.classList.toggle('w2-bg', L.bg > 0); B.classList.toggle('w2-nobd', !L.bd);
+  B.classList.toggle('w2-fm', !!F.on && !SECONDARY);
+  B.classList.toggle('clk-nosec', !C.sec); B.classList.toggle('clk-nodate', C.dfmt === 3); B.classList.toggle('clk-nohand', !C.hand);
+  B.classList.toggle('clk-t1', C.ticks === 1); B.classList.toggle('clk-t2', C.ticks === 2);
+  for (let i = 1; i <= 4; i++) B.classList.toggle('clk-f' + i, C.font === i);
+  const ck = $('clock'); if (ck) { ck.style.zoom = C.cpx ? 1 : C.cs / 100; ck.style.fontSize = C.cpx ? C.cpx + 'px' : ''; }
+  const an = document.querySelector('.analog-clock'); if (an) { an.style.zoom = C.apx ? 1 : C.as / 100; an.style.width = C.apx ? C.apx + 'px' : ''; }
+  const cksig = C.cpx + '|' + C.apx + '|' + C.cs + '|' + C.as; if (w2CkSig && cksig !== w2CkSig && typeof lockLayout === 'function') lockLayout(); w2CkSig = cksig;   // Release 1: the clocks changed size -> re-measure the reserved hero block
+  let ap = $('clkAp'); if (!ap && $('cs')) { ap = w2El('span', 'clk-ap'); ap.id = 'clkAp'; $('cs').after(ap); }
+  if (ap) { ap.style.display = C.h12 ? '' : 'none'; if (C.h12) ap.textContent = new Date().getHours() < 12 ? 'AM' : 'PM'; }
+  lastStamp = -1;   // redraw the time with the new format
+  ['pct', 'musicw'].forEach(k => setOffsetStyle(k)); w2Zoom(); pctSig = ''; pctTick(); mwText();
+  if (window.wzApply) window.wzApply();
+}
+
+/* ---------- WIDGETS tab ---------- */
+let W2S = [];
+const w2Commit = () => { save(); w2Apply(); W2S.forEach(f => f()); };
+function w2Card(title, sub) { const c = w2El('div', 'layout-card move-card w2-card'); c.append(w2El('div', 'card-title', title)); if (sub) c.append(w2El('p', '', sub)); return c; }
+function w2Sw(card, label, sub, get, set) {
+  const r = w2El('div', 'switch-row'); r.innerHTML = `<div class="switch-text"><b>${label}</b>${sub ? `<small>${sub}</small>` : ''}</div>`;
+  const b = w2El('button', 'switch', '<i></i>'); b.type = 'button'; b.setAttribute('role', 'switch'); b.onclick = () => { set(get() ? 0 : 1); w2Commit(); }; r.append(b); card.append(r);
+  W2S.push(() => { const on = !!get(); b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); });
+}
+function w2Range(card, label, min, max, step, get, set, fmt) {
+  const f = w2El('label', 'ex-field'), sp = w2El('span'), val = w2El('span'); sp.append(label + ' · ', val);
+  const inp = w2El('input', 'tw-range'); inp.type = 'range'; inp.min = min; inp.max = max; inp.step = step;
+  inp.oninput = () => { set(+inp.value); val.textContent = fmt(+inp.value); save(); w2Apply(); };
+  f.append(sp, inp); card.append(f);
+  W2S.push(() => { if (document.activeElement !== inp) inp.value = get(); val.textContent = fmt(get()); });
+}
+function w2Seg(card, label, names, get, set) {
+  const f = w2El('div', 'ex-field'); f.append(w2El('span', '', label)); const seg = w2El('div', 'seg tw-seg');
+  names.forEach((n, i) => { const b = w2El('button', 'mini-btn', n); b.type = 'button'; b.onclick = () => { set(i); w2Commit(); }; seg.append(b); });
+  f.append(seg); card.append(f); W2S.push(() => [...seg.children].forEach((b, i) => b.classList.toggle('active', i === get())));
+}
+function w2Size(card, label, get, set) {
+  const r = w2El('div', 'size-row'); r.innerHTML = `<span class="size-row-name">${label}</span><div class="size-controls"><button type="button" aria-label="Smaller">&minus;</button><span class="size-value">M</span><button type="button" aria-label="Larger">+</button></div>`;
+  const [dn, up] = r.querySelectorAll('button'), v = r.querySelector('.size-value');
+  dn.onclick = () => { set(Math.max(0, get() - 1)); w2Commit(); }; up.onclick = () => { set(Math.min(4, get() + 1)); w2Commit(); }; card.append(r);
+  W2S.push(() => { v.textContent = ['XS', 'S', 'M', 'L', 'XL'][get()]; dn.disabled = get() <= 0; up.disabled = get() >= 4; });
+}
+function w2Inst(card, key) {
+  const bar = w2El('div', 'inst-bar'), st = w2El('span', 'inst-status'), bi = w2El('button', 'wide-btn primary inst-btn', w2('inst')), bu = w2El('button', 'wide-btn inst-btn uninst', w2('uninst'));
+  bi.type = bu.type = 'button'; bi.onclick = () => { state.hidden[key] = false; setOffsetStyle(key); w2Commit(); }; bu.onclick = () => { state.hidden[key] = true; setOffsetStyle(key); w2Commit(); };
+  bar.append(st, bi, bu); card.append(bar);
+  W2S.push(() => { const on = !state.hidden[key]; st.textContent = on ? w2('isOn') : w2('isOff'); st.classList.toggle('on', on); bi.style.display = on ? 'none' : 'block'; bu.style.display = on ? 'block' : 'none'; card.classList.toggle('w2-on', on); });
+}
+function w2Build() {
+  const root = $('w2Root'); if (!root) return; const pre = $('w2Pre'); if (pre) root.querySelectorAll('.w2-static').forEach(x => pre.append(x));   // 4.2: the static widget cards (timer, calculator, daily) are kept and put back each time
+  const lay = $('w2Lay') || root, fx = $('w2Fx') || root; root.innerHTML = ''; if (lay !== root) lay.innerHTML = ''; if (fx !== root) fx.innerHTML = ''; W2S = [];
+  const head = w2El('div', 'page-heading', `<div><h2>${t('tabWidgets')}</h2><p>${w2('lookSub')}</p></div>`); root.append(head);
+  if (pre) pre.querySelectorAll(':scope > .layout-card').forEach(x => { x.classList.add('w2-static'); root.append(x); });   // timer, calculator, daily first
+  // % widget
+  let c = w2Card(w2('pctT'), w2('pctSub')); w2Inst(c, 'pct');
+  const pb = w2El('div', 'w2-box'); c.append(pb); const P = state.pct;
+  w2Seg(pb, w2('stl'), [w2('stBars'), w2('stRing'), w2('stBig')], () => P.st, v => P.st = v);
+  w2Sw(pb, w2('bLap'), w2('bLapS'), () => state.pct.lap, v => state.pct.lap = v);
+  w2Sw(pb, w2('bDev'), w2('bDevS2'), () => state.pct.dev, v => state.pct.dev = v);
+  const dl = w2El('div', 'w2-devs'); pb.append(dl);   // 4.9: every Bluetooth device the PC is connected to (with or without a level); switch off the ones you do not want
+  const rf = w2El('button', 'w2-devref', ''); rf.type = 'button'; pb.append(rf);
+  rf.onclick = () => { PB.busy = true; PB.scan = false; PB.t = 0; dl._s = ''; dRender(); pbPoll(true); setTimeout(() => pbPoll(true), 9000); };
+  const dRender = () => {
+    const known = PB.dev.map(d => d.n), gone = state.pct.ex.filter(n => !known.includes(n));
+    const sig = PB.dev.map(d => d.n + ':' + d.p).join('~') + '|' + gone.join('~') + state.uiLang + PB.scan + PB.busy;
+    rf.textContent = PB.busy ? w2('bRefing') : w2('bRef'); rf.disabled = !!PB.busy; rf.style.display = HOST ? '' : 'none';
+    if (dl._s === sig) return; dl._s = sig; dl.innerHTML = '';
+    if (!PB.dev.length && !gone.length) { dl.append(w2El('small', 'w2-devnone', PB.scan ? w2('hNoDev') : (HOST ? w2('hScan') : w2('hNoHost')))); return; }
+    const row = (n, sub, dim) => {
+      const r = w2El('div', 'switch-row' + (dim ? ' w2-dim' : '')); r.innerHTML = `<div class="switch-text"><b>${pbIcon(n)} ${w2Esc(n)}</b><small>${sub}</small></div>`;
+      const sw = w2El('button', 'switch', '<i></i>'); sw.type = 'button'; sw.setAttribute('role', 'switch'); const on = () => !state.pct.ex.includes(n);
+      const paint = () => { sw.classList.toggle('on', on()); sw.setAttribute('aria-checked', String(on())); }; paint();
+      sw.onclick = () => { const x = state.pct.ex, i = x.indexOf(n); if (i >= 0) x.splice(i, 1); else x.push(n); paint(); save(); pctSig = ''; pctTick(); dl._s = ''; };
+      r.append(sw); dl.append(r);
+    };
+    PB.dev.forEach(d => row(d.n, d.p >= 0 ? d.p + '%' : w2('bNoLvl'), d.p < 0));
+    gone.forEach(n => row(n, w2('bOffl'), true));
+  };
+  PB.ui = dRender; dRender();
+  root.append(c);
+  // music widget
+  c = w2Card(w2('mwT'), w2('mwSub')); w2Inst(c, 'musicw'); const M = state.mw, mb = w2El('div', 'w2-box'); c.append(mb);
+  w2Sw(mb, w2('eq'), HOST || window.wallpaperRegisterAudioListener ? '' : w2('noHost'), () => M.eq, v => M.eq = v);
+  w2Seg(mb, w2('eqSt'), [w2('eqBars'), w2('eqMir'), w2('eqDots')], () => M.st, v => M.st = v);
+  w2Sw(mb, w2('ctl'), w2('ctlS'), () => M.ctl, v => M.ctl = v);
+  w2Sw(mb, w2('art'), '', () => M.art, v => M.art = v); w2Sw(mb, w2('lvl'), '', () => M.lvl, v => M.lvl = v);
+  root.append(c);
+  // old panels (same install / remove / size)
+  c = w2Card(w2('oldT'), w2('oldSub')); root.append(c);
+  [['progressPanel', 'oP'], ['sysPanel', 'oS'], ['notesPanel', 'oN'], ['aiPanel', 'oA'], ['mediaPanel', 'oM']].filter(x => chipKeys.includes(x[0])).forEach(([k, d]) => {
+    const oc = w2Card(t(chipNames[k]), w2(d)); w2Inst(oc, k);
+    const ob = w2El('div', 'w2-box'); oc.append(ob);
+    w2Size(ob, w2('size'), () => state.panelSizes[k] ?? 2, v => { state.panelSizes[k] = v; if (typeof applySizes === 'function') applySizes(); });
+    root.append(oc);
+  });
+  // free moving
+  c = w2Card(w2('fmT'), w2('fmSub')); const F = state.fm;
+  w2Sw(c, w2('fmOn'), w2('fmOnS'), () => F.on, v => F.on = v); w2Sw(c, w2('fmSh'), w2('fmShS'), () => F.shift, v => F.shift = v);
+  w2Seg(c, w2('fmCell'), [w2i('fmCells', 0), w2i('fmCells', 1), w2i('fmCells', 2), w2i('fmCells', 3)], () => [24, 32, 48, 64].indexOf(F.cell), v => F.cell = [24, 32, 48, 64][v]);
+  lay.append(c);
+  // 4.1: cursor + click effects (cursorfx.js)
+  c = w2Card(w2('cxT'), w2('cxSub'));
+  w2Seg(c, w2('cxCur'), [0, 1, 2, 3, 4, 5, 6].map(i => w2i('cxCurs', i)), () => state.cx.cur, v => { state.cx.cur = v; if (window.cfxApply) cfxApply(); });
+  w2Seg(c, w2('cxClk'), [0, 1, 2, 3, 4, 5].map(i => w2i('cxClks', i)), () => state.cx.clk, v => { state.cx.clk = v; });
+  w2Seg(c, w2('cxCol'), [0, 1, 2, 3].map(i => w2i('cxCols', i)), () => state.cx.col, v => { state.cx.col = v; });
+  const cxr = w2El('label', 'ex-field'); cxr.append(w2El('span', '', w2('cxHex'))); const cxi = w2El('input'); cxi.type = 'color'; cxi.oninput = () => { state.cx.hex = cxi.value; state.cx.col = 3; save(); W2S.forEach(f => f()); }; cxr.append(cxi); c.append(cxr); W2S.push(() => { cxi.value = state.cx.hex; });
+  w2Range(c, w2('cxSz'), 50, 200, 10, () => state.cx.sz, v => state.cx.sz = v, v => v + '%');
+  w2Range(c, w2('cxAm'), 30, 200, 10, () => state.cx.am, v => state.cx.am = v, v => v + '%');
+  fx.append(c);
+  // 4.1: own size of each widget (handles: wresize.js)
+  c = w2Card(w2('wzT'), w2('wzSub'));
+  w2Sw(c, w2('wzOn'), w2('wzOnS'), () => state.wz.on, v => state.wz.on = v);
+  const zb = w2El('button', 'wide-btn', w2('wzReset')); zb.type = 'button'; zb.onclick = () => { state.wz.s = {}; state.clk.cpx = 0; state.clk.apx = 0; state.clk.cs = 100; state.clk.as = 100; w2Commit(); w2Build(); }; c.append(zb);
+  if (window.wzEditor) window.wzEditor(c, w2Commit);   // 4.2: numbers + lock for every widget
+  c.classList.add('w2-wide'); lay.append(c);
+  // look of all widgets
+  c = w2Card(w2('lookT'), ''); const L = state.wl;
+  w2Range(c, w2('wsz'), 60, 150, 5, () => L.sz, v => L.sz = v, v => v + '%');
+  w2Range(c, w2('rad'), 0, 28, 1, () => L.r, v => L.r = v, v => v + 'px');
+  w2Range(c, w2('blur'), 0, 30, 1, () => L.bl, v => L.bl = v, v => v + 'px');
+  w2Range(c, w2('bg'), 0, 90, 5, () => L.bg, v => L.bg = v, v => v ? v + '%' : 'AUTO');
+  w2Sw(c, w2('bd'), '', () => L.bd, v => L.bd = v);
+  const rb = w2El('button', 'wide-btn', w2('reset')); rb.type = 'button'; rb.onclick = () => { Object.assign(state.wl, W2_DEF.wl); w2Commit(); }; c.append(rb);
+  root.append(c);
+  // clocks
+  c = w2Card(w2('clkT'), w2('clkSub')); const K = state.clk;
+  w2Sw(c, w2('h12'), '', () => K.h12, v => K.h12 = v); w2Sw(c, w2('sec'), '', () => K.sec, v => K.sec = v);
+  w2Seg(c, w2('font'), [0, 1, 2, 3, 4].map(i => w2i('fonts', i)), () => K.font, v => K.font = v);
+  w2Seg(c, w2('dfmt'), [0, 1, 2, 3].map(i => w2i('dfmts', i)), () => K.dfmt, v => K.dfmt = v);
+  w2Sw(c, w2('hand'), '', () => K.hand, v => K.hand = v); w2Sw(c, w2('smooth'), '', () => K.smooth, v => K.smooth = v);
+  w2Seg(c, w2('ticks'), [0, 1, 2].map(i => w2i('tickN', i)), () => K.ticks, v => K.ticks = v);
+  const cb = w2El('button', 'wide-btn', w2('reset')); cb.type = 'button'; cb.onclick = () => { Object.assign(state.clk, W2_DEF.clk); w2Commit(); }; c.append(cb);
+  root.append(c);
+  W2S.forEach(f => f());
+}
+
+/* ---------- free dragging (no edit mode); Shift = grid ---------- */
+const FM = {d: null, shift: false, ev: null, swallow: false};
+const FM_SKIP = 'button,input,textarea,select,a,label,.dw-row,.dw-mark,.sp-hub,.cl-keys,[contenteditable="true"],.sp-popup,#wgRz';
+function fmGrid(on) { const g = $('gridOverlay'); if (!g) return; if (on) g.style.setProperty('--cell', gridStep() + 'px'); g.style.opacity = on ? 1 : ''; }
+function fmMove(e) {
+  const d = FM.d; if (!d) return; const grid = FM.shift && state.fm.shift;
+  const c = computeShift(d.rect, e.clientX - d.sx, e.clientY - d.sy, grid ? 'grid' : 'free');
+  setOffset(d.key, d.base[0] + c.dx / innerWidth * 100, d.base[1] + c.dy / innerHeight * 100);
+  fmGrid(grid); $('guideV').style.opacity = c.gv ? 1 : 0; $('guideH').style.opacity = c.gh ? 1 : 0;
+}
+function fmEnd(cancel) {
+  const d = FM.d; if (!d) return; FM.d = null;
+  if (d.on) { try { d.el.releasePointerCapture(d.id); } catch (_) {} document.body.classList.remove('fm-drag'); fmGrid(false); $('guideV').style.opacity = $('guideH').style.opacity = 0; save(); FM.swallow = true; setTimeout(() => { FM.swallow = false; }, 60); }
+}
+document.addEventListener('pointerdown', e => {
+  if (!state.fm.on || moveMode || SECONDARY || editorOpen || e.button !== 0 || document.body.classList.contains('sheet-open')) return;
+  const el = e.target.closest && e.target.closest('.moveable'); if (!el) return;
+  const key = el.dataset.key; if (!key || key === 'bottomGrid' || state.hidden[key] || !state.offsets[key]) return;
+  if (window.wzLocked && wzLocked(key)) return;   // 4.2: locked widget
+  if (e.target.closest(FM_SKIP)) return;
+  FM.shift = e.shiftKey; FM.d = {key, id: e.pointerId, sx: e.clientX, sy: e.clientY, base: state.offsets[key].slice(), rect: el.getBoundingClientRect(), on: false, el};
+}, true);
+document.addEventListener('pointermove', e => {
+  const d = FM.d; if (!d || e.pointerId !== d.id) return; FM.ev = e; FM.shift = e.shiftKey;
+  if (!d.on) { if (Math.hypot(e.clientX - d.sx, e.clientY - d.sy) < 6) return; d.on = true; document.body.classList.add('fm-drag'); try { d.el.setPointerCapture(d.id); } catch (_) {} try { getSelection().removeAllRanges(); } catch (_) {} }
+  fmMove(e); e.preventDefault();
+}, true);
+document.addEventListener('pointerup', e => { if (FM.d && e.pointerId === FM.d.id) fmEnd(false); }, true);
+document.addEventListener('pointercancel', e => { if (FM.d && e.pointerId === FM.d.id) fmEnd(true); }, true);
+document.addEventListener('click', e => { if (FM.swallow) { e.stopPropagation(); e.preventDefault(); } }, true);
+['keydown', 'keyup'].forEach(ev => document.addEventListener(ev, e => { if (e.key !== 'Shift') return; FM.shift = ev === 'keydown'; if (FM.d && FM.d.on && FM.ev) fmMove(FM.ev); }, true));
+window.addEventListener('blur', () => { if (FM.d) fmEnd(true); });
+
+/* ---------- start ---------- */
+(function w2Init() {
+  const prev = window.aiOnTranslate; window.aiOnTranslate = () => { if (prev) prev(); pctSig = ''; w2Build(); pctTick(); };
+  mwBuild(); pctBuild(); w2Build(); w2Apply(); mwLoop(); applyTranslations(); mdPoll();
+  setInterval(() => { pctTick(); mdPoll(); mwText(); const ap = $('clkAp'); if (ap && state.clk.h12) ap.textContent = new Date().getHours() < 12 ? 'AM' : 'PM'; }, 1000);
+  window.w2Apply = w2Apply; addEventListener('resize', w2Apply);
+})();
+
+/* ---------- 4.0: drag the EDIT button with its hint ---------- */
+(function euInit() {
+  const box = $('edgeUi'); if (!box || SECONDARY) return;
+  const place = () => {
+    const E = state.eu, moved = E && E.x >= 0 && E.y >= 0; box.classList.toggle('eu-moved', !!moved);
+    if (!moved) { box.style.left = box.style.top = ''; return; }
+    const r = box.getBoundingClientRect(), x = Math.min(Math.max(0, E.x / 100 * innerWidth), Math.max(0, innerWidth - r.width)), y = Math.min(Math.max(0, E.y / 100 * innerHeight), Math.max(0, innerHeight - r.height));
+    box.style.left = x + 'px'; box.style.top = y + 'px';
+  };
+  let d = null, swallow = false;
+  box.addEventListener('pointerdown', e => {
+    if (e.button !== 0 || moveMode) return; const r = box.getBoundingClientRect();
+    d = {id: e.pointerId, sx: e.clientX, sy: e.clientY, l: r.left, t: r.top, on: false};
+  });
+  document.addEventListener('pointermove', e => {
+    if (!d || e.pointerId !== d.id) return;
+    if (!d.on) { if (Math.hypot(e.clientX - d.sx, e.clientY - d.sy) < 6) return; d.on = true; box.classList.add('eu-drag'); }
+    const r = box.getBoundingClientRect();
+    state.eu = {x: Math.min(98, Math.max(0, (d.l + e.clientX - d.sx) / innerWidth * 100)), y: Math.min(98, Math.max(0, (d.t + e.clientY - d.sy) / innerHeight * 100))};
+    box.classList.add('eu-moved'); place(); e.preventDefault();
+  });
+  const end = e => {
+    if (!d || e.pointerId !== d.id) return; const was = d.on; d = null; box.classList.remove('eu-drag');
+    if (was) { save(); swallow = true; setTimeout(() => { swallow = false; }, 80); }
+  };
+  document.addEventListener('pointerup', end); document.addEventListener('pointercancel', end);
+  box.addEventListener('click', e => { if (swallow) { e.stopPropagation(); e.preventDefault(); } }, true);
+  box.addEventListener('dblclick', e => { if (e.target === box || e.target.closest('.host-hint')) { state.eu = {x: -1, y: -1}; save(); place(); } });   // double-click on the hint = back to the default place
+  addEventListener('resize', place); place();
+  window.euPlace = place;
+})();

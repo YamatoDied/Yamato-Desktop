@@ -1,0 +1,3013 @@
+// Yamato Desktop - standalone wallpaper host (no Wallpaper Engine needed).
+// YD 4.10 (cloud AI providers, keys kept DPAPI-encrypted) / YD 2.9 (2.5 multi-monitor + local AI bridge for Ollama + restart from the page + system info for the SYSTEM panel). Opens app\index.html in Edge/Chrome (kiosk, own profile) - ONE window per monitor - and docks every window behind the desktop icons.
+// Settings live in one state.json (written only by the primary monitor's page, the other pages mirror it). Tray icon: edit mode, restart, monitors, autostart, exit.
+// Plain C# 5, compiled by the csc.exe that ships with Windows (.NET Framework 4) - see Build.bat.
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Drawing;
+using System.IO;
+using System.Management;
+using System.Net;
+using System.Runtime.InteropServices;
+using System.Text.RegularExpressions;
+using System.Text;
+using System.Threading;
+using System.Windows.Forms;
+using Microsoft.Win32;
+
+static class Native
+{
+    public delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
+    [StructLayout(LayoutKind.Sequential)] public struct POINT { public int X; public int Y; }
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    public struct OSVERSIONINFOEX
+    {
+        public int dwOSVersionInfoSize; public int dwMajorVersion; public int dwMinorVersion; public int dwBuildNumber; public int dwPlatformId;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)] public string szCSDVersion;
+        public ushort wServicePackMajor; public ushort wServicePackMinor; public ushort wSuiteMask; public byte wProductType; public byte wReserved;
+    }
+    public delegate bool MonitorEnumProc(IntPtr hMon, IntPtr hdc, ref RECT rc, IntPtr data);
+    [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left, Top, Right, Bottom; }
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    public struct MONITORINFOEX
+    {
+        public int cbSize; public RECT rcMonitor; public RECT rcWork; public uint dwFlags;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string szDevice;
+    }
+    [DllImport("dwmapi.dll")] public static extern int DwmGetWindowAttribute(IntPtr h, int attr, out int val, int size);   // 3.77: "cloaked" windows
+    [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+    [DllImport("user32.dll")] public static extern bool SetProcessDpiAwarenessContext(IntPtr ctx);
+    [DllImport("user32.dll")] public static extern bool EnumDisplayMonitors(IntPtr hdc, IntPtr clip, MonitorEnumProc cb, IntPtr data);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern bool GetMonitorInfo(IntPtr hMon, ref MONITORINFOEX mi);
+    [DllImport("user32.dll")] public static extern bool EnumWindows(EnumWindowsProc cb, IntPtr lParam);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindow(string cls, string title);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string cls, string title);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetClassName(IntPtr h, StringBuilder sb, int max);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowText(IntPtr h, StringBuilder sb, int max);
+    [DllImport("user32.dll")] public static extern bool IsWindow(IntPtr h);
+    [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
+    [DllImport("user32.dll")] public static extern IntPtr SetParent(IntPtr child, IntPtr parent);
+    [DllImport("user32.dll")] public static extern IntPtr GetParent(IntPtr h);
+    [DllImport("user32.dll")] public static extern bool ScreenToClient(IntPtr h, ref POINT p);
+    [DllImport("user32.dll")] public static extern int GetWindowLong(IntPtr h, int index);
+    [DllImport("user32.dll")] public static extern int SetWindowLong(IntPtr h, int index, int value);
+    [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags);
+    [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+    [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);   // 3.34: spinner window
+    [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int cmd);
+    [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h);
+    [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint msg, IntPtr w, IntPtr l);
+    [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+    [DllImport("user32.dll", SetLastError = true)] public static extern IntPtr SendMessageTimeout(IntPtr h, uint msg, UIntPtr w, IntPtr l, uint flags, uint timeout, out UIntPtr result);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern uint RegisterWindowMessage(string name);
+    [DllImport("user32.dll")] public static extern bool RegisterHotKey(IntPtr h, int id, uint mods, uint vk);
+    [DllImport("user32.dll")] public static extern bool UnregisterHotKey(IntPtr h, int id);
+    [DllImport("ntdll.dll")] public static extern int RtlGetVersion(ref OSVERSIONINFOEX v);
+    [DllImport("user32.dll")] public static extern bool DestroyIcon(IntPtr h);
+    [DllImport("user32.dll")] public static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);   // YD Release: media keys (volume, previous, next, play/pause)
+    // 2.9: system info (CPU load from the system times, installed / free memory)
+    [StructLayout(LayoutKind.Sequential)]
+    public struct MEMORYSTATUSEX
+    {
+        public uint dwLength; public uint dwMemoryLoad; public ulong ullTotalPhys; public ulong ullAvailPhys;
+        public ulong ullTotalPageFile; public ulong ullAvailPageFile; public ulong ullTotalVirtual; public ulong ullAvailVirtual; public ulong ullAvailExtendedVirtual;
+    }
+    [DllImport("kernel32.dll")] public static extern bool GetSystemTimes(out long idle, out long kernel, out long user);
+    [DllImport("kernel32.dll")] public static extern bool GlobalMemoryStatusEx(ref MEMORYSTATUSEX m);
+}
+
+class MsgWindow : NativeWindow
+{
+    public Action<Message> Handler;
+    public MsgWindow() { CreateHandle(new CreateParams()); }
+    protected override void WndProc(ref Message m)
+    {
+        if (Handler != null) Handler(m);
+        base.WndProc(ref m);
+    }
+}
+
+
+// one wallpaper window = one monitor
+class Slot
+{
+    public int Id;                 // 0 = primary monitor (the page there can edit and save), 1.. = read-only mirrors on the other monitors
+    public string Device;          // \\.\DISPLAY2 - identifies the monitor
+    public string ProfileDir;      // every browser instance has its own profile folder
+    public Process Proc;
+    public IntPtr Hwnd = IntPtr.Zero;
+    public bool Finding;           // waiting for the browser window to appear
+    public int FindAttempts, Miss;
+    public bool Gone; public DateTime GoneAt = DateTime.UtcNow;   // 3.84: the monitor is not in the list right now (display asleep / switched off / cable): the window is KEPT, not closed and started again
+    public DateTime Born = DateTime.UtcNow, LastHb = DateTime.UtcNow;   // 3.73: when the browser was started / the last heartbeat of its page (a frozen or crashed page = a blank desktop)
+}
+class MonInfo { public string Device; public Rectangle Bounds; public bool Primary; }
+
+class HostContext : ApplicationContext
+{
+    const int GWL_STYLE = -16, GWL_EXSTYLE = -20;
+    const int WS_POPUP = unchecked((int)0x80000000), WS_CHILD = 0x40000000, WS_VISIBLE = 0x10000000;
+    const int WS_CAPTION = 0x00C00000, WS_THICKFRAME = 0x00040000, WS_SYSMENU = 0x00080000, WS_MINIMIZEBOX = 0x00020000, WS_MAXIMIZEBOX = 0x00010000;
+    const int WS_EX_TOOLWINDOW = 0x80, WS_EX_APPWINDOW = 0x40000, WS_EX_NOACTIVATE = 0x08000000;
+    const uint SWP_NOZORDER = 0x4, SWP_NOACTIVATE = 0x10, SWP_FRAMECHANGED = 0x20, SWP_SHOWWINDOW = 0x40;
+    static readonly IntPtr HWND_TOPMOST = new IntPtr(-1);
+    const string RUN_KEY = @"Software\Microsoft\Windows\CurrentVersion\Run";
+    const string RUN_NAME = "YamatoDesktop";
+    const string TITLE_PART = "Yamato Desktop";
+    const int WM_APP_QUIT = 0x8001, WM_APP_DESKTOP = 0x8002, WM_APP_ASSIST = 0x8003, WM_APP_RESTART = 0x8004;   // posted by the local server (EXIT / back-to-desktop / AI chat on-off from the page)
+    const int MAX_MONITORS = 8;
+    const int WM_APP_SPWIN = 0x8007;   // 3.34: spinner in its own window; wParam 1 = open, 0 = close, 2 = apply "always on top"
+
+    readonly string appDir, indexPath, dataDir, profileDir;
+    NotifyIcon tray;
+    MsgWindow msg;
+    System.Windows.Forms.Timer findTimer, watchTimer, reEmbedTimer;
+    ToolStripMenuItem editItem, autoItem, monItem, aiItem;
+    readonly List<Slot> slots = new List<Slot>();
+    volatile bool assistMode = false;   // Ctrl+Alt+A: the primary window is loose (clickable) and the page shows the AI chat
+    bool editMode = false, exiting = false, allMonitors = true, notFoundShown = false, started = false;
+    uint taskbarMsg;
+    // 3.3: configurable hotkeys (MOD_ALT=1, MOD_CONTROL=2, MOD_SHIFT=4, MOD_WIN=8 + virtual-key code); saved in the registry
+    const int HK_EDIT = 1, HK_ASSIST = 2, WM_APP_HOTKEYS = 0x8006;
+    static uint hkEditMods = 0x3, hkEditVk = 0x45, hkAssistMods = 0x3, hkAssistVk = 0x41;
+    bool hkEditOk = true, hkAssistOk = true, hkSuspended = false;
+    System.Windows.Forms.Timer hkResumeTimer;
+    readonly object hkLock = new object();
+    string hkPendingBody = null, hkResultJson = null;
+    readonly ManualResetEvent hkDone = new ManualResetEvent(false);
+    // ---- 3.34: the spinner in its own window (spinner-window.html in a small separate Edge/Chrome --app window, own profile, always on top) ----
+    // The window and the main page never talk to each other directly (different browser profiles); the host is the mailbox between them:
+    //   spData = the numbers (coins, turns, upgrades, record, type) the window sent last; the host also writes them into the settings file,
+    //   spUi   = colours + language pushed by the main page, spSeq = counter of the window's updates, spTop = "always on top".
+    Process spProc;
+    volatile bool spStarting = false;
+    IntPtr spHwnd = IntPtr.Zero;
+    bool spPlaced = false;
+    int spFindTries = 0;
+    Rectangle spLastRect = Rectangle.Empty;
+    System.Windows.Forms.Timer spTimer;
+    ToolStripMenuItem spItem;
+    readonly object spLock = new object();
+    string spData = null, spUi = null;
+    int spSeq = 0;
+    bool spTop = true;
+    HttpListener listener;
+    Thread srvThread;
+    int port = 0;
+    string stateFile;
+    readonly object stateLock = new object();
+    long lastStateT = 0;                       // 3.32: time stamp of the newest state the page sent; an older request (it overtook on the way) is ignored
+    DateTime lastRoll = DateTime.MinValue;     // 3.32: when a rolling backup of state.json was last made
+    int flushSeq = 0, flushAck = 0;            // 3.32: the host asks the page to write its settings before the windows are closed (see AskFlush)
+    DateTime pageFlushedAt = DateTime.MinValue;
+
+    public HostContext()
+    {
+        string exeDir = Path.GetDirectoryName(Application.ExecutablePath);
+        appDir = Path.Combine(exeDir, "app");
+        indexPath = Path.Combine(appDir, "index.html");
+        dataDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "YamatoDesktop");
+        profileDir = Path.Combine(dataDir, "profile");
+        stateFile = Path.Combine(dataDir, "state.json");
+
+        if (!File.Exists(indexPath))
+        {
+            MessageBox.Show("\u041d\u0435 \u0437\u043d\u0430\u0439\u0434\u0435\u043d\u043e \u0444\u0430\u0439\u043b:\n" + indexPath + "\n\n\u041f\u0430\u043f\u043a\u0430 app \u043c\u0430\u0454 \u043b\u0435\u0436\u0430\u0442\u0438 \u043f\u043e\u0440\u0443\u0447 \u0456\u0437 YamatoDesktop.exe.", "Yamato Desktop", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            Environment.Exit(1);
+            return;
+        }
+
+        allMonitors = ReadAllMonitors();
+        LoadHotkeys();
+        BuildTray();
+        msg = new MsgWindow();
+        taskbarMsg = Native.RegisterWindowMessage("TaskbarCreated");
+        msg.Handler = OnMessage;
+        hkResumeTimer = new System.Windows.Forms.Timer(); hkResumeTimer.Interval = 20000; hkResumeTimer.Tick += delegate { hkResumeTimer.Stop(); HkSetSuspended(false); };   // failsafe: hotkeys come back even if the page never says "resume"
+        RegisterHotkeys();   // Edit + AI chat (default Ctrl+Alt+E / Ctrl+Alt+A, changeable in Edit -> Layout -> System); if another program owns a combo the tray menu item still works
+
+        SystemEvents.DisplaySettingsChanged += OnDisplayChanged;
+        SystemEvents.PowerModeChanged += OnPowerChanged;   // 3.73: after sleep the heartbeat clock starts again and the layer is checked
+        SystemEvents.SessionSwitch += OnSessionChanged;     // 3.73: unlock / return to the session
+
+        findTimer = new System.Windows.Forms.Timer(); findTimer.Interval = 500; findTimer.Tick += OnFindTick;
+        watchTimer = new System.Windows.Forms.Timer(); watchTimer.Interval = 4000; watchTimer.Tick += OnWatchTick;
+        spTop = ReadSpTop();
+        spTimer = new System.Windows.Forms.Timer(); spTimer.Interval = 500; spTimer.Tick += OnSpTick;
+        reEmbedTimer = new System.Windows.Forms.Timer(); reEmbedTimer.Interval = 2000; reEmbedTimer.Tick += delegate { reEmbedTimer.Stop(); Reconcile(); };
+
+        bool first = FirstRunAutostart();
+        if (IsAutostart()) SetAutostart(true);   // keep the Run entry pointing at the current exe
+        StartServer();
+        KillStaleBrowser(profileDir, false);     // leftovers of ALL our profiles (profile, profile_m1, ...) after a crash
+        Reconcile();                             // opens one wallpaper window per monitor
+        started = true;
+        if (first) tray.ShowBalloonTip(7000, "Yamato Desktop", "\u0410\u0432\u0442\u043e\u0437\u0430\u043f\u0443\u0441\u043a \u0437 Windows \u0443\u0432\u0456\u043c\u043a\u043d\u0435\u043d\u043e. \u0420\u0435\u0436\u0438\u043c \u0440\u0435\u0434\u0430\u0433\u0443\u0432\u0430\u043d\u043d\u044f (Edit): Ctrl+Alt+E. \u0412\u0438\u043c\u043a\u043d\u0443\u0442\u0438 \u0430\u0432\u0442\u043e\u0437\u0430\u043f\u0443\u0441\u043a: Edit \u2192 \u0420\u043e\u0437\u043a\u043b\u0430\u0434\u043a\u0430 \u2192 \u0421\u0438\u0441\u0442\u0435\u043c\u0430.", ToolTipIcon.Info);
+        watchTimer.Start();
+        CheckUpdateResult();                     // 3.0: after an update the new program tells whether it worked
+    }
+
+    // ---------------- tray ----------------
+    void BuildTray()
+    {
+        ContextMenuStrip menu = new ContextMenuStrip();
+        editItem = new ToolStripMenuItem(EditText(false)); editItem.Click += delegate { ToggleEdit(); };
+        ToolStripMenuItem restart = new ToolStripMenuItem("\u041f\u0435\u0440\u0435\u0437\u0430\u043f\u0443\u0441\u0442\u0438\u0442\u0438 \u0448\u043f\u0430\u043b\u0435\u0440\u0443"); restart.Click += delegate { DoRestart(); };
+        monItem = new ToolStripMenuItem("\u0428\u043f\u0430\u043b\u0435\u0440\u0438 \u043d\u0430 \u0432\u0441\u0456\u0445 \u043c\u043e\u043d\u0456\u0442\u043e\u0440\u0430\u0445"); monItem.Checked = allMonitors;
+        monItem.Click += delegate { allMonitors = !allMonitors; monItem.Checked = allMonitors; SaveAllMonitors(allMonitors); Reconcile(); };
+        autoItem = new ToolStripMenuItem("\u0417\u0430\u043f\u0443\u0441\u043a\u0430\u0442\u0438 \u0440\u0430\u0437\u043e\u043c \u0456\u0437 Windows"); autoItem.Checked = IsAutostart(); autoItem.Click += delegate { SetAutostart(!IsAutostart()); autoItem.Checked = IsAutostart(); };
+        ToolStripMenuItem gpuItem = new ToolStripMenuItem("\u0412\u0456\u0434\u0435\u043e\u043a\u0430\u0440\u0442\u0430 \u0437\u0430\u043c\u0456\u0441\u0442\u044c \u043f\u0440\u043e\u0446\u0435\u0441\u043e\u0440\u0430"); gpuItem.Checked = IsGpuOn();
+        gpuItem.Click += delegate { SetGpuOn(!IsGpuOn()); gpuItem.Checked = IsGpuOn(); DoRestart(); };
+        ToolStripMenuItem megaItem = new ToolStripMenuItem("\u041c\u0415\u0413\u0410 \u043e\u043f\u0442\u0438\u043c\u0456\u0437\u0430\u0446\u0456\u044f (\u043f\u0440\u0438 \u043f\u043e\u0432\u043d\u043e\u043c\u0443 \u0435\u043a\u0440\u0430\u043d\u0456)"); megaItem.Checked = IsMegaOn();
+        megaItem.Click += delegate { SetMegaOn(!IsMegaOn()); megaItem.Checked = IsMegaOn(); };
+        ToolStripMenuItem folder = new ToolStripMenuItem("\u0412\u0456\u0434\u043a\u0440\u0438\u0442\u0438 \u043f\u0430\u043f\u043a\u0443 \u0437 \u0444\u0430\u0439\u043b\u0430\u043c\u0438"); folder.Click += delegate { try { Process.Start(appDir); } catch (Exception) { } };
+        ToolStripMenuItem quit = new ToolStripMenuItem("\u0412\u0438\u0439\u0442\u0438"); quit.Click += delegate { Quit(); };
+        aiItem = new ToolStripMenuItem(AiText(false)); aiItem.Click += delegate { SetAssist(!assistMode); };
+        spItem = new ToolStripMenuItem("\u0421\u043f\u0456\u043d\u0435\u0440 \u0443 \u0432\u0456\u043a\u043d\u0456"); spItem.Click += delegate { if (SpWinAlive() || spStarting) SpWinClose(); else SpWinOpen(); };   // 3.34
+        menu.Items.Add(editItem); menu.Items.Add(aiItem); menu.Items.Add(spItem); menu.Items.Add(restart); menu.Items.Add(new ToolStripSeparator());
+        menu.Items.Add(monItem); menu.Items.Add(autoItem); menu.Items.Add(gpuItem); menu.Items.Add(megaItem); menu.Items.Add(folder); menu.Items.Add(new ToolStripSeparator()); menu.Items.Add(quit);
+        menu.Opening += delegate { megaItem.Checked = IsMegaOn(); gpuItem.Checked = IsGpuOn(); autoItem.Checked = IsAutostart(); monItem.Checked = allMonitors; spItem.Checked = SpWinAlive() || spStarting; };
+
+        tray = new NotifyIcon();
+        tray.Icon = MakeIcon();
+        tray.Text = TrayTipText();
+        tray.ContextMenuStrip = menu;
+        tray.Visible = true;
+        tray.DoubleClick += delegate { ToggleEdit(); };
+    }
+    static string EditText(bool on)
+    {
+        string k = HotkeyLabel(hkEditMods, hkEditVk);
+        return on ? "\u041f\u043e\u0432\u0435\u0440\u043d\u0443\u0442\u0438 \u043d\u0430 \u0440\u043e\u0431\u043e\u0447\u0438\u0439 \u0441\u0442\u0456\u043b  (" + k + ")"
+                  : "\u0420\u0435\u0434\u0430\u0433\u0443\u0432\u0430\u0442\u0438 - \u0440\u0435\u0436\u0438\u043c Edit  (" + k + ")";
+    }
+    static string AiText(bool on)
+    {
+        string k = HotkeyLabel(hkAssistMods, hkAssistVk);
+        return on ? "\u0417\u0430\u043a\u0440\u0438\u0442\u0438 \u0428\u0406-\u0447\u0430\u0442  (" + k + ")"
+                  : "\u0428\u0406-\u0447\u0430\u0442 / \u0433\u043e\u043b\u043e\u0441  (" + k + ")";
+    }
+    static string TrayTipText()
+    {
+        string t = "Yamato Desktop " + APP_VERSION + ": " + HotkeyLabel(hkEditMods, hkEditVk) + " Edit, " + HotkeyLabel(hkAssistMods, hkAssistVk) + " AI";
+        return t.Length > 63 ? t.Substring(0, 63) : t;   // NotifyIcon.Text throws above 63 characters
+    }
+    static Icon MakeIcon()
+    {
+        Bitmap bmp = new Bitmap(32, 32);
+        using (Graphics g = Graphics.FromImage(bmp))
+        {
+            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            g.Clear(Color.Transparent);
+            using (Brush b = new SolidBrush(Color.FromArgb(44, 65, 84))) g.FillEllipse(b, 1, 1, 30, 30);
+            using (Pen p = new Pen(Color.FromArgb(115, 168, 212), 2)) g.DrawEllipse(p, 2, 2, 27, 27);
+            using (Pen p = new Pen(Color.FromArgb(231, 237, 242), 2)) { g.DrawLine(p, 16, 16, 16, 7); g.DrawLine(p, 16, 16, 22, 19); }
+        }
+        IntPtr h = bmp.GetHicon();
+        Icon icon = (Icon)Icon.FromHandle(h).Clone();
+        Native.DestroyIcon(h);
+        bmp.Dispose();
+        return icon;
+    }
+
+    // ---------------- 3.77: MEGA OPTIMIZATION: when a maximized / fullscreen window covers a monitor, the wallpaper page on it sleeps (see mega.js) ----------------
+    static int megaOn = -1;
+    static bool IsMegaOn()
+    {
+        if (megaOn >= 0) return megaOn == 1;
+        try { using (RegistryKey k = Registry.CurrentUser.OpenSubKey(@"Software\YamatoDesktop")) { object v = k == null ? null : k.GetValue("Mega"); megaOn = (v == null || Convert.ToInt32(v) != 0) ? 1 : 0; } }
+        catch (Exception) { megaOn = 1; }
+        return megaOn == 1;
+    }
+    static void SetMegaOn(bool on)
+    {
+        megaOn = on ? 1 : 0;
+        try { using (RegistryKey k = Registry.CurrentUser.CreateSubKey(@"Software\YamatoDesktop")) k.SetValue("Mega", on ? 1 : 0); } catch (Exception) { }
+    }
+    static readonly string[] FsShellClasses = { "Progman", "WorkerW", "Shell_TrayWnd", "Shell_SecondaryTrayWnd", "XamlExplorerHostIslandWindow", "Windows.UI.Core.CoreWindow", "TopLevelWindowForOverflowXamlIsland", "NotifyIconOverflowWindow" };
+    readonly object fsLock = new object();
+    long fsAt = -100000; Dictionary<int, bool> fsCov = new Dictionary<int, bool>();
+    bool FsCovered(int mon)
+    {
+        if (!IsMegaOn() || editMode || assistMode) return false;
+        return FsCoveredRaw(mon);
+    }
+    // 3.82: the same answer whatever the MEGA switch says (the watchdog needs the truth: the browser throttles a covered page by itself)
+    bool FsCoveredRaw(int mon)
+    {
+        lock (fsLock)
+        {
+            long now = Environment.TickCount;
+            if (unchecked(now - fsAt) > 700 || unchecked(now - fsAt) < 0) { fsAt = now; try { fsCov = FsCompute(); } catch (Exception) { fsCov = new Dictionary<int, bool>(); } }
+            bool v; return fsCov.TryGetValue(mon, out v) && v;
+        }
+    }
+    // a monitor is "covered" when a visible, normal, non-minimized window of another program fills at least ~88% of it (a maximized window leaves only the taskbar)
+    Dictionary<int, bool> FsCompute()
+    {
+        Dictionary<int, bool> res = new Dictionary<int, bool>();
+        Slot[] ss = slots.ToArray();
+        List<uint> mine = new List<uint>(); mine.Add((uint)Process.GetCurrentProcess().Id);
+        foreach (Slot s in ss) { try { if (s.Proc != null) mine.Add((uint)s.Proc.Id); } catch (Exception) { } }
+        List<Rectangle> wins = new List<Rectangle>();
+        Native.EnumWindows(delegate(IntPtr h, IntPtr lp)
+        {
+            try
+            {
+                if (!Native.IsWindowVisible(h) || Native.IsIconic(h)) return true;
+                int ex = Native.GetWindowLong(h, -20);
+                if ((ex & (0x80 | 0x08000000 | 0x20)) != 0) return true;   // tool window / no-activate / click-through overlay
+                int cloaked; if (Native.DwmGetWindowAttribute(h, 14, out cloaked, 4) == 0 && cloaked != 0) return true;
+                uint pid; Native.GetWindowThreadProcessId(h, out pid); if (mine.Contains(pid)) return true;
+                StringBuilder cn = new StringBuilder(64); Native.GetClassName(h, cn, 64);
+                foreach (string sc in FsShellClasses) if (cn.ToString() == sc) return true;
+                Native.RECT rc; if (!Native.GetWindowRect(h, out rc)) return true;
+                if (rc.Right - rc.Left < 200 || rc.Bottom - rc.Top < 200) return true;
+                wins.Add(Rectangle.FromLTRB(rc.Left, rc.Top, rc.Right, rc.Bottom));
+            }
+            catch (Exception) { }
+            return true;
+        }, IntPtr.Zero);
+        foreach (Slot s in ss)
+        {
+            Rectangle b = BoundsOf(s); bool cov = false;
+            double area = (double)b.Width * b.Height;
+            foreach (Rectangle w in wins)
+            {
+                Rectangle i = Rectangle.Intersect(b, w);
+                if (i.Width > 0 && i.Height > 0 && (double)i.Width * i.Height >= area * 0.88) { cov = true; break; }
+            }
+            res[s.Id] = cov;
+        }
+        return res;
+    }
+    // ---------------- 3.76: GPU mode (ON by default): drawing, animations and video decoding go to the graphics card instead of the processor ----------------
+    static bool IsGpuOn()
+    {
+        try { using (RegistryKey k = Registry.CurrentUser.OpenSubKey(@"Software\YamatoDesktop")) { object v = k == null ? null : k.GetValue("Gpu"); return v == null || Convert.ToInt32(v) != 0; } }
+        catch (Exception) { return true; }
+    }
+    static void SetGpuOn(bool on)
+    {
+        try { using (RegistryKey k = Registry.CurrentUser.CreateSubKey(@"Software\YamatoDesktop")) k.SetValue("Gpu", on ? 1 : 0); } catch (Exception) { }
+    }
+    static string GpuFlags()
+    {
+        if (!IsGpuOn()) return " --disable-gpu";
+        return " --ignore-gpu-blocklist --enable-gpu-rasterization --enable-zero-copy --enable-accelerated-2d-canvas --enable-accelerated-video-decode --enable-features=CanvasOopRasterization,D3D11VideoDecoder";
+    }
+    // ---------------- autostart / settings in the registry ----------------
+    static bool IsAutostart()
+    {
+        try { using (RegistryKey k = Registry.CurrentUser.OpenSubKey(RUN_KEY)) { return k != null && k.GetValue(RUN_NAME) != null; } }
+        catch (Exception) { return false; }
+    }
+    static void SetAutostart(bool on)
+    {
+        try
+        {
+            using (RegistryKey k = Registry.CurrentUser.CreateSubKey(RUN_KEY))
+            {
+                if (on) k.SetValue(RUN_NAME, "\"" + Application.ExecutablePath + "\"");
+                else k.DeleteValue(RUN_NAME, false);
+            }
+        }
+        catch (Exception) { }
+    }
+    // first start: autostart is switched ON by default (can be turned off in the tray menu or in Edit -> Layout -> System)
+    bool FirstRunAutostart()
+    {
+        try
+        {
+            using (RegistryKey k = Registry.CurrentUser.CreateSubKey(@"Software\YamatoDesktop"))
+            {
+                if (k.GetValue("Init") != null) return false;
+                k.SetValue("Init", 1);
+                SetAutostart(true);
+                return true;
+            }
+        }
+        catch (Exception) { return false; }
+    }
+    // "wallpaper on all monitors" - ON by default; the choice is remembered
+    static bool ReadAllMonitors()
+    {
+        try { using (RegistryKey k = Registry.CurrentUser.OpenSubKey(@"Software\YamatoDesktop")) { if (k == null) return true; object v = k.GetValue("AllMonitors"); return v == null || Convert.ToInt32(v) != 0; } }
+        catch (Exception) { return true; }
+    }
+    static void SaveAllMonitors(bool on)
+    {
+        try { using (RegistryKey k = Registry.CurrentUser.CreateSubKey(@"Software\YamatoDesktop")) k.SetValue("AllMonitors", on ? 1 : 0); }
+        catch (Exception) { }
+    }
+
+    // ---------------- hotkeys (3.3) ----------------
+    static string HotkeyLabel(uint mods, uint vk)
+    {
+        StringBuilder sb = new StringBuilder();
+        if ((mods & 2) != 0) sb.Append("Ctrl+");
+        if ((mods & 1) != 0) sb.Append("Alt+");
+        if ((mods & 4) != 0) sb.Append("Shift+");
+        if ((mods & 8) != 0) sb.Append("Win+");
+        string k;
+        if ((vk >= 0x41 && vk <= 0x5A) || (vk >= 0x30 && vk <= 0x39)) k = ((char)vk).ToString();
+        else if (vk >= 0x60 && vk <= 0x69) k = "Num" + (vk - 0x60);
+        else
+        {
+            switch (vk)
+            {
+                case 0xC0: k = "`"; break; case 0xBD: k = "-"; break; case 0xBB: k = "="; break;
+                case 0xDB: k = "["; break; case 0xDD: k = "]"; break; case 0xDC: k = "\\"; break;
+                case 0xBA: k = ";"; break; case 0xDE: k = "'"; break; case 0xBC: k = ","; break;
+                case 0xBE: k = "."; break; case 0xBF: k = "/"; break;
+                default: k = ((Keys)vk).ToString(); break;
+            }
+        }
+        sb.Append(k);
+        return sb.ToString();
+    }
+    // a hotkey = two modifiers (or Win) + a plain key (no Shift/Ctrl/Alt/Win keys themselves, no mouse buttons)
+    static bool HotkeyValid(uint mods, uint vk)
+    {
+        if ((mods & 0xF) == 0 || (mods & ~0xFu) != 0) return false;
+        int cnt = 0; for (int b = 0; b < 4; b++) if ((mods & (1u << b)) != 0) cnt++;
+        if (cnt < 2 && (mods & 8) == 0) return false;   // a lone Ctrl / Alt / Shift would hijack ordinary shortcuts (Ctrl+C ...); Win+key or two modifiers are fine
+        if (vk < 0x08 || vk > 0xFE) return false;
+        if (vk == 0x10 || vk == 0x11 || vk == 0x12 || vk == 0x5B || vk == 0x5C || (vk >= 0xA0 && vk <= 0xA5)) return false;
+        if (vk >= 0x01 && vk <= 0x07) return false;
+        return true;
+    }
+    static void LoadHotkeys()
+    {
+        try
+        {
+            using (RegistryKey k = Registry.CurrentUser.OpenSubKey(@"Software\YamatoDesktop"))
+            {
+                if (k == null) return;
+                object a = k.GetValue("HkEditMods"), b = k.GetValue("HkEditVk"), c = k.GetValue("HkAssistMods"), d = k.GetValue("HkAssistVk");
+                if (a != null && b != null && HotkeyValid((uint)Convert.ToInt32(a), (uint)Convert.ToInt32(b))) { hkEditMods = (uint)Convert.ToInt32(a); hkEditVk = (uint)Convert.ToInt32(b); }
+                if (c != null && d != null && HotkeyValid((uint)Convert.ToInt32(c), (uint)Convert.ToInt32(d))) { hkAssistMods = (uint)Convert.ToInt32(c); hkAssistVk = (uint)Convert.ToInt32(d); }
+                if (hkEditMods == hkAssistMods && hkEditVk == hkAssistVk) { hkEditMods = 0x3; hkEditVk = 0x45; hkAssistMods = 0x3; hkAssistVk = 0x41; }
+            }
+        }
+        catch (Exception) { }
+    }
+    static void SaveHotkeys()
+    {
+        try
+        {
+            using (RegistryKey k = Registry.CurrentUser.CreateSubKey(@"Software\YamatoDesktop"))
+            {
+                k.SetValue("HkEditMods", (int)hkEditMods); k.SetValue("HkEditVk", (int)hkEditVk);
+                k.SetValue("HkAssistMods", (int)hkAssistMods); k.SetValue("HkAssistVk", (int)hkAssistVk);
+            }
+        }
+        catch (Exception) { }
+    }
+    // UI thread only (RegisterHotKey belongs to the thread that owns the window)
+    void RegisterHotkeys()
+    {
+        try { Native.UnregisterHotKey(msg.Handle, HK_EDIT); Native.UnregisterHotKey(msg.Handle, HK_ASSIST); } catch (Exception) { }
+        if (hkSuspended) { hkEditOk = true; hkAssistOk = true; return; }
+        hkEditOk = Native.RegisterHotKey(msg.Handle, HK_EDIT, hkEditMods | 0x4000, hkEditVk);        // 0x4000 = MOD_NOREPEAT
+        hkAssistOk = Native.RegisterHotKey(msg.Handle, HK_ASSIST, hkAssistMods | 0x4000, hkAssistVk);
+    }
+    void HkSetSuspended(bool on)
+    {
+        if (hkSuspended == on) return;
+        hkSuspended = on;
+        RegisterHotkeys();
+    }
+    void RefreshHotkeyTexts()
+    {
+        try { editItem.Text = EditText(editMode); aiItem.Text = AiText(assistMode); tray.Text = TrayTipText(); } catch (Exception) { }
+    }
+    string HotkeysJson(string status)
+    {
+        return "{\"edit\":{\"mods\":" + hkEditMods + ",\"vk\":" + hkEditVk + ",\"label\":\"" + JsEsc(HotkeyLabel(hkEditMods, hkEditVk)) + "\",\"ok\":" + (hkEditOk ? "true" : "false") + "},"
+             + "\"assist\":{\"mods\":" + hkAssistMods + ",\"vk\":" + hkAssistVk + ",\"label\":\"" + JsEsc(HotkeyLabel(hkAssistMods, hkAssistVk)) + "\",\"ok\":" + (hkAssistOk ? "true" : "false") + "},"
+             + "\"status\":\"" + status + "\"}";
+    }
+    static string JsEsc(string x) { return x.Replace("\\", "\\\\").Replace("\"", "\\\""); }
+    static int HkField(string body, string name, int def)
+    {
+        System.Text.RegularExpressions.Match m = System.Text.RegularExpressions.Regex.Match(body, "\"" + name + "\"\\s*:\\s*(-?\\d+)");
+        return m.Success ? Convert.ToInt32(m.Groups[1].Value) : def;
+    }
+    // runs on the UI thread. body: {"action":"suspend"|"resume"|"reset"} or {"which":"edit"|"assist","mods":N,"vk":N}
+    void ApplyHotkeyRequest(string body)
+    {
+        string status = "ok";
+        try
+        {
+            if (body.IndexOf("\"suspend\"", StringComparison.Ordinal) >= 0) { HkSetSuspended(true); hkResumeTimer.Stop(); hkResumeTimer.Start(); }
+            else if (body.IndexOf("\"resume\"", StringComparison.Ordinal) >= 0) { hkResumeTimer.Stop(); HkSetSuspended(false); }
+            else if (body.IndexOf("\"reset\"", StringComparison.Ordinal) >= 0)
+            {
+                hkResumeTimer.Stop(); hkSuspended = false;
+                hkEditMods = 0x3; hkEditVk = 0x45; hkAssistMods = 0x3; hkAssistVk = 0x41;
+                RegisterHotkeys(); SaveHotkeys(); RefreshHotkeyTexts();
+                status = (hkEditOk && hkAssistOk) ? "ok" : "busy";
+            }
+            else
+            {
+                bool isEdit = body.IndexOf("\"edit\"", StringComparison.Ordinal) >= 0;
+                bool isAssist = body.IndexOf("\"assist\"", StringComparison.Ordinal) >= 0;
+                uint mods = (uint)HkField(body, "mods", 0), vk = (uint)HkField(body, "vk", 0);
+                hkResumeTimer.Stop(); hkSuspended = false;
+                if (!(isEdit ^ isAssist) || !HotkeyValid(mods, vk)) { status = "invalid"; RegisterHotkeys(); }
+                else if ((isEdit && mods == hkAssistMods && vk == hkAssistVk) || (isAssist && mods == hkEditMods && vk == hkEditVk)) { status = "same"; RegisterHotkeys(); }
+                else
+                {
+                    uint oM = isEdit ? hkEditMods : hkAssistMods, oV = isEdit ? hkEditVk : hkAssistVk;
+                    if (isEdit) { hkEditMods = mods; hkEditVk = vk; } else { hkAssistMods = mods; hkAssistVk = vk; }
+                    RegisterHotkeys();
+                    if (isEdit ? hkEditOk : hkAssistOk) { SaveHotkeys(); RefreshHotkeyTexts(); }
+                    else
+                    {   // another program owns this combination: keep the old one
+                        if (isEdit) { hkEditMods = oM; hkEditVk = oV; } else { hkAssistMods = oM; hkAssistVk = oV; }
+                        RegisterHotkeys();
+                        status = "busy";
+                    }
+                }
+            }
+        }
+        catch (Exception) { status = "error"; }
+        lock (hkLock) { hkResultJson = HotkeysJson(status); }
+    }
+
+    // ---------------- monitors ----------------
+    // physical pixels (the process is per-monitor DPI aware, see Program.Main); primary first, then left-to-right
+    static List<MonInfo> GetMonitors()
+    {
+        List<MonInfo> list = new List<MonInfo>();
+        try
+        {
+            Native.EnumDisplayMonitors(IntPtr.Zero, IntPtr.Zero, delegate(IntPtr hMon, IntPtr hdc, ref Native.RECT rc, IntPtr data)
+            {
+                Native.MONITORINFOEX mi = new Native.MONITORINFOEX();
+                mi.cbSize = Marshal.SizeOf(typeof(Native.MONITORINFOEX));
+                if (Native.GetMonitorInfo(hMon, ref mi))
+                {
+                    MonInfo m = new MonInfo();
+                    m.Device = mi.szDevice;
+                    m.Bounds = Rectangle.FromLTRB(mi.rcMonitor.Left, mi.rcMonitor.Top, mi.rcMonitor.Right, mi.rcMonitor.Bottom);
+                    m.Primary = (mi.dwFlags & 1) != 0;
+                    list.Add(m);
+                }
+                return true;
+            }, IntPtr.Zero);
+        }
+        catch (Exception) { }
+        if (list.Count == 0)   // should never happen - fall back to the primary screen only
+        {
+            MonInfo m = new MonInfo(); m.Device = "PRIMARY"; m.Bounds = Screen.PrimaryScreen.Bounds; m.Primary = true; list.Add(m);
+        }
+        list.Sort(delegate(MonInfo a, MonInfo b)
+        {
+            if (a.Primary != b.Primary) return a.Primary ? -1 : 1;
+            if (a.Bounds.Left != b.Bounds.Left) return a.Bounds.Left.CompareTo(b.Bounds.Left);
+            return a.Bounds.Top.CompareTo(b.Bounds.Top);
+        });
+        if (list.Count > MAX_MONITORS) list.RemoveRange(MAX_MONITORS, list.Count - MAX_MONITORS);
+        if (!list[0].Primary) { list[0].Primary = true; }   // safety: index 0 is always treated as the primary
+        return list;
+    }
+    // monitors that should show the wallpaper right now
+    List<MonInfo> Wanted()
+    {
+        List<MonInfo> all = GetMonitors();
+        // without the local server the pages cannot stay in sync, so only the primary monitor is used
+        if (!allMonitors || port == 0) return all.GetRange(0, 1);
+        return all;
+    }
+    static MonInfo FindMon(List<MonInfo> list, string device)
+    {
+        foreach (MonInfo m in list) if (m.Device == device) return m;
+        return null;
+    }
+    Slot FindSlot(string device)
+    {
+        foreach (Slot s in slots) if (s.Device == device) return s;
+        return null;
+    }
+    Rectangle BoundsOf(Slot s)
+    {
+        List<MonInfo> all = GetMonitors();
+        MonInfo m = FindMon(all, s.Device);
+        return (m != null ? m : all[0]).Bounds;
+    }
+    int FreeId()
+    {
+        for (int id = 1; id <= MAX_MONITORS; id++)
+        {
+            bool used = false;
+            foreach (Slot s in slots) if (s.Id == id) used = true;
+            if (!used) return id;
+        }
+        return MAX_MONITORS + 1;
+    }
+
+    // brings the set of wallpaper windows in line with the monitors that exist now (start, hot-plug, resolution change, menu switch)
+    void Reconcile()
+    {
+        if (exiting) return;
+        List<MonInfo> want = Wanted();
+        // 3.84: a monitor that is missing from the list is NOT closed at once. A display that goes to sleep (or a cable that blinks) drops out of the list for a moment, and the old code killed
+        // the browser and started it again when the monitor came back: the wallpaper "restarted by itself" (every time the display woke up). Now the window is kept and docked again when the monitor returns.
+        List<Slot> gone = new List<Slot>();
+        foreach (Slot s in slots)
+        {
+            if (FindMon(want, s.Device) == null)
+            {
+                if (!s.Gone) { s.Gone = true; s.GoneAt = DateTime.UtcNow; LogRestart("monitor " + s.Id + " (" + s.Device + ") left the list of monitors (display asleep / off / unplugged): its wallpaper window is KEPT and waits"); }
+                else if ((DateTime.UtcNow - s.GoneAt).TotalHours > 6) gone.Add(s);   // really unplugged for good
+            }
+            else if (s.Gone) { s.Gone = false; s.Miss = 0; LogRestart("monitor " + s.Id + " (" + s.Device + ") is back: the same window is docked again (no restart)"); }
+        }
+        // the primary monitor was changed in Windows (the old primary is still there, but is not the primary any more): slot 0 must sit on the primary one -> rebuild everything
+        if (slots.Count > 0 && !slots[0].Gone && slots[0].Device != want[0].Device) { LogRestart("the primary monitor changed in Windows (order of monitors); 3.87: NO rebuild any more, the windows stay as they are. Restart by hand: tray -> Restart"); }   // 3.87: the list of monitors changes its order when a display wakes up / sleeps: that rebuilt everything
+        if (gone.Count > 0) { foreach (Slot gs in gone) LogRestart("monitor " + gs.Id + " (" + gs.Device + ") was away for more than 6 hours -> its wallpaper window is closed"); CloseSlots(gone); foreach (Slot s in gone) slots.Remove(s); }
+        // new monitors
+        for (int i = 0; i < want.Count; i++)
+        {
+            if (FindSlot(want[i].Device) != null) continue;
+            Slot s = new Slot();
+            bool zeroUsed = false; foreach (Slot z in slots) if (z.Id == 0) zeroUsed = true;   // 3.87: the order of the monitors can change without a rebuild now
+            s.Id = (i == 0 && !zeroUsed) ? 0 : FreeId();
+            s.Device = want[i].Device;
+            s.ProfileDir = (s.Id == 0) ? profileDir : profileDir + "_m" + s.Id;
+            slots.Add(s);
+            if (started && Directory.Exists(s.ProfileDir)) KillStaleBrowser(s.ProfileDir, true);   // at start everything was already cleaned in one pass
+            LogRestart((started ? "monitor " : "program started: monitor ") + s.Id + " (" + s.Device + "): wallpaper window opened");
+            LaunchSlot(s);
+        }
+        // existing windows: new position / size
+        foreach (Slot s in slots) if (!s.Gone && !s.Finding && s.Hwnd != IntPtr.Zero && Native.IsWindow(s.Hwnd)) DockSlot(s);
+    }
+
+    // ---------------- browser ----------------
+    static string FindBrowser()
+    {
+        string pf = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
+        string pf86 = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86);
+        string la = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        string[] c = new string[] {
+            Path.Combine(pf86, @"Microsoft\Edge\Application\msedge.exe"),
+            Path.Combine(pf,   @"Microsoft\Edge\Application\msedge.exe"),
+            Path.Combine(pf,   @"Google\Chrome\Application\chrome.exe"),
+            Path.Combine(pf86, @"Google\Chrome\Application\chrome.exe"),
+            Path.Combine(la,   @"Google\Chrome\Application\chrome.exe")
+        };
+        foreach (string p in c) if (!string.IsNullOrEmpty(p) && File.Exists(p)) return p;
+        return null;
+    }
+    void LaunchSlot(Slot s)
+    {
+        string exe = FindBrowser();
+        if (exe == null)
+        {
+            MessageBox.Show("\u041d\u0435 \u0437\u043d\u0430\u0439\u0434\u0435\u043d\u043e Microsoft Edge \u0430\u0431\u043e Google Chrome.", "Yamato Desktop", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            return;
+        }
+        try { Directory.CreateDirectory(s.ProfileDir); } catch (Exception) { }
+        Rectangle b = BoundsOf(s);
+        string page = port > 0 ? "http://127.0.0.1:" + port + "/index.html" : new Uri(indexPath).AbsoluteUri;
+        string url = page + "?mon=" + s.Id;
+        // --window-position makes kiosk (fullscreen) open on the right monitor from the very start
+        string args = "--kiosk \"" + url + "\" --edge-kiosk-type=fullscreen --user-data-dir=\"" + s.ProfileDir + "\""
+            + " --window-position=" + b.Left + "," + b.Top
+            + " --no-first-run --no-default-browser-check --disable-session-crashed-bubble --noerrdialogs --disable-infobars"
+            + " --autoplay-policy=no-user-gesture-required --disable-features=Translate,TranslateUI,CalculateNativeWinOcclusion,IntensiveWakeUpThrottling,OptimizationHints,MediaRouter,AutofillServerCommunication --overscroll-history-navigation=0"
+            + " --disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows"
+            + " --disable-extensions --disable-sync --disable-component-update --disable-default-apps --disable-breakpad --disable-domain-reliability --no-pings" + GpuFlags() + " --js-flags=--max-old-space-size=768"
+            + " --disable-background-mode --use-fake-ui-for-media-stream";   // microphone for the AI chat: no permission bubble in kiosk mode (the page is our own local one)
+        try
+        {
+            ProcessStartInfo psi = new ProcessStartInfo(exe, args);
+            psi.UseShellExecute = false; psi.CreateNoWindow = true;
+            s.Proc = Process.Start(psi);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(ex.Message, "Yamato Desktop", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            return;
+        }
+        s.Hwnd = IntPtr.Zero; s.FindAttempts = 0; s.Finding = true; s.Born = DateTime.UtcNow; s.LastHb = DateTime.UtcNow; findTimer.Start();
+    }
+    // every page sets its title to "Yamato Desktop ... [YDn]" (n = slot id), that is how the window of each monitor is recognised
+    IntPtr FindBrowserWindow(Slot s)
+    {
+        IntPtr found = IntPtr.Zero;
+        string tag = "[YD" + s.Id + "]";
+        Native.EnumWindows(delegate(IntPtr h, IntPtr l)
+        {
+            StringBuilder cls = new StringBuilder(64); Native.GetClassName(h, cls, 64);
+            if (cls.ToString() != "Chrome_WidgetWin_1") return true;
+            StringBuilder t = new StringBuilder(256); Native.GetWindowText(h, t, 256);
+            string title = t.ToString();
+            if (title.IndexOf(TITLE_PART, StringComparison.OrdinalIgnoreCase) >= 0 && title.IndexOf(tag, StringComparison.Ordinal) >= 0) { found = h; return false; }
+            return true;
+        }, IntPtr.Zero);
+        return found;
+    }
+    // runs every 500 ms while some window is still being waited for; a found window is docked on the NEXT tick (the page paints once first)
+    void OnFindTick(object sender, EventArgs e)
+    {
+        bool any = false;
+        foreach (Slot s in slots.ToArray())
+        {
+            if (!s.Finding) continue;
+            if (s.Hwnd != IntPtr.Zero) { s.Finding = false; DockSlot(s); continue; }
+            any = true;
+            s.FindAttempts++;
+            IntPtr h = FindBrowserWindow(s);
+            if (h != IntPtr.Zero) s.Hwnd = h;
+            else if (s.FindAttempts > 120)
+            {
+                s.Finding = false;
+                if (!notFoundShown)
+                {
+                    notFoundShown = true;
+                    tray.ShowBalloonTip(5000, "Yamato Desktop", "\u0412\u0456\u043a\u043d\u043e \u0448\u043f\u0430\u043b\u0435\u0440\u0438 \u043d\u0435 \u0437\u043d\u0430\u0439\u0434\u0435\u043d\u043e. \u0421\u043f\u0440\u043e\u0431\u0443\u0439 \u00ab\u041f\u0435\u0440\u0435\u0437\u0430\u043f\u0443\u0441\u0442\u0438\u0442\u0438\u00bb \u0432 \u043c\u0435\u043d\u044e \u0442\u0440\u0435\u044f.", ToolTipIcon.Warning);
+                }
+            }
+        }
+        bool wait = false;
+        foreach (Slot s in slots) if (s.Finding) wait = true;
+        if (!any && !wait) findTimer.Stop();
+    }
+    // closes the given windows together (asks all of them first, then waits), so 3 monitors do not take 3x longer
+    void CloseSlots(List<Slot> list)
+    {
+        List<Process> procs = new List<Process>();
+        foreach (Slot s in list)
+        {
+            if (s.Hwnd != IntPtr.Zero && Native.IsWindow(s.Hwnd))
+            {
+                uint pid; Native.GetWindowThreadProcessId(s.Hwnd, out pid);
+                Native.PostMessage(s.Hwnd, 0x0010, IntPtr.Zero, IntPtr.Zero); // WM_CLOSE
+                try { procs.Add(Process.GetProcessById((int)pid)); } catch (Exception) { }
+            }
+            else if (s.Proc != null)
+            {
+                try { if (!s.Proc.HasExited) procs.Add(s.Proc); } catch (Exception) { }
+            }
+            s.Hwnd = IntPtr.Zero; s.Finding = false;
+        }
+        DateTime end = DateTime.UtcNow.AddMilliseconds(3000);
+        foreach (Process p in procs)
+        {
+            try
+            {
+                int ms = (int)Math.Max(100, (end - DateTime.UtcNow).TotalMilliseconds);
+                if (!p.WaitForExit(ms)) p.Kill();
+            }
+            catch (Exception) { }
+        }
+    }
+    // restart from the tray, the RESTART button or the AI chat: edit mode and chat mode are switched off, so the new window goes back behind the icons
+    void DoRestart()
+    {
+        if (exiting) return;
+        AskFlush();
+        editMode = false; assistMode = false;
+        editItem.Text = EditText(false); aiItem.Text = AiText(false);
+        RestartBrowser();
+    }
+    void RestartBrowser()
+    {
+        findTimer.Stop(); CloseSlots(new List<Slot>(slots)); slots.Clear(); Thread.Sleep(400); Reconcile();
+    }
+
+    // ---------------- docking behind the icons ----------------
+    static int GetBuild()
+    {
+        try
+        {
+            Native.OSVERSIONINFOEX v = new Native.OSVERSIONINFOEX();
+            v.dwOSVersionInfoSize = Marshal.SizeOf(typeof(Native.OSVERSIONINFOEX));
+            if (Native.RtlGetVersion(ref v) == 0) return v.dwBuildNumber;
+        }
+        catch (Exception) { }
+        return 0;
+    }
+    IntPtr FindWorkerW(IntPtr progman)
+    {
+        bool new24 = GetBuild() >= 26100;      // Windows 11 24H2+: WorkerW lives inside Progman
+        IntPtr w = IntPtr.Zero;
+        if (new24) w = Native.FindWindowEx(progman, IntPtr.Zero, "WorkerW", null);
+        if (w == IntPtr.Zero)
+        {
+            IntPtr found = IntPtr.Zero;
+            Native.EnumWindows(delegate(IntPtr top, IntPtr l)
+            {
+                if (Native.FindWindowEx(top, IntPtr.Zero, "SHELLDLL_DefView", null) != IntPtr.Zero)
+                {
+                    IntPtr next = Native.FindWindowEx(IntPtr.Zero, top, "WorkerW", null);
+                    if (next != IntPtr.Zero) found = next;
+                }
+                return true;
+            }, IntPtr.Zero);
+            w = found;
+        }
+        if (w == IntPtr.Zero && !new24) w = Native.FindWindowEx(progman, IntPtr.Zero, "WorkerW", null);
+        return w;
+    }
+    // the primary window in edit mode stays "loose" (fullscreen, clickable); every other window - and the primary one outside edit mode - sits behind the icons
+    void DockSlot(Slot s)
+    {
+        if (s.Id == 0 && (editMode || assistMode)) Detach(); else Embed(s);
+    }
+    bool Embed(Slot s)
+    {
+        if (s.Hwnd == IntPtr.Zero || !Native.IsWindow(s.Hwnd)) return false;
+        IntPtr progman = Native.FindWindow("Progman", null);
+        if (progman == IntPtr.Zero) return false;
+        UIntPtr res;
+        Native.SendMessageTimeout(progman, 0x052C, new UIntPtr(0xD), new IntPtr(1), 0, 1000, out res);
+        Native.SendMessageTimeout(progman, 0x052C, UIntPtr.Zero, IntPtr.Zero, 0, 1000, out res);
+        IntPtr worker = FindWorkerW(progman);
+        if (worker == IntPtr.Zero) return false;
+
+        Native.SetParent(s.Hwnd, worker);
+        int style = Native.GetWindowLong(s.Hwnd, GWL_STYLE);
+        style &= ~(WS_POPUP | WS_CAPTION | WS_THICKFRAME | WS_SYSMENU | WS_MINIMIZEBOX | WS_MAXIMIZEBOX);
+        style |= WS_CHILD | WS_VISIBLE;
+        Native.SetWindowLong(s.Hwnd, GWL_STYLE, style);
+        int ex = Native.GetWindowLong(s.Hwnd, GWL_EXSTYLE);
+        ex |= WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE; ex &= ~WS_EX_APPWINDOW;
+        Native.SetWindowLong(s.Hwnd, GWL_EXSTYLE, ex);
+
+        // WorkerW covers the whole virtual desktop, so the monitor rectangle is converted into its client coordinates
+        // (a monitor to the left of / above the primary one simply gets negative coordinates)
+        Rectangle b = BoundsOf(s);
+        Native.POINT pt = new Native.POINT(); pt.X = b.Left; pt.Y = b.Top;
+        Native.ScreenToClient(worker, ref pt);
+        Native.SetWindowPos(s.Hwnd, IntPtr.Zero, pt.X, pt.Y, b.Width, b.Height, SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED | SWP_SHOWWINDOW);
+        return true;
+    }
+    void Detach()
+    {
+        if (slots.Count == 0) return;
+        Slot s = slots[0];
+        if (s.Hwnd == IntPtr.Zero || !Native.IsWindow(s.Hwnd)) return;
+        Native.SetParent(s.Hwnd, IntPtr.Zero);
+        int style = Native.GetWindowLong(s.Hwnd, GWL_STYLE);
+        style &= ~WS_CHILD; style |= WS_POPUP | WS_VISIBLE;
+        Native.SetWindowLong(s.Hwnd, GWL_STYLE, style);
+        int ex = Native.GetWindowLong(s.Hwnd, GWL_EXSTYLE);
+        ex &= ~(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE); ex |= WS_EX_APPWINDOW;
+        Native.SetWindowLong(s.Hwnd, GWL_EXSTYLE, ex);
+        Rectangle b = BoundsOf(s);
+        Native.SetWindowPos(s.Hwnd, HWND_TOPMOST, b.Left, b.Top, b.Width, b.Height, SWP_FRAMECHANGED | SWP_SHOWWINDOW);
+        Native.SetForegroundWindow(s.Hwnd);
+    }
+    void ToggleEdit()
+    {
+        if (slots.Count == 0 || slots[0].Hwnd == IntPtr.Zero || !Native.IsWindow(slots[0].Hwnd)) return;
+        editMode = !editMode;
+        editItem.Text = EditText(editMode);
+        DockSlot(slots[0]);
+    }
+    // AI chat: same trick as edit mode (the primary window leaves the desktop layer so it can get the keyboard and the mouse); the page notices it through /__hostinfo
+    void SetAssist(bool on)
+    {
+        if (assistMode == on) return;
+        if (slots.Count == 0 || slots[0].Hwnd == IntPtr.Zero || !Native.IsWindow(slots[0].Hwnd)) return;
+        assistMode = on;
+        aiItem.Text = AiText(on);
+        DockSlot(slots[0]);
+    }
+
+    // ---------------- local server: page + settings file + autostart ----------------
+    void StartServer()
+    {
+        for (int p = 38417; p < 38437; p++)
+        {
+            try
+            {
+                HttpListener l = new HttpListener();
+                l.Prefixes.Add("http://127.0.0.1:" + p + "/");
+                l.Start();
+                listener = l; port = p;
+                break;
+            }
+            catch (Exception) { }
+        }
+        if (listener == null) return;   // fallback: file:// + browser localStorage
+        srvThread = new Thread(ServeLoop); srvThread.IsBackground = true; srvThread.Start();
+    }
+    // 3.83: every start / restart of a wallpaper window is written here with the REASON (restart.log in the data folder), so a restart at night can be explained
+    void LogRestart(string text)
+    {
+        try
+        {
+            string lf = Path.Combine(dataDir, "restart.log");
+            if (File.Exists(lf) && new FileInfo(lf).Length > 65536) File.Delete(lf);
+            File.AppendAllText(lf, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + "  " + text + "\r\n");
+        }
+        catch (Exception) { }
+    }
+    // ---- 3.32: reliable settings file ----
+    void LogSave(string text)
+    {
+        try
+        {
+            string lf = Path.Combine(dataDir, "save.log");
+            if (File.Exists(lf) && new FileInfo(lf).Length > 65536) File.Delete(lf);
+            File.AppendAllText(lf, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + "  " + text + "\r\n");
+        }
+        catch (Exception) { }
+    }
+    string BackupDir() { return Path.Combine(dataDir, "backups"); }
+    string NewestBackup()
+    {
+        try
+        {
+            string[] all = Directory.GetFiles(BackupDir(), "state_*.json");
+            if (all.Length == 0) return null;
+            Array.Sort(all); return all[all.Length - 1];
+        }
+        catch (Exception) { return null; }
+    }
+    // a copy of the current state.json (before it is replaced): at most one per 10 minutes (and one at the first save after the program started), the newest 12 are kept
+    void RollBackup()
+    {
+        try
+        {
+            if (!File.Exists(stateFile) || new FileInfo(stateFile).Length < 2) return;
+            DateTime now = DateTime.UtcNow;
+            if (lastRoll != DateTime.MinValue && (now - lastRoll).TotalMinutes < 10) return;
+            Directory.CreateDirectory(BackupDir());
+            File.Copy(stateFile, Path.Combine(BackupDir(), "state_" + DateTime.Now.ToString("yyyyMMdd_HHmmss") + ".json"), true);
+            lastRoll = now;
+            string[] all = Directory.GetFiles(BackupDir(), "state_*.json");
+            Array.Sort(all);
+            for (int k = 0; k < all.Length - 12; k++) { try { File.Delete(all[k]); } catch (Exception) { } }
+        }
+        catch (Exception) { }
+    }
+    // writes state.json: a temporary file first (flushed to the disk), then it replaces the real one. Another program (antivirus, a backup tool) may hold the file for a moment, so it is retried.
+    bool WriteStateFile(byte[] data)
+    {
+        string tmp = stateFile + ".tmp";
+        Exception last = null;
+        for (int attempt = 0; attempt < 6; attempt++)
+        {
+            try
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(stateFile));
+                using (FileStream fs = new FileStream(tmp, FileMode.Create, FileAccess.Write, FileShare.None)) { fs.Write(data, 0, data.Length); fs.Flush(true); }
+                RollBackup();
+                if (File.Exists(stateFile))
+                {
+                    try { File.Replace(tmp, stateFile, stateFile + ".bak"); }
+                    catch (Exception) { File.Copy(tmp, stateFile, true); try { File.Delete(tmp); } catch (Exception) { } }   // the .bak could not be written: the settings themselves matter more
+                }
+                else File.Move(tmp, stateFile);
+                return true;
+            }
+            catch (Exception ex) { last = ex; Thread.Sleep(60 * (attempt + 1)); }
+        }
+        LogSave("SAVE FAILED: " + (last == null ? "?" : last.Message));
+        return false;
+    }
+    // before the windows are closed by the host itself (tray: Restart / Exit, monitor change): ask the main page to write its settings and wait (max 1.8 s) for its answer
+    void AskFlush()
+    {
+        if ((DateTime.UtcNow - pageFlushedAt).TotalSeconds < 5) return;   // the page asked for this itself, after it had saved
+        if (port == 0 || slots.Count == 0 || slots[0].Hwnd == IntPtr.Zero || !Native.IsWindow(slots[0].Hwnd)) return;
+        int want = Interlocked.Increment(ref flushSeq);
+        DateTime end = DateTime.UtcNow.AddMilliseconds(1800);
+        while (Thread.VolatileRead(ref flushAck) < want && DateTime.UtcNow < end) Thread.Sleep(25);
+    }
+    void ServeLoop()
+    {
+        while (listener != null && listener.IsListening)
+        {
+            HttpListenerContext c;
+            try { c = listener.GetContext(); } catch (Exception) { break; }
+            HttpListenerContext cx = c;   // every request on its own pool thread: an Ollama answer can take a minute and must not block the state file / other monitors
+            ThreadPool.QueueUserWorkItem(delegate(object o)
+            {
+                try { Handle(cx); }
+                catch (Exception) { try { cx.Response.Abort(); } catch (Exception) { } }
+            });
+        }
+    }
+    static void Send(HttpListenerResponse r, int code, string mime, byte[] data)
+    {
+        r.StatusCode = code; r.ContentType = mime; r.ContentLength64 = data.Length;
+        r.AddHeader("Cache-Control", "no-store");
+        r.OutputStream.Write(data, 0, data.Length);
+        r.OutputStream.Close();
+    }
+    static void SendText(HttpListenerResponse r, int code, string text) { Send(r, code, "text/plain; charset=utf-8", Encoding.UTF8.GetBytes(text)); }
+    void Handle(HttpListenerContext c)
+    {
+        string path = c.Request.Url.AbsolutePath;
+        HttpListenerResponse r = c.Response;
+        if (path.StartsWith("/__"))
+        {
+            if (c.Request.Headers["X-YD"] != "1") { SendText(r, 403, "forbidden"); return; }
+            bool post = c.Request.HttpMethod == "POST";
+            if (path == "/__state")
+            {
+                if (!post)
+                {
+                    string bq = c.Request.QueryString["bak"];   // 1 = the previous copy, 2 = the newest rolling backup (the page asks if state.json is unreadable)
+                    lock (stateLock)
+                    {
+                        string src = bq == "1" ? stateFile + ".bak" : bq == "2" ? NewestBackup() : stateFile;
+                        if (src != null && File.Exists(src)) Send(r, 200, "application/json; charset=utf-8", File.ReadAllBytes(src));
+                        else SendText(r, 404, "none");
+                    }
+                    return;
+                }
+                byte[] data = ReadBody(c.Request, 1048576);
+                if (data == null) { SendText(r, 413, "too big"); return; }
+                int i = 0; while (i < data.Length && (data[i] == 32 || data[i] == 10 || data[i] == 13 || data[i] == 9)) i++;
+                int j = data.Length - 1; while (j >= 0 && (data[j] == 32 || data[j] == 10 || data[j] == 13 || data[j] == 9 || data[j] == 0)) j--;
+                if (data.Length == 0 || i >= data.Length || data[i] != (byte)'{' || j < i || data[j] != (byte)'}') { SendText(r, 400, "bad"); return; }   // must look like a complete JSON object (a cut-off body is refused)
+                long tt = 0; long.TryParse(c.Request.Headers["X-YD-T"], out tt);
+                bool wrote = false, stale = false;
+                lock (stateLock)
+                {
+                    if (tt > 0 && tt < lastStateT) stale = true;
+                    else { wrote = WriteStateFile(data); if (wrote && tt > 0) lastStateT = tt; }
+                }
+                if (stale) SendText(r, 200, "stale");
+                else if (wrote) SendText(r, 200, "ok");
+                else SendText(r, 500, "fail");   // the page keeps the change and tries again
+                return;
+            }
+            if (path == "/__quit" || path == "/__desktop")
+            {
+                if (!post) { SendText(r, 405, "post only"); return; }
+                SendText(r, 200, "ok");
+                pageFlushedAt = DateTime.UtcNow;   // the page wrote its settings before it asked
+                // the UI thread does the real work (tray / window handles belong to it)
+                Native.PostMessage(msg.Handle, (uint)(path == "/__quit" ? WM_APP_QUIT : WM_APP_DESKTOP), IntPtr.Zero, IntPtr.Zero);
+                return;
+            }
+            if (path == "/__note")   // 3.84: the page writes a line into restart.log before it reloads itself (so every restart has a reason)
+            {
+                if (post)
+                {
+                    byte[] nb = ReadBody(c.Request, 1024);
+                    string nt = nb == null ? "" : Encoding.UTF8.GetString(nb);
+                    if (nt.Length > 300) nt = nt.Substring(0, 300);
+                    LogRestart("page: " + nt.Replace("\r", " ").Replace("\n", " "));
+                }
+                SendText(r, 200, "ok"); return;
+            }
+            if (path == "/__hb")   // 3.73: the page says "I am alive" every 10 s
+            {
+                int hm; int.TryParse(c.Request.QueryString["mon"], out hm);
+                foreach (Slot hs in slots.ToArray()) if (hs.Id == hm) hs.LastHb = DateTime.UtcNow;
+                SendText(r, 200, "ok"); return;
+            }
+            if (path == "/__restart")
+            {
+                if (!post) { SendText(r, 405, "post only"); return; }
+                SendText(r, 200, "ok");
+                pageFlushedAt = DateTime.UtcNow;
+                Native.PostMessage(msg.Handle, (uint)WM_APP_RESTART, IntPtr.Zero, IntPtr.Zero);   // the UI thread closes and reopens the wallpaper windows
+                return;
+            }
+            if (path == "/__audio")   // 3.41: loudness and 16 frequency bars of what the computer plays (see AudioTap)
+            {
+                Send(r, 200, "application/json", Encoding.ASCII.GetBytes(AudioTap.Json()));
+                return;
+            }
+            if (path == "/__hostinfo")
+            {
+                Send(r, 200, "application/json", Encoding.UTF8.GetBytes((assistMode ? "{\"assist\":true" : "{\"assist\":false") + ",\"flush\":" + Thread.VolatileRead(ref flushSeq) + "}"));
+                return;
+            }
+            if (path == "/__flushed")
+            {
+                if (!post) { SendText(r, 405, "post only"); return; }
+                byte[] fb = ReadBody(c.Request, 256);
+                int fn = 0; Match fm = Regex.Match(fb == null ? "" : Encoding.UTF8.GetString(fb), "\\d+");
+                if (fm.Success && int.TryParse(fm.Value, out fn) && fn > Thread.VolatileRead(ref flushAck)) Thread.VolatileWrite(ref flushAck, fn);
+                SendText(r, 200, "ok");
+                return;
+            }
+            if (path == "/__assist")
+            {
+                if (!post) { SendText(r, 405, "post only"); return; }
+                byte[] ad = ReadBody(c.Request, 1024);
+                string abody = ad == null ? "" : Encoding.UTF8.GetString(ad);
+                bool aon = abody.IndexOf("true", StringComparison.OrdinalIgnoreCase) >= 0;
+                SendText(r, 200, "ok");
+                Native.PostMessage(msg.Handle, (uint)WM_APP_ASSIST, new IntPtr(aon ? 1 : 0), IntPtr.Zero);
+                return;
+            }
+            if (path == "/__sp2")   // Release 1: the NEW spinner keeps its numbers in its own file (spinner2.json), apart from the wallpaper settings
+            {
+                HandleSp2(c, post);
+                return;
+            }
+            if (path == "/__spwin" || path == "/__spwin/ui" || path == "/__spwin/open" || path == "/__spwin/close" || path == "/__spwin/top")
+            {
+                HandleSpWin(c, path, post);
+                return;
+            }
+            if (path.StartsWith("/__ai/"))
+            {
+                HandleAi(c, path);
+                return;
+            }
+            if (path == "/__ollama/tags" || path == "/__ollama/chat")
+            {
+                ProxyOllama(c, path == "/__ollama/chat");
+                return;
+            }
+            if (path == "/__update/check")
+            {
+                bool force = c.Request.QueryString["force"] == "1", notify = c.Request.QueryString["notify"] == "1";
+                Send(r, 200, "application/json; charset=utf-8", Encoding.UTF8.GetBytes(UpdateCheckJson(force, notify)));
+                return;
+            }
+            if (path == "/__update/status")
+            {
+                Send(r, 200, "application/json; charset=utf-8", Encoding.UTF8.GetBytes(UpdStatusJson()));
+                return;
+            }
+            if (path == "/__update/install")
+            {
+                if (!post) { SendText(r, 405, "post only"); return; }
+                byte[] ub = ReadBody(c.Request, 4096);
+                string uu = UpdJsonField(ub, "url"), ut = UpdJsonField(ub, "tag");
+                if (!UpdAllowedUrl(uu)) { SendText(r, 400, "bad url"); return; }
+                if (!StartUpdate(uu, ut)) { SendText(r, 409, "busy"); return; }
+                SendText(r, 200, "ok");
+                return;
+            }
+            if (path == "/__update/open")
+            {
+                if (!post) { SendText(r, 405, "post only"); return; }
+                string ou = UpdJsonField(ReadBody(c.Request, 4096), "url");
+                if (!UpdAllowedUrl(ou)) { SendText(r, 400, "bad url"); return; }
+                try { Process.Start(new ProcessStartInfo(ou) { UseShellExecute = true }); } catch (Exception) { }
+                SendText(r, 200, "ok");
+                return;
+            }
+            if (path == "/__sysinfo")
+            {
+                Send(r, 200, "application/json", Encoding.UTF8.GetBytes(SysJson()));
+                return;
+            }
+            if (path == "/__battery")   // YD Release: laptop battery + Bluetooth devices (mouse, headphones) that report a battery level
+            {
+                Send(r, 200, "application/json; charset=utf-8", Encoding.UTF8.GetBytes(BatteryJson(c.Request.QueryString["force"] == "1")));
+                return;
+            }
+            if (path == "/__media")   // YD Release: what plays now (title, artist, state, cover) from the Windows media session
+            {
+                MediaEnsure();
+                string mj; lock (medLock) { mj = medJson; }
+                Send(r, 200, "application/json; charset=utf-8", Encoding.UTF8.GetBytes(mj));
+                return;
+            }
+            if (path == "/__mediaart")
+            {
+                MediaEnsure();
+                string ma; lock (medLock) { ma = medArt; }
+                Send(r, 200, "text/plain; charset=utf-8", Encoding.UTF8.GetBytes(ma));
+                return;
+            }
+            if (path == "/__mediacmd")   // YD Release: c = vol (0..100) | mute (0 off, 1 on, 2 toggle) | seek (seconds); done by the media loop below
+            {
+                if (!post) { SendText(r, 405, "post only"); return; }
+                string mc = c.Request.QueryString["c"], mv = c.Request.QueryString["v"];
+                if ((mc != "vol" && mc != "mute" && mc != "seek") || mv == null || !Regex.IsMatch(mv, "^[0-9]{1,6}$")) { SendText(r, 400, "bad"); return; }
+                int mn = int.Parse(mv); if (mc == "vol" && mn > 100) mn = 100;
+                MediaEnsure();
+                try { lock (medLock) { File.AppendAllText(Path.Combine(Path.GetTempPath(), "yd-media-cmd.txt"), mc + "|" + mn.ToString() + "\n"); } } catch (Exception) { }
+                SendText(r, 200, "ok");
+                return;
+            }
+            if (path == "/__mediakey")   // YD Release: presses a media key: k = prev | next | play | stop | volup | voldown | mute
+            {
+                if (!post) { SendText(r, 405, "post only"); return; }
+                string mk = c.Request.QueryString["k"];
+                byte vk = 0;
+                if (mk == "play") vk = 0xB3; else if (mk == "next") vk = 0xB0; else if (mk == "prev") vk = 0xB1; else if (mk == "stop") vk = 0xB2;
+                else if (mk == "volup") vk = 0xAF; else if (mk == "voldown") vk = 0xAE; else if (mk == "mute") vk = 0xAD;
+                if (vk == 0) { SendText(r, 400, "bad key"); return; }
+                Native.keybd_event(vk, 0, 1, UIntPtr.Zero);   // 1 = extended key down
+                Native.keybd_event(vk, 0, 3, UIntPtr.Zero);   // 3 = extended key up
+                SendText(r, 200, "ok");
+                return;
+            }
+            if (path == "/__hwinfo")
+            {
+                Send(r, 200, "application/json; charset=utf-8", Encoding.UTF8.GetBytes(HwJson()));
+                return;
+            }
+            if (path == "/__hotkeys")
+            {
+                if (!post) { Send(r, 200, "application/json; charset=utf-8", Encoding.UTF8.GetBytes(HotkeysJson("ok"))); return; }
+                byte[] hb = ReadBody(c.Request, 1024);
+                string hbody = hb == null ? "" : Encoding.UTF8.GetString(hb);
+                string hres;
+                lock (hkLock)   // one change at a time: the UI thread does the real work, we wait for its answer
+                {
+                    hkResultJson = null; hkPendingBody = hbody; hkDone.Reset();
+                    Native.PostMessage(msg.Handle, (uint)WM_APP_HOTKEYS, IntPtr.Zero, IntPtr.Zero);
+                }
+                hkDone.WaitOne(3000);
+                lock (hkLock) hres = hkResultJson;
+                Send(r, 200, "application/json; charset=utf-8", Encoding.UTF8.GetBytes(hres ?? HotkeysJson("error")));
+                return;
+            }
+            if (path == "/__fs")   // 3.77: is this monitor covered by a maximized / fullscreen window?
+            {
+                int fm; int.TryParse(c.Request.QueryString["mon"], out fm);
+                Send(r, 200, "application/json", Encoding.ASCII.GetBytes(FsCovered(fm) ? "{\"cov\":true}" : "{\"cov\":false}"));
+                return;
+            }
+            if (path == "/__mega")
+            {
+                if (post)
+                {
+                    byte[] md = ReadBody(c.Request, 1024);
+                    string mb = md == null ? "" : Encoding.UTF8.GetString(md);
+                    SetMegaOn(mb.IndexOf("true", StringComparison.OrdinalIgnoreCase) >= 0);
+                }
+                Send(r, 200, "application/json", Encoding.UTF8.GetBytes(IsMegaOn() ? "{\"on\":true}" : "{\"on\":false}"));
+                return;
+            }
+            if (path == "/__gpu")   // 3.76: GPU mode on/off (applies after the wallpaper restarts)
+            {
+                if (post)
+                {
+                    byte[] gd = ReadBody(c.Request, 1024);
+                    string gb = gd == null ? "" : Encoding.UTF8.GetString(gd);
+                    SetGpuOn(gb.IndexOf("true", StringComparison.OrdinalIgnoreCase) >= 0);
+                }
+                Send(r, 200, "application/json", Encoding.UTF8.GetBytes(IsGpuOn() ? "{\"on\":true}" : "{\"on\":false}"));
+                return;
+            }
+
+            if (path == "/__autostart")
+            {
+                if (post)
+                {
+                    byte[] d = ReadBody(c.Request, 1024);
+                    string body = d == null ? "" : Encoding.UTF8.GetString(d);
+                    SetAutostart(body.IndexOf("true", StringComparison.OrdinalIgnoreCase) >= 0);
+                }
+                Send(r, 200, "application/json", Encoding.UTF8.GetBytes(IsAutostart() ? "{\"on\":true}" : "{\"on\":false}"));
+                return;
+            }
+            SendText(r, 404, "not found");
+            return;
+        }
+        string rel = path.TrimStart('/'); if (rel.Length == 0) rel = "index.html";
+        string ext = Path.GetExtension(rel).ToLowerInvariant();
+        string mime = ext == ".html" ? "text/html; charset=utf-8" : ext == ".css" ? "text/css; charset=utf-8" : ext == ".js" ? "application/javascript; charset=utf-8" : null;
+        string root = Path.GetFullPath(appDir) + "\\";
+        string full = mime == null ? null : Path.GetFullPath(Path.Combine(appDir, rel.Replace('/', '\\')));
+        if (full == null || !full.StartsWith(root, StringComparison.OrdinalIgnoreCase) || !File.Exists(full)) { SendText(r, 404, "not found"); return; }
+        Send(r, 200, mime, File.ReadAllBytes(full));
+    }
+    // ---------------- Release 1: save file of the new spinner ----------------
+    readonly object sp2Lock = new object();
+    void HandleSp2(HttpListenerContext c, bool post)
+    {
+        HttpListenerResponse r = c.Response;
+        string f = Path.Combine(dataDir, "spinner2.json");
+        if (!post)
+        {
+            string txt = "{}";
+            try { lock (sp2Lock) { if (File.Exists(f)) txt = Encoding.UTF8.GetString(File.ReadAllBytes(f)); } } catch (Exception) { txt = "{}"; }
+            if (txt.Length < 2 || txt[0] != '{') txt = "{}";
+            Send(r, 200, "application/json; charset=utf-8", Encoding.UTF8.GetBytes(txt));
+            return;
+        }
+        byte[] raw = ReadBody(c.Request, 2048);
+        string body = raw == null ? "" : Encoding.UTF8.GetString(raw).Trim();
+        if (body.Length < 2 || body[0] != '{' || body[body.Length - 1] != '}' || body.IndexOf('<') >= 0) { SendText(r, 400, "bad"); return; }
+        try
+        {
+            lock (sp2Lock)
+            {
+                Directory.CreateDirectory(dataDir);
+                string tmp = f + ".tmp";
+                File.WriteAllBytes(tmp, Encoding.UTF8.GetBytes(body));
+                if (File.Exists(f)) File.Copy(tmp, f, true); else File.Move(tmp, f);
+                try { if (File.Exists(tmp)) File.Delete(tmp); } catch (Exception) { }
+            }
+        }
+        catch (Exception) { SendText(r, 500, "fail"); return; }
+        SendText(r, 200, "ok");
+    }
+    // ---------------- 3.34: the spinner in its own window ----------------
+    static string SpSubKey() { return @"Software\YamatoDesktop"; }
+    static bool ReadSpTop()
+    {
+        try { using (RegistryKey k = Registry.CurrentUser.OpenSubKey(SpSubKey())) { if (k == null) return true; object v = k.GetValue("SpWinTop"); return v == null || Convert.ToInt32(v) != 0; } }
+        catch (Exception) { return true; }
+    }
+    static void SaveSpTop(bool on)
+    {
+        try { using (RegistryKey k = Registry.CurrentUser.CreateSubKey(SpSubKey())) k.SetValue("SpWinTop", on ? 1 : 0); } catch (Exception) { }
+    }
+    bool SpWinAlive()
+    {
+        try { return spProc != null && !spProc.HasExited; } catch (Exception) { return false; }
+    }
+    // where the window opens: the last place it was closed at (if it is still on a screen), else the right side of the main screen
+    Rectangle SpWinStartRect()
+    {
+        try
+        {
+            using (RegistryKey k = Registry.CurrentUser.OpenSubKey(SpSubKey()))
+            {
+                string v = k == null ? null : k.GetValue("SpWinRect") as string;
+                if (v != null)
+                {
+                    string[] a = v.Split(',');
+                    if (a.Length == 4)
+                    {
+                        Rectangle r = new Rectangle(int.Parse(a[0]), int.Parse(a[1]), int.Parse(a[2]), int.Parse(a[3]));
+                        if (r.Width >= 260 && r.Height >= 360)
+                            foreach (Screen sc in Screen.AllScreens) { Rectangle x = Rectangle.Intersect(sc.WorkingArea, r); if (x.Width >= 120 && x.Height >= 120) return r; }
+                    }
+                }
+            }
+        }
+        catch (Exception) { }
+        Rectangle wa = Screen.PrimaryScreen.WorkingArea;
+        int h = Math.Max(480, Math.Min(wa.Height - 40, (int)(wa.Height * 0.72)));
+        int w = Math.Max(360, (int)(h * 0.62));   // 3.35: a bit wider (the panel with the tabs needs room)
+        return new Rectangle(wa.Right - w - 24, wa.Top + (wa.Height - h) / 2, w, h);
+    }
+    void SpWinSaveRect()
+    {
+        try
+        {
+            if (spLastRect.Width < 260 || spLastRect.Height < 360) return;
+            using (RegistryKey k = Registry.CurrentUser.CreateSubKey(SpSubKey()))
+                k.SetValue("SpWinRect", spLastRect.X + "," + spLastRect.Y + "," + spLastRect.Width + "," + spLastRect.Height);
+        }
+        catch (Exception) { }
+    }
+    IntPtr FindSpWindow()
+    {
+        IntPtr found = IntPtr.Zero;
+        Native.EnumWindows(delegate(IntPtr h, IntPtr l)
+        {
+            StringBuilder cls = new StringBuilder(64); Native.GetClassName(h, cls, 64);
+            if (cls.ToString() != "Chrome_WidgetWin_1") return true;
+            StringBuilder t = new StringBuilder(256); Native.GetWindowText(h, t, 256);
+            if (t.ToString().IndexOf("[YDSP]", StringComparison.Ordinal) >= 0) { found = h; return false; }
+            return true;
+        }, IntPtr.Zero);
+        return found;
+    }
+    void SpWinOpen()
+    {
+        if (exiting || port == 0) return;
+        if (SpWinAlive()) { SpWinFront(); return; }
+        if (spStarting && spProc == null && spFindTries > 0) return;   // already on its way
+        string exe = FindBrowser();
+        if (exe == null)
+        {
+            spStarting = false;
+            MessageBox.Show("\u041d\u0435 \u0437\u043d\u0430\u0439\u0434\u0435\u043d\u043e Microsoft Edge \u0430\u0431\u043e Google Chrome.", "Yamato Desktop", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            return;
+        }
+        spStarting = true; spHwnd = IntPtr.Zero; spPlaced = false; spFindTries = 1;
+        lock (spLock) { spData = null; spSeq++; }   // a new session: the main page waits for the first numbers of the window
+        Rectangle r = SpWinStartRect();
+        string dir = profileDir + "_sp";
+        string url = "http://127.0.0.1:" + port + "/spinner-window.html";
+        string args = "--app=\"" + url + "\" --user-data-dir=\"" + dir + "\""
+            + " --window-size=" + r.Width + "," + r.Height + " --window-position=" + r.X + "," + r.Y
+            + " --no-first-run --no-default-browser-check --disable-session-crashed-bubble --noerrdialogs --disable-infobars"
+            + " --disable-features=Translate,TranslateUI,CalculateNativeWinOcclusion,IntensiveWakeUpThrottling,OptimizationHints,MediaRouter,AutofillServerCommunication --overscroll-history-navigation=0"
+            + " --disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows"
+            + " --disable-extensions --disable-sync --disable-component-update --disable-default-apps --disable-breakpad --disable-domain-reliability --no-pings --disable-background-mode" + GpuFlags() + " --js-flags=--max-old-space-size=128";
+        spTimer.Start();
+        // killing leftovers of an old window and the start itself can take a moment: not on the UI thread
+        ThreadPool.QueueUserWorkItem(delegate
+        {
+            try
+            {
+                AskFlush();   // the window reads the settings file: the main page writes everything first (returns at once if the page just did it)
+                if (Directory.Exists(dir)) KillStaleBrowser(dir, true);
+                try { Directory.CreateDirectory(dir); } catch (Exception) { }
+                ProcessStartInfo psi = new ProcessStartInfo(exe, args);
+                psi.UseShellExecute = false; psi.CreateNoWindow = true;
+                Process p = Process.Start(psi);
+                lock (spLock) { spProc = p; }
+            }
+            catch (Exception) { spStarting = false; }
+        });
+    }
+    void SpWinFront()
+    {
+        if (spHwnd != IntPtr.Zero && Native.IsWindow(spHwnd))
+        {
+            if (Native.IsIconic(spHwnd)) Native.ShowWindow(spHwnd, 9);   // SW_RESTORE
+            Native.SetForegroundWindow(spHwnd);
+        }
+    }
+    void SpWinClose()
+    {
+        try
+        {
+            if (spHwnd != IntPtr.Zero && Native.IsWindow(spHwnd)) Native.PostMessage(spHwnd, 0x0010, IntPtr.Zero, IntPtr.Zero);   // WM_CLOSE: the page sends its last numbers while it closes
+            else if (SpWinAlive()) spProc.Kill();
+            else spStarting = false;
+        }
+        catch (Exception) { }
+    }
+    // for Quit(): ask the window to close and wait a little (max 1.5 s) so its last numbers reach the host
+    void SpWinCloseSync()
+    {
+        try
+        {
+            if (!(SpWinAlive() || spStarting)) return;
+            SpWinClose();
+            Process p = spProc;
+            if (p != null && !p.WaitForExit(1500)) { try { p.Kill(); } catch (Exception) { } }
+            Thread.Sleep(150);   // the keep-alive request of the closing page may still be on its way
+        }
+        catch (Exception) { }
+    }
+    void SpWinApplyTop()
+    {
+        if (spHwnd == IntPtr.Zero || !Native.IsWindow(spHwnd)) return;
+        // SWP_NOSIZE 1 | SWP_NOMOVE 2 | SWP_NOACTIVATE 0x10
+        Native.SetWindowPos(spHwnd, spTop ? HWND_TOPMOST : new IntPtr(-2), 0, 0, 0, 0, 0x1 | 0x2 | SWP_NOACTIVATE);
+    }
+    void SpWinGone()
+    {
+        SpWinSaveRect();
+        spHwnd = IntPtr.Zero; spPlaced = false; spStarting = false; spFindTries = 0;
+        lock (spLock) { spProc = null; }
+        spTimer.Stop();
+        SpMerge();
+    }
+    // every 0.5 s while the window is open or starting: find it, place it, keep its position for next time, notice when it was closed
+    void OnSpTick(object sender, EventArgs e)
+    {
+        try
+        {
+            Process p; lock (spLock) { p = spProc; }
+            bool alive = false;
+            try { alive = p != null && !p.HasExited; } catch (Exception) { }
+            if (!alive)
+            {
+                if (p != null || spHwnd != IntPtr.Zero) { SpWinGone(); return; }   // the window was closed
+                if (spStarting) { if (++spFindTries > 40) SpWinGone(); return; }     // still starting (the browser is launched on another thread); gives up after ~20 s
+                spTimer.Stop();                                                     // nothing is open and nothing is starting
+                return;
+            }
+            if (spHwnd == IntPtr.Zero || !Native.IsWindow(spHwnd))
+            {
+                IntPtr h = FindSpWindow();
+                if (h == IntPtr.Zero) return;
+                spHwnd = h; spStarting = false;
+            }
+            if (!spPlaced)
+            {
+                spPlaced = true;
+                Rectangle r = SpWinStartRect();
+                Native.SetWindowPos(spHwnd, spTop ? HWND_TOPMOST : new IntPtr(-2), r.X, r.Y, r.Width, r.Height, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+                return;
+            }
+            Native.RECT rc;
+            if (!Native.IsIconic(spHwnd) && Native.GetWindowRect(spHwnd, out rc) && rc.Left > -30000)
+                spLastRect = new Rectangle(rc.Left, rc.Top, rc.Right - rc.Left, rc.Bottom - rc.Top);
+        }
+        catch (Exception) { }
+    }
+    // the window's numbers go into the settings file (only the "spinner":{...} object is replaced; the rest of the file is untouched)
+    static readonly Regex SpObjRx = new Regex("\"spinner\"\\s*:\\s*\\{[^{}]*\\}", RegexOptions.Compiled);
+    // 3.37: the spinner object has 22 numbers (5 gadget levels: gAuto gPow gEcho gGen gTurbo), so the limit is now 40 names; 3.36: the spinner object had 17 numbers (pres = prestiges made); 3.35: 16 numbers (skins = bit mask of the owned skins, skin = the chosen one, 5 new upgrade levels); the limit is 20 names, letters only, plain numbers
+    const int SP_MAX_NUMS = 240;   // 3.78: the spinner object may now hold up to 240 numbers (was 40: the 40th was already used by the minis inventory). The page asks the limit through "cap" in /__spwin.
+    static readonly Regex SpDataRx = new Regex("^\\{(\"[A-Za-z][A-Za-z0-9]{0,11}\":\\d{1,21},?){1," + SP_MAX_NUMS + "}\\}$", RegexOptions.Compiled);
+    void SpMerge()
+    {
+        string d; lock (spLock) { d = spData; }
+        if (d == null) return;
+        try
+        {
+            lock (stateLock)
+            {
+                if (!File.Exists(stateFile)) return;
+                string text = Encoding.UTF8.GetString(File.ReadAllBytes(stateFile));
+                if (!SpObjRx.IsMatch(text)) return;
+                string neu = SpObjRx.Replace(text, delegate(Match m) { return "\"spinner\":" + d; }, 1);
+                if (neu != text) WriteStateFile(Encoding.UTF8.GetBytes(neu));
+            }
+        }
+        catch (Exception) { }
+    }
+    string SpJson()
+    {
+        string d, u; int seq; bool top;
+        lock (spLock) { d = spData; u = spUi; seq = spSeq; top = spTop; }
+        bool open = spStarting || SpWinAlive();
+        return "{\"open\":" + (open ? "true" : "false") + ",\"cap\":" + SP_MAX_NUMS + ",\"seq\":" + seq + ",\"top\":" + (top ? "true" : "false")
+            + (d != null ? ",\"spinner\":" + d : "") + (u != null ? ",\"ui\":" + u : "") + "}";
+    }
+    static bool SpUiOk(string b) { return b != null && b.Length >= 2 && b.Length <= 1000 && b[0] == '{' && b[b.Length - 1] == '}' && b.IndexOf('<') < 0 && b.IndexOf('>') < 0 && b.IndexOf('\\') < 0; }
+    void HandleSpWin(HttpListenerContext c, string path, bool post)
+    {
+        HttpListenerResponse r = c.Response;
+        if (path == "/__spwin" && !post) { Send(r, 200, "application/json; charset=utf-8", Encoding.UTF8.GetBytes(SpJson())); return; }
+        if (!post) { SendText(r, 405, "post only"); return; }
+        byte[] raw = ReadBody(c.Request, 16384);   // 3.78: was 2048 bytes (a hard stop at ~55 numbers); 240 numbers need ~6 KB
+        string body = raw == null ? "" : Encoding.UTF8.GetString(raw).Trim();
+        if (path == "/__spwin")   // numbers from the window (about once a second, after a purchase and when it closes)
+        {
+            if (!SpDataRx.IsMatch(body)) { SendText(r, 400, "bad"); return; }
+            lock (spLock) { if (spData != body) { spData = body; spSeq++; } }
+            SpMerge();
+            Send(r, 200, "application/json; charset=utf-8", Encoding.UTF8.GetBytes(SpJson()));
+            return;
+        }
+        if (path == "/__spwin/ui")   // colours + language from the main page
+        {
+            if (!SpUiOk(body)) { SendText(r, 400, "bad"); return; }
+            lock (spLock) { spUi = body; }
+            Send(r, 200, "application/json; charset=utf-8", Encoding.UTF8.GetBytes(SpJson()));
+            return;
+        }
+        if (path == "/__spwin/open")
+        {
+            if (SpUiOk(body)) lock (spLock) { spUi = body; }
+            pageFlushedAt = DateTime.UtcNow;   // the page wrote its settings before it asked
+            spStarting = true;
+            Native.PostMessage(msg.Handle, (uint)WM_APP_SPWIN, new IntPtr(1), IntPtr.Zero);
+            Send(r, 200, "application/json; charset=utf-8", Encoding.UTF8.GetBytes(SpJson()));
+            return;
+        }
+        if (path == "/__spwin/close")
+        {
+            Native.PostMessage(msg.Handle, (uint)WM_APP_SPWIN, new IntPtr(0), IntPtr.Zero);
+            Send(r, 200, "application/json; charset=utf-8", Encoding.UTF8.GetBytes(SpJson()));
+            return;
+        }
+        // /__spwin/top  {"on":true|false}
+        bool on = body.IndexOf("true", StringComparison.OrdinalIgnoreCase) >= 0;
+        lock (spLock) { spTop = on; }
+        SaveSpTop(on);
+        Native.PostMessage(msg.Handle, (uint)WM_APP_SPWIN, new IntPtr(2), IntPtr.Zero);
+        Send(r, 200, "application/json; charset=utf-8", Encoding.UTF8.GetBytes(SpJson()));
+    }
+    // ---------------- updates from GitHub (3.0) ----------------
+    // The page never talks to the internet itself: it asks the host. The host reads the latest GitHub release, downloads the package,
+    // unpacks it, and a small hidden script (apply.cmd) replaces the files, rebuilds the exe with Build.bat and starts it again.
+    // Settings (state.json) live in %LOCALAPPDATA% and are not touched. If the build fails, the previous files are restored.
+    const string APP_VERSION = "Release 1";
+    const string GH_API_LATEST = "https://api.github.com/repos/YamatoDied/Yamato-Desktop/releases/latest";
+    const int WM_APP_UPDNOTE = 0x8005;
+    readonly object updLock = new object();
+    string updStage = "idle", updMsg = "", updCache = null, updNotified = "", updPending = "";
+    int updPct = 0;
+    long updCacheMs = -1000000;
+
+    static string UpdVerOf(string s)
+    {
+        if (s == null) return "";
+        Match m = Regex.Match(s, @"\d+(?:\.\d+)*");
+        return m.Success ? m.Value : "";
+    }
+    // true when version a is newer than version b ("v3.1" vs "3.0")
+    static bool UpdNewer(string a, string b)
+    {
+        // only "Release N" names are versions; N is compared part by part as integers (Release 4.10 is newer than Release 4.9); anything else is an old version
+        int[] x = UpdRelParts(a), y = UpdRelParts(b);
+        if (x == null) return false;
+        if (y == null) return true;
+        int n = Math.Max(x.Length, y.Length);
+        for (int i = 0; i < n; i++) { int p = i < x.Length ? x[i] : 0, q = i < y.Length ? y[i] : 0; if (p != q) return p > q; }
+        return false;
+    }
+    static int[] UpdRelParts(string s)
+    {
+        if (s == null) return null;
+        Match m = Regex.Match(s, @"release\s*[-_:]?\s*v?(\d+(?:\.\d+)*)", RegexOptions.IgnoreCase);
+        if (!m.Success) return null;
+        string[] a = m.Groups[1].Value.Split('.'); int[] r = new int[a.Length];
+        for (int i = 0; i < a.Length; i++) { long v; if (!long.TryParse(a[i], out v) || v > 1000000) v = 1000000; r[i] = (int)v; }
+        return r;
+    }
+    // only our own repository on GitHub may be downloaded or opened
+    static bool UpdAllowedUrl(string u)
+    {
+        Uri x;
+        if (string.IsNullOrEmpty(u) || !Uri.TryCreate(u, UriKind.Absolute, out x)) return false;
+        if (x.Scheme != Uri.UriSchemeHttps) return false;
+        string p = x.AbsolutePath;
+        if (string.Equals(x.Host, "github.com", StringComparison.OrdinalIgnoreCase)) return p.StartsWith("/YamatoDied/Yamato-Desktop/", StringComparison.OrdinalIgnoreCase);
+        if (string.Equals(x.Host, "api.github.com", StringComparison.OrdinalIgnoreCase)) return p.StartsWith("/repos/YamatoDied/Yamato-Desktop/", StringComparison.OrdinalIgnoreCase);
+        return false;
+    }
+    static string UpdJsonField(byte[] data, string name)
+    {
+        if (data == null) return "";
+        Match m = Regex.Match(Encoding.UTF8.GetString(data), "\"" + name + "\"\\s*:\\s*\"([^\"\\\\]*)\"");
+        return m.Success ? m.Groups[1].Value : "";
+    }
+    static void UpdTls()
+    {
+        try { ServicePointManager.SecurityProtocol = (SecurityProtocolType)(3072 | 768 | 192); } catch (Exception) { }   // TLS 1.2 / 1.1 / 1.0 (GitHub needs 1.2)
+    }
+    void SetUpd(string stage, int pct, string m)
+    {
+        lock (updLock) { updStage = stage; updPct = pct; updMsg = m == null ? "" : m; }
+    }
+    string UpdStatusJson()
+    {
+        lock (updLock) { return "{\"stage\":\"" + updStage + "\",\"pct\":" + updPct + ",\"msg\":\"" + JsonText(updMsg) + "\"}"; }
+    }
+
+    // GET latest release. The answer is GitHub's own JSON wrapped as {"ok":true,"current":"3.0","release":{...}}; the page picks the files itself.
+    string UpdateCheckJson(bool force, bool notify)
+    {
+        string cur = "\"current\":\"" + APP_VERSION + "\"";
+        string res = null;
+        lock (updLock) { if (!force && updCache != null && sysClock.ElapsedMilliseconds - updCacheMs < 600000) res = updCache; }
+        if (res == null)
+        {
+            try
+            {
+                UpdTls();
+                HttpWebRequest rq = (HttpWebRequest)WebRequest.Create(GH_API_LATEST);
+                rq.UserAgent = "YamatoDesktop/" + APP_VERSION; rq.Accept = "application/vnd.github+json";
+                rq.Timeout = 15000; rq.ReadWriteTimeout = 15000;
+                string body;
+                using (WebResponse rs = rq.GetResponse())
+                using (StreamReader sr = new StreamReader(rs.GetResponseStream(), Encoding.UTF8)) body = sr.ReadToEnd();
+                body = body.Trim();
+                if (body.Length < 2 || body[0] != '{') throw new Exception("bad answer");
+                res = "{\"ok\":true," + cur + ",\"release\":" + body + "}";
+                lock (updLock) { updCache = res; updCacheMs = sysClock.ElapsedMilliseconds; }
+            }
+            catch (Exception ex)
+            {
+                string why = ex.Message;
+                WebException we = ex as WebException;
+                if (we != null)
+                {
+                    HttpWebResponse hr = we.Response as HttpWebResponse;
+                    if (hr == null) why = "offline";
+                    else { int code = (int)hr.StatusCode; why = code == 404 ? "no-release" : (code == 403 || code == 429) ? "rate-limit" : "http " + code; }
+                }
+                res = "{\"ok\":false," + cur + ",\"error\":\"" + JsonText(why) + "\"}";
+            }
+        }
+        if (notify && res.StartsWith("{\"ok\":true", StringComparison.Ordinal))
+        {
+            Match m = Regex.Match(res, "\"tag_name\"\\s*:\\s*\"([^\"]*)\"[^{]*?\"name\"\\s*:\\s*\"([^\"]*)\"");
+            string relName = m.Success && UpdRelParts(m.Groups[2].Value) != null ? m.Groups[2].Value : (m.Success ? m.Groups[1].Value : "");
+            if (m.Success && UpdNewer(relName, APP_VERSION))
+            {
+                string tag = relName; bool fire = false;
+                lock (updLock) { if (updNotified != tag) { updNotified = tag; updPending = tag; fire = true; } }
+                if (fire && msg != null) Native.PostMessage(msg.Handle, (uint)WM_APP_UPDNOTE, IntPtr.Zero, IntPtr.Zero);   // balloon on the UI thread
+            }
+        }
+        return res;
+    }
+    void ShowUpdateNote()
+    {
+        string tag; lock (updLock) { tag = updPending; updPending = ""; }
+        if (tag.Length == 0) return;
+        try { tray.ShowBalloonTip(9000, "Yamato Desktop", "\u0414\u043e\u0441\u0442\u0443\u043f\u043d\u0430 \u043d\u043e\u0432\u0430 \u0432\u0435\u0440\u0441\u0456\u044f " + tag + ". Edit \u2192 \u0420\u043e\u0437\u043a\u043b\u0430\u0434\u043a\u0430 \u2192 \u041e\u043d\u043e\u0432\u043b\u0435\u043d\u043d\u044f.", ToolTipIcon.Info); } catch (Exception) { }
+    }
+
+    static string UpdFindRoot(string dir, int depth)
+    {
+        if (File.Exists(Path.Combine(dir, "YamatoHost.cs")) && File.Exists(Path.Combine(Path.Combine(dir, "app"), "index.html"))) return dir;
+        if (depth <= 0) return null;
+        try { foreach (string d in Directory.GetDirectories(dir)) { string r = UpdFindRoot(d, depth - 1); if (r != null) return r; } } catch (Exception) { }
+        return null;
+    }
+    static string UpdErr(Exception ex)
+    {
+        if (ex is WebException) return "download-failed";
+        return ex.Message;
+    }
+    bool StartUpdate(string url, string tag)
+    {
+        lock (updLock)
+        {
+            if (updStage == "downloading" || updStage == "unpacking" || updStage == "applying") return false;
+            updStage = "downloading"; updPct = 0; updMsg = "";
+        }
+        Thread th = new Thread(delegate() { try { RunUpdate(url, tag); } catch (Exception ex) { SetUpd("error", 0, UpdErr(ex)); } });
+        th.IsBackground = true; th.Start();
+        return true;
+    }
+    // the script that swaps the files after this program has exited; it only uses environment variables (so non-Latin folder names are safe)
+    static readonly string UpdScript = string.Join("\r\n", new string[] {
+        "@echo off",
+        "setlocal",
+        "ping 127.0.0.1 -n 3 >nul",
+        "taskkill /f /im YamatoDesktop.exe >nul 2>&1",
+        "ping 127.0.0.1 -n 2 >nul",
+        "if exist \"%YD_DATA%\\backup\" rd /s /q \"%YD_DATA%\\backup\"",
+        "mkdir \"%YD_DATA%\\backup\" >nul 2>&1",
+        "robocopy \"%YD_DST%\\app\" \"%YD_DATA%\\backup\\app\" /E /NFL /NDL /NJH /NJS /NP >nul",
+        "copy /y \"%YD_DST%\\YamatoHost.cs\" \"%YD_DATA%\\backup\\\" >nul",
+        "copy /y \"%YD_DST%\\Build.bat\" \"%YD_DATA%\\backup\\\" >nul",
+        "copy /y \"%YD_DST%\\README.txt\" \"%YD_DATA%\\backup\\\" >nul",
+        "copy /y \"%YD_DST%\\YamatoDesktop.exe\" \"%YD_DATA%\\backup\\\" >nul",
+        "robocopy \"%YD_SRC%\\app\" \"%YD_DST%\\app\" /E /NFL /NDL /NJH /NJS /NP >nul",
+        "if errorlevel 8 goto fail",
+        "copy /y \"%YD_SRC%\\YamatoHost.cs\" \"%YD_DST%\\YamatoHost.cs\" >nul",
+        "if errorlevel 1 goto fail",
+        "if exist \"%YD_SRC%\\Build.bat\" copy /y \"%YD_SRC%\\Build.bat\" \"%YD_DST%\\Build.bat\" >nul",
+        "if exist \"%YD_SRC%\\README.txt\" copy /y \"%YD_SRC%\\README.txt\" \"%YD_DST%\\README.txt\" >nul",
+        "(echo ok^|%YD_TAG%) > \"%YD_DATA%\\result.txt\"",
+        "del /f /q \"%YD_DST%\\YamatoDesktop.exe\" >nul 2>&1",
+        "echo.| \"%ComSpec%\" /c \"\"%YD_DST%\\Build.bat\"\" >nul 2>&1",
+        "if exist \"%YD_DST%\\YamatoDesktop.exe\" goto done",
+        ":fail",
+        "robocopy \"%YD_DATA%\\backup\\app\" \"%YD_DST%\\app\" /E /NFL /NDL /NJH /NJS /NP >nul",
+        "copy /y \"%YD_DATA%\\backup\\YamatoHost.cs\" \"%YD_DST%\\\" >nul",
+        "copy /y \"%YD_DATA%\\backup\\Build.bat\" \"%YD_DST%\\\" >nul",
+        "copy /y \"%YD_DATA%\\backup\\README.txt\" \"%YD_DST%\\\" >nul",
+        "copy /y \"%YD_DATA%\\backup\\YamatoDesktop.exe\" \"%YD_DST%\\\" >nul",
+        "(echo fail^|build) > \"%YD_DATA%\\result.txt\"",
+        "start \"\" \"%YD_DST%\\YamatoDesktop.exe\"",
+        ":done",
+        "endlocal",
+        ""
+    });
+    void RunUpdate(string url, string tag)
+    {
+        string upd = Path.Combine(dataDir, "update");
+        try { if (Directory.Exists(upd)) Directory.Delete(upd, true); } catch (Exception) { }
+        Directory.CreateDirectory(upd);
+        string zip = Path.Combine(upd, "package.zip"), dir = Path.Combine(upd, "x");
+
+        // 1. download (only github.com / api.github.com of our repository; GitHub redirects the file to its own storage)
+        UpdTls();
+        HttpWebRequest rq = (HttpWebRequest)WebRequest.Create(url);
+        rq.UserAgent = "YamatoDesktop/" + APP_VERSION; rq.Accept = "application/octet-stream";
+        rq.Timeout = 20000; rq.ReadWriteTimeout = 30000;
+        using (HttpWebResponse rs = (HttpWebResponse)rq.GetResponse())
+        {
+            long total = rs.ContentLength;
+            if (total > 200000000L) throw new Exception("too-big");
+            using (Stream s = rs.GetResponseStream())
+            using (FileStream fs = new FileStream(zip, FileMode.Create, FileAccess.Write))
+            {
+                byte[] buf = new byte[65536]; long got = 0; int n, last = -1;
+                while ((n = s.Read(buf, 0, buf.Length)) > 0)
+                {
+                    fs.Write(buf, 0, n); got += n;
+                    if (got > 200000000L) throw new Exception("too-big");
+                    int pct = total > 0 ? (int)(got * 100 / total) : 0;
+                    if (pct != last) { last = pct; SetUpd("downloading", pct, ""); }
+                }
+            }
+        }
+        if (new FileInfo(zip).Length < 2000) throw new Exception("bad-package");
+
+        // 2. unpack (PowerShell is part of Windows 10/11)
+        SetUpd("unpacking", 100, "");
+        string ps = "Expand-Archive -LiteralPath '" + zip.Replace("'", "''") + "' -DestinationPath '" + dir.Replace("'", "''") + "' -Force";
+        ProcessStartInfo pi = new ProcessStartInfo("powershell.exe", "-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command \"" + ps + "\"");
+        pi.UseShellExecute = false; pi.CreateNoWindow = true; pi.WindowStyle = ProcessWindowStyle.Hidden;
+        using (Process p = Process.Start(pi))
+        {
+            if (!p.WaitForExit(180000)) { try { p.Kill(); } catch (Exception) { } throw new Exception("unpack-failed"); }
+            if (p.ExitCode != 0) throw new Exception("unpack-failed");
+        }
+        string root = UpdFindRoot(dir, 4);
+        if (root == null) throw new Exception("bad-package");   // not the Windows edition (no YamatoHost.cs / app\index.html)
+
+        // 3. hand over to the script and quit; the script replaces the files, rebuilds the exe and starts the new one
+        string cmd = Path.Combine(upd, "apply.cmd");
+        File.WriteAllText(cmd, UpdScript, Encoding.ASCII);
+        ProcessStartInfo ap = new ProcessStartInfo("cmd.exe", "/c \"\"" + cmd + "\"\"");
+        ap.UseShellExecute = false; ap.CreateNoWindow = true; ap.WindowStyle = ProcessWindowStyle.Hidden;
+        ap.EnvironmentVariables["YD_SRC"] = root;
+        ap.EnvironmentVariables["YD_DST"] = Path.GetDirectoryName(Application.ExecutablePath);
+        ap.EnvironmentVariables["YD_DATA"] = upd;
+        ap.EnvironmentVariables["YD_TAG"] = Regex.Replace(tag == null ? "" : tag, "[^A-Za-z0-9._-]", "");
+        SetUpd("applying", 100, "");
+        Process.Start(ap);
+        Thread.Sleep(1500);   // the page shows "installing" for a moment
+        if (msg != null) Native.PostMessage(msg.Handle, (uint)WM_APP_QUIT, IntPtr.Zero, IntPtr.Zero);
+    }
+    // after a restart: tell whether the update worked, and clean the unpacked files
+    void CheckUpdateResult()
+    {
+        try
+        {
+            string upd = Path.Combine(dataDir, "update"), f = Path.Combine(upd, "result.txt");
+            if (!File.Exists(f)) return;
+            string txt = File.ReadAllText(f).Trim();
+            try { File.Delete(f); } catch (Exception) { }
+            if (txt.StartsWith("ok|", StringComparison.Ordinal))
+                tray.ShowBalloonTip(8000, "Yamato Desktop", "\u041e\u043d\u043e\u0432\u043b\u0435\u043d\u043e \u0434\u043e \u0432\u0435\u0440\u0441\u0456\u0457 " + APP_VERSION + ".", ToolTipIcon.Info);
+            else if (txt.StartsWith("fail|", StringComparison.Ordinal))
+                tray.ShowBalloonTip(10000, "Yamato Desktop", "\u041e\u043d\u043e\u0432\u043b\u0435\u043d\u043d\u044f \u043d\u0435 \u0432\u0434\u0430\u043b\u043e\u0441\u044f: \u0437\u0431\u0456\u0440\u043a\u0430 \u043d\u0435 \u043f\u0440\u043e\u0439\u0448\u043b\u0430, \u043f\u043e\u0432\u0435\u0440\u043d\u0443\u0442\u043e \u043f\u043e\u043f\u0435\u0440\u0435\u0434\u043d\u044e \u0432\u0435\u0440\u0441\u0456\u044e.", ToolTipIcon.Warning);
+            ThreadPool.QueueUserWorkItem(delegate(object o)
+            {
+                Thread.Sleep(30000);
+                try { Directory.Delete(Path.Combine(upd, "x"), true); } catch (Exception) { }
+                try { File.Delete(Path.Combine(upd, "package.zip")); } catch (Exception) { }
+            });
+        }
+        catch (Exception) { }
+    }
+
+    // ---------------- system info for the SYSTEM panel (2.9) ----------------
+    // Read-only numbers for the page: CPU / RAM / GPU load, system-drive usage, network speed. Nothing leaves the PC.
+    // Several pages (one per monitor) may ask at once, so the answer is cached for ~1 s and every counter is sampled only once per second.
+    readonly object sysLock = new object();
+    readonly Stopwatch sysClock = Stopwatch.StartNew();
+    long sysLastMs = -100000; string sysCache = "{}";
+    long cpuIdle0, cpuKern0, cpuUser0; bool cpuHave = false; double cpuPct = 0;
+    long netRx0, netTx0, netMs0 = -1; double netDown = 0, netUp = 0;
+    readonly Dictionary<string, PerformanceCounter> gpuCounters = new Dictionary<string, PerformanceCounter>();
+    long gpuListMs = -100000, gpuRetryMs = 0;
+
+    // 3.1: names of the processor and the graphics card (asked from Windows once, then kept). Empty strings = not known yet, the page asks again a bit later.
+    readonly object hwLock = new object();
+    string hwCache = null;
+    static string JsonText(string s)
+    {
+        if (s == null) return "";
+        StringBuilder sb = new StringBuilder();
+        foreach (char ch in s)
+        {
+            if (ch == '"' || ch == '\\') sb.Append('\\').Append(ch);
+            else if (ch < 32) sb.Append(' ');
+            else sb.Append(ch);
+        }
+        return sb.ToString().Trim();
+    }
+    // the higher the score, the more likely this adapter is the one doing the real work (a discrete card beats the processor's built-in graphics)
+    static int GpuScore(string n)
+    {
+        string u = n.ToUpperInvariant();
+        string[] fake = new string[] { "MICROSOFT BASIC", "VIRTUAL", "REMOTE", "PARSEC", "MIRAGE", "DISPLAYLINK", "CITRIX", "VNC", "INDIRECT", "IDD", "META ", "VMWARE", "HYPER-V" };
+        foreach (string f in fake) if (u.IndexOf(f, StringComparison.Ordinal) >= 0) return 0;
+        if (u.IndexOf("NVIDIA", StringComparison.Ordinal) >= 0 || u.IndexOf("GEFORCE", StringComparison.Ordinal) >= 0 || u.IndexOf("QUADRO", StringComparison.Ordinal) >= 0 || u.IndexOf("RTX", StringComparison.Ordinal) >= 0 || u.IndexOf("GTX", StringComparison.Ordinal) >= 0) return 5;
+        if (u.IndexOf("ARC", StringComparison.Ordinal) >= 0 && u.IndexOf("INTEL", StringComparison.Ordinal) >= 0) return 4;
+        if (u.IndexOf("RADEON RX", StringComparison.Ordinal) >= 0 || u.IndexOf("RADEON PRO", StringComparison.Ordinal) >= 0 || u.IndexOf(" RX ", StringComparison.Ordinal) >= 0) return 5;
+        if (u.IndexOf("RADEON", StringComparison.Ordinal) >= 0 || u.IndexOf("AMD", StringComparison.Ordinal) >= 0) return 2;
+        return 1;
+    }
+    string HwJson()
+    {
+        lock (hwLock)
+        {
+            if (hwCache != null) return hwCache;
+            string cpu = "", gpu = ""; int best = 0;
+            try
+            {
+                using (ManagementObjectSearcher q = new ManagementObjectSearcher("SELECT Name FROM Win32_Processor"))
+                    foreach (ManagementObject o in q.Get())
+                    {
+                        string n = Convert.ToString(o["Name"]);
+                        if (!string.IsNullOrEmpty(n) && n.Trim().Length > 0) { cpu = n.Trim(); break; }
+                    }
+            }
+            catch (Exception) { }
+            try
+            {
+                using (ManagementObjectSearcher q = new ManagementObjectSearcher("SELECT Name FROM Win32_VideoController"))
+                    foreach (ManagementObject o in q.Get())
+                    {
+                        string n = Convert.ToString(o["Name"]);
+                        if (string.IsNullOrEmpty(n)) continue;
+                        n = n.Trim(); int sc = GpuScore(n);
+                        if (sc > best) { best = sc; gpu = n; }
+                    }
+            }
+            catch (Exception) { }
+            string json = "{\"cpu\":\"" + JsonText(cpu) + "\",\"gpu\":\"" + JsonText(gpu) + "\"}";
+            if (cpu.Length > 0 && gpu.Length > 0) hwCache = json;   // only a complete answer is kept; otherwise Windows is asked again next time
+            return json;
+        }
+    }
+
+    object batLock = new object();
+    string batDevJson = "[]";
+    long batDevMs = -1000000;
+    bool batBusy = false;
+
+    string BatteryJson(bool force)
+    {
+        string lap = "null";
+        try
+        {
+            PowerStatus ps = SystemInformation.PowerStatus;
+            if ((ps.BatteryChargeStatus & BatteryChargeStatus.NoSystemBattery) == 0 && ps.BatteryLifePercent <= 1.0f)
+                lap = "{\"p\":" + ((int)Math.Round(ps.BatteryLifePercent * 100)).ToString() + ",\"c\":" + (ps.PowerLineStatus == PowerLineStatus.Online ? "true" : "false") + ",\"e\":" + ps.BatteryLifeRemaining.ToString() + "}";
+        }
+        catch (Exception) { }
+        string devs; bool go = false, scanned;
+        lock (batLock)
+        {
+            devs = batDevJson; scanned = batDevMs >= 0;
+            if (!batBusy && (sysClock.ElapsedMilliseconds - batDevMs > 60000 || (force && sysClock.ElapsedMilliseconds - batDevMs > 8000))) { batBusy = true; go = true; }
+        }
+        if (go) { Thread bt = new Thread(BatteryScan); bt.IsBackground = true; bt.Start(); }   // 4.1: gadgets (mouse, headphones, ...) are scanned in the background once a minute
+        return "{\"lap\":" + lap + ",\"dev\":" + devs + ",\"scan\":" + (scanned ? "true" : "false") + ",\"busy\":" + (batBusy ? "true" : "false") + "}";
+    }
+
+    // 4.9: every Bluetooth device the PC is connected to. Three sources are merged:
+    //   1) the Windows battery property of the Bluetooth / HID device nodes (classic headsets, phones over Hands-Free, most mice and keyboards)
+    //   2) the standard BLE Battery Service (GATT 0x180F) read through WinRT - for devices Windows does not put in the property above
+    //   3) connected devices that do not report a level at all (shown only in the settings list, level -1)
+    // A failed or timed-out scan never wipes the previous list any more.
+    void BatteryScan()
+    {
+        List<string> names = new List<string>(); List<int> vals = new List<int>(); bool ok = false;
+        try
+        {
+            string script = @"[Console]::OutputEncoding=[System.Text.Encoding]::UTF8
+$ErrorActionPreference='SilentlyContinue'
+$k='{104EA319-6EE2-4701-BD47-8DDBF425BBE5} 2'
+$pk='{4340A6C5-93FA-4706-972C-7B648008AA20} 8'
+$ck='{83DA6326-97A6-4088-9453-A1923F573B29} 15'
+function Nm($d){
+  $n=$d.FriendlyName
+  if(-not $n -or $n -match '^(HID|Bluetooth|Generic|Microsoft|Hands-Free|AVRCP|A2DP|Remote Control|Service)'){
+    $pp=Get-PnpDeviceProperty -InstanceId $d.InstanceId -KeyName $pk
+    for($j=0;$j -lt 3 -and $pp -and $pp.Data;$j++){
+      $par=Get-PnpDevice -InstanceId $pp.Data
+      if(-not $par){break}
+      if($par.FriendlyName -and $par.FriendlyName -notmatch '^(Bluetooth|Generic|Microsoft)'){ $n=$par.FriendlyName; break }
+      $pp=Get-PnpDeviceProperty -InstanceId $par.InstanceId -KeyName $pk
+    }
+  }
+  $n
+}
+$devs=@(Get-PnpDevice -PresentOnly | Where-Object { $_.InstanceId -match 'BTH|^HID\\\{0000' })
+foreach($d in $devs){
+  $c=Get-PnpDeviceProperty -InstanceId $d.InstanceId -KeyName $ck
+  $conn=($c -and $c.Data -eq $true)
+  $gone=($c -and $c.Data -eq $false)
+  $p=Get-PnpDeviceProperty -InstanceId $d.InstanceId -KeyName $k
+  if($p -and $p.Data -ne $null){
+    if(-not $gone){ $n=Nm $d; if($n){ $n+'|'+$p.Data } }
+  } elseif($conn -and $d.InstanceId -match '^BTHENUM\\DEV_' -and $d.FriendlyName){
+    $d.FriendlyName+'|-1'
+  }
+}
+try{
+  Add-Type -AssemblyName System.Runtime.WindowsRuntime
+  $null=[Windows.Devices.Enumeration.DeviceInformation,Windows.Devices.Enumeration,ContentType=WindowsRuntime]
+  $null=[Windows.Devices.Enumeration.DeviceInformationKind,Windows.Devices.Enumeration,ContentType=WindowsRuntime]
+  $null=[Windows.Devices.Enumeration.DeviceInformationCollection,Windows.Devices.Enumeration,ContentType=WindowsRuntime]
+  $at0=([System.WindowsRuntimeSystemExtensions].GetMethods()|Where-Object{$_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1'})[0]
+  $bk='{104EA319-6EE2-4701-BD47-8DDBF425BBE5} 2'
+  $rq=[string[]]@('System.Devices.Aep.IsConnected',$bk)
+  foreach($proto in '{E0CBF06C-CD8B-4647-BB8A-263B43F0F974}','{BB7BB05E-5972-42B5-94FC-76EAA7084D49}'){
+    $q0=$at0.MakeGenericMethod([Windows.Devices.Enumeration.DeviceInformationCollection]).Invoke($null,@([Windows.Devices.Enumeration.DeviceInformation]::FindAllAsync(('System.Devices.Aep.ProtocolId:='+[char]34+$proto+[char]34),$rq,[Windows.Devices.Enumeration.DeviceInformationKind]::AssociationEndpoint)))
+    [void]$q0.Wait(10000)
+    foreach($di in $q0.Result){
+      $cn=$di.Properties['System.Devices.Aep.IsConnected']; $bl=$di.Properties[$bk]
+      if($cn -eq $true -and $di.Name){ if($bl -ne $null){ $di.Name+'|'+[int]$bl } else { $di.Name+'|-1' } }
+    }
+  }
+}catch{}
+try{
+  Add-Type -AssemblyName System.Runtime.WindowsRuntime
+  $null=[Windows.Devices.Bluetooth.BluetoothLEDevice,Windows.Devices.Bluetooth,ContentType=WindowsRuntime]
+  $null=[Windows.Devices.Bluetooth.GenericAttributeProfile.GattDeviceServicesResult,Windows.Devices.Bluetooth,ContentType=WindowsRuntime]
+  $null=[Windows.Devices.Bluetooth.GenericAttributeProfile.GattCharacteristicsResult,Windows.Devices.Bluetooth,ContentType=WindowsRuntime]
+  $null=[Windows.Devices.Bluetooth.GenericAttributeProfile.GattReadResult,Windows.Devices.Bluetooth,ContentType=WindowsRuntime]
+  $null=[Windows.Devices.Enumeration.DeviceInformation,Windows.Devices.Enumeration,ContentType=WindowsRuntime]
+  $null=[Windows.Devices.Enumeration.DeviceInformationCollection,Windows.Devices.Enumeration,ContentType=WindowsRuntime]
+  $null=[Windows.Storage.Streams.DataReader,Windows.Storage.Streams,ContentType=WindowsRuntime]
+  $at=([System.WindowsRuntimeSystemExtensions].GetMethods()|Where-Object{$_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1'})[0]
+  function Aw($op,$t){$q=$at.MakeGenericMethod($t).Invoke($null,@($op));[void]$q.Wait(8000);$q.Result}
+  $sel=[Windows.Devices.Bluetooth.BluetoothLEDevice]::GetDeviceSelectorFromPairingState($true)
+  $col=Aw ([Windows.Devices.Enumeration.DeviceInformation]::FindAllAsync($sel)) ([Windows.Devices.Enumeration.DeviceInformationCollection])
+  foreach($di in $col){
+    try{
+      $dv=Aw ([Windows.Devices.Bluetooth.BluetoothLEDevice]::FromIdAsync($di.Id)) ([Windows.Devices.Bluetooth.BluetoothLEDevice])
+      if(-not $dv){continue}
+      if([string]$dv.ConnectionStatus -eq 'Connected'){
+        $lv=-1
+        $sv=Aw ($dv.GetGattServicesForUuidAsync([guid]'0000180f-0000-1000-8000-00805f9b34fb')) ([Windows.Devices.Bluetooth.GenericAttributeProfile.GattDeviceServicesResult])
+        if($sv -and $sv.Services.Count -gt 0){
+          $ch=Aw ($sv.Services[0].GetCharacteristicsForUuidAsync([guid]'00002a19-0000-1000-8000-00805f9b34fb')) ([Windows.Devices.Bluetooth.GenericAttributeProfile.GattCharacteristicsResult])
+          if($ch -and $ch.Characteristics.Count -gt 0){
+            $rr=Aw ($ch.Characteristics[0].ReadValueAsync()) ([Windows.Devices.Bluetooth.GenericAttributeProfile.GattReadResult])
+            if($rr -and [string]$rr.Status -eq 'Success'){ $lv=[int][Windows.Storage.Streams.DataReader]::FromBuffer($rr.Value).ReadByte() }
+          }
+        }
+        if($dv.Name){ $dv.Name+'|'+$lv }
+      }
+      $dv.Dispose()
+    }catch{}
+  }
+}catch{}";
+            string enc = Convert.ToBase64String(Encoding.Unicode.GetBytes(script));
+            ProcessStartInfo psi = new ProcessStartInfo("powershell.exe", "-NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand " + enc);
+            psi.UseShellExecute = false; psi.CreateNoWindow = true; psi.RedirectStandardOutput = true; psi.StandardOutputEncoding = Encoding.UTF8;
+            using (Process pr = Process.Start(psi))
+            {
+                StringBuilder sb = new StringBuilder();
+                pr.OutputDataReceived += delegate(object so, DataReceivedEventArgs ev) { if (ev.Data != null) { lock (sb) { sb.Append(ev.Data).Append('\n'); } } };
+                pr.BeginOutputReadLine();
+                if (!pr.WaitForExit(120000)) { try { pr.Kill(); } catch (Exception) { } }
+                else
+                {
+                    pr.WaitForExit();   // lets the asynchronous output reader finish
+                    ok = true;
+                    string outp; lock (sb) { outp = sb.ToString(); }
+                    try { File.WriteAllText(Path.Combine(dataDir, "battery_scan.txt"), DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + "\n" + (outp.Trim().Length == 0 ? "(nothing found)" : outp)); } catch (Exception) { }
+                    foreach (string raw in outp.Split('\n'))
+                    {
+                        string line = raw.Trim('\r', ' ');
+                        int i = line.LastIndexOf('|'); if (i <= 0) continue;
+                        string name = line.Substring(0, i).Trim(); int v;
+                        if (name.Length == 0 || !int.TryParse(line.Substring(i + 1).Trim(), out v) || v < -1 || v > 100) continue;
+                        int at = -1;
+                        for (int q = 0; q < names.Count; q++) if (string.Compare(names[q], name, StringComparison.OrdinalIgnoreCase) == 0) { at = q; break; }
+                        if (at < 0) { names.Add(name); vals.Add(v); }
+                        else if (v > vals[at]) vals[at] = v;   // a real level wins over "unknown"
+                    }
+                }
+            }
+        }
+        catch (Exception) { }
+        lock (batLock)
+        {
+            if (ok)
+            {
+                List<string> items = new List<string>();
+                for (int q = 0; q < names.Count; q++) items.Add("{\"n\":\"" + JsonText(names[q]) + "\",\"p\":" + vals[q].ToString() + "}");
+                batDevJson = "[" + string.Join(",", items.ToArray()) + "]";
+            }
+            batDevMs = sysClock.ElapsedMilliseconds; batBusy = false;
+        }
+    }
+
+    // ---- YD Release: now playing (Windows media session). One hidden PowerShell loop, started on the first request and stopped after 30 s without requests. ----
+    object medLock = new object();
+    string medJson = "{\"ok\":false}";
+    string medArt = "";
+    long medAskMs = 0;
+    Thread medThread = null;
+
+    void MediaEnsure()
+    {
+        lock (medLock)
+        {
+            medAskMs = sysClock.ElapsedMilliseconds;
+            if (medThread != null && medThread.IsAlive) return;
+            medThread = new Thread(MediaLoop); medThread.IsBackground = true; medThread.Start();
+        }
+    }
+
+    void MediaLoop()
+    {
+        Process pr = null;
+        try
+        {
+            string script = @"[Console]::OutputEncoding=[System.Text.Encoding]::UTF8
+$ErrorActionPreference='SilentlyContinue'
+Add-Type -AssemblyName System.Runtime.WindowsRuntime
+$null=[Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager,Windows.Media.Control,ContentType=WindowsRuntime]
+$null=[Windows.Storage.Streams.DataReader,Windows.Storage.Streams,ContentType=WindowsRuntime]
+$null=[Windows.Storage.Streams.IRandomAccessStreamWithContentType,Windows.Storage.Streams,ContentType=WindowsRuntime]
+$hasVol=$false
+try{ Add-Type -TypeDefinition 'using System;using System.Runtime.InteropServices;
+[Guid(""5CDF2C82-841E-4546-9722-0CF74078229A""),InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+interface IAudioEndpointVolume{int a();int b();int c();int d();int SetMasterVolumeLevelScalar(float l,Guid g);int e();int GetMasterVolumeLevelScalar(out float l);int f();int g();int h();int i();int SetMute([MarshalAs(UnmanagedType.Bool)]bool m,Guid g);int GetMute([MarshalAs(UnmanagedType.Bool)]out bool m);}
+[Guid(""D666063F-1587-4E43-81F1-B948E807363F""),InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+interface IMMDevice{int Activate(ref Guid id,int ctx,IntPtr p,out IAudioEndpointVolume v);}
+[Guid(""A95664D2-9614-4F35-A746-DE8DB63617E6""),InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+interface IMMDeviceEnumerator{int a();int GetDefaultAudioEndpoint(int flow,int role,out IMMDevice d);}
+[ComImport,Guid(""BCDE0395-E52F-49B9-9E75-8C7B3B8F3E0E"")]class MMDevEnumCom{}
+public class YDAudio{
+ static IAudioEndpointVolume V(){IMMDeviceEnumerator en=(IMMDeviceEnumerator)(new MMDevEnumCom());IMMDevice d;Marshal.ThrowExceptionForHR(en.GetDefaultAudioEndpoint(0,1,out d));IAudioEndpointVolume v;Guid g=typeof(IAudioEndpointVolume).GUID;Marshal.ThrowExceptionForHR(d.Activate(ref g,23,IntPtr.Zero,out v));return v;}
+ public static int Get(){float l;Marshal.ThrowExceptionForHR(V().GetMasterVolumeLevelScalar(out l));return (int)Math.Round(l*100);}
+ public static void Set(int p){if(p<0)p=0;if(p>100)p=100;Marshal.ThrowExceptionForHR(V().SetMasterVolumeLevelScalar(p/100f,Guid.Empty));}
+ public static bool GetMute(){bool m;Marshal.ThrowExceptionForHR(V().GetMute(out m));return m;}
+ public static void SetMute(bool m){Marshal.ThrowExceptionForHR(V().SetMute(m,Guid.Empty));}
+}'; $hasVol=$true }catch{}
+$at=([System.WindowsRuntimeSystemExtensions].GetMethods()|Where-Object{$_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1'})[0]
+function Aw($op,$t){$k=$at.MakeGenericMethod($t).Invoke($null,@($op));[void]$k.Wait(4000);$k.Result}
+$mgr=Aw ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager]::RequestAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager])
+$cf=Join-Path $env:TEMP 'yd-media-cmd.txt'
+Remove-Item $cf -Force
+$last='';$n=0;$an=0;$img='';$tries=9;$i=0
+while($true){
+ if(-not (Get-Process -Id PARENTPID)){break}
+ $s=$null; try{$s=$mgr.GetCurrentSession()}catch{}
+ if(Test-Path $cf){
+  $lines=@(); $c2=$cf+'.run'
+  try{ Move-Item $cf $c2 -Force; $lines=@(Get-Content $c2); Remove-Item $c2 -Force }catch{}
+  foreach($ln in $lines){ $q=([string]$ln).Split('|'); try{
+   if($q[0] -eq 'vol' -and $hasVol){ [YDAudio]::Set([int]$q[1]); if([YDAudio]::GetMute()){[YDAudio]::SetMute($false)} }
+   elseif($q[0] -eq 'mute' -and $hasVol){ if($q[1] -eq '2'){[YDAudio]::SetMute(-not [YDAudio]::GetMute())}else{[YDAudio]::SetMute($q[1] -eq '1')} }
+   elseif($q[0] -eq 'seek' -and $s){ [void](Aw ($s.TryChangePlaybackPositionAsync([long]([double]$q[1]*10000000))) ([bool])) }
+  }catch{} }
+ }
+ if($i % 5 -eq 0){
+  $o=@{ok=$false}
+  if($s){ try{
+   $p=Aw ($s.TryGetMediaPropertiesAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMediaProperties])
+   $b=$s.GetPlaybackInfo();$tl=$s.GetTimelineProperties()
+   $key=[string]$p.Title+'|'+[string]$p.Artist
+   if($key -ne $last){$last=$key;$n++;$img='';$tries=0;$an++;[Console]::Out.WriteLine('I:')}
+   if($img -eq '' -and $tries -lt 8){ $tries++
+    try{ if($p.Thumbnail){ $st=Aw ($p.Thumbnail.OpenReadAsync()) ([Windows.Storage.Streams.IRandomAccessStreamWithContentType])
+     if($st -and $st.Size -gt 0 -and $st.Size -lt 3000000){ $rd=[Windows.Storage.Streams.DataReader]::new($st); [void](Aw ($rd.LoadAsync([uint32]$st.Size)) ([uint32])); $by=New-Object byte[] ([int]$st.Size); $rd.ReadBytes($by); $img='data:'+$st.ContentType+';base64,'+[Convert]::ToBase64String($by); $an++; [Console]::Out.WriteLine('I:'+$img) } } }catch{}
+   }
+   $o=@{ok=$true;t=[string]$p.Title;a=[string]$p.Artist;al=[string]$p.AlbumTitle;st=[int]$b.PlaybackStatus;app=[string]$s.SourceAppUserModelId;pos=[int]$tl.Position.TotalSeconds;len=[int]($tl.EndTime-$tl.StartTime).TotalSeconds;n=$n;an=$an}
+  }catch{} }
+  if($hasVol){ try{ $o.vol=[YDAudio]::Get(); $o.mute=[int][YDAudio]::GetMute() }catch{} }
+  [Console]::Out.WriteLine(($o|ConvertTo-Json -Compress));[Console]::Out.Flush()
+ }
+ $i++
+ Start-Sleep -Milliseconds 300
+}".Replace("PARENTPID", Process.GetCurrentProcess().Id.ToString());
+            string enc = Convert.ToBase64String(Encoding.Unicode.GetBytes(script));
+            ProcessStartInfo psi = new ProcessStartInfo("powershell.exe", "-NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand " + enc);
+            psi.UseShellExecute = false; psi.CreateNoWindow = true; psi.RedirectStandardOutput = true; psi.StandardOutputEncoding = Encoding.UTF8;
+            pr = Process.Start(psi);
+            string line;
+            while ((line = pr.StandardOutput.ReadLine()) != null)
+            {
+                if (line.StartsWith("I:")) { lock (medLock) { medArt = line.Substring(2).Trim(); } }
+                else if (line.Length > 1 && line[0] == '{') { lock (medLock) { medJson = line; } }
+                bool idle; lock (medLock) { idle = sysClock.ElapsedMilliseconds - medAskMs > 30000; }
+                if (idle) break;
+            }
+        }
+        catch (Exception) { }
+        try { if (pr != null && !pr.HasExited) pr.Kill(); } catch (Exception) { }
+        lock (medLock) { medThread = null; medJson = "{\"ok\":false}"; medArt = ""; }
+    }
+
+    string SysJson()
+    {
+        lock (sysLock)
+        {
+            long now = sysClock.ElapsedMilliseconds;
+            if (now - sysLastMs < 900) return sysCache;
+            sysLastMs = now;
+            double cpu = 0, gpu = -1, ramPct = 0, ramUsed = 0, ramTotal = 0, diskPct = -1, diskUsed = 0, diskTotal = 0;
+            string drive = "";
+            try { cpu = SampleCpu(); } catch (Exception) { }
+            try { gpu = SampleGpu(now); } catch (Exception) { gpu = -1; }
+            try { SampleNet(now); } catch (Exception) { }
+            try
+            {
+                Native.MEMORYSTATUSEX ms = new Native.MEMORYSTATUSEX();
+                ms.dwLength = (uint)Marshal.SizeOf(typeof(Native.MEMORYSTATUSEX));
+                if (Native.GlobalMemoryStatusEx(ref ms))
+                {
+                    ramPct = ms.dwMemoryLoad;
+                    ramTotal = ms.ullTotalPhys / 1073741824.0;
+                    ramUsed = (ms.ullTotalPhys - ms.ullAvailPhys) / 1073741824.0;
+                }
+            }
+            catch (Exception) { }
+            try
+            {
+                string root = Path.GetPathRoot(Environment.SystemDirectory);
+                DriveInfo di = new DriveInfo(root);
+                long total = di.TotalSize, free = di.AvailableFreeSpace;
+                if (total > 0)
+                {
+                    diskTotal = total / 1073741824.0; diskUsed = (total - free) / 1073741824.0; diskPct = 100.0 * (total - free) / total;
+                    drive = root.TrimEnd('\\').Replace("\"", "");
+                }
+            }
+            catch (Exception) { }
+            System.Globalization.CultureInfo ic = System.Globalization.CultureInfo.InvariantCulture;   // always a dot as the decimal separator
+            sysCache = string.Format(ic,
+                "{{\"cpu\":{0:0.0},\"ram\":{{\"pct\":{1:0.0},\"usedGb\":{2:0.0},\"totalGb\":{3:0.0}}},\"gpu\":{4:0.0},\"disk\":{{\"pct\":{5:0.0},\"usedGb\":{6:0.0},\"totalGb\":{7:0.0},\"drive\":\"{8}\"}},\"net\":{{\"down\":{9:0},\"up\":{10:0}}}}}",
+                cpu, ramPct, ramUsed, ramTotal, gpu, diskPct, diskUsed, diskTotal, drive, netDown, netUp);
+            return sysCache;
+        }
+    }
+    double SampleCpu()
+    {
+        long idle, kern, user;
+        if (!Native.GetSystemTimes(out idle, out kern, out user)) return cpuPct;
+        if (cpuHave)
+        {
+            long dIdle = idle - cpuIdle0, dTotal = (kern - cpuKern0) + (user - cpuUser0);   // kernel time already includes idle time
+            if (dTotal > 0) { cpuPct = 100.0 * (dTotal - dIdle) / dTotal; if (cpuPct < 0) cpuPct = 0; if (cpuPct > 100) cpuPct = 100; }
+        }
+        cpuIdle0 = idle; cpuKern0 = kern; cpuUser0 = user; cpuHave = true;
+        return cpuPct;
+    }
+    void SampleNet(long now)
+    {
+        long rx = 0, tx = 0, rxAll = 0, txAll = 0; bool strict = false;
+        foreach (System.Net.NetworkInformation.NetworkInterface ni in System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces())
+        {
+            if (ni.OperationalStatus != System.Net.NetworkInformation.OperationalStatus.Up) continue;
+            if (ni.NetworkInterfaceType == System.Net.NetworkInformation.NetworkInterfaceType.Loopback || ni.NetworkInterfaceType == System.Net.NetworkInformation.NetworkInterfaceType.Tunnel) continue;
+            System.Net.NetworkInformation.IPv4InterfaceStatistics st;
+            try { st = ni.GetIPv4Statistics(); } catch (Exception) { continue; }
+            rxAll += st.BytesReceived; txAll += st.BytesSent;
+            string d = ni.Description == null ? "" : ni.Description;
+            // virtual adapters (VPN, Hyper-V, VMware, Bluetooth...) would count the same traffic twice
+            if (d.IndexOf("virtual", StringComparison.OrdinalIgnoreCase) >= 0 || d.IndexOf("vmware", StringComparison.OrdinalIgnoreCase) >= 0 || d.IndexOf("hyper-v", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                d.IndexOf("pseudo", StringComparison.OrdinalIgnoreCase) >= 0 || d.IndexOf("bluetooth", StringComparison.OrdinalIgnoreCase) >= 0) continue;
+            strict = true; rx += st.BytesReceived; tx += st.BytesSent;
+        }
+        if (!strict) { rx = rxAll; tx = txAll; }
+        if (netMs0 >= 0 && now > netMs0)
+        {
+            double sec = (now - netMs0) / 1000.0, dr = rx - netRx0, dt = tx - netTx0;
+            netDown = dr < 0 ? 0 : dr / sec; netUp = dt < 0 ? 0 : dt / sec;
+        }
+        netRx0 = rx; netTx0 = tx; netMs0 = now;
+    }
+    // GPU load the way Task Manager gets it: the "GPU Engine" counters (Windows 10 1709+). Per engine the load of all processes is added up, the busiest 3D engine is shown.
+    // -1 = not available (older Windows / the driver does not provide the counters); we then retry only every two minutes.
+    double SampleGpu(long now)
+    {
+        if (now < gpuRetryMs) return -1;
+        try
+        {
+            if (now - gpuListMs > 30000)
+            {
+                gpuListMs = now;
+                if (!PerformanceCounterCategory.Exists("GPU Engine")) { gpuRetryMs = now + 120000; return -1; }
+                string[] names = new PerformanceCounterCategory("GPU Engine").GetInstanceNames();
+                Dictionary<string, bool> alive = new Dictionary<string, bool>();
+                foreach (string n in names)
+                {
+                    if (n.IndexOf("engtype_3D", StringComparison.OrdinalIgnoreCase) < 0) continue;
+                    alive[n] = true;
+                    if (!gpuCounters.ContainsKey(n))
+                    {
+                        PerformanceCounter pc = new PerformanceCounter("GPU Engine", "Utilization Percentage", n, true);
+                        try { pc.NextValue(); } catch (Exception) { }   // the first reading is always 0: prime it
+                        gpuCounters[n] = pc;
+                    }
+                }
+                List<string> dead = new List<string>();
+                foreach (string k in gpuCounters.Keys) if (!alive.ContainsKey(k)) dead.Add(k);
+                foreach (string k in dead) { try { gpuCounters[k].Dispose(); } catch (Exception) { } gpuCounters.Remove(k); }
+            }
+            Dictionary<string, double> perEngine = new Dictionary<string, double>();
+            List<string> bad = new List<string>();
+            foreach (KeyValuePair<string, PerformanceCounter> kv in gpuCounters)
+            {
+                double v;
+                try { v = kv.Value.NextValue(); } catch (Exception) { bad.Add(kv.Key); continue; }   // the process has just ended
+                int li = kv.Key.IndexOf("luid_", StringComparison.OrdinalIgnoreCase);
+                string eng = li >= 0 ? kv.Key.Substring(li) : kv.Key;
+                double cur; perEngine.TryGetValue(eng, out cur);
+                perEngine[eng] = cur + v;
+            }
+            foreach (string k in bad) { try { gpuCounters[k].Dispose(); } catch (Exception) { } gpuCounters.Remove(k); }
+            double max = 0;
+            foreach (double v in perEngine.Values) if (v > max) max = v;
+            return max > 100 ? 100 : max;
+        }
+        catch (Exception) { gpuRetryMs = now + 120000; return -1; }
+    }
+    // ---------------- Ollama bridge ----------------
+    // The page talks to Ollama only through this local server (no CORS setup needed, nothing else on the machine can use it: every /__ call needs the X-YD header).
+    // Only two Ollama calls are allowed: the list of installed models and one non-streaming chat request.
+    static string OllamaBase()
+    {
+        string h = Environment.GetEnvironmentVariable("OLLAMA_HOST");
+        if (string.IsNullOrEmpty(h)) return "http://127.0.0.1:11434";
+        try
+        {
+            h = h.Trim();
+            if (h.IndexOf("://", StringComparison.Ordinal) < 0) h = "http://" + h;
+            Uri u;
+            if (!Uri.TryCreate(h, UriKind.Absolute, out u)) return "http://127.0.0.1:11434";
+            string host = (u.Host == "0.0.0.0" || u.Host == "::" || u.Host == "[::]") ? "127.0.0.1" : u.Host;
+            int port = u.IsDefaultPort ? 11434 : u.Port;
+            return u.Scheme + "://" + host + ":" + port;
+        }
+        catch (Exception) { return "http://127.0.0.1:11434"; }
+    }
+    void ProxyOllama(HttpListenerContext c, bool chat)
+    {
+        HttpListenerResponse r = c.Response;
+        try
+        {
+            HttpWebRequest req = (HttpWebRequest)WebRequest.Create(OllamaBase() + (chat ? "/api/chat" : "/api/tags"));
+            req.Proxy = null; req.KeepAlive = false; req.ServicePoint.Expect100Continue = false;
+            req.Timeout = chat ? 300000 : 4000; req.ReadWriteTimeout = chat ? 300000 : 4000;
+            if (chat)
+            {
+                if (c.Request.HttpMethod != "POST") { SendText(r, 405, "post only"); return; }
+                byte[] body = ReadBody(c.Request, 2097152);
+                if (body == null || body.Length == 0) { SendText(r, 400, "bad"); return; }
+                req.Method = "POST"; req.ContentType = "application/json"; req.ContentLength = body.Length;
+                using (Stream rs = req.GetRequestStream()) rs.Write(body, 0, body.Length);
+            }
+            else req.Method = "GET";
+            using (HttpWebResponse resp = (HttpWebResponse)req.GetResponse())
+            using (Stream st = resp.GetResponseStream())
+            using (MemoryStream ms = new MemoryStream())
+            {
+                byte[] buf = new byte[8192]; int n;
+                while ((n = st.Read(buf, 0, buf.Length)) > 0) ms.Write(buf, 0, n);
+                Send(r, 200, "application/json; charset=utf-8", ms.ToArray());
+            }
+        }
+        catch (WebException ex)
+        {
+            string detail = ex.Status == WebExceptionStatus.Timeout ? "ollama timeout (model too slow or still loading)" : "ollama unreachable";
+            try
+            {
+                HttpWebResponse er = ex.Response as HttpWebResponse;
+                if (er != null) using (StreamReader sr = new StreamReader(er.GetResponseStream(), Encoding.UTF8)) detail = sr.ReadToEnd();
+            }
+            catch (Exception) { }
+            try { SendText(r, 502, detail); } catch (Exception) { }
+        }
+        catch (Exception ex2)
+        {
+            try { SendText(r, 502, ex2.Message); } catch (Exception) { }
+        }
+    }
+    // ---------------- Cloud AI bridge (4.10) ----------------
+    // The page never sees an API key: keys live in %LOCALAPPDATA%\YamatoDesktop\ai_keys.dat, encrypted with Windows DPAPI (this Windows user only).
+    // /__ai/keys = which providers have a key (true/false), /__ai/key = save or delete one, /__ai/call = forward ONE request to the provider's fixed address and add the key header.
+    // Only the "custom" provider may use an address typed by the user (for LM Studio, a company gateway, etc.); every other provider goes to its own official host.
+    readonly object aiKeyLock = new object();
+    Dictionary<string, string> aiKeys;
+    static string AiKind(string p)
+    {
+        switch (p)
+        {
+            case "openai": case "openrouter": case "groq": case "custom": return "openai";
+            case "anthropic": return "anthropic";
+            case "gemini": return "gemini";
+        }
+        return null;
+    }
+    static string AiBase(string p, string custom)
+    {
+        switch (p)
+        {
+            case "openai": return "https://api.openai.com/v1";
+            case "openrouter": return "https://openrouter.ai/api/v1";
+            case "groq": return "https://api.groq.com/openai/v1";
+            case "anthropic": return "https://api.anthropic.com";
+            case "gemini": return "https://generativelanguage.googleapis.com";
+            case "custom":
+                try
+                {
+                    Uri u;
+                    if (string.IsNullOrEmpty(custom) || !Uri.TryCreate(custom.Trim(), UriKind.Absolute, out u)) return null;
+                    if (u.Scheme != "http" && u.Scheme != "https") return null;
+                    // YD Release 1: plain http only for this computer (LM Studio, Ollama...); every remote server must use https, otherwise the API key would travel unencrypted
+                    if (u.Scheme == "http" && !u.IsLoopback) return null;
+                    if (!string.IsNullOrEmpty(u.UserInfo)) return null;
+                    return u.GetLeftPart(UriPartial.Path).TrimEnd('/');
+                }
+                catch (Exception) { return null; }
+        }
+        return null;
+    }
+    string AiKeyFile() { return Path.Combine(dataDir, "ai_keys.dat"); }
+    void AiKeysLoad()   // call under aiKeyLock
+    {
+        if (aiKeys != null) return;
+        aiKeys = new Dictionary<string, string>();
+        try
+        {
+            string f = AiKeyFile();
+            if (!File.Exists(f)) return;
+            byte[] raw = System.Security.Cryptography.ProtectedData.Unprotect(File.ReadAllBytes(f), null, System.Security.Cryptography.DataProtectionScope.CurrentUser);
+            foreach (string line in Encoding.UTF8.GetString(raw).Split('\n'))
+            {
+                int i = line.IndexOf('=');
+                if (i <= 0) continue;
+                string k = line.Substring(0, i).Trim(), v = line.Substring(i + 1).Trim();
+                if (k.Length > 0 && v.Length > 0) aiKeys[k] = v;
+            }
+        }
+        catch (Exception) { }   // unreadable (another Windows user / damaged): start empty, the user simply enters the key again
+    }
+    bool AiKeysSave()   // call under aiKeyLock
+    {
+        try
+        {
+            StringBuilder sb = new StringBuilder();
+            foreach (KeyValuePair<string, string> kv in aiKeys) sb.Append(kv.Key).Append('=').Append(kv.Value).Append('\n');
+            byte[] enc = System.Security.Cryptography.ProtectedData.Protect(Encoding.UTF8.GetBytes(sb.ToString()), null, System.Security.Cryptography.DataProtectionScope.CurrentUser);
+            string f = AiKeyFile(), tmp = f + ".tmp";
+            Directory.CreateDirectory(Path.GetDirectoryName(f));
+            File.WriteAllBytes(tmp, enc);
+            if (File.Exists(f)) File.Delete(f);
+            File.Move(tmp, f);
+            return true;
+        }
+        catch (Exception) { return false; }
+    }
+    static string AiJsonErr(string msg)
+    {
+        return "{\"error\":{\"message\":\"" + msg.Replace("\\", "\\\\").Replace("\"", "'").Replace("\r", " ").Replace("\n", " ") + "\"}}";
+    }
+    void HandleAi(HttpListenerContext c, string path)
+    {
+        HttpListenerResponse r = c.Response;
+        bool post = c.Request.HttpMethod == "POST";
+        try
+        {
+            if (path == "/__ai/keys")
+            {
+                StringBuilder sb = new StringBuilder("{");
+                string[] ids = new string[] { "openai", "anthropic", "gemini", "openrouter", "groq", "custom" };
+                lock (aiKeyLock)
+                {
+                    AiKeysLoad();
+                    for (int i = 0; i < ids.Length; i++) { if (i > 0) sb.Append(','); sb.Append('"').Append(ids[i]).Append("\":").Append(aiKeys.ContainsKey(ids[i]) ? "true" : "false"); }
+                }
+                sb.Append('}');
+                Send(r, 200, "application/json; charset=utf-8", Encoding.UTF8.GetBytes(sb.ToString()));
+                return;
+            }
+            string p = (c.Request.QueryString["p"] ?? "").ToLowerInvariant();
+            string kind = AiKind(p);
+            if (kind == null) { SendText(r, 400, "bad provider"); return; }
+            if (path == "/__ai/key")
+            {
+                if (!post) { SendText(r, 405, "post only"); return; }
+                byte[] kb = ReadBody(c.Request, 2048);
+                if (kb == null) { SendText(r, 400, "too long"); return; }
+                StringBuilder clean = new StringBuilder();
+                foreach (char ch in Encoding.UTF8.GetString(kb)) if (ch > 32 && ch < 127) clean.Append(ch);   // no spaces / control characters: the key goes into an HTTP header
+                string key = clean.ToString();
+                if (key.Length > 400) { SendText(r, 400, "too long"); return; }
+                bool ok;
+                lock (aiKeyLock)
+                {
+                    AiKeysLoad();
+                    if (key.Length == 0) aiKeys.Remove(p); else aiKeys[p] = key;
+                    ok = AiKeysSave();
+                }
+                SendText(r, ok ? 200 : 500, ok ? "ok" : "could not save the key");
+                return;
+            }
+            if (path != "/__ai/call") { SendText(r, 404, "no"); return; }
+            if (!post) { SendText(r, 405, "post only"); return; }
+            string baseUrl = AiBase(p, c.Request.QueryString["base"]);
+            if (baseUrl == null) { Send(r, 400, "application/json; charset=utf-8", Encoding.UTF8.GetBytes(AiJsonErr("bad server address"))); return; }
+            string up = c.Request.QueryString["u"] ?? "";
+            if (!up.StartsWith("/") || up.StartsWith("//") || up.IndexOf("://", StringComparison.Ordinal) >= 0 || up.IndexOf("..", StringComparison.Ordinal) >= 0 || up.IndexOf('\\') >= 0 || up.IndexOf('@') >= 0 || up.IndexOf('\r') >= 0 || up.IndexOf('\n') >= 0)
+            { SendText(r, 400, "bad path"); return; }
+            bool isGet = c.Request.QueryString["m"] == "GET";
+            string apiKey = null;
+            lock (aiKeyLock) { AiKeysLoad(); aiKeys.TryGetValue(p, out apiKey); }
+            if (apiKey == null && p != "custom") { Send(r, 401, "application/json; charset=utf-8", Encoding.UTF8.GetBytes(AiJsonErr("no API key saved for this provider"))); return; }
+            byte[] body = isGet ? null : ReadBody(c.Request, 4194304);
+            if (!isGet && (body == null || body.Length == 0)) { SendText(r, 400, "bad"); return; }
+            try { ServicePointManager.SecurityProtocol = (SecurityProtocolType)(3072 | 768 | 192); } catch (Exception) { }
+            Uri target = new Uri(baseUrl + up);
+            HttpWebRequest req = (HttpWebRequest)WebRequest.Create(target);
+            req.KeepAlive = false; req.ServicePoint.Expect100Continue = false; req.UserAgent = "YamatoDesktop";
+            req.Timeout = isGet ? 20000 : 180000; req.ReadWriteTimeout = isGet ? 20000 : 180000;
+            if (target.IsLoopback) req.Proxy = null;
+            if (kind == "anthropic") { req.Headers["x-api-key"] = apiKey; req.Headers["anthropic-version"] = "2023-06-01"; }
+            else if (kind == "gemini") req.Headers["x-goog-api-key"] = apiKey;
+            else
+            {
+                if (!string.IsNullOrEmpty(apiKey)) req.Headers["Authorization"] = "Bearer " + apiKey;
+                if (p == "openrouter") req.Headers["X-Title"] = "Yamato Desktop";
+            }
+            if (isGet) req.Method = "GET";
+            else
+            {
+                req.Method = "POST"; req.ContentType = "application/json"; req.ContentLength = body.Length;
+                using (Stream rs = req.GetRequestStream()) rs.Write(body, 0, body.Length);
+            }
+            HttpWebResponse resp;
+            try { resp = (HttpWebResponse)req.GetResponse(); }
+            catch (WebException ex)
+            {
+                resp = ex.Response as HttpWebResponse;
+                if (resp == null)
+                {
+                    string d = ex.Status == WebExceptionStatus.Timeout ? "timeout: the server did not answer in time" : "cannot reach the server (" + ex.Status + ")";
+                    Send(r, 502, "application/json; charset=utf-8", Encoding.UTF8.GetBytes(AiJsonErr(d)));
+                    return;
+                }
+            }
+            using (resp)
+            using (Stream st = resp.GetResponseStream())
+            using (MemoryStream ms = new MemoryStream())
+            {
+                byte[] buf = new byte[8192]; int n;
+                while ((n = st.Read(buf, 0, buf.Length)) > 0) ms.Write(buf, 0, n);
+                int code = (int)resp.StatusCode;
+                Send(r, code, "application/json; charset=utf-8", ms.ToArray());
+            }
+        }
+        catch (Exception ex2)
+        {
+            try { Send(r, 502, "application/json; charset=utf-8", Encoding.UTF8.GetBytes(AiJsonErr(ex2.Message))); } catch (Exception) { }
+        }
+    }
+    static byte[] ReadBody(HttpListenerRequest req, int max)
+    {
+        using (MemoryStream ms = new MemoryStream())
+        {
+            byte[] buf = new byte[8192]; int n; Stream st = req.InputStream;
+            while ((n = st.Read(buf, 0, buf.Length)) > 0) { ms.Write(buf, 0, n); if (ms.Length > max) return null; }
+            return ms.ToArray();
+        }
+    }
+    // closes leftovers of OUR browser profiles only (e.g. after a crash), never the user's normal browser.
+    // exact = false: every profile whose folder starts with `dir` (profile, profile_m1, ...); exact = true: only this one folder
+    void KillStaleBrowser(string dir, bool exact)
+    {
+        try
+        {
+            using (ManagementObjectSearcher q = new ManagementObjectSearcher("SELECT ProcessId, CommandLine FROM Win32_Process WHERE Name='msedge.exe' OR Name='chrome.exe'"))
+            {
+                foreach (ManagementObject o in q.Get())
+                {
+                    string cl = o["CommandLine"] as string;
+                    if (cl != null && CmdUsesProfile(cl, dir, exact))
+                    {
+                        try { Process.GetProcessById(Convert.ToInt32(o["ProcessId"])).Kill(); } catch (Exception) { }
+                    }
+                }
+            }
+            Thread.Sleep(400);
+        }
+        catch (Exception) { }
+    }
+    static bool CmdUsesProfile(string cl, string dir, bool exact)
+    {
+        int from = 0;
+        while (true)
+        {
+            int i = cl.IndexOf(dir, from, StringComparison.OrdinalIgnoreCase);
+            if (i < 0) return false;
+            if (!exact) return true;
+            int e = i + dir.Length;
+            if (e >= cl.Length || cl[e] == '"' || cl[e] == ' ') return true;   // "...\profile" must not match "...\profile_m1"
+            from = i + 1;
+        }
+    }
+
+    // ---------------- watchdog / system events ----------------
+    void OnWatchTick(object sender, EventArgs e)
+    {
+        if (exiting) return;
+        try { WatchOnce(); } catch (Exception) { }   // 3.73: one bad tick must never stop the watchdog
+    }
+    void WatchOnce()
+    {
+        DateTime now = DateTime.UtcNow;
+        foreach (Slot s in slots.ToArray())
+        {
+            if (s.Finding || s.Gone) continue;   // 3.84: a monitor that is away is not checked (its window would be 'moved' to the primary one)
+            if (s.Hwnd == IntPtr.Zero || !Native.IsWindow(s.Hwnd))
+            {
+                s.Hwnd = IntPtr.Zero;
+                IntPtr h = FindBrowserWindow(s);
+                if (h != IntPtr.Zero) { s.Hwnd = h; s.Miss = 0; DockSlot(s); continue; }
+                s.Miss++;
+                bool dead = s.Proc == null;
+                try { if (s.Proc != null && s.Proc.HasExited) dead = true; } catch (Exception) { dead = true; }
+                if (dead) { LogRestart("monitor " + s.Id + ": the browser process really exited -> started again"); s.Miss = 0; KillStaleBrowser(s.ProfileDir, true); LaunchSlot(s); }   // 3.87: a window that is only NOT FOUND for a while (display asleep, title busy, game on top) is never a reason to restart: the browser is kept
+                continue;
+            }
+            s.Miss = 0;
+            // 3.73: the page is frozen / crashed (no heartbeat) -> the browser is restarted, so the desktop never stays blank.
+            // 3.82: a page that a maximized / fullscreen window COVERS is hidden for the browser: its timers are throttled to once a minute and the heartbeat comes late. That is not a freeze:
+            // while the monitor is covered the heartbeat clock is held, and a real freeze needs 3 minutes of silence (it was 1 minute: the browser was restarted again and again under a game, and the whole screen flashed).
+            bool coveredNow = false;
+            try { coveredNow = FsCoveredRaw(s.Id); } catch (Exception) { }
+            if (coveredNow) s.LastHb = now;
+            // 3.83: NO restart because of a silent page any more (3.73-3.82 killed and relaunched the browser when the heartbeat stopped: that was the wallpaper restarting by itself at night,
+            // when the screen sleeps or Windows throttles the page). The browser is restarted only when it is really gone (below). Restart by hand: tray -> Restart, or the RESTART button.
+            if (s.Id == 0 && (editMode || assistMode)) continue;
+            // 3.73: not only "has a parent" - it must be the CURRENT WorkerW, visible and covering its monitor (Explorer can rebuild the desktop layer after Win+D, lock, sleep, a theme change ...)
+            bool bad = Native.GetParent(s.Hwnd) == IntPtr.Zero || !Native.IsWindowVisible(s.Hwnd);
+            if (!bad)
+            {
+                IntPtr pm = Native.FindWindow("Progman", null);
+                IntPtr wk = pm == IntPtr.Zero ? IntPtr.Zero : FindWorkerW(pm);
+                if (wk != IntPtr.Zero && Native.GetParent(s.Hwnd) != wk) bad = true;
+                else
+                {
+                    Native.RECT rc; Rectangle b = BoundsOf(s);
+                    if (Native.GetWindowRect(s.Hwnd, out rc) && (Math.Abs((rc.Right - rc.Left) - b.Width) > 8 || Math.Abs((rc.Bottom - rc.Top) - b.Height) > 8)) bad = true;
+                }
+            }
+            if (bad) Embed(s);
+        }
+    }
+    // monitor plugged / unplugged, resolution or DPI changed -> wait 2 s until Windows settles, then rebuild the layout
+    void OnDisplayChanged(object sender, EventArgs e) { reEmbedTimer.Stop(); reEmbedTimer.Start(); }
+    void ResetBeats() { foreach (Slot s in slots.ToArray()) s.LastHb = DateTime.UtcNow; }
+    void OnPowerChanged(object sender, PowerModeChangedEventArgs e) { if (e.Mode == PowerModes.Resume) { ResetBeats(); reEmbedTimer.Stop(); reEmbedTimer.Start(); } }
+    void OnSessionChanged(object sender, SessionSwitchEventArgs e) { if (e.Reason == SessionSwitchReason.SessionUnlock || e.Reason == SessionSwitchReason.SessionLogon || e.Reason == SessionSwitchReason.ConsoleConnect || e.Reason == SessionSwitchReason.RemoteDisconnect) { ResetBeats(); reEmbedTimer.Stop(); reEmbedTimer.Start(); } }
+    void OnMessage(Message m)
+    {
+        if (m.Msg == 0x0312 && m.WParam.ToInt32() == HK_EDIT) ToggleEdit();                 // WM_HOTKEY: Edit (default Ctrl+Alt+E)
+        else if (m.Msg == 0x0312 && m.WParam.ToInt32() == HK_ASSIST) SetAssist(!assistMode);   // WM_HOTKEY: AI chat (default Ctrl+Alt+A)
+        else if (m.Msg == WM_APP_HOTKEYS) { string hb; lock (hkLock) hb = hkPendingBody ?? ""; ApplyHotkeyRequest(hb); hkDone.Set(); }   // hotkey change from the page
+        else if (m.Msg == WM_APP_ASSIST) SetAssist(m.WParam.ToInt32() != 0);          // chat opened / closed from the page
+        else if (m.Msg == WM_APP_SPWIN) { int sw = m.WParam.ToInt32(); if (sw == 1) SpWinOpen(); else if (sw == 0) SpWinClose(); else SpWinApplyTop(); }   // 3.34
+        else if (m.Msg == WM_APP_RESTART) DoRestart();                                 // RESTART button / AI command
+        else if (m.Msg == WM_APP_UPDNOTE) ShowUpdateNote();                            // a newer GitHub release was found (balloon)
+        else if (m.Msg == WM_APP_QUIT) Quit();                                         // EXIT button in the page
+        else if (m.Msg == WM_APP_DESKTOP) { if (editMode) ToggleEdit(); if (assistMode) SetAssist(false); }              // "return wallpaper to desktop" button in the page
+        else if (taskbarMsg != 0 && m.Msg == (int)taskbarMsg) { reEmbedTimer.Stop(); reEmbedTimer.Start(); }   // explorer restarted
+    }
+
+    void Quit()
+    {
+        if (exiting) return;
+        // 4.0: the process must really end. A watchdog kills it if something below hangs, and Environment.Exit(0) ends it even if some thread is still alive
+        // (before, only the message loop was stopped and YamatoDesktop.exe stayed in the Task Manager as a suspended process).
+        try { Thread wd = new Thread(delegate() { Thread.Sleep(14000); try { System.Diagnostics.Process.GetCurrentProcess().Kill(); } catch (Exception) { } }); wd.IsBackground = true; wd.Start(); } catch (Exception) { }
+        try
+        {
+            try { SpWinCloseSync(); } catch (Exception) { }   // 3.34: the spinner window goes first (it sends its last numbers while it closes) ...
+            try { AskFlush(); } catch (Exception) { }   // 3.32: the settings are written first, then the windows are closed, and only then the local server
+            try { SpMerge(); } catch (Exception) { }   // ... and after the main page has written its settings, the window's numbers are put into the file (they are the newest)
+            exiting = true;
+            try { watchTimer.Stop(); findTimer.Stop(); reEmbedTimer.Stop(); spTimer.Stop(); } catch (Exception) { }
+            try { Native.UnregisterHotKey(msg.Handle, HK_EDIT); Native.UnregisterHotKey(msg.Handle, HK_ASSIST); } catch (Exception) { }
+            try { SystemEvents.DisplaySettingsChanged -= OnDisplayChanged; SystemEvents.PowerModeChanged -= OnPowerChanged; SystemEvents.SessionSwitch -= OnSessionChanged; } catch (Exception) { }
+            try { tray.Visible = false; tray.Dispose(); } catch (Exception) { }
+            try { CloseSlots(new List<Slot>(slots)); } catch (Exception) { }
+            // 4.2: Edge / Chrome may keep its main process (background mode) or helper processes after the window is closed: end EVERY process that uses one of our profiles (profile, profile_m1..., profile_sp)
+            try { KillStaleBrowser(profileDir, false); } catch (Exception) { }
+            try { if (listener != null) listener.Close(); } catch (Exception) { }
+            try { ExitThread(); } catch (Exception) { }
+        }
+        finally { Environment.Exit(0); }
+    }
+}
+
+// 3.41: MUSIC. What the computer plays is listened to with WASAPI loopback (the same sound that goes to the speakers: any player, YouTube, Spotify ...).
+// Nothing is recorded or saved: only the loudness and 16 frequency bars (0..100) are computed and given to the page (/__audio) many times a second.
+// The listening starts when the page asks for the first time and stops by itself ~20 s after the last request. No microphone, no permissions.
+// If loopback cannot be opened on a PC, a simple volume meter of the output device is used instead (the page then gets only the loudness).
+static class AudioTap
+{
+    [ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")]
+    class MMDeviceEnumeratorCom { }
+
+    [ComImport, Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IMMDeviceEnumerator
+    {
+        [PreserveSig] int EnumAudioEndpoints(int dataFlow, int stateMask, out IntPtr devices);
+        [PreserveSig] int GetDefaultAudioEndpoint(int dataFlow, int role, out IMMDevice device);
+    }
+
+    [ComImport, Guid("D666063F-1587-4E43-81F1-B948E807363F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IMMDevice
+    {
+        [PreserveSig] int Activate(ref Guid iid, int clsCtx, IntPtr activationParams, [MarshalAs(UnmanagedType.IUnknown)] out object iface);
+        [PreserveSig] int OpenPropertyStore(int access, out IntPtr properties);
+        [PreserveSig] int GetId([MarshalAs(UnmanagedType.LPWStr)] out string id);
+    }
+
+    [ComImport, Guid("1CB9AD4C-DBFA-4c32-B178-C2F568A703B2"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IAudioClient
+    {
+        [PreserveSig] int Initialize(int shareMode, int streamFlags, long bufferDuration, long periodicity, IntPtr format, IntPtr sessionGuid);
+        [PreserveSig] int GetBufferSize(out uint frames);
+        [PreserveSig] int GetStreamLatency(out long latency);
+        [PreserveSig] int GetCurrentPadding(out uint padding);
+        [PreserveSig] int IsFormatSupported(int shareMode, IntPtr format, out IntPtr closest);
+        [PreserveSig] int GetMixFormat(out IntPtr format);
+        [PreserveSig] int GetDevicePeriod(out long defaultPeriod, out long minimumPeriod);
+        [PreserveSig] int Start();
+        [PreserveSig] int Stop();
+        [PreserveSig] int Reset();
+        [PreserveSig] int SetEventHandle(IntPtr handle);
+        [PreserveSig] int GetService(ref Guid iid, [MarshalAs(UnmanagedType.IUnknown)] out object service);
+    }
+
+    [ComImport, Guid("C8ADBD64-E71E-48a0-A4DE-185C395CD317"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IAudioCaptureClient
+    {
+        [PreserveSig] int GetBuffer(out IntPtr data, out uint frames, out uint flags, out ulong devicePosition, out ulong qpcPosition);
+        [PreserveSig] int ReleaseBuffer(uint frames);
+        [PreserveSig] int GetNextPacketSize(out uint frames);
+    }
+
+    [ComImport, Guid("C02216F6-8C67-4B5B-9D00-D008E73E0064"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IAudioMeterInformation
+    {
+        [PreserveSig] int GetPeakValue(out float peak);
+    }
+
+    const int BARS = 16, FFT_N = 2048;
+    static readonly object lk = new object();
+    static readonly int[] shown = new int[BARS];       // what the page gets (0..100)
+    static int showLevel, showBass, showMid, showHigh, showMode;
+    static volatile int lastTouch;
+    static Thread worker;
+
+    // ---- analysis state (used only by the worker thread) ----
+    static float[] ring = new float[FFT_N];
+    static int ringPos, fresh;
+    static float[] re = new float[FFT_N], im = new float[FFT_N], win = new float[FFT_N], cosT = new float[FFT_N / 2], sinT = new float[FFT_N / 2];
+    static int[] rev = new int[FFT_N];
+    static float[] bars = new float[BARS];
+    static float refDb = -60f, lvl, bass, mid, high;
+    static int sampleRate = 48000;
+    static bool tables;
+
+    static bool Idle() { return unchecked(Environment.TickCount - lastTouch) > 20000; }
+
+    // called by the HTTP handler: wakes the listener up and returns the newest numbers as JSON
+    public static string Json()
+    {
+        lastTouch = Environment.TickCount;
+        lock (lk)
+        {
+            if (worker == null || !worker.IsAlive)
+            {
+                worker = new Thread(Run);
+                worker.IsBackground = true;
+                worker.Name = "YamatoAudioTap";
+                worker.Start();
+            }
+            StringBuilder sb = new StringBuilder(160);
+            sb.Append("{\"mode\":").Append(showMode);
+            sb.Append(",\"lv\":").Append(showLevel);
+            sb.Append(",\"b\":").Append(showBass).Append(",\"m\":").Append(showMid).Append(",\"h\":").Append(showHigh);
+            sb.Append(",\"s\":[");
+            for (int i = 0; i < BARS; i++) { if (i > 0) sb.Append(','); sb.Append(shown[i]); }
+            sb.Append("]}");
+            return sb.ToString();
+        }
+    }
+
+    static void Run()
+    {
+        while (!Idle())
+        {
+            try { Session(); } catch (Exception) { }
+            Publish(0, true);
+            if (!Idle()) Thread.Sleep(1500);   // no sound device / the device was switched: try again in a moment
+        }
+    }
+
+    static void Session()
+    {
+        IMMDeviceEnumerator en = null; IMMDevice dev = null; IAudioClient ac = null; IAudioCaptureClient cc = null;
+        object o = null, o2 = null; IntPtr fmt = IntPtr.Zero; bool started = false;
+        try
+        {
+            en = (IMMDeviceEnumerator)new MMDeviceEnumeratorCom();
+            if (en.GetDefaultAudioEndpoint(0, 1, out dev) != 0 || dev == null) return;   // 0 = eRender (what is played), 1 = eMultimedia
+            string id0 = ""; dev.GetId(out id0);
+            Guid iidClient = new Guid("1CB9AD4C-DBFA-4c32-B178-C2F568A703B2");
+            if (dev.Activate(ref iidClient, 23, IntPtr.Zero, out o) != 0 || o == null) { Meter(en, dev, id0); return; }
+            ac = (IAudioClient)o;
+            if (ac.GetMixFormat(out fmt) != 0 || fmt == IntPtr.Zero) { Meter(en, dev, id0); return; }
+            int tag = Marshal.ReadInt16(fmt, 0) & 0xFFFF, ch = Marshal.ReadInt16(fmt, 2), bits = Marshal.ReadInt16(fmt, 14), align = Marshal.ReadInt16(fmt, 12);
+            sampleRate = Marshal.ReadInt32(fmt, 4);
+            int kind = 0;   // 1 = float32, 2 = int16, 3 = int24, 4 = int32
+            if (tag == 0xFFFE && Marshal.ReadInt16(fmt, 16) >= 22) tag = Marshal.ReadInt32(fmt, 24);   // WAVE_FORMAT_EXTENSIBLE: the first part of the sub-format is the real tag
+            if (tag == 3 && bits == 32) kind = 1; else if (tag == 1 && bits == 16) kind = 2; else if (tag == 1 && bits == 24) kind = 3; else if (tag == 1 && bits == 32) kind = 4;
+            if (kind == 0 || ch < 1 || align < 1 || sampleRate < 8000) { Meter(en, dev, id0); return; }
+            // 0 = shared mode, 0x00020000 = AUDCLNT_STREAMFLAGS_LOOPBACK, 1 second buffer
+            if (ac.Initialize(0, 0x00020000, 10000000L, 0L, fmt, IntPtr.Zero) != 0) { Meter(en, dev, id0); return; }
+            Guid iidCap = new Guid("C8ADBD64-E71E-48a0-A4DE-185C395CD317");
+            if (ac.GetService(ref iidCap, out o2) != 0 || o2 == null) { Meter(en, dev, id0); return; }
+            cc = (IAudioCaptureClient)o2;
+            if (ac.Start() != 0) return;
+            started = true;
+            PrepareTables();
+            lock (lk) { showMode = 1; }
+
+            byte[] raw = new byte[align * 4800];
+            int lastData = Environment.TickCount, lastCheck = Environment.TickCount;
+            while (!Idle())
+            {
+                Thread.Sleep(8);
+                uint packet = 0; int hr;
+                bool got = false;
+                while ((hr = cc.GetNextPacketSize(out packet)) == 0 && packet > 0)
+                {
+                    IntPtr data; uint frames, flags; ulong dpos, qpos;
+                    if (cc.GetBuffer(out data, out frames, out flags, out dpos, out qpos) != 0) return;
+                    int n = (int)frames;
+                    if ((flags & 2) != 0) { for (int i = 0; i < n; i++) PushSample(0f); }   // AUDCLNT_BUFFERFLAGS_SILENT
+                    else
+                    {
+                        if (raw.Length < n * align) raw = new byte[n * align];
+                        Marshal.Copy(data, raw, 0, n * align);
+                        for (int i = 0; i < n; i++)
+                        {
+                            float sum = 0f; int p = i * align;
+                            for (int c = 0; c < ch; c++)
+                            {
+                                if (kind == 1) sum += BitConverter.ToSingle(raw, p);
+                                else if (kind == 2) sum += BitConverter.ToInt16(raw, p) / 32768f;
+                                else if (kind == 3) sum += ((raw[p] << 8) | (raw[p + 1] << 16) | (raw[p + 2] << 24)) / 2147483648f;
+                                else sum += BitConverter.ToInt32(raw, p) / 2147483648f;
+                                p += bits / 8;
+                            }
+                            PushSample(sum / ch);
+                        }
+                    }
+                    cc.ReleaseBuffer(frames);
+                    got = true;
+                }
+                if (hr != 0) return;   // the device was removed / changed
+                int now = Environment.TickCount;
+                if (got) lastData = now;
+                else if (unchecked(now - lastData) > 120) { Decay(); }
+                if (unchecked(now - lastCheck) > 3000)   // the default output device was switched (headphones ...): start again on the new one
+                {
+                    lastCheck = now;
+                    IMMDevice d2 = null; string id2 = "";
+                    if (en.GetDefaultAudioEndpoint(0, 1, out d2) == 0 && d2 != null) { d2.GetId(out id2); Marshal.ReleaseComObject(d2); if (id2 != id0) return; }
+                }
+            }
+        }
+        finally
+        {
+            try { if (started && ac != null) ac.Stop(); } catch (Exception) { }
+            try { if (cc != null) Marshal.ReleaseComObject(cc); } catch (Exception) { }
+            try { if (ac != null) Marshal.ReleaseComObject(ac); } catch (Exception) { }
+            try { if (dev != null) Marshal.ReleaseComObject(dev); } catch (Exception) { }
+            try { if (en != null) Marshal.ReleaseComObject(en); } catch (Exception) { }
+            if (fmt != IntPtr.Zero) Marshal.FreeCoTaskMem(fmt);
+        }
+    }
+
+    // fallback: only the loudness of the output device
+    static void Meter(IMMDeviceEnumerator en, IMMDevice dev, string id0)
+    {
+        object o = null; Guid iid = new Guid("C02216F6-8C67-4B5B-9D00-D008E73E0064");
+        if (dev.Activate(ref iid, 23, IntPtr.Zero, out o) != 0 || o == null) return;
+        IAudioMeterInformation mi = (IAudioMeterInformation)o;
+        try
+        {
+            lock (lk) { showMode = 2; }
+            int lastCheck = Environment.TickCount;
+            while (!Idle())
+            {
+                Thread.Sleep(20);
+                float pk = 0f; mi.GetPeakValue(out pk);
+                float v = Math.Min(1f, pk * 1.4f);
+                lvl = Math.Max(v, lvl * 0.85f);
+                for (int i = 0; i < BARS; i++) bars[i] = lvl;
+                bass = mid = high = lvl;
+                Publish(0, false);
+                int now = Environment.TickCount;
+                if (unchecked(now - lastCheck) > 3000)
+                {
+                    lastCheck = now;
+                    IMMDevice d2 = null; string id2 = "";
+                    if (en.GetDefaultAudioEndpoint(0, 1, out d2) == 0 && d2 != null) { d2.GetId(out id2); Marshal.ReleaseComObject(d2); if (id2 != id0) return; }
+                }
+            }
+        }
+        finally { Marshal.ReleaseComObject(mi); }
+    }
+
+    static void PrepareTables()
+    {
+        if (tables) return;
+        tables = true;
+        int bitsN = 0; while ((1 << bitsN) < FFT_N) bitsN++;
+        for (int i = 0; i < FFT_N; i++)
+        {
+            int r = 0; for (int b = 0; b < bitsN; b++) if ((i & (1 << b)) != 0) r |= 1 << (bitsN - 1 - b);
+            rev[i] = r;
+            win[i] = (float)(0.5 - 0.5 * Math.Cos(2.0 * Math.PI * i / (FFT_N - 1)));
+        }
+        for (int i = 0; i < FFT_N / 2; i++) { cosT[i] = (float)Math.Cos(-2.0 * Math.PI * i / FFT_N); sinT[i] = (float)Math.Sin(-2.0 * Math.PI * i / FFT_N); }
+    }
+
+    static void PushSample(float s)
+    {
+        ring[ringPos] = s;
+        ringPos = (ringPos + 1) % FFT_N;
+        if (++fresh >= 700) { fresh = 0; Analyze(); }   // about 70 updates a second at 48 kHz
+    }
+
+    static void Analyze()
+    {
+        double sq = 0;
+        for (int i = 0; i < FFT_N; i++)
+        {
+            float s = ring[(ringPos + i) % FFT_N];
+            sq += s * s;
+            re[i] = 0f; im[i] = 0f;
+        }
+        for (int i = 0; i < FFT_N; i++) re[rev[i]] = ring[(ringPos + i) % FFT_N] * win[i];
+        for (int size = 2; size <= FFT_N; size <<= 1)
+        {
+            int half = size >> 1, step = FFT_N / size;
+            for (int start = 0; start < FFT_N; start += size)
+            {
+                for (int k = 0; k < half; k++)
+                {
+                    float wr = cosT[k * step], wi = sinT[k * step];
+                    int a = start + k, b = a + half;
+                    float tr = re[b] * wr - im[b] * wi, ti = re[b] * wi + im[b] * wr;
+                    re[b] = re[a] - tr; im[b] = im[a] - ti;
+                    re[a] += tr; im[a] += ti;
+                }
+            }
+        }
+        double rms = Math.Sqrt(sq / FFT_N);
+        float rmsDb = (float)(20.0 * Math.Log10(rms + 1e-7));
+        float[] db = new float[BARS];
+        float top = -200f;
+        for (int bI = 0; bI < BARS; bI++)
+        {
+            // 16 bars spread on a log scale from 40 Hz to 14 kHz
+            double f0 = 40.0 * Math.Pow(350.0, (double)bI / BARS), f1 = 40.0 * Math.Pow(350.0, (double)(bI + 1) / BARS);
+            int lo = (int)(f0 * FFT_N / sampleRate), hi = (int)(f1 * FFT_N / sampleRate);
+            if (lo < 1) lo = 1; if (hi <= lo) hi = lo + 1; if (hi > FFT_N / 2) hi = FFT_N / 2;
+            float mx = 0f;
+            for (int k = lo; k < hi; k++) { float m = (float)Math.Sqrt(re[k] * re[k] + im[k] * im[k]) / (FFT_N / 4f); if (m > mx) mx = m; }
+            db[bI] = (float)(20.0 * Math.Log10(mx + 1e-7));
+            if (db[bI] > top) top = db[bI];
+        }
+        if (rmsDb < -62f)   // silence (or nearly): everything falls to zero
+        {
+            Decay();
+            return;
+        }
+        refDb = Math.Max(top, refDb - 0.02f);   // the loudest bar sets the scale and it slowly gets back (so quiet and loud music both look good)
+        if (refDb < -55f) refDb = -55f;
+        for (int i = 0; i < BARS; i++)
+        {
+            float v = (db[i] - (refDb - 42f)) / 42f;
+            if (v < 0f) v = 0f; if (v > 1f) v = 1f;
+            bars[i] = Math.Max(v, bars[i] * 0.80f);
+        }
+        float l = (rmsDb + 48f) / 40f; if (l < 0f) l = 0f; if (l > 1f) l = 1f;
+        lvl = Math.Max(l, lvl * 0.88f);
+        float b0 = 0f, m0 = 0f, h0 = 0f;
+        for (int i = 0; i < 4; i++) b0 = Math.Max(b0, bars[i]);
+        for (int i = 4; i < 11; i++) m0 = Math.Max(m0, bars[i]);
+        for (int i = 11; i < BARS; i++) h0 = Math.Max(h0, bars[i]);
+        bass = b0; mid = m0; high = h0;
+        Publish(0, false);
+    }
+
+    static void Decay()
+    {
+        bool any = false;
+        for (int i = 0; i < BARS; i++) { bars[i] *= 0.86f; if (bars[i] < 0.01f) bars[i] = 0f; else any = true; }
+        lvl *= 0.86f; bass *= 0.86f; mid *= 0.86f; high *= 0.86f;
+        if (lvl < 0.01f) lvl = 0f;
+        if (any || lvl > 0f) Publish(0, false); else Publish(0, true);
+    }
+
+    static void Publish(int unused, bool clear)
+    {
+        lock (lk)
+        {
+            if (clear) { for (int i = 0; i < BARS; i++) { bars[i] = 0f; shown[i] = 0; } lvl = bass = mid = high = 0f; showLevel = showBass = showMid = showHigh = 0; return; }
+            for (int i = 0; i < BARS; i++) shown[i] = (int)Math.Round(bars[i] * 100f);
+            showLevel = (int)Math.Round(lvl * 100f); showBass = (int)Math.Round(bass * 100f); showMid = (int)Math.Round(mid * 100f); showHigh = (int)Math.Round(high * 100f);
+        }
+    }
+}
+
+static class Program
+{
+    // Per-Monitor-V2 DPI awareness: monitors with different scaling (100% / 150% ...) all report real pixels,
+    // so every wallpaper window gets exactly the size of its monitor. Falls back to the old system-wide mode on old Windows 10.
+    static void SetDpi()
+    {
+        try { if (Native.SetProcessDpiAwarenessContext(new IntPtr(-4))) return; } catch (Exception) { }
+        try { Native.SetProcessDPIAware(); } catch (Exception) { }
+    }
+    [STAThread]
+    static void Main()
+    {
+        SetDpi();
+        bool created;
+        Mutex m = new Mutex(true, "YamatoDesktopHostSingleInstance", out created);
+        if (!created) return;
+        Application.EnableVisualStyles();
+        Application.Run(new HostContext());
+        GC.KeepAlive(m);
+        Environment.Exit(0);   // 4.0: never leave a ghost process behind
+    }
+}

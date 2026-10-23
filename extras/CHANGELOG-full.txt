@@ -1,0 +1,1230 @@
+﻿YD Release 1 (final): battery gets the Windows device list (classic + LE, with battery level) as a new source and a scan log battery_scan.txt; 12 simple matte wallpapers (category SIMPLE); spinner widget (key spin2) sharing spinner2.json with the spinner window.
+Release 1: only "Release N" names are versions (4.10 > 4.9, plain 3.34 style names are old); NEW spinner in its own window (3 blades, tap/hold, 6 upgrades, slow self-spin), saved in spinner2.json; old spinner moved to app/data/cache/legacy and switched off. Needs Build.bat.
+4.9: battery rebuilt - every connected Bluetooth device is listed (property + BLE Battery Service + connected-without-level), phone level when it is connected as Hands-Free, scan failure no longer wipes the list, per-device switches with live %, REFRESH button, device icons. Needs Build.bat.
+4.8: edges: own OPACITY setting, 12 presets (fire, ice, neon club, comets, cosmos, pulse, laser...), colour modes (theme / rainbow / fire / ice / neon / own hue), soft bloom halo.
+4.7: screen edges rebuilt: no stripes; 6 looks (aurora, breath, spectrum, ripples, corners, comets) with the colour flowing around the screen; settings with live preview, quick presets, brightness, bass/spectrum mix, fade speed, glow depth, corner flares, edge line.
+4.6: edge aurora - flowing coloured glow (bass in the middle, highs in the corners), light waves on every beat, corner flares on the kick.
+4.5: screen edges = soft light glow that follows the bass and fades fast (fixed look, no extra settings).
+4.4: resize by dragging works on the wallpaper again (no lock buttons there); lock is only in Edit -> WIDGETS next to the width/height fields; edge sound = row of light dashes that flash on bass and fade fast; sound glow also on calculator / % / music tiles; smooth size change.
+4.3: widget locks and the hover bar removed (sizes are typed in Edit -> WIDGETS, default 300x336); resize handles only in move mode; music tile re-laid to fit the standard tile; screen-edge glow is calmer and follows the bass; text sheet can be dragged away.
+4.1: resize of each widget by dragging (snap guides); battery widget shows all devices with per-device switches; cursor + click effects; calmer sound visualisation (lower default sensitivity); new installer (includes YamatoHost.cs + Build.bat for GitHub updates).
+
+================================================================================
+YAMATO DESKTOP 2 (YD2 1.1) - ENHANCEMENT SUITE
+================================================================================
+
+1. DIRECTORY & SCOPE:
+   All active work is strictly in `C:\Users\yamat\Desktop\YD2\YD2 1.1\`.
+
+2. VERSIONING & GITHUB UPDATES OVERRIDE:
+   - Version number set to `999.0` in both `YamatoHost.cs` (`APP_VERSION`) and `app/update.js` (`UPD_VER`).
+   - `UpdNewer()` and `updCmp()` updated so version 2 (YD2 1.1) is permanently recognized as higher than any legacy or future release on GitHub, preventing unintended downgrade notifications or overwrite prompts.
+
+3. SPINNER DEFAULT STATE & INSTALLATION MECHANISM:
+   - Spinner is turned OFF / UNINSTALLED by default (`defaults.hidden.spinner = true`).
+   - Replaced plain hiding with an explicit "Install" / "Uninstall" state:
+     * In Edit -> LAYOUT -> SPINNER, users have explicit buttons:
+       "ВСТАНОВИТИ СПІНЕР" (INSTALL SPINNER) and "ДЕІНСТАЛЮВАТИ ВІДЖЕТ" (UNINSTALL WIDGET).
+     * Status indicator shows whether the widget is installed or not.
+     * Code locations: `app/spinner.js` (`spRenderEditor`, `spWireEditor`), `app/index.html` (`#spStatus`, `#spInstallBtn`, `#spUninstallBtn`), `app/style.css`.
+
+4. TIMER & STOPWATCH IMPROVEMENTS:
+   - Added explicit "Install" / "Uninstall" mechanism:
+     * Edit -> LAYOUT -> WIDGETS has "ВСТАНОВИТИ ТАЙМЕР" and "ДЕІНСТАЛЮВАТИ ВІДЖЕТ".
+   - Added Stopwatch Mode ("⏱ SW" / "⏱ TM") right on the timer widget:
+     * Switches between standard countdown and count-up stopwatch with a dedicated button.
+   - Added quick "+5m" preset button alongside "+1m" and "-1m".
+   - Code locations: `app/timer.js`, `app/index.html`, `app/style.css`.
+
+5. BRAND NEW CALCULATOR WIDGET:
+   - Created modular widget engine in `app/calc.js`.
+   - Technical translucent glassmorphic look matching Yamato themes (`--cls` scaling XS to XL).
+   - Features calculation history, chain operations, display formatting, and keyboard / touch controls.
+   - Installable/uninstallable via Edit -> LAYOUT -> КАЛЬКУЛЯТОР.
+   - Multi-monitor sync (`calcLive` in `calc.js`, stripped in `noTimer` in `script.js`).
+   - Code locations: `app/calc.js`, `app/index.html` (`#calcWidget`, `#calcCard`), `app/style.css`.
+
+6. CLEAN SEPARATION OF WALLPAPERS AND COLORS:
+   - Previously all 84 living wallpapers, palettes, special themes, and window styling were bundled inside a single cluttered "COLORS" subtab.
+   - Separated into 4 clear, dedicated subtabs in Edit -> STYLE:
+     1. [ШАБЛОНИ] (Templates): Digital, analog, code, and date layout styles.
+     2. [ПАЛІТРИ] (Palettes): Color schemes, custom color pickers, and spinner window styling.
+     3. [ШПАЛЕРИ (84)] (Scenes): All 84 living wallpapers, comet storm, canvas effects, and scene controls.
+     4. [ОСОБЛИВІ ТЕМИ] (Special Themes): Achievement desktop themes with live preview.
+   - Code locations: `app/index.html` (under `section[data-page="style"]`), `app/script.js` (subtab switcher & i18n).
+
+7. KEY FILES MODIFIED IN YD2 1.1:
+   - `YamatoHost.cs`: `APP_VERSION = "999.0"`, `UpdNewer()` override.
+   - `YamatoDesktop.exe`: Compiled executable with version overrides.
+   - `app/calc.js`: Brand new calculator engine with responsive layout, math engine, history, and i18n.
+   - `app/index.html`: Added calculator widget, install cards, and separated style subtabs.
+   - `app/style.css`: Styles for calculator, install bars, and widgets.
+   - `app/script.js`: Registered calc in editKeyList/offsets, updated `noTimer` mirror sync.
+   - `app/update.js`: `UPD_VER = '999.0'` and `updCmp()` override.
+   - `app/timer.js`: Stopwatch mode, quick presets, install/uninstall actions.
+   - `app/spinner.js`: Install/uninstall actions and default uninstalled state.
+   - `README.txt`: This documentation entry.
+
+================================================================================
+
+3.99 - WALLPAPER QUALITY PASS: CINEMATIC FINISH, SHARPER CANVAS SCENES, SMOOTH SWITCHING
+
+1. CINEMATIC FINISH on ALL 84 wallpapers (also the spinner window and the live previews): a static fine film grain plus a soft vignette over the picture (layer sc-fin, added in mount() of scenes.js). The grain removes the colour BANDING (visible stripes) of the dark gradients that most scenes use; the vignette gives depth. One div, no animation, no blend mode, so it costs almost nothing. Own switch: Edit -> STYLE -> COLOURS -> WALLPAPER EFFECTS -> "Cinematic finish" (state.wfx.fin, on by default; no new bit in wl).
+2. SHARPER CANVAS SCENES: the 34 canvas layers (galaxy, black hole, nebula, plasma, julia set ...) were drawn at 900-1100 px wide and stretched to the screen. Now they draw about 40% bigger (up to 1600 px). SELF-TUNING: the layer measures its own drawing time and, if it is too slow on this PC, steps the factor back down by itself (never below the old size), so weak machines keep the old speed.
+3. SMOOTH SWITCHING: a new wallpaper fades in (0.8 s) instead of popping in.
+4. Changed: scenes.js (cv, finish, mount, css), wallfx.js (switch + texts), script.js (WFX_DEF has fin:1). Old saves just get the new switch ON.
+NOT TESTED in a real browser: checked with node + a DOM stub (all 84 scenes mount with the finish layer, all canvas layers draw 60 frames without errors). If the grain feels too strong or too weak, change the alpha 15 in grainUrl() and the .34 of the vignette in finish() (both in scenes.js).
+
+3.98b - WALLPAPER RARITY, 10 NEW WALLPAPERS, SPECIAL THEMES WITH RARITY AND PREVIEW
+
+1. The legendary and mythic wallpapers are now SEPARATED by how you get them (Edit -> STYLE -> COLOURS), four sections: LEGENDARY for challenges, LEGENDARY for coins, MYTHIC for challenges, MYTHIC for coins. A wallpaper is either a challenge reward (not for sale) or a coin purchase, never both. Ones already bought for coins before stay yours.
+2. 10 NEW wallpapers, all for coins: legendary Blizzard, Plasma storm, Synthwave, Nebula, Saturn, Solar corona; mythic Tesseract, Julia set, Aether flow, Genesis (a 22 s loop). The old coin ones (Warp jump, Northern lights, Fire storm) are now in the coin section too.
+3. HUGE PRICES (table LG at the top of the wallpaper part of scenes.js): legendary 1e10 ... 6e14 coins, mythic 5e16, 5e17, 5e18 and 5e19 (the coin limit is 1e20). The price tag turns green when you can afford it. Change the numbers in LG if it is too much or too little.
+4. SPECIAL DESKTOP THEMES now have a RARITY (common, rare, epic, legendary, mythic: table DT_RAR in scenes.js), sections and coloured cards, and a LIVE PREVIEW like the wallpapers: one click = look (a locked theme too), double click or the button = put it on. The preview is the real style.css running in a small frame.
+5. New saved bits in the number wl: 17-26 (the limit allows 30). Changed: scenes.js, script.js (renderDeskThemes calls ydDtUi).
+
+3.97 - CHALLENGES, LEGENDARY WALLPAPERS, STAGE II OF THE UPGRADES, MORE COINS (part 2 of 2; part 1 = 3.96)
+
+1. CHALLENGES (spinner -> tab GOALS / ЦІЛІ, window "ACHIEVEMENTS AND CHALLENGES", the block on top; the tab had no name text before; new file app/challenge.js). Long goals with their own rules; while one is active something is switched OFF and what you do counts. Nothing is spent or reset (only "No prestige" breaks on a prestige). PAUSE keeps the progress, RESET PROGRESS (two taps) starts over. One challenge at a time. All numbers are in the table CH at the top of challenge.js.
+   - Clean Hands: 1 000 000 turns, gadgets off.            - Spartan: 400 000 turns, ordinary upgrades off.
+   - Naked Spinner: 100 000 turns, no upgrades, gadgets, skin, prestige bonuses, hypercharge, paradoxes, minis, tree.
+   - Zen: 300 000 turns, clicks and hold do nothing (only autoclicker, turbo, motor, generator: buy them first).
+   - Marathon: 8 hours in total at 90%+ of the top speed.      - No Prestige: earn 5 000 000 000 coins, a prestige resets the progress.
+   - Minimalism: 600 000 turns without hypercharge, paradoxes, minis, tree.   - Omega: 2 000 000 turns without gadgets, skin, hypercharge, paradoxes, minis.
+   The block shows progress, an estimate of the time left and the rules. Buying a closed kind of upgrade is blocked; hypercharge / paradoxes / minis can still be bought but do nothing during a challenge.
+2. 9 LEGENDARY WALLPAPERS (Edit -> STYLE -> COLOURS, crown cards): Spiral Galaxy, Black Hole, Crystal Palace, Zen Garden, Storm Front, Golden Vault, Supernova, Omega, and Heart of Yamato (all 8 challenges). Each is a canvas scene (turning galaxy, accretion disc with bent light, prism, ripples, lightning, falling coins, a 15 s supernova loop, sacred geometry). Locked ones can be PREVIEWED but not put on; random, auto-change and the day wallpaper never pick them.
+3. STAGE II: when everything is maxed (upgrades, gadgets, hypercharge, paradoxes; the moment the singularity opens, or at once if it is already open) a second stage opens: the STAGE II button at the top of the UPGRADES tab (it pulses when something can be bought) opens its own window right over the spinner panel (close with the cross; leaving the tab closes it). New file app/stage2.js: 16 upgrades / gadgets get a second set of levels that go on past the maximum (up to twice the old level), cost 10 times the normal price of those levels and give more bonus. Left out because their effect already has a hard ceiling: lucky turn, coasting, discount, double click, chain reaction, autoclicker speed, coin rain. Not used in the singularity.
+4. COIN LIMIT 1e18 -> 1e20 (the host takes up to 21 digits). If you use the leaderboard Action, raise its coin limit too.
+5. New saved numbers: chA, chD, cpa..cph, s2, t2a, t2b, t2c (all integers, host limit 240 is fine). New files: challenge.js, stage2.js. Changed: spinner-shared.js, scenes.js, script.js, index.html, spinner-window.html, update.js, YamatoHost.cs (version only).
+NOT TESTED in a real browser / on Windows: the logic (progress, switches, saving, stage II prices) and the drawing code of all new wallpapers were run in node with stubs. The goals, the x10 price of stage II and the look of the wallpapers may need tuning.
+
+3.96 - NEW WALLPAPER TYPES, SMALL TOUCHES, PHOTO MODE (part 1 of 2; part 2 = 3.97 CHALLENGES with legendary wallpapers)
+
+1. 13 NEW FREE WALLPAPERS of new kinds (Edit -> STYLE -> COLOURS, at the end of the list):
+   - SKY OF THE DAY: a live sky. The colours, the sun, the moon and the stars follow the real time (night, dawn, day, sunset).
+   - HYPERJUMP (blue / violet / golden): a canvas starfield that flies at you.
+   - CONSTELLATIONS and NEURAL NET: dots drift and join with thin lines when they are close.
+   - CODE RAIN (green / cyan / red): falling signs with a fading tail.
+   - MESH (aurora / sunset / deep): big soft colour blobs that drift and turn into each other.
+   - RAIN ON GLASS: drops that stop, wait and slide down, with blurred city lights behind.
+   The canvas ones draw at a reduced size, stop when the picture sleeps or when the scene is removed, and need nothing extra.
+2. FAVOURITES: a star on every card (shows on hover). With two or more favourites, RANDOM and the auto-change pick only from them. New button WALLPAPER OF THE DAY (the same scene for a date).
+3. SWITCHES FOR SMALL TOUCHES (the block under the auto-change; each one can be turned off, saved in state.wfx):
+   parallax (the wallpaper follows the mouse a little), the spinner wakes the wallpaper (it glows brighter the faster the spinner turns), click ripples, star trail (off by default), LUCKY STAR (flies over the desktop now and then, a click gives about 25 s of income), greeting by time of day, confetti for achievements, a SECRET CODE (a very old famous key combination), a new wallpaper every day.
+4. PHOTO MODE: a button in the same block, or F8. Hides every panel, only the wallpaper stays. A click or Esc brings everything back.
+5. New file: app/wallfx.js. Changed: scenes.js, script.js, index.html, update.js, YamatoHost.cs (version number only). The spinner window gets the new wallpapers too (it loads scenes.js); the switches work on the desktop only.
+
+3.95 PATCH - ACHIEVEMENTS TEXT, LIVE WALLPAPER PREVIEW, AUTO-CHANGE
+
+1. ACHIEVEMENTS FIXED: the ACHIEVEMENTS tab of the normal game had no texts for its title, note, counter, reward line, "got" label and the "achievement done" message (achTitle, achNote, achSum, achReward, achGot, achDoneMsg were missing in both UA and EN), so raw key names were shown. All six are added in Ukrainian and English (spinner-shared.js).
+2. LIVE PREVIEW of the wallpapers (Edit -> STYLE -> COLOURS): above the grid there is now a big preview with the real animated scene (built at the real screen size and scaled down, so it looks exactly like on the desktop), a mock clock / date / panel in the colours of the scene, its 5 colours and a name. One click on a card = look at it (the mouse hovering a card also shows it), the APPLY / TURN OFF button or a double click on a card puts it on the desktop. The preview stays on screen while you scroll the grid. Cards have taller thumbnails with an accent line.
+3. The same kind of preview is under the "Window wallpaper" list of the spinner window look: it shows the scene, the dimming, the motion switch and a mock of the spinner panel in the window colours, live while you move the sliders.
+4. NEW: AUTO-CHANGE of the wallpaper (under the RANDOM / NO SCENE buttons): off / 1 / 5 / 15 / 30 / 60 minutes. The desktop scene becomes another random one after the chosen time. Not used while a special desktop theme is on. Saved in the settings (state.scrot).
+5. Changed files: spinner-shared.js, scenes.js, script.js. It is enough to replace the app folder. The version number is not changed.
+
+3.95 - SCENES, REAL COMETS, OWN LOOK OF THE SPINNER WINDOW
+
+1. 44 NEW FREE WALLPAPERS (Edit -> STYLE -> COLOURS, the big grid at the top): comets, comet storm, golden and ice comets, meteor shower, starry night, moonlit lake, northern lights, nebula, planet, sunset city, neon city, cyber rain, thunderstorm, snowfall, sakura, autumn, fireflies, deep sea, coral reef, lava, volcano, desert, retrowave, misty forest, light sky and more. No achievements needed. The colours of the whole desktop follow the scene. Buttons: RANDOM and NO SCENE.
+2. COMETS FIXED: the old themes "Meteor shower" and "Spiral galaxy" (and a few more space themes) drew only thin lines that hardly showed. Now real comets with a bright head and a long tail fly across the screen.
+3. SPINNER WINDOW, OWN LOOK (Edit -> STYLE -> COLOURS, the block at the bottom): its own 5 colours, corner radius, panel opacity, border, glow, font (6), its own living wallpaper inside the window (any of the 44) with dimming and a motion switch, 8 ready looks, a random look and a reset. It does not touch the desktop and works only in the spinner window.
+4. New file: app/scenes.js (loaded by index.html and spinner-window.html). Changed: script.js, spinner.js, spinner-window.js, spinner-window.html, index.html, extras.js, style.css, update.js, YamatoHost.cs (version number only). It is enough to replace the app folder.
+
+3.94 - FIXES
+
+1. The spinner on the desktop showed the TURNS of the normal game inside the singularity. Now it shows the turns of the singularity (like the window and the panel already did).
+2. The big settings button did not glow when something could be bought in the AUTOMATION tab. Now it does.
+3. Checked and fine: buying / saving / loading / resetting of all the 11 singularity upgrades, the refund of 3.90 saves, the event horizon (charge, stash limit, leak, time while the program is closed).
+
+3.93 - SINGULARITY REWORK (part 3 of 3): BALANCE AND CLEANING
+
+1. Balance: the prices of all the 11 singularity upgrades grow faster, the points are stronger (coin bonus 2% x sqrt(points), the lens +30% per level), Hawking glow takes points slower. About 40-50 hours of active play (or about 120 hours of light play) to max everything.
+2. Cleaning: the code of the old 3.90 stardust upgrades (pulsar pulse, supernova, accretion disk, stardust bot, comet drone / magnet, lucky star, solar sail, neutron core, dark matter, star forge, gravity lens, quantum leap) is removed. Comets now come every 1-2 minutes as before, without the old magnet.
+3. Old saves: checked (3.90 -> refund of the spent stardust, once). The version number is 3.93 in the files and in the exe, so the GitHub update check compares it correctly.
+
+3.92 - SINGULARITY REWORK (part 2 of 3): AUTOMATION
+
+1. A third singularity tab, AUTOMATION: the EVENT HORIZON. You charge it with stardust; while it has charge it fills a stash with stardust by itself, also while the program is closed (it counts the real time).
+2. It is not an auto-clicker and it is not strong on purpose: it makes only 20% (up to 50% with upgrades) of what full-speed spinning earns, the stash has a limit (what does not fit is lost), the charge leaks slowly, and the dust must be collected by hand.
+3. Three upgrades: Efficiency, Accumulator (stash limit), Insulation (slower leak). Also: the 3.91 upgrades got their icons.
+4. RESONANCE no longer works (and is not shown) inside the singularity.
+5. Next: 3.93 (balance, cleaning of the old unused code, checks of old saves and updates).
+
+3.91 - SINGULARITY REWORK (part 1 of 3)
+
+1. The old SINGULARITY and PULSAR upgrade windows are gone, and so is the copy of the normal upgrades / gadgets inside the singularity. Everything you spent there (stardust upgrades and the old ladder) is refunded as stardust once, when you load 3.91.
+2. Two new windows: GRAVITY makes a new resource, SINGULAR POINTS (gravity well, capture, storage, comet trails). HORIZON only makes the points stronger (lens, Hawking glow, Doppler shift, comet echo) and does nothing without them.
+3. Next: 3.92 (a third tab, automation for AFK), 3.93 (balance and checks).
+
+ВЕРСІЯ 3.90 - СИНГУЛЯРНІСТЬ ЯК ОКРЕМА ГРА НА ЗОРЯНОМУ ПИЛУ
+
+1. Сингулярність тепер іде так само, як звичайна гра: ті самі 23 прокачки й гаджети (МАКС. ШВИДКІСТЬ, ЩЕДРІСТЬ, МОНЕТИ ЗА ОБЕРТ, КРИТ, РЕЗОНАНС, АВТОКЛІКЕР, ГЕНЕРАТОР, ТУРБО, ДОЩ ТОЩО), ті самі формули, ті самі рівні й ліміти, відкриття за оберти (окремий лічильник обертів сингулярності). Але валюта тут ЗОРЯНИЙ ПИЛ: заробляється й витрачається у 100 разів менше (SP_SG_DIV = 100 у spinner-shared.js): те, що у звичайній грі дає 100 монет, тут дає 1 пил; ціни теж поділені на 100 (округлення вгору, мінімум 1).
+2. Рівні сингулярності зберігаються ОКРЕМО (нові числа sgA..sgD, 7 бітів на рівень) і не чіпають рівні звичайної гри; рівні звичайної гри в сингулярності не діють (там чиста база).
+3. ЗОРЯНІ ПРОКАЧКИ тепер діють ЛИШЕ в сингулярності (раніше деякі працювали і у звичайній грі). Їх 18 (було 12), вікна СИНГУЛЯРНІСТЬ і ПУЛЬСАР. Старі 12 лишилися на тих самих місцях (рівні не втрачаються), нові: НАДНОВА (час від часу вибух = кілька секунд доходу відразу), ПАЛИВО НОВОЇ (більший вибух), МАГНІТ КОМЕТ (комети частіше), ЩАСЛИВА ЗОРЯ (щасливий оберт платить більше), АКРЕЦІЙНИЙ ДИСК (пасивний пил навіть коли спінер стоїть), СОНЯЧНЕ ВІТРИЛО (швидший розгін). ІНФІНІТІ тепер дає % за кожен куплений рівень прокачок сингулярності (раніше залежав від престижів, яких там нема).
+4. Комети тепер дають приблизно 20 с доходу на повній швидкості (мінімум 2 пилу) і летять лише в сингулярності. ЗОРЯНИЙ БОТ купує найдешевше з усього (і зоряні прокачки, і рівні драбини) раз на 56 с .. 8 с. Пилу з лічильника обертів більше нема: пил заробляється обертанням.
+5. Виправлено: ІМПУЛЬС ПУЛЬСАРА не спрацьовував без гаджета, а інтервал рахувався неправильно; резонанс тепер працює й у сингулярності (його рівні там свої); тост «не вистачає монет» у сингулярності каже про пил.
+6. СКИДАННЯ (внизу вікон СИНГУЛЯРНІСТЬ і ПУЛЬСАР): СКИНУТИ ПРОКАЧКИ повертає пил, витрачений на зоряні прокачки і драбину сингулярності (за ціною без знижок), СКИНУТИ ПРОКАЧКИ І ПИЛ обнуляє все.
+7. Досягнення за зібраний пил (sde) перераховані у новий масштаб (x100).
+
+ВЕРСІЯ 3.89 - ПЕРЕРОБКА ЗОРЯНОГО ПИЛУ
+
+1. Швидше отримання: 1 пил за 6 000 обертів (було 20 000); комета раз на 1-2 хвилини (було 2-4), перша через 20-45 с; клік по комєті дає 3 + (престижі / 3) пилу (було 2 + ...).
+2. Дешевші прокачки: ріст ціни за рівень знижено (напр. Горизонт подій 1.42 -> 1.32, Зоряний бот 1.55 -> 1.45). Максимізувати всі 12 прокачок тепер коштує ~65 тис. пилу (було ~146 тис.).
+3. СКИДАННЯ у вікнах СИНГУЛЯРНІСТЬ і ПУЛЬСАР (внизу, з підтвердженням другим натисканням): «СКИНУТИ ПРОКАЧКИ» - усі рівні на 0, витрачений пил повертається; «СКИНУТИ ПРОКАЧКИ І ПИЛ» - усі рівні й увесь пил на 0 (лічильники досягнень sde і cm лишаються).
+4. Виправлено: на вимаксованій прокачці тепер пише «МАКС», а не «не вистачає пилу»; опис вікна СИНГУЛЯРНІСТЬ українською мовою (був англійський).
+Код: spSdReset, spSdCometVal (spinner-shared.js); spSdResetAct (spinner.js); sdResetAct (spinner-window.js).
+
+﻿ВЕРСІЯ 3.88 - СИНГУЛЯРНІСТЬ ЦЕ ОКРЕМА ГРА: БЕЗ БОНУСІВ ЗВИЧАЙНОЇ ГРИ, З ВЛАСНОЮ КОСМІЧНОЮ ТЕМОЮ, СКІНАМИ Й ДОСЯГНЕННЯМИ
+1. БОНУСИ ЗВИЧАЙНОЇ ГРИ В СИНГУЛЯРНОСТІ ВИМКНЕНО ПОВНІСТЮ. Усередині сингулярності всі числа звичайної гри (рівні прокачок, гаджети, престижі й дерево, ГІПЕРЗАРЯД, парадокси, мініки, скіни, резонанс) читаються як нуль, тож спінер стартує з чистої бази
+   (макс. швидкість, інерція, сила кліку без жодних множників), а росте лише від ЗОРЯНОГО ПИЛУ (прокачки СИНГУЛЯРНОСТІ й ПУЛЬСАРА) та космічних скінів. Монети й оберти звичайної гри там не накопичуються (тільки пил). Це зроблено в одному місці (spSgP у spinner-shared.js),
+   тому нові бонуси звичайної гри в майбутньому теж не просочаться.
+2. ВЛАСНІ КОСМІЧНІ СКІНИ. Шість скінів сингулярності (Комета, Пил, Горизонт, Пульсар, Темна матерія, Омега) тепер працюють ТІЛЬКИ в сингулярності (їхні бонуси швидкості, поштовху й тертя діють лише там), у звичайній грі їх нема ні у вкладці СКІНИ, ні в бонусах.
+   Усередині сингулярності з'явилася вкладка СКІНИ з тільки цими скінами. Вибір скіна для сингулярності зберігається окремо від звичайного.
+3. ОКРЕМІ ДОСЯГНЕННЯ. Вкладка ДОСЯГНЕННЯ є і в сингулярності (заголовок «ДОСЯГНЕННЯ СИНГУЛЯРНОСТІ»): тільки космічні цілі (комети, зоряний пил, рівні сингулярності й пульсара) з нагородами: космічні скіни та 8 космічних шпалер для всього робочого столу.
+   У звичайній грі ці досягнення зникли зі списку й з підрахунку «усі інші» для скіна Absolute.
+4. КОСМІЧНА ТЕМА: у сингулярності панель і віджет перетворюються: зоряне небо, туманності, фіолетово-блакитні неонові акценти, власний космічний вигляд спінера без скіна.
+5. Збереження: вибраний космічний скін лежить у старших бітах числа sdm (нових чисел немає, ліміт хоста не торкнуто). Старі збереження працюють; якщо у звичайній грі був вибраний скін 68-73, він стає звичайним (скін 0).
+НЕ ПЕРЕВІРЕНО: перевірено тестом логіки в node і в headless-браузері з імітацією хоста (вікно спінера), на живому Windows ні.
+Змінено: spinner-shared.js, spinner.js, spinner-window.js, script.js, style.css, update.js, YamatoHost.cs (лише номер версії). Достатньо замінити папку app.
+===================================================
+ВЕРСІЯ 3.87 - СИНГУЛЯРНІСТЬ ЯК ОКРЕМИЙ РЕЖИМ, БЕЗ ПЕРЕЗАПУСКІВ ШПАЛЕР КОЖНІ ПІВГОДИНИ
+1. СИНГУЛЯРНІСТЬ ТЕПЕР ОКРЕМИЙ СВІТ. Коли все прокачано до кінця, нагорі панелі (і на віджеті, і у вікні спінера) з'являється помітна кнопка «УВІЙТИ В СИНГУЛЯРНІСТЬ». У самій сингулярності та ж кнопка стає помаранчевою «НАЗАД В ЗВИЧАЙНУ ГРУ».
+   Усередині сингулярності: тільки вкладки СИНГУЛЯРНІСТЬ і ПУЛЬСАР (+ значки рейтингу й налаштувань); немає прокачок за монети, гаджетів, скінів, мініків, парадоксів, гіперзаряду, ДОСЯГНЕНЬ і ПРЕСТИЖУ (навіть значка престижів). Скін спінера вимкнений (звичайний вигляд, бонуси скіна теж не діють), мініки не малюються й не працюють, авто-покупка вимкнена.
+   ЗАМІСТЬ МОНЕТ ПОКАЗУЄТЬСЯ ЗОРЯНИЙ ПИЛ (на спінері, у шапці панелі, у «обертів до пилу»). Пил за пилові прокачки витрачається ТІЛЬКИ в сингулярності; у звичайній грі він лише копичиться (комети, оберти, престижі).
+2. ЗВИЧАЙНА ГРА БІЛЬШЕ НІЧОГО НЕ ХОВАЄ. Раніше вікна, де все на максимумі, зникали до наступного престижу, і виходило, що звичайних прокачок після престижу «нема». Тепер у звичайному режимі всі вкладки видно завжди (прокачки, гаджети, скіни, мініки, престиж, досягнення), а вкладки сингулярності/пульсара живуть лише в самій сингулярності.
+3. ПЕРЕЗАПУСКИ ШПАЛЕР (знайдено у хості). Прибрано два шляхи, що могли перезапускати браузер без причини: (а) повторний запуск, коли вікно просто «не знайдено» 6 перевірок поспіль (екран спить, гра зверху, заголовок зайнятий) - тепер тільки якщо процес браузера справді завершився;
+   (б) повна перебудова всіх вікон, коли змінився ПОРЯДОК моніторів (так буває, коли дисплей засинає/прокидається). Тепер вікна лишаються, у restart.log пишеться рядок. Ліміт пам'яті сторінки піднято з 320 до 768 МБ (раніше важка сторінка могла впасти й перезавантажитись).
+   ВАЖЛИВО: це зміни в хості, потрібен перезбір exe (Build.bat). Якщо перезапуск повториться, надішли restart.log з %LOCALAPPDATA%\YamatoDesktop (там час і причина).
+4. Збереження: число su тепер 0 (закрито) / 1 (відкрито, звичайна гра) / 2 (ти в сингулярності). Старі збереження працюють (1 = як було). Нових чисел у хості немає.
+НЕ ПЕРЕВІРЕНО: правила режиму перевірені тестом логіки у node і перевіркою синтаксису всіх .js, але не в живому браузері. YamatoHost.cs не компілювався тут.
+Змінено: spinner-shared.js, spinner.js, spinner-window.js, script.js, style.css, update.js, YamatoHost.cs (версія 3.87).
+===================================================
+ВЕРСІЯ 3.86 - СИНГУЛЯРНІСТЬ: ОСОБЛИВІ ПРОКАЧКИ, АВТОМАТИЗАЦІЯ, СКІНИ, ШПАЛЕРИ, ДОСЯГНЕННЯ
+1. Вікно «СИНГУЛЯРНІСТЬ» (особливі прокачки), +2 до старих чотирьох: Припливна хвиля (+12% зоряного пилу з комет і престижів за рівень), Розлом реальності (окремий множник монет +3% за рівень, множиться з Горизонтом подій).
+2. Вікно «ПУЛЬСАР» (автоматизація), +2: Дрон-збирач (сам збирає комету через 8 с на 1 рівні, через 1 с на 15) і Зоряний бот (раз на 90 с на 1 рівні, раз на 34 с на 15 сам купує найдешевшу прокачку цих двох вікон, крім себе). Бот і дрон працюють лише на шпалерах, як і самі комети.
+3. НОВІ ДОСЯГНЕННЯ (цілі про сингулярність: спіймано комет, зібрано пилу за весь час, сумарні рівні сингулярності/пульсара, скільки прокачок на максимумі). Вони видаються за 6 скінів і 8 шпалер нижче.
+4. 6 НОВИХ СКІНІВ СИНГУЛЯРНОСТІ (вічні, лише за досягнення, слабші за «Абсолют»): Комета (5 комет), Зоряний пил (100 пилу), Горизонт подій (20 рівнів), Пульсар (2 прокачки на максимумі), Темна матерія (50 комет), Омега Сингулярності (120 рівнів). Кожен має свою форму лопатей, кільце, втулку й іскри.
+5. 8 КОСМІЧНИХ ШПАЛЕР (теми робочого столу, анімовані): Туманність, Спіральна галактика, Планета з кільцями, Метеорний дощ, Чорна діра, Наднова, Промені пульсара, Чумацький Шлях. Вибір: Редагування -> СТИЛЬ -> КОЛЬОРИ (картки внизу), після отримання досягнення.
+6. Збереження: нові числа sdm (рівні нових прокачок), cm (комети), sde (весь пил); старі збереження працюють, пил для досягнень рахується як «є + витрачено». Ліміт 240 чисел у хості вистачає.
+7. УВАГА: ціль скіна «Абсолют» (усі інші досягнення) тепер включає й нові, хто його вже отримав - лишається з ним.
+НЕ ЗРОБЛЕНО / НЕ ПЕРЕВІРЕНО: нові ефекти й шпалери перевірені лише тестами логіки та перевіркою синтаксису, не в живому браузері; вигляд шпалер і скінів може потребувати підгонки кольорів. Монети з екрана, карта галактики й події (метеорний дощ, спалах) не додані.
+Змінено: spinner-shared.js, spinner.js, script.js, style.css, update.js, YamatoHost.cs (номер версії).
+
+ВЕРСІЯ 3.85 - КІНЕЦЬ ГРИ: ЗОРЯНИЙ ПИЛ, ВІКНА «СИНГУЛЯРНІСТЬ» І «ПУЛЬСАР», КОМЕТИ
+(Друга з трьох: 3.84 було, 3.85 це, далі 3.86 - більше досягнень і красивих шпалер.)
+1. Коли ВСЕ прокачано до максимуму (прокачки, гаджети, гіперзаряд, парадокси; престиж не рахується), ці чотири вікна ХОВАЮТЬСЯ до наступного престижу, а рівні й бонуси лишаються.
+   Тоді НАЗАВЖДИ відкриваються два нові вікна й з'являється повідомлення. Нова валюта: ЗОРЯНИЙ ПИЛ. Престиж його НЕ забирає, і рівні цих вікон теж.
+2. Звідки пил (повільно навмисно): 1 за кожні 20 000 обертів, комети, і за кожен престиж 1 + (престижі / 5). До відкриття вікон пил не збирається.
+3. КОМЕТИ: раз на 2-4 хвилини над спінером пролітає комета (9 с). Клік по ній дає 2 + (престижі / 3) пилу. Працює на шпалерах (не у вікні спінера і не коли шпалери сплять).
+4. Вікно «СИНГУЛЯРНІСТЬ» (по 15 рівнів): Горизонт подій (+6% монет за рівень), Квантовий стрибок (+3% шансу подвоїти оберти), Нейтронне ядро (-1,5% тертя), Темна матерія (+4% макс. швидкості).
+   Вікно «ПУЛЬСАР» (по 15 рівнів): Імпульс пульсара (ривок до макс. швидкості кожні 75 с, до 33 с), Зоряна кузня (-1,2% цін), Гравітаційна лінза (+4% бонусів скіна), Нескінченність (+1% монет за престиж, до 40 престижів).
+   Ціни в пилу: від 6 до 20 за перший рівень, росте в 1,4-1,55 раза за рівень.
+5. Збереження: нові числа sd (пил), sdl (рівні), su (відкрито), sdt (залишок обертів): тепер 45 чисел у спінера, тому ПОТРІБЕН exe 3.78 або новіший.
+НЕ ЗРОБЛЕНО (лишилось на потім): монети НЕ прибрано з екрана, мініки/скіни не вимикались, карта галактики й події (метеорний дощ, спалах) не додані: вони за 3.86 або окремо. Нові ефекти перевірені лише тестами логіки, не в живому браузері.
+Змінено: spinner-shared.js, spinner.js, spinner-window.js, script.js, style.css, update.js, YamatoHost.cs (версія).
+===================================================
+ВЕРСІЯ 3.84 - ШПАЛЕРИ НЕ ПЕРЕЗАПУСКАЮТЬСЯ, КОЛИ МОНІТОР ВИМИКАЄТЬСЯ; ЛІМІТ ПРОКАЧОК 100
+1. ПРИЧИНА САМОПЕРЕЗАПУСКІВ (знайдена в коді хоста). Коли дисплей засинає (Windows вимикає екран після простою, часто через ~30 хвилин) або кабель блимає, монітор на мить зникає зі списку моніторів.
+   Хост вважав його відключеним, ЗАКРИВАВ браузер цього монітора і запускав новий, коли той повертався: шпалери перезапускались (сторінка вантажилась з нуля). Те саме з головним монітором: якщо він зникав, перебудовувалось ВСЕ.
+   Тепер вікно монітора, що зник, НЕ закривається: воно чекає, а коли монітор повертається, те саме вікно знову стає на місце (без перезапуску). Закривається лише якщо монітора нема понад 6 годин.
+   Перебудова всього лишилась тільки для випадку, коли ти сам змінив головний монітор у Windows.
+2. restart.log (папка %LOCALAPPDATA%\YamatoDesktop) тепер пише і про сторінки: перед самоперезавантаженням сторінка записує причину (дзеркальна сторінка другого монітора перезавантажується, коли головний змінив налаштування).
+   Якщо перезапуск повториться, у файлі буде рядок з часом і причиною: надішли його.
+3. ЛІМІТ 100. Прокачки без ліміту (Макс. швидкість, Поштовх, Вибіг, Монети за оберт, Бонус монет, Міні-резонанс) зупиняються на рівні 100 (ціни, шкали й збереження). Хто мав більше, отримує назад монети за рівні вище 100
+   (звичайна ціна, не більше ліміту монет) і бачить повідомлення «+монети».
+ВАЖЛИВО: фікс перезапусків у хості, потрібен перезбір exe (Build.bat або кнопка ОНОВИТИ). Ліміт 100 працює від папки app.
+Змінено: YamatoHost.cs (перевірка моніторів, /__note, версія), script.js, spinner.js, spinner-shared.js, update.js (версія).
+===================================================
+ВЕРСІЯ 3.83 - АВТО ПРИБРАНО, ПРЕСТИЖ ПАЧКАМИ, БЕЗ САМОПЕРЕЗАПУСКІВ ШПАЛЕР
+1. РЕЖИМ АВТО (АВТО-КРУТІННЯ) ПРИБРАНО ПОВНІСТЮ. Нема вкладки АВТО, кнопки-чипа на спінері й п'яти прокачок (Швидкість авто, Авто-монети, Авто-генератор, Маховик, Імпульс): вони лише повторювали автоклікер, турбо й генератор.
+   Монети, вкладені в ці прокачки, ПОВЕРТАЮТЬСЯ при першому запуску (за звичайною ціною рівнів, без знижок) - з'явиться повідомлення «+монети». Решта прокачок і гаджетів (заряд, комбо, гіроскоп, ланцюгова реакція) не чіпається.
+   Досягнення скіна «Дзен» раніше вимагало ввімкнути АВТО-крутіння; тепер - 20 рівнів прокачок разом (хто вже мав скін, лишає його). AUTO BEST UPGRADE (сам купує найкращу прокачку) - окрема функція, вона лишилась.
+   Збереження: старі числа nx обрізаються до слотів 0-3, новіших полів немає, сейви не ламаються.
+2. ПРЕСТИЖ ПАЧКАМИ. У вкладці ПРЕСТИЖ нові кнопки «ПРЕСТИЖІВ ЗА РАЗ»: x1, x5, x10, x25, МАКС. Один натиск дає одразу кілька престижів (бонуси, очки дерева, ніжки, відкриття вкладок), забіг скидається один раз.
+   ЦІНА НЕ ЛІНІЙНА: кожен наступний престиж у пачці потребує ще на 25% більше обертів, ніж попередній, понад звичайне подорожчання x1.4 за престиж (n-й престиж у пачці = звичайна ціна x 1.25^n).
+   Приклад з нуля: x1 = 100K обертів, x3 = 590K, x5 = 2M, x10 = 36M (п'ять окремих престижів разом коштували б ~1,1M). Усі обертя забігу рахуються разом. МАКС бере стільки, скільки платять обертя зараз (до 50 за раз).
+   Кнопка показує, скільки обертів ще треба для вибраної пачки; стовпчик «зараз -> далі» показує бонуси після всієї пачки. Звичайний престиж (x1) працює як раніше.
+3. ШПАЛЕРИ БІЛЬШЕ НЕ ПЕРЕЗАПУСКАЮТЬСЯ САМІ. У коді нема розкладу на 1:00: єдина причина самоперезапуску - сторожовий таймер хоста (з 3.73), який вбивав і запускав браузер, якщо сторінка 3 хвилини не слала сигнал «я живий».
+   Вночі, коли екран спить або Windows душить сторінку, сигнал запізнювався - і шпалери перезапускались. Тепер мовчання сторінки НЕ приводить до перезапуску. Лишилось тільки відновлення, коли браузер справді зник (процес закрито/впав, вікно не знайдено ~24 с).
+   НОВЕ: файл restart.log (папка %LOCALAPPDATA%\YamatoDesktop) - у ньому кожен старт і перезапуск вікна шпалер з ПРИЧИНОЮ. Якщо перезапуск повториться, там буде час і причина.
+   Ручний перезапуск лишився: іконка в треї -> Перезапустити шпалеру, або кнопка ПЕРЕЗАПУСК.
+   ВАЖЛИВО: це зміна в хості, тож потрібен перезбір exe (Build.bat або кнопка ОНОВИТИ). Зі старим exe самоперезапуски лишаться, навіть якщо замінити лише папку app.
+Змінено: spinner-shared.js, spinner.js, spinner-window.js, style.css, update.js (версія), YamatoHost.cs (сторожовий таймер, restart.log, версія).
+===================================================
+ВЕРСІЯ 3.82 - ФІКС: ШПАЛЕРИ ПЕРЕЗАПУСКАЛИСЬ САМІ, КОЛИ ЇХ ЗАКРИВАЛО ВІКНО НА ВЕСЬ ЕКРАН
+ПРИЧИНА. Сторінка шле хосту сигнал «я живий» кожні 10 с, а хост перезапускає браузер, якщо сигналу немає понад хвилину (захист від зависання, з 3.73). Коли шпалери закриває розгорнуте або повноекранне вікно (гра, відео, браузер),
+браузер вважає сторінку прихованою і приблизно через 5 хвилин дозволяє її таймерам спрацьовувати лише РАЗ НА ХВИЛИНУ. Сигнал запізнювався, хост брав сторінку за завислу й убивав та знову запускав браузер - і це знову й знову
+блимало на всьому екрані (поверх гри). МЕГА-оптимізація тут ні до чого як така, просто саме в цей час сторінка закрита вікном, і таймери «душаться» браузером.
+ЩО ЗРОБЛЕНО.
+- ГОДИННИК, ЯКИЙ БРАУЗЕР НЕ ДУШИТЬ (app\mega.js, ydEvery): один воркер тикає кожні 250 мс, а його повідомлення доходять до сторінки відразу, навіть коли вона закрита. Від нього працюють: сигнал «я живий» (раз на 10 с, як і було),
+  перевірка «закрита чи ні» МЕГА-оптимізації (раніше після ~5 хв прихованості вона могла прокидатись до хвилини) і тик спінера (4 рази на секунду: гаджети й мініки під час закритих шпалер більше не втрачають майже весь час -
+  раніше один виклик рахував щонайбільше 5 с, а викликався раз на хвилину). Якщо воркер неможливо створити або він не тикає, автоматично вмикається звичайний setInterval, як у 3.81.
+  Сигнал «я живий» як і раніше йде з головного потоку сторінки: якщо сторінка справді зависла, сигналу не буде й хост це помітить.
+- ХОСТ (YamatoHost.cs): поки монітор закритий вікном, годинник сигналу тримається (закрита сторінка не вважається завислою), а справжнє зависання тепер визнається після 3 хвилин тиші (було 1 хвилина).
+  Покриття рахується завжди, навіть якщо МЕГА-оптимізація вимкнена (браузер душить закриту сторінку незалежно від неї).
+ВАЖЛИВО. Виправлення в сторінці (app) працює і зі СТАРИМ exe: перезапуски припиняться, достатньо замінити папку app. Зміна в хості додає запас міцності, для неї потрібно перезібрати Build.bat.
+Змінено: mega.js, script.js, spinner.js, update.js, YamatoHost.cs (сторожовий таймер і версія).
+===================================================
+ВЕРСІЯ 3.81 - КАЛІБРУВАННЯ ВІЧНИХ СКІНІВ + 4 НОВІ СИЛЬНІШІ ВІЧНІ СКІНИ
+- Бонус МОНЕТ вічного скіна тепер росте разом зі складністю його цілі, тож у вкладках СКІНИ й ДОСЯГНЕННЯ особливі скіни йдуть від легкого до важкого (порядок за бонусом монет). Усі ІНШІ бонуси (швидкість, поштовх, щасливий оберт, опір, знижка) дорівнюють 90% від того, що дає КУПЛЕНИЙ скін з таким самим бонусом монет.
+- Було -> стало (монети): Вежа 3 -> 3,8; Кондиціонер 3,8 -> 4,4; Двигун 4,4 -> 6,2; Фенікс 5,4 -> 7,4; скіни з 3.79: замість 0,3-2,2 тепер від 0,5 до 9,5.
+  М'ятний бриз 0,5 (1 престиж); Вугілля 0,6 (100K обертів); Дзен 0,7 (авто-крутіння); Лимонад 1,1 (1M монет); Блискавка 1,4 (макс. швидкість); Індиго 1,7 (2 престижі); Лаванда 2,1 (3 престижі);
+  Північ 2,7 (4 мініки); Корал 3 (1B монет); Бурштин 3,4 (1M обертів); Вежа 3,8 (5 престижів); Кондиціонер 4,4 (3M обертів); Позолота 5 (12 скінів); Бірюза 5,6 (1T монет);
+  Двигун 6,2 (10M обертів); Гіперіон 6,8 (5 рівнів гіперзаряду); Фенікс 7,4 (10 престижів); Легенда 9,5 (100M обертів).
+- ЧОТИРИ НОВІ ВІЧНІ СКІНИ (індекси 64-67, біти досягнень 25-28; престиж їх не забирає): Титан - 25 престижів, монети +11; Зеніт - 500M обертів за весь час, +14; Сингулярність - 100T монет, +17;
+  Абсолют - усі інші досягнення (як і тема «Вічність», рахує всі, крім «наймасовіших» цілей з типом «усі інші»), +22. Найсильніший (Абсолют) слабший за Омегу (+34).
+- Для них дописано вигляд у style.css (data-skin 64-67), іскри (SP_SPK), назви й назви досягнень (EN/UK). Ціль «Вічності» тепер рахує і три нові скіни (n підставляється само).
+- МЕГА оптимізація (сон картинки): тепер картинка НЕ зникає, а завмирає на останньому кадрі (раніше сторінка ховалась через visibility:hidden, і на порожньому фоні лишався лише колір). Анімації й опитування, як і раніше, зупиняються.
+- Версія файлів і хоста: 3.81 (update.js, YamatoHost.cs). Старі збереження працюють: старі скіни лише змінили бонуси, нові видаються при першому скані досягнень.
+
+ВЕРСІЯ 3.8 - ТЕМИ ДЛЯ ВСЬОГО РОБОЧОГО СТОЛУ ЗА ДОСЯГНЕННЯ
+(Третя з трьох версій: 3.78 - база й фікси, 3.79 - більше скінів і досягнення зі скінами, 3.8 - досягнення, що відкривають особливі теми для всього робочого столу. Калібрування вічних скінів - у 3.81.)
+- 11 ОСОБЛИВИХ ТЕМ СТОЛУ, кожна - нагорода за своє досягнення: Світанок, Полярне сяйво, Зоряна ніч, Матриця, Синтвейв, Магма, Глибина, Кіберпанк, Королівське золото, Кришталь, Вічність.
+  Тема - це не лише колір: вона міняє ВСЮ палітру столу (фон, текст, акцент, деталі, панелі) і додає ЖИВИЙ ФОН (мерехтливі зорі, полярне сяйво, сітка синтвейву, іскри магми, бульбашки, сканер матриці тощо).
+  Фон малюється лише transform / opacity (легко для відеокарти) і, як усі анімації, зупиняється, коли шпалери «сплять» (МЕГА оптимізація).
+- ЦІЛІ (нові види: рівні прокачок, рівні гаджетів, рівні парадоксів, інші досягнення): Світанок - 50 рівнів прокачок разом; Полярне сяйво - 500K обертів за весь час; Зоряна ніч - 100M монет;
+  Матриця - 25 рівнів гаджетів разом; Синтвейв - 4 престижі; Магма - 5M обертів; Глибина - 12 рівнів парадоксів разом; Кіберпанк - 15 рівнів гіперзаряду разом; Королівське золото - 100B монет;
+  Кришталь - 20 скінів; Вічність - виконати ВСІ інші досягнення (скіни і теми). Виконане досягнення НЕ губиться (престиж його не скидає, монети можна витратити), повне скидання прогресу спінера - скидає.
+- ДЕ ЦЕ: вкладка ДОСЯГНЕННЯ у спінері тепер має два розділи: скіни (як у 3.79) і ТЕМИ СТОЛУ (з картинкою-палітрою, метою, смужкою прогресу й нагородою). Повідомлення «ДОСЯГНЕННЯ: ... - нагорода: тема столу ...» спливає на шпалерах і в окремому вікні.
+  ВМИКАННЯ: Edit -> СТИЛЬ -> КОЛЬОРИ, під палітрами розділ «ОСОБЛИВІ ТЕМИ СТОЛУ» (закриті з замочком і прогресом, відкриті - торкнись, щоб увімкнути, ще раз - щоб вимкнути). Те саме можна зробити, торкнувшись виконаної теми у вкладці ДОСЯГНЕННЯ на шпалерах
+  (в окремому вікні спінера підказка, куди йти). Вибір звичайної палітри, власного кольору, збереженого вигляду (пресет) чи автотеми за часом вимикає особливу тему.
+- ЯК ЦЕ ЗБЕРІГАЄТЬСЯ: нових чисел спінера нема. Досягнення тем - біти 14-24 у числі ac (біти 0-13 - скіни 3.79, всього до 52). Вибрана тема - одне нове поле dtheme у налаштуваннях столу (state.json; номер + 1, 0 = нема).
+  Якщо досягнення зникло (повне скидання спінера), тема сама вимикається. Старі збереження працюють без змін. Хост (exe) не змінювався, окрім номера версії.
+- Код: SP_DT, spDtOwn, spAchMsg, spDtSvg, нові види цілей у spAchProg (spinner-shared.js); ydDtTheme / ydSetDeskTheme / renderDeskThemes / applyPalette (script.js); applyLook (extras.js); кінець style.css (body[data-fx="..."]).
+- Змінено: spinner-shared.js, spinner.js, spinner-window.js, script.js, extras.js, index.html, style.css, update.js (версія), YamatoHost.cs (лише номер версії), README.txt. Перезбирати exe не обов'язково, але версія в exe і в файлах має збігатися: Build.bat або кнопка ОНОВИТИ.
+  Номер версії 3.8, тег релізу на GitHub - v3.8, архів - YamatoDesktop_Windows_Edition_3_8.zip.
+
+ВЕРСІЯ 3.79 - БІЛЬШЕ ОСОБЛИВИХ СКІНІВ І ДОСЯГНЕННЯ З НАГОРОДОЮ-СКІНОМ
+(Друга з трьох версій. Далі 3.8: досягнення, що відкривають особливі теми для всього робочого столу.)
+- 14 НОВИХ ОСОБЛИВИХ СКІНІВ (номери 50-63, усього тепер 64): Мʼятний бриз, Вугілля, Бурштин, Індиго, Лаванда, Лимонад, Корал, Бірюза, Північ, Позолота, Блискавка, Дзен, Гіперіон, Легенда.
+  Вони не купуються, дістаються за досягнення, вічні (престиж їх не скидає). Бонуси скромні (від +30% монет до +220% монет, трохи швидкості й поштовху), тож це більше, що збирати, а не більше сили:
+  найсильніший із них слабший за Фенікс. Кожен має свій вигляд (лопаті: лезо, пелюстка, овал, тонке лезо, зірка, блискавка; різні рамки й світіння) і свої іскри під час резонансу.
+- НОВА ВКЛАДКА «ДОСЯГНЕННЯ» (між МІНІКАМИ/СКІНАМИ і ПРЕСТИЖЕМ): список усіх 18 досягнень (14 нових + 4 старі: Фенікс, Вічний двигун, Баштовий кулер, Кондиціонер).
+  У кожного: назва, мета з прогресом (смужка й «3/10»), нагорода (скін із маленьким видом). Невиконані сірі, виконані зелені; торкнись виконаного - скін одягається. Вгорі «виконано N з 18».
+  Коли досягнення виконано, спливає повідомлення «ДОСЯГНЕННЯ: назва - нагорода: скін ...!» (і в шпалерах, і в окремому вікні).
+- ЦІЛІ: 1 / 2 / 3 престижі; 100K / 1M / 100M обертів за весь час; 1M / 1B / 1T монет (досить мати стільки на руках хоч раз); 4 мініки; 12 скінів; розкрутити спінер до максимальної швидкості; увімкнути АВТО-КРУТІННЯ;
+  5 рівнів гіперзаряду разом. Виконане досягнення НЕ губиться (навіть якщо монети потім витрачено), престиж його не скидає; повне скидання прогресу спінера - скидає.
+- ЯК ЦЕ ЗБЕРІГАЄТЬСЯ: одне нове число ac (по біту на досягнення, до 52). Скін-маска вміщає лише скіни 0-51, тому нові скіни (50-63) належать гравцю через біт досягнення, а вибраний скін зберігається в полі skin (до 127).
+  Через це в спінера тепер 41 число, а хост до 3.78 приймав лише 40: ПОТРІБЕН exe з 3.78 або новіший (Build.bat або кнопка ОНОВИТИ). Зі старим exe вікно спінера не зможе зберегти дані.
+- Код: SP_SKINS (нові записи з ach: {k, n, bit}), spAchProg / spAchMet / spAchScan / spAchDone, spuiAch (spinner-shared.js); виклик spAchScan у spTick (spinner.js) і tick (spinner-window.js); стилі скінів і вкладки в кінці style.css.
+  Старі збереження працюють (ac = 0, потім досягнення виконуються самі, коли умови вже справджені).
+- Змінено: spinner-shared.js, spinner.js, spinner-window.js, script.js (ac, межа skin), style.css, update.js (версія), YamatoHost.cs (лише номер версії), README.txt.
+
+
+ВЕРСІЯ 3.78 - СОН НЕ ЗУПИНЯЄ СПІНЕР, ЛІМІТ «40» ПРИБРАНО, ПЕРЕВІРКА EXE ПРИ ОНОВЛЕННІ
+(Це перша з трьох версій: 3.78 - база й фікси, 3.79 - більше скінів і досягнення зі скінами, 3.8 - досягнення з темами для всього робочого столу.)
+- МЕГА ОПТИМІЗАЦІЯ (ультра-економ): спить тільки КАРТИНКА. Поки розгорнуте або повноекранне вікно закриває монітор, нічого не малюється й не опитується (як і раніше),
+  але гра рахується далі: швидкість і тертя спінера, авто-крутіння, резонанс, оберти, монети, мотор/турбо, мініки, гаджети й AUTO BEST UPGRADE.
+  Як це зроблено: у спінер винесено один «ігровий крок» spSim() без малювання (spinner.js). Коли шпалери не сплять, він іде в кожному кадрі анімації, як і раніше.
+  Коли сплять, цикл анімації ВИМКНЕНО зовсім (нуль кадрів, ще дешевше за 3.77), а spTick (4 рази на секунду) докручує ті самі кроки по годиннику, кроками по 0,05 с (spSleepRun).
+  Після пробудження числа й картинка оновлюються самі, а цикл анімації вмикається знову, якщо спінер ще крутиться. Крок навіть після дуже довгої паузи (комп'ютер спав) повторюється не більше ніж за 1 хвилину.
+  Перевірка: 300 с гри «уві сні» дають ті самі оберти, що й 300 с зі звичайними кадрами (монети відрізняються на ~2% лише через випадкові вдалі оберти).
+- ЛІМІТ «40» ПРИБРАНО. Це була межа хоста: YamatoHost.cs приймав від вікна спінера не більше 40 чисел (регулярка SpDataRx), а 40-те вже зайняв інвентар мініків (3.69),
+  плюс тіло запиту обрізалось на 2048 байтах (це ~55 чисел, навіть якщо підняти регулярку). Тепер: до 240 чисел (константа SP_MAX_NUMS), тіло до 16 КБ.
+  Хост віддає межу в /__spwin як "cap", тож вікно й шпалери можуть її знати. Нових полів збереження в 3.78 НЕ додано: місце розчищене для 3.79 і 3.8.
+- ОНОВЛЕННЯ З GITHUB: автооновлення збирає exe заново з нового YamatoHost.cs (як Build.bat), тож новий ліміт вмикається САМ. Руками: замінити папку й один раз запустити Build.bat.
+  НОВЕ: якщо exe старіший за файли сторінки (наприклад, скопіювали лише папку app), в Edit -> Розкладка -> Оновлення і спливаючим повідомленням з'явиться попередження
+  «exe має версію X, а файли Y: запусти Build.bat або онови кнопкою». Номер версії тепер 3.78; тег релізу на GitHub - v3.78 (3.78 < 3.79 < 3.8 = 3.80, тож 3.79 і 3.8 побачать усі).
+  Архів релізу має називатися з «Windows» (наприклад YamatoDesktop_Windows_Edition_3_78.zip).
+- ПОТРІБНО ПЕРЕЗІБРАТИ EXE (Build.bat) або поставити через ОНОВИТИ: змінилися YamatoHost.cs (ліміт, версія) і папка app.
+  Змінено: YamatoHost.cs, spinner.js, update.js, mega.js (коментар), script.js (текст МЕГА), README.txt.
+
+
+ВЕРСІЯ 3.77 - МЕГА ОПТИМІЗАЦІЯ ПРИ ПОВНОМУ ЕКРАНІ
+- Коли інше вікно (гра, відео, браузер, будь-яка програма) розгорнуте або на весь екран і закриває монітор, шпалери на цьому моніторі «засинають»: нічого не малюється,
+  анімації стоять, не опитуються системна панель і музика, годинникові стрілки не рухаються. Ігрова логіка спінера (монети, оберти) працює далі. Прокидаються самі за ~1,5 с.
+- Як визначається: хост раз на ~0,7 с дивиться на видимі вікна інших програм; якщо одне закриває >= 88% монітора (розгорнуте лишає тільки панель задач), монітор вважається закритим. Кожен монітор окремо.
+- Не засинають: у режимі редагування (Ctrl+Alt+E), у режимі ШІ (Ctrl+Alt+A) і поки відкрито редактор.
+- Вмикається і вимикається: Edit -> Layout -> Система -> «МЕГА оптимізація» та в меню значка в треї. Увімкнено за замовчуванням. Збережено в реєстрі (HKCU\Software\YamatoDesktop, Mega).
+- Змінено: YamatoHost.cs (+/__fs, /__mega, трей), mega.js (новий), index.html, script.js, spinner.js, style.css, update.js (версія).
+
+
+ВЕРСІЯ 3.76 - ВІДЕОКАРТА ЗАМІСТЬ ПРОЦЕСОРА (GPU)
+- Перевірка: у проєкті немає відео (ні <video>, ні mp4/webm), тож декодувати нічого. GPU раніше ніде не вимикався, але й явно не вмикався.
+- НОВЕ НАЛАШТУВАННЯ: Edit -> Layout -> Система -> «Відеокарта замість процесора (GPU)» (також у меню значка в треї). Увімкнено за замовчуванням.
+  Увімкнено: обидва вікна (стіл і вікно спінера) стартують із прапорцями --ignore-gpu-blocklist, --enable-gpu-rasterization, --enable-zero-copy, --enable-accelerated-2d-canvas,
+  --enable-accelerated-video-decode, CanvasOopRasterization, D3D11VideoDecoder: малювання, canvas, анімації та будь-яке відео йдуть через відеокарту.
+  Вимкнено: --disable-gpu (все на процесорі) - лише на випадок глюків із драйвером. Після перемикання шпалери перезапускаються самі.
+- Чесно: JavaScript-логіка (спінер, таймери, ШІ) однаково виконується на процесорі, на відеокарту переходить лише графіка.
+- Вибір зберігається в реєстрі (HKCU\Software\YamatoDesktop, Gpu). Змінено: YamatoHost.cs, index.html, script.js.
+
+ВЕРСІЯ 3.75 - BEST UPGRADE, AUTO BEST UPGRADE, СТИЛІ МЕНЮ, НОВЕ РОЗТАШУВАННЯ У ВІКНІ СПІНЕРА
+- «ПОРАДА» ПЕРЕЙМЕНОВАНА на BEST UPGRADE (картка у вкладках ПРОКАЧКА, ГАДЖЕТИ, АВТО). Логіка та сама: радить прокачку, що окупиться найшвидше.
+- AUTO BEST UPGRADE (відкривається на 5 престижах): програма сама купує Best Upgrade, щойно вистачає монет. Береться найкраща прокачка серед УСІХ вкладок, по одному рівню (до 3 за раз, не частіше ніж раз на 2 с),
+  тож у мінус піти не можна. Вмикається ОКРЕМО для віджета на робочому столі і для вікна спінера: Налаштування спінера -> AUTO BEST UPGRADE (дві кнопки) або значок AUTO BEST UPGRADE
+  прямо на спінері під шкалою (він керує тим вікном, у якому ти зараз). Якщо ввімкнено лише «Віджет на робочому столі», у вікні спінера автокупівлі нема, і навпаки. До 5 престижів кнопки сірі, значок прихований.
+- СТИЛЬ МЕНЮ (Налаштування спінера -> СТИЛЬ МЕНЮ): Класичний (як було), Компактний (щільніші рядки без довгих описів), Бічна панель (вкладки стовпчиком ліворуч), Картки (прокачки у 2-3 колонки). Діє на панель і на столі, і у вікні.
+- ВІКНО СПІНЕРА, НОВЕ РОЗТАШУВАННЯ: зверху заголовок і швидкість, одразу під ним монети й оберти та дохід за секунду (головні числа тепер вгорі), далі спінер, шкала, перемикачі АВТО-КРУТІННЯ і AUTO BEST UPGRADE,
+  підказка і кнопка ПРОКАЧКА внизу. Порожнього проміжку між спінером і перемикачами більше нема.
+- Технічно: нових збережених полів нема: стиль меню й прапорці Auto Best Upgrade лежать у числі size разом із розміром і темою (size = розмір + 5*тема + 50*стиль + 200*прапорці, максимум 799).
+  Старі збереження читаються без змін. Змінено: spinner-shared.js, spinner.js, spinner-window.js, script.js (межа size), style.css, update.js (версія), YamatoHost.cs (лише номер версії).
+
+ВЕРСІЯ 3.74 - ГАРМОНІЙНІ ВКЛАДКИ, ТЕМИ, ПОРАДНИК ПРОКАЧКИ (+ фікс зникнення обоїв з 3.73)
+- ВКЛАДКИ: єдиний стиль - пігулки з іконками, активна підсвічена кольором теми, крапка біля вкладки, де є що купити. Колір більше не різний у кожної вкладки.
+- ІНТЕРФЕЙС: читабельніші підписи й описи, більше повітря між рядками, чіткіші картки.
+- ТЕМИ: Налаштування спінера -> ТЕМА: Як шпалери, Неон, Сакура, Смарагд, Бурштин, Фіалка, Лід, М'ята, Графіт. Тема діє і на віджет на робочому столі, і на вікно спінера. Зберігається в числі size (size + 5 * тема).
+- ПОРАДА: картка у вкладках ПРОКАЧКА, ГАДЖЕТИ, АВТО показує, що прокачати найвигідніше зараз: оцінює +1 рівень кожної прокачки за стабільним доходом (монет/с) і радить ту, що окупиться найшвидше. Показує +% доходу, час окупності, скільки ще накопичити, 2 запасні варіанти й кнопку КУПИТИ. Найкращий рядок позначено зіркою. Кліки, комбо й поштовх у модель не входять.
+- ФІКС з 3.73 (сторожовий таймер, сигнал «я живий» від сторінки) залишається. Потрібно перезібрати Build.bat.
+
+ВЕРСІЯ 3.73 - НОВИЙ ВИГЛЯД СПІНЕРА, ПРОСТІШИЙ АВТО-РЕЖИМ, 2 НОВІ АВТО-ПРОКАЧКИ
+- ВИГЛЯД: нова картка спінера (градієнтна рамка, циферблат із рисками, нова шкала, «пігулки» монет/обертів), оновлені панель і вікно. Ряд вкладок більше не обрізається і гортається колесиком.
+- АВТО-РЕЖИМ: опис скорочено. Велику кнопку прибрано: тепер плашка «АВТО-КРУТІННЯ - УВІМК./ВИМК.» прямо на спінері (під шкалою), увімкнений стан зелений. У вкладці АВТО - картка статусу з перемикачем.
+- МАХОВИК (нова): чим довше авто-режим іде без перерви, тим більше монет, до +3% за рівень за 15 хв. Вимкнув режим - розгін заново.
+- ІМПУЛЬС (нова): раз на 70 с (до 25 с на 30-му рівні) пачка монет = 1 с доходу +0.25 с за рівень. Спалах кільця і «+монети».
+- ФІКС: ОБОЇ ЗНИКАЛИ ПІСЛЯ ЧАСУ (сірий стіл). Сторінка тепер щоразу на 10 с шле сигнал хосту; якщо сигналу немає хвилину (завис/впав рендерер) - браузер перезапускається. Сторожовий таймер також перевіряє, що вікно все ще у ПОТОЧНОМУ шарі робочого столу, видиме й на весь монітор, і перечіпляє його. Після сну та розблокування перевірка йде одразу. Ліміт пам'яті сторінки збільшено 192 -> 320 МБ. ПОТРІБНО ПЕРЕЗІБРАТИ Build.bat.
+
+- Технічно: обидві прокачки впаковані в число nx (старі збереження 3.72 читаються як раніше).
+
+ВЕРСІЯ 3.72 - АВТО-КРУТІННЯ (СПОКІЙНИЙ РЕЖИМ ДЛЯ AFK)
+Нова вкладка АВТО (між ГАДЖЕТИ і ПАРАДОКСИ). Це додаткова фіча: звичайна гра не змінилась, поки режим вимкнений.
+- ПЕРЕМИКАЧ у вкладці АВТО. Увімкнено: спінер крутиться САМ із постійною швидкістю (без кліків, утримання й боротьби з тертям), на шпалерах і в окремому вікні однаково.
+  Кліки по центру в цьому режимі нічого не роблять. Перемикач зберігається і НЕ скидається престижем.
+- ЩО НА ПАУЗІ в авто-крутінні (нічого не губиться, повернеш звичайний режим - усе знову працює): гаджети (автоклікер, турбо, генератор, лихоманка) і резонанс з іскрами.
+- ЩО ПРАЦЮЄ ДАЛІ: скіни та їхні бонуси, МІНІКИ, ПАРАДОКСИ, престижі, дерево, гіперзаряд і всі бонуси монет (заробіток той самий spEarn).
+- ТРИ ВЛАСНІ ПРОКАЧКИ вкладки (діють тільки в авто-крутінні, скидаються престижем, як усі прокачки, кнопка «ПРОКАЧАТИ ВСЕ» там теж є):
+  Швидкість авто: 30% від максимальної швидкості на початку, +2% за рівень, 90% на 30-му (від 80% працює й бонус МІНІ РЕЗОНАНСУ).
+  Авто-монети: +6% монет за оберт за рівень (до x2,8 на 30-му).
+  Авто-генератор: +1% від доходу на повній швидкості щосекунди за рівень (до 30%), множиться ще й на Авто-монети.
+  Ціни: 36 тис. / 54 тис. / 81 тис. за перший рівень, на 30-му рівні ~54 млн / 81 млн / 122 млн.
+- ЛЕГШЕ ДЛЯ КОМП'ЮТЕРА: в авто-крутінні анімація йде ~30 кадрів на секунду замість ~60.
+- Стрічка вкладок при десяти вкладках прокручується вбік і більше не обрізає назви; відкрита вкладка стає по центру.
+- Зберігання: перемикач і рівні лежать у числі nx (слоти 4-7), тож НОВИХ збережених полів немає і exe перебудовувати НЕ ТРЕБА - достатньо замінити папку app.
+  Змінено: spinner-shared.js, spinner.js, spinner-window.js, script.js (межа nx), update.js (версія), style.css. Правила режиму - блок 3.72 AUTO-SPIN у spinner-shared.js
+  (константи SP_AFK_*: швидкість, кроки прокачок, кадри).
+===================================================
+ВЕРСІЯ 3.71 - ОПТИМІЗАЦІЯ: МЕНШЕ НАВАНТАЖЕННЯ НА ПРОЦЕСОР І ПАМ'ЯТЬ, МЕНШЕ ІСКР, БЕЗ ЖОРСТКИХ КРАЇВ
+Нічого в балансі не змінено, тільки скільки роботи робить програма.
+ІСКРИ РЕЗОНАНСУ:
+- Менше іскр: на початку резонансу 9 на секунду (було 14), наприкінці розгону ~90 (було ~160), частинок одночасно максимум 130 (було 280), залп при старті 18 (було 34).
+- КУЛЕРИ (усі скіни-вентилятори, разом з Баштовим кулером і Кондиціонером) мають іскор ще на 45% менше (SP_SPK_FAN = 0,55).
+- Жорсткі краї прибрано: іскра гасне плавно до краю полотна по колу й зникає там, де прозорість вже нуль (раніше вона обрізалась квадратною межею).
+- Полотно іскор не більше 440 пікселів (було до подвійного розміру екрана); частинки малюються без save/restore; поки нічого не летить, полотно взагалі не чіпається; у згорнутому вікні іскор немає.
+СПІНЕР, КОЛИ ВІН ДУЖЕ РОЗКРУЧЕНИЙ:
+- Не більше ~60 кадрів на секунду (на екрані 144 Гц було у 2,4 раза більше роботи вхолосту).
+- Сторінку чіпаємо тільки коли щось змінилося: світіння (--g і --rk) рухається 25 кроками замість тисяч, класи й тексти не переписуються щоразу, RPM оновлюється ~11 разів на секунду, список слідів не шукається щокадру. На найвищій швидкості світіння стоїть на місці, тож картинка вже не перемальовується.
+ВІЗУАЛІЗАЦІЯ ЗВУКУ (найважча частина):
+- 30 кадрів на секунду замість 50, запит до програми 16 разів на секунду замість 28.
+- shadowBlur (найдорожча операція полотна) прибрано: світіння тепер зроблено ширшою блідою смугою/лінією за кожною смужкою, виглядає майже так само, коштує у рази менше.
+- Менше пікселів: смужки малюються максимум 1,25x (було 2x) і не ширше 2000 пікселів; КІЛЬЦЕ малюється вдвічі меншим і розтягується на екран.
+- Світіння рамок панелей, годинників і країв екрана оновлюється ~14 разів на секунду і 12 кроками (було щокадру і 24 кроки), список панелей шукається раз на 2 секунди; для кольорів смужок не створюються нові масиви на кожну смужку й кадр; іскор у візуалізації максимум 60 (було 110).
+Змінено: spinner-shared.js, spinner.js, spinner-window.js, music.js, update.js, YamatoHost.cs (лише номер). Достатньо замінити папку app.
+===================================================
+ВЕРСІЯ 3.7 - ЛЕГШИЙ БАЛАНС + ДВА НОВІ ВІЧНІ СКІНИ: БАШТОВИЙ КУЛЕР І КОНДИЦІОНЕР
+Баланс: усе трохи легше, але без спрощення «в нуль» - це приблизно пів-шляху назад до того, що було до жорсткіших правок 3.55-3.66.
+- КРУТИТИ ЛЕГШЕ: тертя 0,50 -> 0,44, гальмо 60 -> 50 (з макс. швидкості до зупинки ~8 с замість ~6,8 с), клік штовхає сильніше (x1,03 + 55 -> x1,035 + 66),
+  поштовх згасає пізніше й слабше (з 30% макс. швидкості -> з 36%, лишається 28% замість 20%), утримання центру заряджає швидше (0,55 -> 0,65).
+- ПРЕСТИЖ ДЕШЕВШИЙ ДАЛІ: кожен наступний престиж потребує обертів x1,4 (було x1,5): 100K, 140K, 200K, 270K, 380K ... 10-й ~2,1M замість 3,8M, 12-й ~4M замість 8,7M. Перший лишився 100K.
+- ПРОКАЧКИ: ріст ціни за рівень трохи положистіший (x1,55 / x1,22 -> x1,5 / x1,21; ЗНИЖЕННЯ ТЕРТЯ: x1,6 / x1,25 -> x1,55 / x1,23).
+- ПАРАДОКСИ ДЕШЕВШІ: усі ціни x22 замість x40 (SP_PX_PRICE; множник росту за рівень не чіпав).
+- СКІНИ ДЕШЕВШІ НА 40%: усі ціни x0,6 (округлені до двох цифр: Неон 180K, Смарагд 7,2M, Омега 2,7Qa). Бонуси скінів НЕ змінювалися. Рідкість скінів та їхній порядок у списку лишились ті самі.
+- МІНІКИ: ціна нового мініка росте x2,5 за кожного вже наявного (було x3), мінімальна ціна 30M (було 50M). Ціна скінів у мініках теж знизилась разом із цінами скінів.
+- ЩЕ ТРОШКИ ДЕШЕВШЕ (друга правка 3.7): усі звичайні прокачки й гаджети -10% (SP_UP_PRICE_K = 0,9), ріст за рівень ще трохи положистіший (x1,47 / x1,2; ЗНИЖЕННЯ ТЕРТЯ x1,52 / x1,22), скіни ще -12% (разом ~x0,53 від 3.69). Рідкість скінів не змінилась.
+Не змінено: сила ГІПЕРЗАРЯДУ, дерево престижу, бонуси престижу, гаджети, пороги відкриття прокачок до 1-го престижу, ліміти.
+НОВІ ВІЧНІ СКІНИ (вкладка СКІНИ, фільтр «вічні»; усього 50 скінів). Не купуються, дістаються за мету, престиж їх НЕ скидає (як ФЕНІКС і ВІЧНИЙ ДВИГУН):
+  * БАШТОВИЙ КУЛЕР (скін 48) - 5 престижів. Квадратна рамка з мідними тепловими трубками, сріблясті лопаті, холодна блакитна підсвітка, іскри-дуги. Бонуси: монети +300%, макс. швидкість +80%, поштовх +90%, вдалий оберт +10%, тертя -30%, знижка -10%.
+  * КОНДИЦІОНЕР (скін 49) - 3M обертів за весь час. Зовнішній блок: кругла решітка, три широкі білі лопаті, холодне блакитне сяйво, сніжинки замість іскор. Бонуси: монети +380%, макс. швидкість +100%, поштовх +110%, вдалий оберт +14%, тертя -36%, знижка -14%.
+  Обидва нижчі за ФЕНІКС і ВІЧНИЙ ДВИГУН за бонусами, бо мета ближча.
+- Збереження: нових чисел немає (скін - це біт у тому ж числі skins, який закриває 52 скіни; мета рахується з престижів і обертів). Старі збереження працюють, exe перезбирати НЕ ТРЕБА.
+  Нові скіни спеціальні, тому в мініки (кодування інвентаря до 48 скінів) вони не потрапляють - нічого не ламається.
+- Номер версії: 3.7 (для оновлення з GitHub тег релізу v3.7 - 3.7 читається як 3.70, це вище за 3.69). У YamatoHost.cs номер теж змінено, тож якщо хочеш бачити 3.7 у треї - запусти Build.bat.
+Змінено: spinner-shared.js, style.css, update.js, YamatoHost.cs (лише номер). Достатньо замінити папку app.
+===================================================
+ВЕРСІЯ 3.69 - ІНВЕНТАР МІНІКІВ: ЗНЯТИ / ЗАМІНИТИ
+- У вкладці МІНІКИ біля кожного мініка, що стоїть, є кнопка «ЗНЯТИ»: мінік іде в ІНВЕНТАР зі своїм скіном і РІВНЕМ (нічого не губиться). Знятий мінік нічого не дає, поки лежить в інвентарі.
+- Інвентар: до 5 мініків. Кнопка «ПОСТАВИТИ» повертає мініка на вільне місце. Якщо всі 4 місця зайняті, кнопка стає «ЗАМІНИТИ…»: тиснеш її, потім «ЗАМІНИТИ ЦИМ»
+  біля того мініка, якого хочеш прибрати - вони міняються місцями (слабкий іде в інвентар, кращий стає на його місце). «СКАСУВАТИ» виходить із режиму заміни.
+- «✕» біля мініка в інвентарі викидає його назавжди (треба натиснути двічі: перший раз просить «ТОЧНО?»).
+- Нового мініка тепер можна купити і тоді, коли всі 4 місця зайняті: він піде в інвентар (поки там є місце). Ціна нового мініка росте з кількістю ВСІХ твоїх мініків (що стоять + в інвентарі),
+  щоб «зняти й купити дешевого» не обходило ціну. Для старих збережень ціни ті самі.
+- ПРЕСТИЖ (і порожній престиж) НЕ скидає ні мініків, що стоять, ні інвентар: вони зберігаються між престижами. Їх обнуляє лише повне скидання прогресу спінера.
+- Збереження: інвентар лежить в ОДНОМУ новому числі mi (5 слотів: скін x 26 + рівень, основа 1250). Це 40-те число з 40, які приймає хост, тож exe перезбирати НЕ ТРЕБА (нових чисел більше додати не вийде без правки YamatoHost.cs).
+  Старі збереження працюють: mi там просто 0.
+- Усі дії мініків тепер в одній функції spMiniOp (spinner-shared.js), її викликають і головна сторінка, і вікно спінера.
+Змінено: spinner-shared.js, spinner.js, spinner-window.js, script.js, style.css. Достатньо замінити папку app.
+===================================================
+ВЕРСІЯ 3.68 - МІНІКИ, ГІПЕРЗАРЯД ПРАВІШЕ ПАРАДОКСІВ
+- ПОРЯДОК ВКЛАДОК: ПРОКАЧКА, ГАДЖЕТИ, ПАРАДОКСИ, ГІПЕРЗАРЯД, МІНІКИ, СКІНИ, ПРЕСТИЖ (ГІПЕРЗАРЯД тепер одразу правіше ПАРАДОКСІВ).
+- У ВКЛАДЦІ ПРЕСТИЖ написано, що коли відкривається: від 1 прест. - ПАРАДОКСИ, від 2 прест. - ГІПЕРЗАРЯД, від 3 прест. - МІНІКИ (відкриті позначені галочкою).
+- НОВА ВКЛАДКА «МІНІКИ» (відкривається з 3 престижів): малі спінери-улюбленці. Мінік - не окремий товар для кожного скіна: тиснеш «+ ДОДАТИ МІНІКА», обираєш, який скін він носитиме
+  (від скіна залежить ціна), купуєш - і далі прокачуєш його (до 25 рівнів). Максимум 4 мініки.
+- Мініки крутяться ПОРУЧ зі спінером (рядок під ним, і на шпалері, і у вікні) самі по собі. Кожен ніби крихітний спінер, що крутиться на частці ТВОЄЇ макс. швидкості без кліків:
+  дає монети (як повна швидкість x частка) і додає оберти до лічильника престижу. Частка: 2% + 0,8% за рівень (x бонус монет скіна x 0,15). Чотири прокачані мініки ~ 1 x твого доходу на повній швидкості.
+- Престиж мініків НЕ скидає (улюбленці лишаються), їх прибирає лише повне скидання прогресу спінера. Старі збереження працюють.
+- Збереження: усі мініки лежать в ОДНОМУ новому числі mn (хост приймає макс. 40 чисел, тепер 39). exe перезбирати НЕ ТРЕБА.
+- Ціни й сила - константи SP_MINI_* у spinner-shared.js (SP_MINI_ADD / SP_MINI_FLOOR / SP_MINI_NEXT - ціна мініка, SP_MINI_UP / SP_MINI_GROW - ціна рівня, SP_MINI_F0 / SP_MINI_FL - сила).
+Змінено: spinner-shared.js, spinner.js, spinner-window.js, script.js, index.html, spinner-window.html, style.css. Достатньо замінити папку app.
+===================================================
+ВЕРСІЯ 3.67 - ЧОТИРИ НОВІ ФІЧІ ЗАМІСТЬ СЛАБКИХ (3.66)
+Замінено РОЗІГРІВ, ДИВІДЕНДИ, КВАНТОВИЙ СТРИБОК і КІНЕТИКУ (ті самі слоти збереження, нічого перезбирати не треба):
+  * КОМБО (прокачка, монети): клікай БЕЗ ПАУЗ - кожен клік серії (пауза між кліками до 1,5 с, +0,04 с за рівень) збільшує монети: +0,3% за рівень за кожен клік серії, серія до 20 кліків (30 рівнів: до x2,8). Рахуються лише ТВОЇ кліки, не автоклікера. Серія зникає, якщо зробити паузу.
+  * ЛАНЦЮГОВА РЕАКЦІЯ (гаджет): вдалий оберт має +2% шансу за рівень (до 50%) запустити ще один вдалий оберт, а той - наступний (ланцюг до 12). Максимум: вдалих обертів у середньому x2.
+  * ПОДАРУНОК ВСЕСВІТУ (парадокс): кожна покупка прокачки / гаджета з шансом +2% за рівень (до 30%) БЕЗКОШТОВНА - монети повертаються одразу. Не діє на парадокси й гіперзаряд.
+  * СПАДЩИНА (парадокс): престиж (і порожній престиж) забирає не всі монети: +1% твоїх монет за рівень (до 15%) переходить у наступний забіг.
+Константи: SP_COMBO_*, SP_CHAIN_* у spinner-shared.js; шанс і сила подарунка / спадщини - поле v у SP_PX (xGift, xHeir). Змінено: spinner-shared.js, spinner.js, spinner-window.js. Достатньо замінити папку app.
+===================================================
+ВЕРСІЯ 3.66 - ДОРОЖЧІ ПАРАДОКСИ, ОБЕРТИ ЛИШЕ ДО 1-ГО ПРЕСТИЖУ, +6 НОВИХ ПРОКАЧОК
+- ПАРАДОКСИ ДОРОЖЧІ: усі ціни x40 і крутіше зростання за рівень (1,45-1,5 -> 1,55-1,6). Усе в одному числі SP_PX_PRICE (spinner-shared.js): хочеш дешевше / дорожче - міняй його.
+- ОБЕРТИ ДЛЯ ВІДКРИТТЯ ПРОКАЧОК І ГАДЖЕТІВ потрібні ЛИШЕ ДО 1-го ПРЕСТИЖУ. Після першого престижу все (прокачки, гаджети, прокачки резонансу) відкрите одразу, обмеження по обертах зняті (spLocked).
+- НОВІ ПРОКАЧКИ (по 2 у кожній вкладці, окрім ГІПЕРЗАРЯДУ: там усі 10 слотів зайняті):
+  ПРОКАЧКА:  ЗАРЯДКА (утримання центру / мотор / турбо заряджають +5% швидше за рівень, до 30 рівнів, x2,5)  і  РОЗІГРІВ (+4% монет за рівень, поки швидкість вище 50% від макс., до 40 рівнів).
+  ГАДЖЕТИ:   ГІРОСКОП (-1% тертя за рівень, поки швидкість вище 60% від макс., до 25 рівнів)  і  ДИВІДЕНДИ (раз на 60 с (-1 с за рівень, мін. 30 с) платять 4 с (+0,5 с за рівень) доходу на повній швидкості, до 30 рівнів).
+  ПАРАДОКСИ: КВАНТОВИЙ СТРИБОК (кожен ТВІЙ клік має +1,5% шансу за рівень (до 22,5%) кинути спінер на макс. швидкість, до 15 рівнів)  і  КІНЕТИКА (+3% монет за рівень на макс. швидкості, менше на нижчій, до 20 рівнів).
+- Збереження: чотири нові прокачки/гаджети лежать в ОДНОМУ новому числі nx (хост приймає макс. 40 чисел, тепер 38), парадокси - у тому самому px (тепер 10 з 10 слотів). exe перезбирати НЕ ТРЕБА, старі збереження працюють.
+- Нові константи: SP_HOLD_STEP, SP_WARM_*, SP_GYRO_*, SP_DIV_*, SP_PX_PRICE у spinner-shared.js. Адмін-режим (+10 / +100 / 0 для рівнів, MAX для парадоксів) працює і з новими.
+- Змінено: spinner-shared.js, spinner.js, spinner-window.js, script.js. Достатньо замінити папку app.
+===================================================
+ВЕРСІЯ 3.65 - ПАРАДОКСИ + КОРОТКІ ОПИСИ
+- ОПИСИ СКОРОЧЕНО: кожна прокачка, гаджет і гіперзаряд тепер має один короткий рядок замість абзацу (числа й так видно в рядку значення). Примітки вкладок ГАДЖЕТИ, СКІНИ, ГІПЕРЗАРЯД і вид спінера прибрано, примітки ПРЕСТИЖУ, дерева, Резонансу, мишки, скидання й адмін-режиму зведено до одного речення.
+- НОВА ВКЛАДКА «ПАРАДОКСИ» (між ГАДЖЕТАМИ і СКІНАМИ): відкривається з 1 престижу, прокачки за монети, скидаються престижем, як усі прокачки забігу. 8 унікальних, нових механік:
+  * ФАЗОВИЙ ЗСУВ: +5% обертів до лічильника (для престижу й відкриття прокачок) за рівень, до 20 рівнів (x2). Монети не змінює.
+  * НЕВАГОМІСТЬ: після ТВОГО кліку тертя вимкнене на 0,15 с за рівень (до 3 с). Автоклікер цього не вмикає.
+  * ХОЛОДНИЙ СТАРТ: клік по спінеру повільніше 30% макс. швидкості б'є сильніше на +20% за рівень (до x4). Працює й для автоклікера.
+  * ВІДСОТКИ: щосекунди +0,1% твоїх монет за рівень, але не більше 0,25 с доходу на повній швидкості за рівень (щоб не росло безмежно).
+  * СИНГУЛЯРНІСТЬ: раз на 120 с (-2,5 с за рівень, мін. 60 с) миттєво платить 15 с доходу на повній швидкості (+3 с за рівень).
+  * ЗОЛОТИЙ ОБЕРТ: кожен 20-й оберт платить x(2,5 + 0,5 за рівень), до x12,5.
+  * ГРОЗОВИЙ РОЗРЯД: раз на 60 с (-2,5 с за рівень, мін. 30 с) спінер миттєво кидає на МАКС. швидкість.
+  * ДРУГИЙ ВІТЕР: коли спінер майже зупинився, він сам розкручується знову до 4% за рівень від свого піку (до 60%), не частіше ніж раз на 45 с (-1,5 с за рівень, мін. 15 с).
+- Усі 8 рівнів лежать в ОДНОМУ збереженому числі px (5 біт на прокачку, 8 з 10 слотів). Разом 37 з 40 чисел, які приймає хост, тож exe перезбирати НЕ ТРЕБА. Старі збереження працюють.
+- Адмін-режим: новий рядок «Парадокси» (MAX / 0). Кнопка ПРОКАЧАТИ ВСЕ є і на новій вкладці. Після 1-го престижу з'являється повідомлення про нову вкладку.
+- Константи: SP_PX (ціни, ліміти, ефект за рівень), SP_PX_NEED (престижів для відкриття), SP_GOLD_EVERY, SP_INT_CAP, SP_SING_* у app\spinner-shared.js. Занадто сильно/слабко - міняй v, base або cap у SP_PX.
+- Змінено: spinner-shared.js, spinner.js, spinner-window.js, script.js, style.css. exe перезбирати НЕ ТРЕБА - достатньо замінити папку app.
+===================================================
+ВЕРСІЯ 3.64 - ПРОКАЧКИ РЕЗОНАНСУ (етап 3 з 3: прокачка усюди)
+Макс. бонус Резонансу тепер = (25% + прокачка) x престижі x скін x дерево x гіперзаряд, але не вище +500% (SP_RES_CAPX; це x6 до макс. швидкості).
+- 3 НОВІ ПРОКАЧКИ у вкладці ПРОКАЧКА (відкриваються за 25 000 / 35 000 / 45 000 обертів від останнього престижу, скидаються престижем, як усі прокачки забігу):
+  * СИЛА РЕЗОНАНСУ: +2% до бази бонусу за рівень (до 30 рівнів: база 25% -> 85%). Ціна від 400K.
+  * ШВИДКИЙ РЕЗОНАНС: утримання перед початком на 0,25 с коротше за рівень (до 24 рівнів: 10 с -> 4 с). Ціна від 600K.
+  * РОЗГІН РЕЗОНАНСУ: розгін на 8 с коротший за рівень (до 22 рівнів: 300 с -> 124 с). Ціна від 800K.
+- ДЕРЕВО ПРЕСТИЖІВ: нова гілка РЕЗОНАНС (3 вузли): РЕЗОНАТОР (макс. бонус x(1 + 20% за рівень), 4 рівні), ШВИДКИЙ СТАРТ (утримання -12% за рівень, 3 рівні, ставиться після Резонатора),
+  НАГНІТАННЯ (розгін -12% за рівень, 3 рівні, після Резонатора). Уся гілка коштує 13 очок. Нічого нового в збереженні: дерево мало вільні слоти, старі збереження працюють.
+- ГІПЕРЗАРЯД: 2 нові прокачки: ЯДРО РЕЗОНАНСУ (макс. бонус +10% за рівень, до x2,5, 15 рівнів, від 900B) і СПЛЕСК РЕЗОНАНСУ (розгін -3% за рівень, до -30%, 10 рівнів, від 1,4T).
+  УВАГА: число гіперзаряду тепер має 10 слотів - це межа безпечного цілого числа, тож слотів у Гіперзаряду вже більше не додати.
+- СКІНИ: кожен скін, який дає швидкість, дає ПОЛОВИНУ цього числа до бонусу Резонансу (рядок «Резонанс +N%» на картці скіна): Омега +140%, Лід +4% і так далі. Скіни без бонусу швидкості (Неон, Золото, Цукерка) резонанс не дають.
+- ПРЕСТИЖІ множать резонанс (з 3.62): x(1 + 10% за крок престижу).
+- Мінімуми з усіма бонусами разом: утримання не коротше 3 с, розгін не коротший за 60 с (SP_RESH_MIN, SP_RESR_MIN).
+- ЗБЕРЕЖЕННЯ: 3 нові числа спінера (upRes, upResT, upResR), разом 36 з 40, які приймає хост, тож exe перезбирати НЕ ТРЕБА. Старі збереження працюють (нові рівні = 0).
+- Константи: SP_RESU_STEP (0.02), SP_RESH_STEP (0.25), SP_RESR_STEP (8), SP_RES_CAPX (5), масиви SP_UPS (res, resT, resR), SP_TREE (tRes, tResT, tResR), SP_HY (hRes, hResR) в app\spinner-shared.js.
+- Якщо бонус здається завеликим: зменши SP_RES_CAPX. Якщо замалим: підніми SP_RES_BASE або SP_PRES_RES.
+- Змінено: spinner-shared.js, script.js, update.js. exe перезбирати НЕ ТРЕБА - достатньо замінити папку app.
+===================================================
+ВЕРСІЯ 3.63 - ІСКРИ РЕЗОНАНСУ (етап 2 з 3: візуал)
+- ПОКИ ІДЕ РЕЗОНАНС (після 10 с на максимумі), З БОКІВ ЛОПАТЕЙ ЛЕТЯТЬ ІСКРИ, ЩО ЗАЛИШАЮТЬ СЛІД. Вони вилітають з країв лопатей у напрямку обертання (і трохи в сторони), мають хвіст, швидко гальмують і гаснуть.
+  Коли резонанс щойно почався - короткий залп іскор. Чим довше тримаєш після 10 секунд, тим БІЛЬШЕ іскор (приблизно 14 за секунду на старті і до ~160 за секунду наприкінці розгону),
+  вони більші, а сліди довші. Коли резонанс згас або спінер зупинився, іскри зникають.
+- ВИГЛЯД ЗАЛЕЖИТЬ ВІД СКІНА (таблиця SP_SPK у app\spinner-shared.js: скін -> [тип, кольори]; типи частинок - SP_SPK_K):
+  * яскраві смужки-іскри (як від болгарки): Класичний, Аврора, Затемнення, Наднова, Кулер, Шестерня, Турбіна;
+  * вуглинки, що пливуть вгору: Лава, Сонячний, Реактивна турбіна, Сонячний кулер, Мідний, Фенікс;
+  * кристалики/льодинки: Лід, Смарагд, Сніговий, Кріо;
+  * зірочки, що мерехтять: Галактика, Божественний, Вічність, Туманність, Космос, Омега, Зоряний, Орбіта, Аметист;
+  * електричні блискавки-зигзаги: Неон, Плазма, Квазар, Прихований, Двигун;
+  * пелюстки: Сакура, Ромашка, Лотос;
+  * краплі води: Океан, Рідинне охолодження;
+  * димок: Порожнеча, Чорна діра;
+  * веселкові смужки, що міняють колір: Веселка, Призма, RGB-кулер;
+  * блискітки: Золото, Цукерка, Піца, Дерев'яний, Чорне золото, Рубін;
+  * бульбашки, що піднімаються: Токсичний.
+  Скін, якого немає в таблиці, дає прості жовті іскри. Нові скіни: додай рядок у SP_SPK.
+- Іскри малюються на прозорому полотні (canvas) поверх спінера і не перехоплюють кліки. Працює і на шпалерах, і в окремому вікні. Частинок одночасно не більше 280, тож навантаження мале.
+- Примітка в ПРОКАЧЦІ про резонанс тепер згадує іскри.
+- Далі: 3.64 - ПРОКАЧКИ РЕЗОНАНСУ (прокачка, дерево престижів, гіперзаряд, бонус скінів).
+- exe перезбирати НЕ ТРЕБА - достатньо замінити папку app. Змінено: spinner-shared.js, spinner.js, spinner-window.js, style.css, update.js.
+===================================================
+ВЕРСІЯ 3.62 - РЕЗОНАНС (етап 1 з 3: механіка)
+- НОВА МЕХАНІКА «РЕЗОНАНС»: тримай спінер на МАКСИМАЛЬНІЙ швидкості (від 97% макс. швидкості без резонансу) 10 секунд - і починається Резонанс. Далі чим довше тримаєш, тим вище росте
+  МАКС. ШВИДКІСТЬ (оберти): бонус росте рівно до максимуму протягом 5 хвилин. За замовчуванням максимум +25% до макс. швидкості.
+  Якщо швидкість падає нижче лінії - 1,5 с резонанс чекає (щоб не втратити його через один пропущений клік), потім швидко згасає (в 4 рази швидше, ніж росте). Зупинений спінер = резонансу нема.
+  Тримати можна центром (утримання), автокліком, турбо-зарядом, мотором - чим завгодно. Резонанс НЕ зберігається (це стан «зараз на екрані»): престиж, повна зупинка, перемикання вікно/шпалери скидають його.
+- ПРЕСТИЖІ МНОЖАТЬ РЕЗОНАНС: максимальний бонус = 25% x (1 + 10% за кожен «крок» престижу, як і решта бонусів престижу). 1 престиж +27,5%, 5 престижів +40%, 10 престижів +62,5%, 20 престижів +131%.
+  Ліміт: бонус не вище +1000%. Рядок «Резонанс (макс. бонус до обертів)» додано у вкладку ПРЕСТИЖ.
+- СТАРА ПРОКАЧКА «Резонанс» (трохи більше монет, коли швидкість вища за 80%) ТЕПЕР НАЗИВАЄТЬСЯ «МІНІ РЕЗОНАНС» (EN: Mini Resonance). Її поле в збереженні (upReson), рівні й ціни НЕ змінились - старі збереження працюють.
+  Вона рахує «80% від макс. швидкості БЕЗ резонансу», тож під час великого Резонансу не втрачається. Генератор монет теж рахується від швидкості без резонансу (щоб не ламати баланс).
+- НА ВІДЖЕТІ: під смужкою швидкості зʼявляється смужка РЕЗОНАНСУ: спочатку «РЕЗОНАНС через 6,4 с» (відлік 10 секунд), потім «РЕЗОНАНС +12,5% до макс. швидкості» і смужка росте до 5 хвилин. Коли резонанс іде, кільце навколо спінера світиться сильніше.
+  У вкладці ПРОКАЧКА зверху є пояснення з поточними числами.
+- АДМІН ТУЛС: новий рядок «Резонанс»: 10 с (одразу запускає резонанс), MAX (повний бонус), 0 (скинути) - щоб швидко перевірити. Спінер при цьому мусить триматись на максимумі, інакше резонанс знову згасне.
+- Далі: 3.63 - ІСКРИ (з боків лопатей іскри зі слідом, вигляд залежить від скіна), 3.64 - ПРОКАЧКИ РЕЗОНАНСУ (прокачка, дерево престижів, гіперзаряд, скіни).
+- Константи: SP_RES_HOLD (10 с), SP_RES_RAMP (300 с), SP_RES_BASE (0.25), SP_RES_AT (0.97), SP_RES_GRACE, SP_RES_DECAY, SP_PRES_RES (0.10) у app\spinner-shared.js (розділ 3.62 RESONANCE).
+- exe перезбирати НЕ ТРЕБА - достатньо замінити папку app. Змінено: spinner-shared.js, spinner.js, spinner-window.js, style.css, update.js.
+===================================================
+ДОПОВНЕННЯ ДО 3.61 - БАФ ПРЕСТИЖІВ І ДЕРЕВА, КНОПКА «ПРОКАЧАТИ ВСЕ», ДЕШЕВШИЙ ГІПЕРЗАРЯД, АВТОКЛІКЕР 3-5 с
+- КНОПКА «ПРОКАЧАТИ ВСЕ» (вкладки ПРОКАЧКА, ГАДЖЕТИ і ГІПЕРЗАРЯД; у кожній купує лише те, що є в цій вкладці): купує по ОДНОМУ рівню за раз, щоразу найдешевший з усього, що зараз можна купити,
+  і після кожної покупки ціни рахуються заново (знижка, ліміти рівнів і закриті прокачки враховуються). Купівля можлива, тільки якщо ціна рівня <= монет, що лишились, тому в мінус піти не можна.
+  Зупиняється, коли не вистачає на найдешевший рівень. Кнопка сіра, поки нічого купити не можна. Перемикач x1 / x10 / МАКС на неї не діє. Працює і на шпалерах, і в окремому вікні.
+  Правила - функція spDoBuyAll у app\spinner-shared.js.
+- БАФ ПРЕСТИЖІВ (за кожен престиж; було -> стало): монети +35% -> +60%, макс. швидкість +7% -> +12%, поштовх +5% -> +10%, тертя x0,99 -> x0,98, знижка цін 1,5% -> 2,5%, шанс вдалого оберту 0,7% -> 1,2%,
+  швидкість гаджетів x0,97 -> x0,96, генератор +10% -> +25%, стартові монети 1000 -> 5000, ріст бонусу кожні 2 престижі +15% -> +25%.
+  Приклад: монети після 5 престижів приблизно x2,96 -> x4,6, після 10 - x5,55 -> x10.
+- БАФ ДЕРЕВА ПРЕСТИЖІВ: кожен вузол сильніший приблизно на 50%, а дорогі вузли дешевші (повне дерево 54 очки замість 71). Рівні вузлів не змінились, старі збереження працюють.
+  Розгін 8% -> 12%, Важка рука 10% -> 15%, Хват 12% -> 18%, Підшипники 4% -> 6%, Форсаж 15% -> 22%, Інвестиції 12% -> 20%, Опт 3% -> 5%, Динамо 15% -> 25%,
+  Автоматика 15% -> 22%, Сервопривід 20% -> 30%, Накопичувач 20% -> 30%, Позолота 15% -> 22% (за рівень). Ціни вузлів - масив SP_TREE (c).
+- ГІПЕРЗАРЯД ДЕШЕВШИЙ: перші рівні 400B - 2T (було 10T - 50T), ріст ціни за рівень 1,45-1,6 (було 1,7-1,9), увесь набір ~10 квадрильйонів (було ~2,6 квінтильйона, понад ліміт монет). Ефекти не змінились.
+  Ціни - масив SP_HY (base і grow) у app\spinner-shared.js.
+- ОПИСИ ГАДЖЕТІВ І ГІПЕРЗАРЯДУ переписані: тепер кажуть, що саме робить прокачка, скільки дає за рівень, де межа і від чого залежить. Числа в описах беруться прямо з констант (функція spDescArgs),
+  тож текст не розійдеться з грою, якщо змінити ціни чи ефекти. Нота вкладки ГІПЕРЗАРЯД показує ціну першого рівня й усього набору.
+- АВТОКЛІКЕР: 1-й рівень - клік раз на 5 с (було 30 с), кожен рівень x0,9825, на 30-му рівні раз на 3 с. Престиж і дерево прискорюють ще, але не частіше ніж раз на 2 с (SP_AUTO_ABS).
+  Константи: SP_AUTO_START, SP_AUTO_MIN, SP_AUTO_K, SP_AUTO_ABS. Сила кліку (Сила автоклікера) не змінювалась.
+- exe перезбирати НЕ ТРЕБА - достатньо замінити папку app. Змінено: spinner-shared.js, spinner.js, spinner-window.js, style.css.
+===================================================
+ВЕРСІЯ 3.61
+- ЧАС ІНЕРЦІЇ ДОРОЖЧЕ: базова ціна 25 000 (було 2 500), ріст ціни за рівень ×1,6 до 10-го рівня і ×1,25 після нього (було ×1,55 і ×1,22). Тобто 10-й рівень коштує ~2,7M замість ~200K, а далі різниця ще більша. Інші прокачки не змінені. Ціна задається в SP_UPS (app\spinner-shared.js): base і g: [ріст до 10 рівня, ріст після].
+- ГІПЕРЗАРЯД БІЛЬШЕ НЕ НАЗАВЖДИ: його рівні скидає і ПРЕСТИЖ, і ПУСТИЙ ПРЕСТИЖ (як усі прокачки забігу), і повне скидання. Вкладка ГІПЕРЗАРЯД, як і раніше, відкривається з 2 престижів і лишається видимою, але прокачки в ній після престижу починаються з нуля. Тексти в грі, в попередженні престижу і в описі вкладки оновлені.
+- АДМІН ТУЛС (шестерня в шапці спінера - НАЛАШТУВАННЯ - внизу кнопка «АДМІН ТУЛС»): натисни, введи пароль (стандартний: yamato) і ввімкнеться тестовий режим. У ньому НІЧОГО НЕ ЗБЕРІГАЄТЬСЯ: ні монети, ні оберти, ні скіни, ні престижі, ні прокачки. Коли виходиш (кнопка «ВИЙТИ З АДМІН-РЕЖИМУ» або «ВИЙТИ» в червоній смузі зверху панелі), УСІ дані повертаються такими, як були на момент входу.
+  * Інструменти: монети (+1M / +1B / +1T / +1Qa / MAX / 0), оберти (+10K / +100K / +1M / 0, щоб швидко дійти до престижу), престижі (+1 / −1 / 0), рівні всіх прокачок і гаджетів (+10 / +100 / 0), гіперзаряд (MAX / 0), скіни (усі / лише класичний), швидкість (MAX / 0). Усе інше (купівля, престиж, скіни, налаштування) працює як зазвичай, просто не зберігається.
+  * Поки режим увімкнений, у файл налаштувань і в браузерну копію пишеться копія даних ДО тесту (script.js: stateStr(), spinner-window.js: push()). Тому навіть якщо закрити програму чи перезавантажити шпалери в адмін-режимі, збережені дані будуть справжніми. Рейтинг в адмін-режимі нічого не відправляє.
+  * Працює і на шпалерах, і у власному вікні спінера. Якщо відкрити вікно спінера, коли на шпалерах увімкнений адмін-режим, він вимкнеться, а дані повернуться.
+  * Зміни пароля: константа SP_ADMIN_PASS на початку розділу ADMIN TOOLS в app\spinner-shared.js. Це лише захист від випадкового натискання: хто відкриє файли, той побачить пароль.
+- exe перезбирати НЕ ТРЕБА - достатньо замінити папку app.
+===================================================
+3.6 - БАЛАНС СПІНЕРА
+  * ГІПЕРЗАРЯД відкривається з 2 престижів (було 10). Ціни ×2, ефекти слабші: монети +15%/рів. (макс ×4), швидкість +7%, поштовх +10%, тертя -2%, генератор +30%, вдалий оберт +0,5, знижка -1%, ехо престижів +4%.
+  * УСІ скіни дорожчі в 3-5 разів (до 4,5 квадрильйона). Бонуси скінів різко зменшені: монети / швидкість / поштовх ×0,8 до +100%, вище - 0,8×√(старого значення) (було до +180000% монет, тепер до +3400%); вдалий оберт ×0,6, тертя ×0,7, знижка ×0,6.
+  * МІФІЧНІ скіни більше НЕ вічні: їх скидає престиж, як і всі інші. Вічними лишаються тільки ОСОБЛИВІ (за досягнення).
+  * Бонуси престижу менші: монети +35% (було +50%), швидкість +7%, поштовх +5%, знижка 1,5%, шанс вдалого оберту 0,7%, генератор +10%; ріст бонусу кожні 2 престижі +15% (було +25%).
+  * Нова кнопка в налаштуваннях спінера (шестерня): СКИНУТИ ВЕСЬ ПРОГРЕС СПІНЕРА (двічі натиснути). Скидає все, включно з престижами, гіперзарядом і вічними скінами; лишає розмір віджета, перемикач миші й дані рейтингу.
+  * Exe перебудовувати не треба (змінено лише файли в папці app).
+  * Скидання прогресу: закрити програму (трей - Вихід), видалити "spinner":{...} зі state.json у %LOCALAPPDATA%\YamatoDesktop (разом із папкою backups, інакше програма відновить з копії) або видалити state.json цілком.
+
+ВЕРСІЯ 3.59
+- БАЛАНС СКІНІВ: особливі й міфічні скіни давали забагато - безкоштовний ФЕНІКС (x3001 монет) бив майже все, що можна купити, тож купувати скіни не мало сенсу. Тепер:
+  * ФЕНІКС (10 престижів): монети +4500%, швидкість +300%, поштовх +400%, вдалий оберт +31%, тертя -62%, ціни -33% (було +300000%, +1400%, +3600%) - рівень скіна Затемнення / Кріо, тобто добрий старт, але дорожчі скіни його перевершують.
+  * ВІЧНИЙ ДВИГУН (10M обертів): монети +3000%, швидкість +230%, поштовх +320%, вдалий оберт +28%, тертя -58%, ціни -30% (трохи слабший за Фенікса).
+  * МІФІЧНІ скіни (від Квазара до Омеги, 45T - 900T) послаблені: монети тепер від x221 до x1801 (було x301 - x6001), швидкість +500% ... +1200% (було +600% ... +2000%), поштовх +800% ... +2500% (було +1000% ... +6000%), знижка цін до -62% (було -80%).
+    Тобто кожен наступний скін усе ще помітно сильніший, але ріст уже не вибухає. Звичайні, рідкісні, епічні й легендарні скіни НЕ змінені.
+- ДЕРЕВО ПРЕСТИЖІВ: третя гілка ГАДЖЕТИ (4 вузли, 15-20% за рівень): Автоматика (таймери автоклікера / турбо / золотої лихоманки швидші +15% за рівень), Сервопривід (сила автоклікера +20%), Накопичувач (турбо-заряд триває +20% довше), Позолота (золота лихоманка триває +15% довше). Гілка ШВИДКІСТЬ (Розгін, Важка рука, Хват, Підшипники, Форсаж) вже є з 3.52.
+- НОВА СТОРІНКА ПРОКАЧКИ - ГІПЕРЗАРЯД (вкладка зʼявляється, коли зроблено 10 ПРЕСТИЖІВ; до цього про неї нагадує рядок на вкладці ПРЕСТИЖ). Вісім дуже дорогих прокачок, які НІКОЛИ НЕ СКИДАЮТЬСЯ (ні престижем, ні пустим престижем).
+  Купуються за монети (знижки на них не діють), тож монети треба збирати протягом забігу. Перший рівень коштує 5T-25T, останні рівні - десятки й сотні квадрильйонів (повний набір ~1.3 квінтильйона):
+  * КВАНТОВИЙ ДОХІД - усі монети +20% за рівень (до x5, 20 рів., від 5T)
+  * НАДРОЗГІН - макс. швидкість +10% за рівень (до x2.5, 15 рів., від 8T)
+  * ІМПУЛЬС - сила поштовху +15% за рівень (до x3.25, 15 рів., від 6T)
+  * ВІЧНИЙ РУХ - тертя і його нижня межа -3% за рівень (до -30%, 10 рів., від 15T)
+  * РЕАКТОР - генератор монет +40% за рівень (до x9, 20 рів., від 7T)
+  * ДЖЕКПОТ-ЯДРО - вдалий оберт платить на +1 більше за рівень (x5 -> x20, 15 рів., від 12T)
+  * ЧОРНИЙ РИНОК - ціни прокачок і гаджетів -1.5% за рівень (до -22.5%, 15 рів., від 25T)
+  * ЕХО ПРЕСТИЖІВ - бонус монет від престижів підноситься до степеня 1 + 5% за рівень (до ^1.5, 10 рів., від 20T): чим більше престижів, тим сильніше.
+  Повністю прокачаний Гіперзаряд дає приблизно x5 до монет, x2.5 до швидкості, x3.25 до поштовху, x9 до генератора і ще степінь на престижах - наступні престижі стають набагато швидшими.
+  Число престижів для відкриття - константа SP_HY_NEED на початку розділу HYPERCHARGE в app\spinner-shared.js (зараз 10). Ціни, ліміти й ефекти - масив SP_HY там само.
+- ЛІМІТ МОНЕТ піднято з 1e15 до 1e18 (інакше дорогі рівні Гіперзаряду не можна було б купити). Якщо в тебе є таблиця рейтингу на GitHub, її перевірка (Action) може мати власний ліміт монет - зайди й підніми його.
+- Збереження: одне нове число hy (рівні Гіперзаряду, по 5 біт на прокачку). Разом у спінера 33 числа, хост приймає до 40, старі збереження сумісні (hy = 0).
+- Далі: 3.6 - переробка текстур старих скінів.
+- exe перезбирати НЕ ТРЕБА - достатньо замінити папку app.
+===================================================
+ВЕРСІЯ 3.58
+- 16 НОВИХ СКІНІВ-КУЛЕРІВ (за вашими скрінами, вони йдуть після Реактивної турбіни): Ромашка, Піца, Дерев'яний, Шестерні, Стелс, Соняшник, Сюрікен, Чорне золото, Сніжинка, Турбіна, Орбіти, Мідь, Кріо, Лотос, Рубін, Аметист. Різні рамки (квадратна / кругла), різні лопаті (пелюстки, шматки піци, зубчасті шестерні, планети з кільцями, снігові гілочки та ін.), кожен дає свої бонуси. Ціни від 1.2M до 500T; Рубін і Аметист - міфічні (вічні).
+- 2 ОСОБЛИВІ СКІНИ (не купуються, відкриваються за досягнення, вічні: престиж їх не скидає): ФЕНІКС (10 престижів: вогняні лопаті, що мерехтять, і пульсуюче кільце) і ВІЧНИЙ ДВИГУН (10 000 000 обертів за весь час: сяйні лопаті та кільце, що саме обертається). У вкладці СКІНИ вони стоять в кінці списку, на кнопці видно прогрес.
+- Усього скінів тепер 48 (з 52 можливих), старі збереження сумісні, нових збережених чисел немає.
+- Далі: 3.59 - дерево престижів (шлях швидкості вентилятора, гілка ГАДЖЕТИ з бафом 15-20%), 3.6 - переробка текстур старих скінів.
+- exe перезбирати НЕ ТРЕБА - достатньо замінити папку app.
+===================================================
+ВЕРСІЯ 3.57
+- ПОВІЛЬНІШИЙ ВЕНТИЛЯТОР НА ЕКРАНІ: малюється повільніша швидкість, ніж справжня (вона плавно впирається в стелю, тож немає «стробоскопа» на великих швидкостях). Монети, оберти й RPM лишились справжніми, змінилась тільки картинка.
+- ЕФЕКТ ВИХОРУ: від 80% макс. швидкості лопаті розпливаються в кольорове кружляння (двома шарами, у кольорах обраного скіна), кільце спалахує. Працює на ВСІХ скінах, не лише на кулерах; вимикається нижче 76%.
+- РІДКІСТЬ СКІНІВ: Звичайний / Рідкісний / Епічний / Легендарний / Міфічний (за ціною), на картці є кольорова рамка й підпис. Нова категорія «ВІЧНІ» (знак ∞): це міфічні скіни (від 45T), престиж їх НЕ скидає. Усі інші скіни скидаються, як і раніше. У вкладці СКІНИ є перемикач УСІ / ВІЧНІ / ЗВИЧАЙНІ.
+- Скінів тепер може бути до 52 (збережене число більше не 32-бітне). Старі збереження сумісні, нових збережених чисел немає.
+- exe перезбирати НЕ ТРЕБА - достатньо замінити папку app.
+===================================================
+ВЕРСІЯ 3.56
+- 4 НОВІ СКІНИ-КУЛЕРИ (спінер = вентилятор з лопатями): Кулер (2 млн), RGB-кулер (80 млн), Водяне охолодження (2.5 млрд), Реактивна турбіна (300 трлн). Кожен дає свої бонуси.
+- ДЕРЕВО ПРЕСТИЖІВ: нова гілка ЕКОНОМІКА - Інвестиції (монети), Опт (дешевші покращення/гаджети, залежить від Інвестицій), Динамо (генератор монет, залежить від Інвестицій).
+- Старі збереження сумісні (нових збережених чисел немає). exe перезбирати НЕ ТРЕБА - достатньо замінити папку app.
+===================================================
+ВЕРСІЯ 3.55
+- ЕТАП 1: ВАЖЧЕ РОЗКРУЧУВАТИ. Слабший клік (множник 1.03, базовий поштовх 55 замість 75), повільніше утримання центру, сильніший опір повітря і гальмо (0.50 / 60 замість 0.40 / 40). Крутний момент падає раніше: поштовх слабшає вже з 30% макс. швидкості (було 45%), а на максимумі лишається лише 20% (було 30%).
+- НОВЕ В НАЛАШТУВАННЯХ СПІНЕРА: перемикач «КРУТИТИ МИШКОЮ». Увімкнено - клікати і затискати не треба: водіть мишкою колами за годинниковою стрілкою навколо спінера (можна тягнути за будь-яке місце спінера). Чим швидше водите, тим більше швидкості; ті самі прокачки, скін і престиж діють як на клік, мотор вмикається, коли відпустите кнопку миші. Працює і на шпалерах, і у власному вікні. Нове збережене число mouse (0/1), старі збереження працюють.
+- exe перезбирати НЕ ТРЕБА - достатньо замінити папку app.
+===================================================
+ВЕРСІЯ 3.54
+- КРУТНИЙ МОМЕНТ НА ВИСОКИХ ОБЕРТАХ: раніше клік давав більше, чим швидше крутиться спінер (поштовх росте разом зі швидкістю). Тепер вище 45% від максимальної швидкості і клік, і утримання центру дають дедалі менше: на 70% макс. швидкості ~85% поштовху, на 90% ~50%, на максимумі лише 30%. До 45% нічого не змінилось.
+- Діє однаково для кліку, автоклікера, подвійного кліку, мотора і турбо-заряду. Скін/престиж/дерево збільшують поштовх як і раніше, але упираються у ту саму криву.
+- exe перезбирати НЕ ТРЕБА - достатньо замінити папку app.
+===================================================
+ВЕРСІЯ 3.53
+- БАЛАНС ГАДЖЕТІВ І РУХУ. ТУРБО-ЗАРЯД: інтервал 90 с (було 60), -1 с за рівень (було -1.5), мінімум 40 с (було 15); тривалість 1.5 с + 0.12 с за рівень (було 2 + 0.3); ціна 9 млн (було 2.5 млн), відкривається з 120 000 обертів (було 80 000).
+- ІНЕРЦІЯ: базова ціна 2 500 (було 450). МОТОР: ціна 700 000 (було 160 000), 0.3 с за рівень (було 0.4 с).
+- Усі гаджети дорожчі приблизно втричі: Автоклікер 1.8 млн, Генератор 1 млн, Сила автоклікера 2.7 млн, Подвійний клік 3.8 млн, Золота лихоманка 3.2 млн; ДЖЕКПОТ 6 млн (було 700 тис., дорожчає в 8.5 разів), крок множника x0.3 за рівень (було x0.5; максимум x11 замість x15).
+- Збереження не змінилось, старі працюють. Скіни скидаються на престижі ЗАДУМАНО (престиж скидає весь забіг, це написано у вікні престижу).
+- Далі: 3.54 - важче набирати крутний момент на високих обертах.
+- exe перезбирати НЕ ТРЕБА - достатньо замінити папку app.
+===================================================
+ВЕРСІЯ 3.52
+- НЕРФ ІНЕРЦІЇ: крок прокачки -3.5% тертя за рівень (було -5%), далі x0.96 за рівень (було x0.94); нижня межа тертя 28% (було 2%) - від 100% до 50% оберти падають мінімум ~6 с, тож автоклікер сам не тримає 80-100%. Скін дає лише половину свого бонусу тертя, бонус престижу на тертя x0.985 (було x0.975). Базова ціна «Інерції» 450 (було 220).
+- ОЧКИ ПРЕСТИЖУ: 1 престиж = 1 очко. У вкладці ПРЕСТИЖ з'явилось ДЕРЕВО прокачок (гілка ШВИДКІСТЬ: Розгін, Важка рука, Хват, Підшипники, Форсаж; кожен вузол відкривається після батьківського).
+- ПОВЕРНЕННЯ ОЧОК: перемикач «Повернути витрачені очки» біля кнопки престижу (престиж із ним скидає дерево і повертає очки) і кнопка ПУСТИЙ ПРЕСТИЖ (будь-коли: забіг скидається як при престижі, але престиж НЕ додається, усі очки повертаються).
+- Збереження: одне нове число pt (рівні дерева), старі збереження працюють. Далі: 3.53 - гілки МОНЕТИ і ГАДЖЕТИ, 3.54 - гілка ЕКОНОМІКА, баланс.
+- exe перезбирати НЕ ТРЕБА - достатньо замінити папку app.
+===================================================
+ВЕРСІЯ 3.51
+- РЕЙТИНГ І НАЛАШТУВАННЯ ПЕРЕНЕСЕНО з рядка вкладок у заголовок вікна прокачки: дві маленькі іконки (кубок = рейтинг, коліщатко = налаштування) поруч з кнопкою «У ВІКНІ» та хрестиком. Повторне натискання на активну іконку повертає на вкладку ПРОКАЧКА.
+- У рядку лишилось 4 вкладки (ПРОКАЧКА, ГАДЖЕТИ, СКІНИ, ПРЕСТИЖ) - більше місця для назв.
+- Далі: 3.52 - очки престижу і дерево прокачок, 3.53 - фінал (баланс, правки).
+- exe перезбирати НЕ ТРЕБА - достатньо замінити папку app.
+===================================================
+ВЕРСІЯ 3.5
+- НЕРФ ІНЕРЦІЇ: тертя 0.28 -> 0.40, крок прокачки «Інерція» -7% -> -5% тертя за рівень, бонус престижу на тертя x0.95 -> x0.975. Спінер зупиняється помітно швидше.
+- ІНЕРЦІЯ ТЕПЕР ВІДКРИВАЄТЬСЯ ОСТАННЬОЮ З ПРОКАЧОК: від 30 000 обертів (після Мотора, який від 20 000).
+- НЕРФ ПОШТОВХУ: один клік: швидкість x1.04 + 75 (було x1.06 + 120); рівень «Поштовху» +15% (було +25%); бонус престижу +6% (було +10%); бонус від рівня до множника кліку не вище +20%.
+- НЕРФ АВТОКЛІКЕРА: перший клік через 30 с (було 20), мінімум 8 с (було 4), кожен рівень x0.97 (було x0.95); «Сила автоклікера» +10% за рівень (було +25%).
+- ДОЩ МОНЕТ ЗАМІНЕНО на ЗОЛОТУ ЛИХОМАНКУ (той самий слот, рівні гаджета лишаються): кожні 90 с (-1 с за рівень, мін. 45 с) на 8 с (+0.5 с за рівень) УСІ монети (оберти й генератор) множаться на x1.5 (+0.05 за рівень).
+- Турбо-заряд поки без змін (вирішимо пізніше). Рейтинг/налаштування і дерево престижу - у наступних версіях (3.51-3.53).
+- exe перезбирати НЕ ТРЕБА - достатньо замінити папку app.
+===================================================
+ВЕРСІЯ 3.49 (ВАРІАНТ 3 з 3: «ВСЕ РАЗОМ») - усе з 3.48 + кільце, іскри й готові стилі
+- ДО 3.48 ДОДАНО: стиль КІЛЬЦЕ - смужки променями навколо аналогового годинника (якщо годинник вимкнено або схований - навколо центру екрана). Висота = довжина променів;
+  «дзеркально» робить кільце симетричним ліворуч-праворуч; на біт у центрі спалахує сяйво.
+- ІСКРИ НА БІТ: на кожен удар баса зі смужок (променів) злітають іскри кольору смужки. Працює в усіх стилях.
+- ГОТОВІ СТИЛІ одним натисканням: КЛАСИКА, НЕОН, ХВИЛЯ, КІЛЬЦЕ, LED - налаштовують усе разом; далі можна підкрутити вручну.
+- Усе з 3.47 і 3.48 (колір, відтінок, кількість, висота, положення, дзеркало, світіння, спалах, ковпачки ...) лишається.
+- ТЕХНІЧНО: exe ПЕРЕБУДОВУВАТИ НЕ ТРЕБА - достатньо замінити папку app. Нове значення в state.music: spark (style до 5). Тег релізу для GitHub: v3.49.
+
+===================================================
+ДОПОВНЕННЯ ДО 3.46 - ОДНАКОВІ ПОРОГИ ВІДКРИТТЯ НА ВСІХ ПРЕСТИЖАХ, 2 НОВІ ГАДЖЕТИ, 3 НОВІ БОНУСИ ПРЕСТИЖУ
+- ПОРОГИ ВІДКРИТТЯ ПРОКАЧОК І ГАДЖЕТІВ ТЕПЕР ОДНАКОВІ НА КОЖНОМУ ПРЕСТИЖІ: «відкриється від N обертів» більше не росте разом з ціною престижу (у 3.43-3.46 на 5-му престижі пороги були ×7,6 і т. д.).
+  Тобто Інерція - від 300 обертів, Бонус - 1 500, Вдалий оберт - 4 000, Резонанс - 8 000, Знижка - 12 000, Мотор - 20 000, гаджети - від 50 000 і до 80 000, на будь-якому престижі. Ціни не змінились.
+- 2 НОВІ ГАДЖЕТИ (вкладка ГАДЖЕТИ; усього 7):
+  ДЖЕКПОТ (від 65 000 обертів, до 20 рівнів, початкова ціна 700K) - вдалий оберт платить більше: ×5 + 0,5 за рівень (на 20 рівні ×15). Працює, поки шанс вдалого оберту більший за 0.
+  ДОЩ МОНЕТ (від 75 000 обертів, до 30 рівнів, початкова ціна 1,1M) - раз на 60 с (на 1 с коротше за кожен рівень, але не частіше ніж раз на 30 с) падає злива монет: 5 с заробітку на повній швидкості + 1 с за рівень.
+  Працює і коли спінер стоїть (як Генератор монет). Престиж скидає обидва гаджети, як і інші.
+- 3 НОВІ БОНУСИ ПРЕСТИЖУ (вкладка ПРЕСТИЖ, постійні; ростуть так само, як інші: кожні 2 престижі наступні на 25% більші):
+  ШВИДКІСТЬ ГАДЖЕТІВ - таймери Автоклікера, Турбо-заряду й Дощу монет ×0,97 за престиж (не нижче ×0,5). ДОХІД ГАДЖЕТІВ - +15% монет від Генератора й Дощу за престиж.
+  СТАРТОВІ МОНЕТИ - після престижу ти починаєш забіг із запасом монет: після 1-го престижу 1 000, після 2-го 2 000, 3-го 3 250, 4-го 4 500, 6-го 7 500 і так далі (число видно у вкладці ПРЕСТИЖ).
+- ТЕХНІЧНО: нові збережені числа gJack і gRain (разом у спінера 30 чисел; хост приймає до 40, тому exe перезбирати НЕ треба - достатньо замінити папку app). Бонуси престижу нічого нового не зберігають, їх рахує кількість престижів.
+  Усі числа - константи на початку app\spinner-shared.js: SP_UPS (base і need нових гаджетів), SP_RAIN_*, SP_JACK_STEP, SP_PRES_GAD, SP_PRES_GEN, SP_PRES_START.
+- Старі збереження працюють: нові гаджети починаються з рівня 0.
+
+ВЕРСІЯ 3.46 - МАКС. ШВИДКІСТЬ ЗНОВУ ПЕРШОЮ У СПИСКУ ПРОКАЧОК
+- Серед прокачок, що відкриті з самого початку, порядок тепер: Макс. швидкість, Поштовх, Монет за оберт (далі за порядком відкриття, як у 3.45).
+
+ВЕРСІЯ 3.45 - ПАНЕЛЬ ПРОКАЧКИ ЗБОКУ, ДОРОЖЧІ СКІНИ, 8 НОВИХ ДУЖЕ ДОРОГИХ СКІНІВ, ПРОКАЧКИ ПО ПОРЯДКУ ВІДКРИТТЯ, ЦІНИ ПРОКАЧОК НЕ РОСТУТЬ З ПРЕСТИЖЕМ
+- ПАНЕЛЬ ПРОКАЧКИ ВІДКРИВАЄТЬСЯ ЗБОКУ: у широкому вікні спінера (від ~700 пікселів) панель стає праворуч від спінера й має власну прокрутку; у вузькому - як раніше, під спінером. Кнопка з двома панелями біля булавки в заголовку вікна перемикає «збоку / знизу» вручну (вибір запам'ятовується). Щоб було ширше - просто розтягни вікно.
+- ЦІНИ ПРОКАЧОК БІЛЬШЕ НЕ РОСТУТЬ З ПРЕСТИЖЕМ (у 3.43 вони множились на 2,7 за престиж). Пороги відкриття за оберти, як і раніше, ростуть разом з престижем. Через це з кожним престижем монет вистачає на більше - скіни тепер головна «яма» для монет.
+- СКІНИ ПЕРЕРАХОВАНІ ПІД РЕАЛЬНИЙ ЗАРОБІТОК (перший забіг дає ~4M монет за ~45 хв, кожен наступний престиж ~у 4-5 разів більше): Неон 100K, Льодяник 250K, Золото 600K, Кристал 1,5M, Смарагд 4M, Пекло 10M, Галактика 25M, Сакура 60M, Плазма 150M, Токсик 400M, Веселка 1B, Океан 3B, Безодня 10B, Аврора 30B, Божество 100B, Вічність 400B, Затемнення 1,5T.
+- 8 НОВИХ ДУЖЕ ДОРОГИХ СКІНІВ (26 скінів загалом): Туманність 5T, Сонце 15T, Квазар 45T, Призма 100T, Чорна діра 200T, Наднова 400T, Космос 650T, Омега 900T. Усі нижче ліміту монет (1 квадрильйон). Бонуси більші, ніж у Затемнення.
+- ПРОКАЧКИ ВІДСОРТОВАНІ ЗА ПОРЯДКОМ ВІДКРИТТЯ: один список без груп - Поштовх, Макс. швидкість, Монет за оберт, Інерція, Бонус, Вдалий оберт, Резонанс, Знижка, Мотор; у гаджетах - Генератор, Автоклікер, Сила автоклікера, Подвійний клік, Турбо-заряд.
+- ВИПРАВЛЕНО: коли скін (або престиж) давав шанс вдалого оберту 50%, прокачку «Вдалий оберт» можна було купувати безкінечно без користі; тепер вона показує МАКС. РІВЕНЬ.
+
+ВЕРСІЯ 3.43 - БАЛАНС СПІНЕРА: ДОРОЖЧІ ПРОКАЧКИ, ЩО ВІДКРИВАЮТЬСЯ ЗА ОБЕРТИ, ПРЕСТИЖ ЗРОСТАЄ З КОЖНИМ РАЗОМ, 8 НОВИХ СКІНІВ, ВИПРАВЛЕНІ ПОМИЛКИ
+- ПРОКАЧКИ, ЩО ВІДКРИВАЮТЬСЯ ЗА ОБЕРТИ, БІЛЬШЕ НЕ КОШТУЮТЬ КОПІЙКИ: раніше, коли відкривалась прокачка (Інерція, Бонус монет, Вдалий оберт, Резонанс, Знижка, Мотор, гаджети), її перший рівень
+  коштував 0,1-6 секунд твого заробітку, тобто був майже безкоштовним (а після престижів - вже менше однієї секунди). Тепер перший рівень коштує приблизно 15-60 секунд заробітку
+  (Інерція ~15 с, Бонус ~20 с, Вдалий оберт ~25 с, Резонанс ~35 с, Знижка ~55 с, Мотор ~100 с, гаджети ~1-3 хв, рахуючи, що ти крутиш без перерви), і так само в КОЖНОМУ престижі:
+  ціни цих прокачок ростуть ×2,7 з кожним престижем (стільки ж приблизно росте твій заробіток). Решта прокачок (Макс. швидкість, Поштовх, Монет за оберт) коштує, як і раніше.
+- ПОРОГИ ВІДКРИТТЯ РОСТУТЬ РАЗОМ З ПРЕСТИЖЕМ: прокачка відкривається на тій самій ЧАСТИНІ шляху до престижу, тож «відкриється від N обертів» тепер залежить від престижу (на 150K-престижі
+  всі пороги ×1,5 і т. д.). Гаджети: напис про поріг теж рахується, а не завжди «50 000».
+- ПРЕСТИЖ РОСТЕ КОЖЕН РАЗ: було «100K, 100K, 200K, 200K, 400K...» (дві однакові ціни підряд). Тепер КОЖЕН престиж потребує в 1,5 раза більше обертів, ніж попередній, за 2 престижі це ×2,25:
+  100K, 150K, 230K, 340K, 510K, 760K, 1,1M, 1,7M, 2,6M, 3,8M, 5,8M (числа округлені до двох значущих цифр). Бонуси престижів лишились, як були (кожні 2 престижі бонус наступних на 25% більший).
+  Для гравця, що крутить без перерви й купує розумно, перший престиж займає близько 40 хв, дальші все довші (від ~45 хв до ~3,5 год на 12-й ніжці), бо вимога росте повільніше за заробіток, але стабільно.
+- ГЕНЕРАТОР МОНЕТ ЗНОВУ МАЄ СЕНС: він платив фіксовані 3 монети/с за рівень, і вже за 20 хвилин гри це було ніщо (заробіток тисячі монет за секунду). Тепер кожен рівень = 2% від того, що спінер
+  заробляє на повній швидкості, за секунду (максимум 40 рівнів), тож він росте разом з твоїм прогресом. Старі рівні генератора теж стають сильнішими.
+- ВИПРАВЛЕНО: можна було далі купувати рівні, які нічого не дають. ВДАЛИЙ ОБЕРТ зупиняється, коли шанс разом з престижем і скіном досяг 50%, ІНЕРЦІЯ - коли тертя досягло мінімуму (раніше гроші просто
+  втрачались на безкорисні рівні). Тепер у такій прокачці пишеться справжній максимум (МАКС. РІВЕНЬ); рівні, що вже куплені вище, лишаються.
+- ВИПРАВЛЕНО (зберігання): головна сторінка обрізала номер скіна до 9 і маску скінів до 10 бітів, тож будь-який скін понад 10-й тихо перетворювався на «Класику» (наприклад, після того як вікно
+  спінера передавало дані на шпалери). Тепер місця вистачає на 24 скіни.
+- ВИПРАВЛЕНО (тексти): в нотатці про гаджети й у ціні престижу стояли жорстко вписані числа; тепер вони правдиві й українською, й англійською.
+- 8 НОВИХ СКІНІВ (разом 18): Льодяник (2 500), Смарагд (25K), Сакура (250K), Токсик (1,2M), Океан (8M), Аврора (100M), Вічність (3B), Затемнення (50B). Кожен дає свої бонуси (чим дорожчий, тим більше),
+  а в списку СКІНИ картки йдуть від найдешевшого до найдорожчого. Нові скіни додані В КІНЕЦЬ внутрішнього списку, тому старі збереження й куплені скіни не ламаються.
+  Ціни підібрані за заробітком: Вічність - десь на 5-6-му престижі, Затемнення - на 8-9-му.
+- НОМЕР ВЕРСІЇ: 3.43. Для оновлення з GitHub тег релізу має бути v3.43 (вище за 3.42).
+- ЯК ЗАСТОСУВАТИ: змінилися файли в папці app (spinner-shared.js, spinner.js, spinner-window.js, script.js, style.css, index.html, update.js, leaderboard-config.js) і номер у YamatoHost.cs. Вийти -> замінити
+  YamatoHost.cs і папку app -> Build.bat (exe краще перебудувати, щоб у Edit був номер 3.43; сама гра працює і зі старим exe). Налаштування, монети й прокачка зберігаються.
+  Нові збережені числа не додавалися (28, як у 3.41), тож хост приймає дані без змін.
+===================================================
+ВЕРСІЯ 3.42 - ГОДИННИК ЗНОВУ КОМПАКТНИЙ, СХОВАТИ В РЕЖИМІ ПЕРЕСУВАННЯ ПРОСТО ХОВАЄ
+- ГОДИННИК НЕ ГІГАНТСЬКИЙ: у 3.41 картка з цифровим годинником і датою завжди мала висоту «усе показано» (разом з прихованою код-карткою), тому була майже вдвічі вищою. Тепер картка знову
+  щільно облягає свій вміст (як у 3.40). Місце під неї зарезервоване на самому блоці .hero, тож панелі внизу й аналоговий годинник по-старому НЕ зсуваються, коли вмикаєш/вимикаєш цифровий годинник, дату чи код-картку.
+  (style.css: з правила body:not(.lock-off) .hero-copy прибрано min-height; ширина, як і раніше, резервується.)
+- СХОВАТИ / ПОКАЗАТИ В РЕЖИМІ ПЕРЕСУВАННЯ ПРАЦЮЄ ПРОСТО: раніше схований елемент у цьому режимі лишався видимим «привидом» (напівпрозорий, а панелі й напис узагалі зовсім не тьмяніли через анімацію появи),
+  тож здавалося, що кнопка працює не так. Тепер СХОВАТИ справді ховає елемент, а кнопка перемикається на ПОКАЗАТИ. Місце схованого елемента лишається, тому решта нічого не зсуває.
+  (style.css: прибрано правило .move-mode .hidden-element.)
+- НОМЕР ВЕРСІЇ: 3.42. Для оновлення з GitHub тег релізу має бути v3.42 (вище за 3.41).
+- ЯК ЗАСТОСУВАТИ: змінилися лише файли в папці app (style.css + номер версії) і номер у YamatoHost.cs. Вийти -> замінити YamatoHost.cs і папку app -> Build.bat
+  (exe краще перебудувати, щоб у Edit був номер 3.42; сама гра працює і зі старим exe). Налаштування, монети й прокачка зберігаються.
+===================================================
+ВЕРСІЯ 3.41 - РЕЙТИНГ (LEADERBOARD НА GITHUB), ДОРОЖЧИЙ МОТОР, ВИПРАВЛЕНІ СЕКУНДИ
+- МУЗИКА: елементи на робочому столі світяться в такт звуку, який грає комп'ютер (будь-який плеєр, YouTube, Spotify). Edit -> РОЗКЛАДКА -> МУЗИКА (лише в окремій програмі):
+  головний вимикач; окремо вмикаються СПЕКТР ВНИЗУ (смужки по нижньому краю), СВІТІННЯ КРАЇВ ЕКРАНА, ПАНЕЛІ Й ВІДЖЕТИ (нотатки, ШІ, прогрес, система, таймер, щоденні задачі), ГОДИННИКИ, СПІНЕР;
+  колір (ТЕМА або ВЕСЕЛКА) і ЧУТЛИВІСТЬ 40-250%. Програма слухає звук, що йде на колонки/навушники за замовчуванням (WASAPI loopback, клас AudioTap у YamatoHost.cs),
+  рахує тільки гучність і 16 смуг частот (адреса /__audio), нічого не записує й нікуди не шле; мікрофон не використовується. Слухає лише поки ефекти ввімкнені.
+  ПОТРІБЕН НОВИЙ exe: один раз запусти Build.bat. Якщо цей звуковий пристрій не дає повного аналізу, працює проста гучність.
+- РОЗКЛАДКА НЕ СТРИБАЄ: коли ховаєш/показуєш цифровий годинник, дату, код-картку чи аналоговий годинник, решта елементів (панелі внизу, аналоговий годинник) лишається на місці
+  (блок годинника зберігає розмір «усе показано», а вміст усередині центрується; функція lockLayout у script.js). Те саме в режимі пересування.
+- ВЕРСІЇ ПОРІВНЮЮТЬСЯ ПО-НОВОМУ: частина після крапки читається як десятковий дріб: 3.34 < 3.39 < 3.4 (= 3.40) < 3.5 (автооновлення, update.js і YamatoHost.cs).
+- НОВА ВКЛАДКА «РЕЙТИНГ» у вікні прокачки (і на шпалерах, і в окремому вікні). Три топи по 50 гравців: ПРЕСТИЖІ, ЗАГАЛЬНІ ОБЕРТИ (за весь час, престиж їх не скидає), МОНЕТИ ЗАРАЗ.
+  Вгорі твій нік, місце й число; якщо ти поза топ-50, твій рядок додається під списком. Таблиця англійською.
+- ДЕ ЦЕ ЖИВЕ: база - репозиторій YamatoDied/yamato-leaderboard (файл leaderboard.json). Гра читає його без жодного ключа. Свої результати гра відправляє як issue «LB»,
+  а GitHub Action у репозиторії перевіряє числа, оновлює таблицю й закриває issue (хвилина-дві). Готові файли репозиторію - в окремому zip (yamato-leaderboard.zip).
+- КЛЮЧ: щоб гра могла ВІДПРАВЛЯТИ, у файлі app\leaderboard-config.js у поле token вставляється токен GitHub (fine-grained, лише цей репозиторій, єдине право Issues: Read and write).
+  Без токена гра таблицю показує, але нічого не шле. Токен дозволяє лише відкривати issues у цьому репозиторії. Не клади файл з токеном у публічний репозиторій з кодом.
+  Оновлення з GitHub замінює файли програми, тож токен має бути у файлі leaderboard-config.js всередині того zip, який ти публікуєш.
+- НІКНЕЙМИ: за замовчуванням «player12345» (число випадкове). Свій нік можна поставити у вкладці РЕЙТИНГ: 3-16 символів, англійські літери, цифри, _ та -. Ніки унікальні (регістр не важливий):
+  гра спершу перевіряє таблицю, а Action перевіряє ще раз. Назви виду playerNNNNN видаються тільки автоматично. Якщо нік зайнятий, гра так і скаже.
+  Якщо клавіатура не працює на самих шпалерах, відкрий спінер у власному вікні («У ВІКНІ») і введи нік там.
+- КНОПКА «SHARING MY RESULTS» вимикає відправку результатів. Раніше надіслані дані з таблиці не зникають (для видалення - у репозиторії).
+- ВІДПРАВКА: не частіше ніж раз на 15 хвилин і тільки якщо щось змінилось; престиж і новий нік - швидше (через ~1 хв). Шле та сторінка, де спінер зараз живе (шпалери або окреме вікно).
+- ПЕРЕВІРКА В ACTION: відсіює нереальні числа (оберти ростуть швидше, ніж можна накрутити, престижів більше, ніж дозволяють оберти, престиж не може зменшитись, зламані дані). Гра локальна, тому
+  абсолютного захисту від підробки немає, це лише бар'єр. Є banned.json (заборонені гравці / слова в нікнеймах).
+- ЗАГАЛЬНІ ОБЕРТИ: новий лічильник tot. Для старих збережень він стартує як «оберти цього забігу + 100 000 за кожен зроблений престиж».
+- НОВІ ЗБЕРЕЖЕНІ ЧИСЛА (28 у спінера): tot, lbIdA, lbIdB (випадковий секретний id гравця), lbNickA, lbNickB (власний нік, упакований у два числа; 0 = автоматичний), lbOff (1 = не брати участь).
+- МОТОР ДОРОЖЧИЙ: початкова ціна 20 000 (була 3 000), відкривається так само від 20 000 обертів. Ціна росте як і в інших прокачок.
+- СЕКУНДИ ВИПРАВЛЕНО: тривалості округлюються до 0.1 с, тож замість «1.2000000000000002 с» тепер «1.2 с».
+
+ВЕРСІЯ 3.38 - СПІНЕР: БАЛАНС, БОНУСИ У ЦИФРАХ, ЦІНИ СКІНІВ, ДОРОЖЧИЙ ПРЕСТИЖ
+- БОНУСИ ПРЕСТИЖУ І СКІНА ТЕПЕР ПРОСТО У ЦИФРАХ ПРОКАЧКИ: окремого обведеного рядка більше немає. Рядок «було -> стане» одразу показує справжнє значення з урахуванням престижу й скіна.
+- СКІНИ: на кнопці завжди ЦІНА (а не «ще стільки-то»). Якщо монет вистачає, перед ціною стоїть «КУПИТИ».
+- РЕКОРД ПО ОБЕРТАХ НА ХВИЛИНУ ПРИБРАНО скрізь: з віджета, з вікна прокачки, з окремого вікна, кнопка «скинути рекорд» теж.
+- АВТОКЛІКЕР ПОСЛАБЛЕНО: перший клік раз на 20 с (було 10), кожен рівень ×0.95 (було ×0.9), мінімум 4 с (було 0.5 с). Сила автоклікера: +25% за рівень (було +50%), до 30 рівня (було 40).
+- МОТОР ПОСЛАБЛЕНО: +0.4 с розгону за рівень (було +2 с), максимум 30 рівнів (було 60), тобто до 12 с замість 120 с. Ціна старту 3000 (було 500).
+- ПРОКАЧКИ ВІДКРИВАЮТЬСЯ ПОСТУПОВО за кількістю обертів (рахуються від останнього престижу). Закрита прокачка сіра, на ній написано, від скількох обертів вона відкриється:
+  Макс. швидкість, Сила поштовху, Монет за оберт - відразу | Час інерції - 300 | Бонус монет - 1 500 | Вдалий оберт - 4 000 | Резонанс - 8 000 | Знижка - 12 000 | Мотор - 20 000
+- ГАДЖЕТИ ВІД 50 000 ОБЕРТІВ І ЗНАЧНО ДОРОЖЧІ (початкова ціна, було у дужках):
+  Автоклікер 60 000 (1 000) і Генератор монет 50 000 (800) - від 50 000 обертів | Сила автоклікера 100 000 (1 500) - від 60 000 | Подвійний клік 150 000 (2 500) - від 70 000 | Турбо-заряд 300 000 (4 000) - від 80 000.
+  Обертів вважаються від останнього престижу, а престиж скидає й гаджети, тож після нього вони знову відкриваються з 50 000.
+- ПРЕСТИЖ: КОЖНІ 2 ПРЕСТИЖІ ЦІНА (В ОБЕРТАХ) РОСТЕ ×2: 1-й і 2-й - 100 000, 3-й і 4-й - 200 000, 5-й і 6-й - 400 000, 7-й і 8-й - 800 000 і так далі.
+  БОНУСИ ЗА ПРЕСТИЖ ТЕЖ БІЛЬШІ, КОЛИ ВІН ДОРОЖЧИЙ: престижі 1-2 дають як раніше, 3-4 - на 25% більше, 5-6 - на 50% більше, 7-8 - на 75% більше і т.д. (усі бонуси: монети, швидкість, поштовх, тертя, знижка, вдалий оберт).
+  Приклад для монет: після 2 престижів ×2.0, після 4 - ×3.25, після 6 - ×4.75, після 8 - ×6.5 (було б ×5). У вкладці ПРЕСТИЖ видно «зараз -> далі» для наступного престижу.
+  Усі числа (ціни, відкриття, коефіцієнти) - константи на початку app\spinner-shared.js (SP_UPS: base і need, SP_GAD_FROM, SP_AUTO_*, SP_APOW_STEP, SP_MOTOR_SEC, SP_PRES_NEED, SP_PRES_DOUBLE, SP_PRES_GROW).
+- Старі збереження працюють: рівні, що вищі за нові ліміти (мотор, сила автоклікера), обрізаються до нового максимуму.
+
+ВЕРСІЯ 3.37 - СПІНЕР: ГАДЖЕТИ, БОНУСИ СКІНІВ, ВАЖЧЕ КРУТИТИ, МОНЕТИ/ОБЕРТИ НА СЕКУНДУ, КНОПКА «У ВІКНІ»
+- КНОПКА «ВІДКРИТИ У ВІКНІ» ТЕПЕР НА ВИДНОМУ МІСЦІ: велика кнопка прямо на віджеті спінера, під кнопкою «ПРОКАЧКА». Ще одна є у шапці вікна прокачки (поруч із хрестиком).
+  Лишилась і в НАЛАШТУВАННЯХ та в Edit. Кнопки видно, коли програма запущена як exe (на самих шпалерах Wallpaper Engine вікно відкрити не можна).
+- БОНУСИ ПРЕСТИЖУ (І СКІНА) ПИШУТЬСЯ ПРЯМО ПІД ЦИФРАМИ КОЖНОЇ ПРОКАЧКИ. Верхній рядок тепер показує «чистий» рівень прокачки (було -> стане), а під ним оранжевий рядок:
+  «★ престиж ×1.2 · скін ×1.15 = 1380 об/хв -> 1518 об/хв» - що додає престиж, що додає скін і справжній підсумок зараз і на наступному рівні. Так стало для: макс. швидкість, час інерції,
+  сила поштовху, монет за оберт, бонус монет, вдалий оберт, знижка (і для генератора монет з гаджетів). Якщо бонусів немає - рядка немає. Раніше підсумок не враховував бонуси, тому там були старі цифри.
+- СКІНИ ТЕПЕР ДАЮТЬ БОНУСИ (діють бонуси ОБРАНОГО скіна; під назвою скіна у вкладці СКІНИ написано, що він дає), і є 4 НОВІ, ДОРОЖЧІ СКІНИ (усього 10). Чим дорожче - тим більше бонусів:
+  КЛАСИКА (0)       - без бонусів
+  НЕОН (1 000)      - монети +10%
+  ЗОЛОТО (5 000)    - монети +25%, вдалий оберт +2%
+  КРИСТАЛ (10 000)  - монети +35%, макс. швидкість +10%, тертя -10%
+  ПЕКЛО (50 000)    - монети +60%, макс. швидкість +15%, поштовх +25%
+  ГАЛАКТИКА (100 000) - монети +100%, макс. швидкість +25%, поштовх +25%, вдалий оберт +5%, тертя -15%
+  ПЛАЗМА (500 000)  - НОВИЙ: монети +180%, швидкість +35%, поштовх +40%, вдалий оберт +8%, тертя -20%, ціни -5%
+  ВЕСЕЛКА (2 500 000) - НОВИЙ (кольори переливаються): монети +300%, швидкість +50%, поштовх +60%, вдалий оберт +10%, тертя -28%, ціни -8%
+  БЕЗОДНЯ (25 000 000) - НОВИЙ: монети +600%, швидкість +75%, поштовх +100%, вдалий оберт +15%, тертя -38%, ціни -12%
+  БОЖЕСТВО (500 000 000) - НОВИЙ: монети +1200%, швидкість +120%, поштовх +150%, вдалий оберт +20%, тертя -50%, ціни -20%
+  «Тертя -X%» = спінер крутиться довше, «ціни» = знижка на всі прокачки й гаджети. Шанс вдалого оберту як і раніше не вищий за 50%, а загальна знижка цін не нижча за -88%.
+  Купується один раз, бонуси дає той скін, який зараз обраний. Престиж скидає куплені скіни, як і раніше.
+- ВАЖЧЕ КРУТИТИ: базова макс. швидкість 900 -> 600 об/хв (кожна прокачка «Макс. швидкість» тепер +100 замість +150 об/хв); один клік дає приблизно вдвічі менше обертів (було: швидкість ×1.15 + 260,
+  стало: ×1.06 + 120); утримання центру розганяє повільніше (до максимуму ~3.6 с замість ~2.5 с). Усе це - константи на початку app\spinner-shared.js (SP_MAX, SP_MAX_STEP, SP_KICK_MUL,
+  SP_KICK_ADD, SP_HOLD_ACCEL), якщо захочеш інакше. Усі старі прокачки лишилися, але монет за той самий час тепер менше.
+- МОНЕТ І ОБЕРТІВ НА СЕКУНДУ: на віджеті під монетами новий рядок «6.1 МОН/С · 6.0 ОБ/С», а у вікні прокачки під плитками «МОНЕТИ / РЕКОРД / ОБЕРТИ» ще дві плитки «МОНЕТ / С» і «ОБЕРТІВ / С».
+  Це середнє за останні 2 секунди (враховує вдалі оберти, бонуси, престиж, скін і монети генератора), тож цифра трохи наростає після розгону й падає, коли спінер гальмує.
+- ГАДЖЕТИ (нова вкладка «ГАДЖЕТИ» у вікні прокачки; купуються за монети, прокачуються, ціни ростуть як у прокачок, на них діють знижки; купувати можна ×1 / ×10 / МАКС).
+  Працюють самі, поки спінер на екрані (на шпалерах або в окремому вікні). Престиж скидає їх разом з усім.
+  * АВТОКЛІКЕР (до 30 рівня): раз на 10 с сам клікає по спінеру, кожен рівень робить паузу ×0.9 (мінімум 0.5 с). Мотор від його кліків НЕ вмикається.
+  * СИЛА АВТОКЛІКЕРА (до 40): +50% до сили кожного кліку автоклікера за рівень.
+  * ПОДВІЙНИЙ КЛІК (до 25): +2% шансу за рівень (макс. 50%), що клік (твій чи автоклікера) штовхне двічі.
+  * ГЕНЕРАТОР МОНЕТ (без ліміту): +3 монети за секунду за рівень, навіть коли спінер стоїть; множиться на бонус монет, престиж і скін. (Ці монети не додають обертів до лічильника престижу.)
+  * ТУРБО-ЗАРЯД (до 30): раз на 60 с (кожен рівень -1.5 с, мінімум 15 с) сам розкручує спінер, ніби ти тримаєш центр, на 2 с + 0.3 с за рівень.
+  Базові ціни: автоклікер 1000, сила 1500, подвійний клік 2500, генератор 800, турбо 4000.
+- ТЕХНІЧНО: нові збережені числа - gAuto, gPow, gEcho, gGen, gTurbo (рівні гаджетів); тепер у спінера 22 числа, тому хост приймає до 40 (було 20) - ТРЕБА ПЕРЕЗІБРАТИ EXE (Build.bat), зі старим exe
+  вікно спінера не зможе зберегти нові поля. Скінів 10 (бітова маска до 1023). Новий таймер 4 рази на секунду (гаджети, цифри швидкості, збереження монет раз на кілька секунд, бо генератор заробляє
+  без обертання); навантаження мізерне. Змінені: spinner-shared.js, spinner.js, spinner-window.js, spinner-window.html, script.js, style.css, index.html, update.js, YamatoHost.cs. Нових файлів немає.
+- НОМЕР ВЕРСІЇ: 3.37. Для оновлення з GitHub тег релізу має бути вищим за 3.36: v3.37.
+- ЯК ЗАСТОСУВАТИ: Вийти -> замінити YamatoHost.cs і папку app -> Build.bat. Монети, оберти, прокачка, скіни, престижі й рекорд зберігаються (гаджети починаються з 0).
+===================================================
+ВЕРСІЯ 3.36 - СПІНЕР: ПРЕСТИЖІ, НОВІ НІЖКИ ЗА ПРЕСТИЖ, БЕЗКОШТОВНУ ЗМІНУ ВИДУ ПРИБРАНО
+- ПРЕСТИЖ (нова вкладка ПРЕСТИЖ у вікні спінера: і на шпалерах, і в окремому вікні): коли набрано 100 000 обертів (лічильник «ОБЕРТІВ»), можна зробити престиж. Крапка біля вкладки світиться,
+  велика кнопка «ПРОКАЧКА» теж, а на екрані з'являється повідомлення «Престиж доступний!». Кнопка престижу працює у два натиски: перший питає «ТОЧНО? НАТИСНИ ЩЕ РАЗ» (через кілька секунд
+  сам скасовується), другий виконує - щоб випадково нічого не втратити.
+- ЩО СКИДАЄТЬСЯ: АБСОЛЮТНО ВСЕ - монети, оберти, рекорд, усі 9 прокачок і усі куплені скіни (лишається безкоштовна «Класика»). Лишаються тільки кількість престижів (з ними бонуси) і розмір віджета.
+- ЩО ДАЄ КОЖЕН ПРЕСТИЖ (постійно, накопичується; у вкладці видно «зараз -> далі»):
+  * усі монети ×(1 + 0.5 за престиж)  (ПРЕСТИЖ 1 = ×1.5, 2 = ×2 ...);
+  * макс. швидкість +10%; сила поштовху +10% (клік і розгін утриманням);
+  * тертя -5% за престиж (спінер крутиться довше; діє разом із прокачкою «Час інерції»);
+  * ціни ВСІХ прокачок -2% за престиж (до -50%; додається до прокачки «Знижка»);
+  * шанс «Вдалого оберту» +1% за престиж (загальний максимум шансу, як і раніше, 50%);
+  * +1 НІЖКА СПІНЕРУ: спінер одразу перемикається на нову кількість ніжок (престиж 1 = 3 ніжки, 2 = 4 ... до 12 ніжок на престижі 10; далі престижі дають лише бонуси).
+  Старі прокачки й скіни працюють як раніше, бонуси престижу множаться поверх них. Для престижу потрібно 100 000 обертів ЗА ПОТОЧНИЙ ЗАБІГ (лічильник обертів після престижу починається з 0);
+  це число - константа SP_PRES_NEED на початку app\spinner-shared.js, якщо захочеш інше.
+- БЕЗКОШТОВНУ ЗМІНУ ВИДУ ПРИБРАНО: у НАЛАШТУВАННЯХ спінера тепер видно тільки ті кількості ніжок, які вже відкриті престижами. Після престижу нова кількість ніжок вмикається сама,
+  але можна повернути й меншу (наприклад, з 4 ніжок назад на 2 чи 3). Вибраний вид зберігається. УВАГА: якщо в тебе зараз вибрано вид з багатьма ніжками, а престижів ще немає, після
+  оновлення спінер стане двоніжковим (так само, як кожен, хто ще не робив престиж).
+- ТЕХНІЧНО: правила престижу (spDoPrestige), формули бонусів і нова вкладка - у спільному app\spinner-shared.js, тому шпалери й окреме вікно спінера не можуть розійтись. Нове збережене
+  поле одне: pres (кількість престижів), у файлі налаштувань тепер 17 полів спінера (хост приймає до 20). Тип спінера обмежується і при читанні файлу, тож його не можна «підробити» вище за престижі.
+  Нічого з навантаження не додалося: нова вкладка малює тексти лише коли відкрита. Змінені: spinner-shared.js, spinner.js, spinner-window.js, script.js, style.css, index.html, update.js, YamatoHost.cs
+  (у exe змінився тільки номер версії). Нових файлів немає.
+- НОМЕР ВЕРСІЇ: 3.36. Для оновлення з GitHub тег релізу має бути вищим за 3.35: v3.36.
+- ЯК ЗАСТОСУВАТИ: Вийти -> замінити YamatoHost.cs і папку app -> Build.bat. Зі старим exe престиж теж працює (нічого нового не потрібно від хоста), але в Edit покаже старий номер версії.
+  Монети, оберти, прокачка, скіни й рекорд зберігаються до першого престижу.
+===================================================
+ВЕРСІЯ 3.35 - СПІНЕР: 9 ПРОКАЧОК, 6 СКІНІВ ЗА МОНЕТИ, НОВЕ ВІКНО ПРОКАЧКИ
+- НОВЕ ВІКНО ПРОКАЧКИ (pop up на шпалерах і панель у вікні спінера - тепер одне й те саме): зверху шапка, три плитки (МОНЕТИ / РЕКОРД / ОБЕРТИ), під ними три вкладки:
+  ПРОКАЧКА, СКІНИ, НАЛАШТУВАННЯ. Біля вкладки світиться крапка, якщо там уже можна щось купити. Прокачки згруповані (РУХ / МОНЕТИ / ЕКОНОМІКА), у кожної є значок, опис,
+  рівень, «було -> стане» і велика кнопка з ціною (світиться, коли монет вистачає; після покупки рядок коротко спалахує). Є перемикач ×1 / ×10 / МАКС. Вікно плавно з'являється,
+  має фіксовану висоту (не стрибає між вкладками) і своє прокручування. У НАЛАШТУВАННЯХ: вид спінера (2-6 ніжок), розмір віджета, відкрити у вікні, скинути рекорд.
+  Окреме вікно спінера теж оновлено: скляна картка, плитки «рекорд / монети / оберти», та сама панель з вкладками під спінером, ширше за замовчуванням, вузький розмір теж читається.
+- 5 НОВИХ ПРОКАЧОК (разом 9; усі рівні зберігаються, старі налаштування підхоплюються самі, нові рівні = 0):
+  РУХ:
+  * МОТОР (до 60 рівня): після кліку мотор ще 2 с на рівень сам розкручує спінер, як ніби ти тримаєш центр. Ціна від 500.
+  МОНЕТИ:
+  * БОНУС МОНЕТ (без ліміту): +5% до всіх монет за рівень. Ціна від 300.
+  * ВДАЛИЙ ОБЕРТ (до 50 рівня): +1% шансу за рівень (макс. 50%), що оберт принесе ×5 монет. Спалах кільця й напис «ВДАЛИЙ ОБЕРТ ×5!». Ціна від 400.
+  * РЕЗОНАНС (без ліміту): +10% монет за рівень, поки швидкість вища за 80% від максимуму. Ціна від 600.
+  ЕКОНОМІКА:
+  * ЗНИЖКА (до 50 рівня): -1% до цін усіх прокачок за рівень (макс. -50%; саму знижку вона не здешевлює). Ціна від 1000.
+  Порядок підрахунку монет за оберт: (оберти + вдалі ×5) × МОНЕТ ЗА ОБЕРТ × БОНУС × РЕЗОНАНС. Дробові залишки не губляться. Ціни ростуть як і раніше (×1.55 до 10 рівня, далі ×1.22).
+  Старі прокачки (МАКС. ШВИДКІСТЬ, ЧАС ІНЕРЦІЇ, СИЛА ПОШТОВХУ, МОНЕТ ЗА ОБЕРТ) працюють без змін.
+- СКІНИ ЗА МОНЕТИ (вкладка СКІНИ): купується один раз, лишається назавжди, між куплених можна перемикатись. На екрані видно, скільки ще не вистачає.
+  * КЛАСИКА - безкоштовно, кольори беруться з теми, як було.
+  * НЕОН - 1 000 монет: рожево-блакитна світла планка, порожні неонові кулі.
+  * ЗОЛОТО - 5 000: золота планка з відблиском і золоті кулі.
+  * КРИСТАЛ - 10 000: крижана напівпрозора планка, кулі-ромби.
+  * ПЕКЛО - 50 000: вогняний градієнт, полум'я мерехтить, поки спінер крутиться.
+  * ГАЛАКТИКА - 100 000: фіолетово-блакитна планка із зірками в центрі, кольори переливаються, поки спінер крутиться.
+  Скін діє і на шпалерах, і в окремому вікні, зберігається разом з монетами. Анімація скінів іде лише коли спінер рухається (у спокої навантаження нульове).
+- ЩО ЗМІНИЛОСЬ ТЕХНІЧНО: правила, ціни, формули й уся панель винесені в новий спільний файл app\spinner-shared.js, який вантажать і шпалери, і вікно спінера - тому вони не можуть
+  розійтись. Нові збережені поля: upCrit, upBonus, upMotor, upReson, upDisc, skins (бітова маска куплених скінів, біт 0 = класика), skin (обраний). Усі - прості числа,
+  у файлі налаштувань усього 16 полів спінера (хост приймає до 20, тож є запас). Нові файли: app\spinner-shared.js. Змінені: index.html, style.css, script.js, spinner.js,
+  spinner-window.html, spinner-window.js, update.js, YamatoHost.cs.
+- НОМЕР ВЕРСІЇ: 3.35. Для оновлення з GitHub тег релізу має бути вищим за 3.34: v3.35.
+- ЯК ЗАСТОСУВАТИ: Вийти -> замінити YamatoHost.cs і папку app (+1 новий файл) -> Build.bat. У exe змінилися лише номер версії й початкова ширина вікна спінера,
+  тож гра працює і зі старим exe, але в Edit покаже старий номер. Монети, оберти, прокачка й рекорд зберігаються.
+===================================================
+ВЕРСІЯ 3.34 - СПІНЕР: ЛІЧИЛЬНИК ОБЕРТІВ (K / M / B / T) І ОКРЕМЕ ВІКНО СПІНЕРА
+- ЛІЧИЛЬНИК ОБЕРТІВ: кожен повний оберт спінера тепер рахується назавжди (зберігається разом з монетами й прокачкою). Показується на віджеті під монетами («ОБЕРТІВ 12.3K»)
+  і в рядку статусу у вікні прокачки. Скорочення: K (тисячі), M (млн), B (млрд), T (трлн), далі Qa, Qi, Sx, Sp, Oc, No, Dc. Число обрізається, а не округлюється
+  (1999 = 1.99K, а не 2K). Ліміт - 10^18. Нове збережене поле: turns (у старих налаштуваннях = 0, лічильник просто починається з нуля).
+- СПІНЕР В ОКРЕМОМУ ВІКНІ: тепер спінер можна відкрити не лише на шпалерах, а як звичайне маленьке вікно ПОВЕРХ усіх інших вікон - можна дивитись YouTube і крутити спінер.
+  Як відкрити (будь-який із способів):
+  * значок програми біля годинника (трей) -> «Спінер у вікні» (повторний клік закриває вікно);
+  * Edit -> LAYOUT -> СПІНЕР -> кнопка «ВІДКРИТИ У ВІКНІ» (працює, навіть якщо віджет на шпалерах вимкнений);
+  * кнопка «ВІДКРИТИ У ВІКНІ» у вікні прокачки спінера (коли відкритий ШІ-чат);
+  * у ШІ-чаті: «відкрий спінер у вікні» / «закрий вікно спінера».
+  Що вміє вікно: повний спінер (5 видів, швидкість, монети, лічильник обертів), велика кнопка ПРОКАЧКА (×1 / ×10 / МАКС, 4 прокачки без ліміту, вибір виду, скидання рекорду),
+  кнопка-шпилька «поверх усіх вікон» увімкнена за замовчуванням і запам'ятовується, крутити можна кліком по центру або клавішею ПРОБІЛ (тримай - розгін).
+  Розмір вікна можна змінювати: спінер підлаштовується під ширину. Позиція й розмір запам'ятовуються між запусками. Кольори й мова беруться з основної сторінки.
+  Поки вікно відкрите, копія спінера на шпалерах ПРИХОВАНА і не крутиться (щоб не було двох спінерів і розсинхрону монет). Монети, оберти, прокачка й рекорд спільні:
+  вікно кожну секунду (і одразу після покупки) передає їх хосту, хост записує їх у файл налаштувань, а основна сторінка підхоплює. Закрив вікно - віджет на шпалерах
+  повертається з усіма новими числами. При виході з програми вікно спінера закривається першим, його останні числа зберігаються.
+  Технічно: це окреме вікно Edge/Chrome у режимі --app з власним профілем (...\YamatoDesktop\profile_sp). Нові файли: app\spinner-window.html, app\spinner-window.js;
+  у YamatoHost.cs додано точки /__spwin, /__spwin/ui, /__spwin/open, /__spwin/close, /__spwin/top та пункт меню в треї.
+  Якщо відкрити повноекранне відео (F11 / повний екран YouTube) - вікно поверх нього зазвичай теж видно; якщо ні, виходь з повного екрана або крути у віконному режимі відео.
+- ВИПРАВЛЕНО: скорочення великих чисел у цінах/монетах ламало числа з нулями: 120M показувалось як 12M, 100M як 1M. Тепер правильно.
+- НОМЕР ВЕРСІЇ: 3.34. Для оновлення з GitHub тег релізу має бути вищим за 3.33: v3.34.
+- ЯК ЗАСТОСУВАТИ: змінилися папка app (+2 нові файли) і YamatoHost.cs, тому: Вийти -> замінити YamatoHost.cs і папку app -> Build.bat.
+  Без перебудови exe вікно спінера НЕ відкриється (його запускає exe), але сам лічильник обертів на шпалерах працюватиме й зі старим exe.
+===================================================
+ВЕРСІЯ 3.33 - СПІНЕР: ВЕЛИКА КНОПКА ПРОКАЧКИ, НЕСКІНЧЕННІ РІВНІ, НОВІ ПРОКАЧКИ
+- КНОПКА ПРОКАЧКИ: замість маленької шестерні в шапці тепер велика кнопка «ПРОКАЧКА» (зі стрілкою вгору) на всю ширину віджета під спінером, підлаштовується під розмір XS-XL.
+  Коли вистачає монет хоча б на одну прокачку, кнопка пульсує, а справа світиться крапка. Відкриває те саме вікно (прокачка, вид, розмір, скидання рекорду).
+- НЕСКІНЧЕННІ РІВНІ: у всіх прокачок немає ліміту 10. До 10 рівня ціни й ефекти як раніше (збережені рівні не змінились), далі ціна росте на 22% за рівень.
+  Великі числа скорочуються: 12.3M, 2.5B, 1Qa. Ліміт монет піднято з 99 999 999 до 1 000 000 000 000 000, рекорд - до 9 999 999 об/хв.
+- 4 ПРОКАЧКИ (дві нові):
+  * МАКС. ШВИДКІСТЬ: +150 об/хв за рівень, без межі.
+  * ЧАС ІНЕРЦІЇ: до 10 рівня -7% тертя за рівень (як було), далі кожен рівень зменшує тертя ще на 6% (нижче 2% не падає). Час зупинки показується у с / хв / год.
+  * СИЛА ПОШТОВХУ (нова): +25% за рівень до сили кліка й до розгону при утриманні центру, плюс трохи більший множник кліка (до +35%). Швидше розкручуєш до максимуму.
+  * МОНЕТ ЗА ОБЕРТ (нова): +1 монета за кожен повний оберт за рівень (рівень 0 = 1 монета, рівень 5 = 6 монет).
+- КУПІВЛЯ ×1 / ×10 / МАКС: перемикач над списком прокачок. ×10 купує до 10 рівнів одразу (скільки вистачить монет), МАКС - стільки, скільки дозволяють монети (до 1000 за натискання).
+  На кнопці видно, скільки рівнів і за скільки купується. Режим не зберігається між запусками (щоразу ×1).
+- Вікно прокачки трохи ширше (380 px) і прокручується, якщо не вміщується на екрані.
+- Нові збережені поля: upKick, upCoin (старі налаштування підхоплюються самі, нові рівні 0).
+- НОМЕР ВЕРСІЇ: 3.33. Для оновлення з GitHub тег релізу має бути вищим за 3.32: v3.33.
+- ЯК ЗАСТОСУВАТИ: змінилися папка app і номер версії в exe, тому: Вийти -> замінити YamatoHost.cs і папку app -> Build.bat. (Сама гра працює і без перебудови exe, але в Edit покаже старий номер.)
+===================================================
+ВЕРСІЯ 3.32 - НАДІЙНЕ ЗБЕРЕЖЕННЯ НАЛАШТУВАНЬ І СИНХРОНІЗАЦІЯ МОНІТОРІВ
+Що було не так (знайдено в коді 3.31):
+- Збереження йшло кількома запитами одночасно без черги: старий стан міг "обігнати" новий і перезаписати його. Якщо запис не вдавався (файл на мить зайнятий
+  антивірусом тощо), помилка мовчки ігнорувалась - і після перезапуску все поверталось як було.
+- При виході (трей -> Вийти, кнопка ВИЙТИ, оновлення) програма спершу закривала локальний сервер, а вже потім вікна, тому останні зміни не мали куди збережитись.
+- Якщо при запуску файл налаштувань не вдалось прочитати, сторінка брала стару копію з браузера і потім могла перезаписати нею справжній файл.
+- Другий монітор: якщо один запит до налаштувань зависав, дзеркало ставало на "очікування" назавжди - тому синхронізація "інколи вмирала".
+- Монети спінера та частина змін зберігались лише при певних подіях.
+Що зроблено:
+- ЧЕРГА ЗБЕРЕЖЕННЯ: один запит за раз, по порядку. Невдалий запис повторюється сам (з паузами до 5 с), зміни не губляться. Кожен запит має мітку часу -
+  старіший запит, що прийшов пізніше, ігнорується.
+- СТРАХОВКА: кожні 0,7 с сторінка перевіряє, чи відрізняється стан від записаного, і дописує різницю (також монети спінера під час кручення, не лише коли він зупинився).
+- ПЕРЕД ПЕРЕЗАПУСКОМ / ВИХОДОМ / ОНОВЛЕННЯМ / зміною головного монітора налаштування примусово записуються, і лише потім закриваються вікна.
+  Порядок виходу виправлено: спершу вікна, потім сервер. Якщо перезапуск чи вихід ініціює трей, програма просить сторінку записати стан і чекає до 1,8 с.
+- ЗАХИСТ ВІД СТАРОЇ КОПІЇ: поки файл налаштувань не прочитано, нічого не записується. Сторінка пробує кілька разів, а потім сама чекає і перезавантажується, щойно файл став доступний.
+- ЗАПИС ФАЙЛУ СТІЙКИЙ: тимчасовий файл з примусовим скиданням на диск, 6 спроб, запасний шлях, якщо резервну копію записати не вдалось. Обірваний запит (без закриваючої дужки) відхиляється.
+- РЕЗЕРВНІ КОПІЇ: окрім state.json.bak, у %LOCALAPPDATA%\YamatoDesktop\backups зберігається до 12 копій state_РРРРММДД_ГГХХСС.json (не частіше раз на 10 хв і одна при першому записі після запуску).
+  Якщо state.json пошкоджено, програма сама бере .bak, а потім найновішу копію з backups. Помилки запису фіксуються в save.log (там же).
+- ДРУГИЙ МОНІТОР: запит стану має тайм-аут 5 с, завислий запит кидається, наступний іде одразу. Додатково опитування запускається при поверненні фокуса/мережі.
+- НОМЕР ВЕРСІЇ: 3.32 (віджет, Edit -> РОЗКЛАДКА -> ОНОВЛЕННЯ, назва вікна, exe).
+- ЯК ЗАСТОСУВАТИ: Вийти -> замінити YamatoHost.cs і папку app -> Build.bat. Exe ОБОВ'ЯЗКОВО перебудувати: головні виправлення (черга, порядок виходу, резервні копії) у програмі-хості.
+  Налаштування, нотатки, пресети й рекорд спінера зберігаються без змін. Для оновлення з GitHub тег релізу: v3.32.
+===================================================
+ВЕРСІЯ 3.31 - ПРОКАЧКА І НАЛАШТУВАННЯ СПІНЕРА У ВІКНІ НА ВІДЖЕТІ
+- На віджеті СПІНЕР у шапці (зліва від RPM) з'явилась кнопка-шестерня. Натискаєш - відкривається вікно (pop up) "ПРОКАЧКА СПІНЕРА" поруч з віджетом:
+  * рекорд і монети (оновлюються наживо, поки крутиш), ПОКРАЩЕННЯ (МАКС. ШВИДКІСТЬ і ЧАС ІНЕРЦІЇ), ВИД СПІНЕРА (2-6 ніжок), розмір віджета XS-XL, СКИНУТИ РЕКОРД.
+  * Вікно не закриває спінер: можна крутити, заробляти монети й одразу купувати покращення. Закрити: хрестик, Esc або клік повз вікно (клік по самому спінеру його не закриває).
+  * Працює там, де клікабельний сам віджет: коли відкритий ШІ-чат (Ctrl+Alt+A) - закриєш чат, закриється й вікно; у Lively / Wallpaper Engine - при наведенні.
+  * Кнопка-шестерня ховається в режимі "ПЕРЕСУВАТИ ЕЛЕМЕНТИ" і на додаткових моніторах.
+- В Edit -> РОЗКЛАДКА -> картка "СПІНЕР" лишився тільки тумблер "показати спінер" і підказка, де тепер налаштування. Збережені монети, рівні, вид і розмір не змінились.
+- НОМЕР ВЕРСІЇ: 3.31. УВАГА: оновлення з GitHub порівнює номери по частинах (3.31 = 3 і 31), тому наступний реліз має бути з тегом вище 3.31 (v3.32, v3.40 або v4.0).
+  Тег v3.41 вважався б СТАРШИМ за 3.31. Тег v3.31 - це саме ця версія.
+- ЯК ЗАСТОСУВАТИ: Вийти -> замінити YamatoHost.cs і папку app -> Build.bat (exe треба перебудувати через нову версію; сама гра працює і без цього).
+===================================================
+ВЕРСІЯ 3.3 - СПІНЕР: 5 ВИДІВ І ПОКРАЩЕННЯ
+- 5 ВИДІВ СПІНЕРА з різною кількістю ніжок: 2 (звичайна планка), 3, 4, 5 і 6. Вибір: Edit -> РОЗКЛАДКА -> картка "СПІНЕР" -> ВИД СПІНЕРА.
+  Вигляд зберігається між запусками; ефект розмиття руху й світіння працюють для всіх видів.
+- МОНЕТИ: кожен повний оберт спінера = 1 монета (рахуються на головному моніторі, зберігаються, коли спінер зупиняється). Кількість монет видно на віджеті
+  (під рекордом) і в картці налаштувань.
+- ПОКРАЩЕННЯ (картка "СПІНЕР", блок ПОКРАЩЕННЯ), кожне має рівні 0-10:
+  * МАКС. ШВИДКІСТЬ: +150 об/хв за рівень (900 -> до 2400 об/хв на 10 рівні).
+  * ЧАС ІНЕРЦІЇ: за рівень спінер втрачає швидкість повільніше (на 7% менше тертя й гальмування). Від максимальної швидкості до зупинки: ≈13 с на рівні 0,
+    ≈43 с на рівні 10 (≈55 с, якщо і швидкість, і інерція на максимумі). Реальний час для поточного й наступного рівня показано в картці.
+  * Ціна наступного рівня зростає: 100, 160, 240, 370 ... монет (10-й рівень коштує 5160). Кнопка неактивна, поки монет не вистачає.
+  * Смужка швидкості на віджеті рахується від поточного максимуму.
+- НОМЕР ВЕРСІЇ: 3.3 (віджет, Edit -> РОЗКЛАДКА -> ОНОВЛЕННЯ, назва вікна, exe). Для оновлення з GitHub наступний реліз має бути з тегом вище: v3.41 і т.д. Тег v3.3 - це саме ця версія.
+- ЯК ЗАСТОСУВАТИ: Вийти -> замінити YamatoHost.cs і папку app -> Build.bat. Exe треба перебудувати, бо в ньому змінився номер версії (сама гра працює і без цього,
+  але в Edit показуватиметься 3.3, а exe вважатиме себе 3.01). Налаштування, нотатки, пресети й рекорд спінера зберігаються (нові поля підставляються самі).
+===================================================
+
+ГАРЯЧІ КЛАВІШІ МОЖНА МІНЯТИ
+- Edit -> РОЗКЛАДКА -> картка "СИСТЕМА" -> блок "ГАРЯЧІ КЛАВІШІ": дві кнопки (Режим редагування і ШІ-чат / голос). Натисни кнопку, потім потрібну
+  комбінацію - і вона вже працює, перезапуск не потрібен. Esc скасовує запис. Кнопка "СКИНУТИ ГАРЯЧІ КЛАВІШІ" повертає Ctrl+Alt+E і Ctrl+Alt+A.
+- Правила: два з Ctrl / Alt / Shift (або Win) плюс клавіша (літера, цифра, F1-F24, Space, стрілки тощо). Одиночний Ctrl чи Alt заборонений,
+  бо зламав би звичайні скорочення (Ctrl+C...). Якщо комбінацію вже зайняла інша програма - вона не збережеться, лишиться стара, і ти побачиш повідомлення.
+- Вибір зберігається в реєстрі Windows (HKCU\\Software\\YamatoDesktop), тому оновлення програми його не чіпає.
+- Нові комбінації автоматично підставляються в усі підказки, пункти меню в треї та текст над кнопкою EDIT.
+- ЩОБ ЗАСТОСУВАТИ ЦЮ ВЕРСІЮ: заміни файли (YamatoHost.cs і папку app) і запусти Build.bat - exe треба перебудувати, бо зміни є і в програмі, і в сторінці.
+===================================================
+
+ДОДАТКОВО ДО 3.01 - ІГРА "СПІНЕР-ПЛАНКА"
+- НОВИЙ ВІДЖЕТ "СПІНЕР" (за замовчуванням вимкнений): обертова планка з кулями на кінцях і круглим центром. Клікаєш по центру - планка крутиться,
+  чим частіше клікаєш (або просто ТРИМАЄШ центр натиснутим), тим сильніше й швидше вона обертається - до 900 об/хв. Відпустив - вона ще довго крутиться за інерцією й поволі зупиняється.
+  * ДОДАТИ: Edit -> РОЗКЛАДКА -> картка "СПІНЕР-ПЛАНКА" -> тумблер. Або в ШІ-чаті: "додай спінер" / "прибери спінер".
+  * НА ВІДЖЕТІ: швидкість у об/хв (RPM), смужка швидкості, світіння й "розмиття" руху на великій швидкості, рекорд (зберігається між запусками).
+    Кнопка "СКИНУТИ РЕКОРД" - у тій же картці. Розмір XS-XL там само.
+  * Пересувати, ховати й міняти розмір можна в "ПЕРЕСУВАТИ ЕЛЕМЕНТИ" (мітка "Спінер-планка"), як і решту.
+  * КЛІКАТИ: так само, як по кнопках таймера: коли відкритий ШІ-чат (Ctrl+Alt+A), у Lively / Wallpaper Engine - при наведенні.
+  * На кількох моніторах віджет показується на всіх, але крутити можна лише на головному. Анімація працює, лише поки планка рухається: коли стоїть - навантаження нульове.
+- ОНОВЛЕННЯ: змінилися лише файли в папці app (index.html, style.css, script.js, новий spinner.js), exe перезбирати не потрібно. Вийти -> замінити папку -> запустити.
+  Налаштування, нотатки й пресети зберігаються.
+===================================================
+
+ДОДАТКОВО ДО 3.01 - ОЛІВЕЦЬ У НОТАТКАХ І ВІДЖЕТ "ЩОДЕННІ ЗАДАЧІ"
+- ОЛІВЕЦЬ НА ПАНЕЛІ NOTES: у шапці панелі (поруч з LOCAL) є кнопка з олівцем. Натискаєш - знизу відкривається редактор нотатки з клавіатурою,
+  пишеш просто з робочого столу, без входу в Edit. Закрити: ГОТОВО або Esc. Зміни зберігаються одразу.
+  * Шпалера лежить ЗА іконками, тому клікати по ній можна лише коли вікно "відпущене": відкрий ШІ-чат (Ctrl+Alt+A) - і олівець (та галочки віджета
+    задач) стануть клікабельними. Клік по порожньому місцю шпалери ховає чат разом з редактором нотатки. У Lively / Wallpaper Engine олівець працює при наведенні.
+  * У режимі "ПЕРЕСУВАТИ ЕЛЕМЕНТИ" олівець ховається (там є своя мітка ✎).
+- НОВИЙ ВІДЖЕТ "ЩОДЕННІ ЗАДАЧІ" (за замовчуванням вимкнений). Чек-лист у стилі годинника/таймера: біля кожної задачі стоїть хрестик (не виконано),
+  клік - галочка (виконано). Задачі НЕ зникають, о 06:00 кожного дня всі галочки знову стають хрестиками.
+  * ДОДАТИ: Edit -> РОЗКЛАДКА -> картка "ЩОДЕННІ ЗАДАЧІ" -> тумблер. Або в ШІ-чаті: "додай щоденні задачі" / "прибери щоденні задачі".
+  * ЗАДАЧІ: там же додаєш (поле + ДОДАТИ або Enter), перейменовуєш (просто редагуєш текст), видаляєш (× і ще раз для підтвердження). До 12 задач, до 40 символів.
+    Хрестик/галочка зліва в налаштуваннях теж ставить відмітку, тож можна відмічати й звідти.
+  * ОНОВЛЕННЯ ПОЗНАЧОК: за замовчуванням о 6:00. Годину можна змінити (0-23) у тій же картці. До цієї години ще "вчорашній" день:
+    виконав задачу о 03:00 - галочка тримається до 06:00. Якщо ПК був вимкнений о 06:00, позначки очистяться при наступному запуску.
+  * Є кнопка "ОЧИСТИТИ ВСІ ПОЗНАЧКИ ЗАРАЗ", розмір XS-XL, смужка прогресу (вкл/викл) і лічильник виконаних у шапці (напр. 2/5).
+  * Пересувати, ховати й міняти розмір можна в "ПЕРЕСУВАТИ ЕЛЕМЕНТИ" (мітка "Щоденні задачі"), як і решту. На кількох моніторах віджет показується на всіх.
+  * Клікати по задачах на віджеті - так само, як по кнопках таймера: коли відкритий ШІ-чат (Ctrl+Alt+A), у Lively / Wallpaper Engine - при наведенні.
+- ОНОВЛЕННЯ: змінилися лише файли в папці app (index.html, style.css, script.js, ai.js, новий daily.js), exe перезбирати не потрібно. Вийти -> замінити папку -> запустити.
+  Налаштування, нотатки й пресети зберігаються.
+===================================================
+
+Yamato Desktop YD 3.01 - ВЕРСІЯ БЕЗ WALLPAPER ENGINE + ЛОКАЛЬНИЙ ШІ
+
+ЩО НОВОГО В 3.01 - НОВІ КОЛЬОРИ Й СТИЛІ ГОДИННИКА
+- 3 НОВІ СТИЛІ ГОДИННИКА (Edit -> СТИЛЬ -> ШАБЛОНИ, тепер їх 16):
+  * 14 Gradient - великі цифри з плавним переходом від акцентного кольору до теплого.
+  * 15 Flip - кожна група цифр в окремій "картці", як у перекидному годиннику.
+  * 16 Frame - тонкі широко розставлені цифри між двома акцентними лініями.
+  Для кожного з них (як і для старих) окремо запам'ятовується, що показувати: стрілковий годинник, цифровий, дату, код-текст.
+  За замовчуванням у нових стилів показано лише цифровий годинник і дату. ШІ вміє: "шаблон 14", "стиль Flip" (номери тепер 1-16).
+- 4 НОВІ ПАЛІТРИ (Edit -> СТИЛЬ -> КОЛЬОРИ, в кінці списку): Aurora, Cherry Night, Desert Dusk (темні) і Lavender Mist (світла).
+  Номери старих палітр не змінилися, тож збережені пресети, автотема й розклад працюють як раніше.
+- ВЕРСІЯ 3.01: номер показується в Edit -> РОЗКЛАДКА -> ОНОВЛЕННЯ. Для програми "3.01" рахується як 3.1 (порівнюються числа після крапки).
+  ДЛЯ АВТОРА: щоб оновлення з 3.01 показалося, наступний реліз на GitHub має мати тег вищий: v3.02, v3.2 і т.д. (v3.1 дорівнює 3.01, його програма НЕ вважає новішим).
+  Тег v3.01 - це саме ця версія.
+- Оновлення з 3.0: кнопкою "ОНОВИТИ" (після публікації релізу) або вручну: Вийти -> замінити папку -> Build.bat (exe треба зібрати заново: у ньому змінився номер версії). Налаштування зберігаються.
+===================================================
+
+ЩО НОВОГО В 3.0 - ОНОВЛЕННЯ ЧЕРЕЗ GITHUB
+(Нумерація: у старих нотатках нижче розділи "3.1" і "3.0" - це версії до цієї, тобто 2.97 і раніше. Відлік тепер збігається з релізами на GitHub.)
+- НОВА КАРТКА "ОНОВЛЕННЯ": Edit -> РОЗКЛАДКА -> під блоком СИСТЕМА. Показує встановлену версію і те, що є на
+  https://github.com/YamatoDied/Yamato-Desktop/releases
+  * Програма сама питає GitHub при запуску (через ~10 с) і далі раз на 6 годин. Вимкнути: тумблер "Перевіряти оновлення автоматично".
+    Кнопка "ПЕРЕВІРИТИ ЗАРАЗ" питає одразу. Коли знайдено новішу версію - на значку в треї спливає підказка (один раз за версію),
+    а в картці з'являється мітка "НОВА" і опис релізу.
+  * "ОНОВИТИ ДО v..." (натиснути двічі - друге натискання підтверджує): програма завантажує архів релізу, розпаковує його, заміняє файли
+    в своїй папці, сама збирає exe заново (як Build.bat) і запускається. Налаштування, пресети й нотатки не чіпаються (вони в %LOCALAPPDATA%\YamatoDesktop).
+    Екран на кілька секунд зникає й повертається вже в новій версії; в треї спливає "Оновлено до версії ...".
+  * Якщо збірка не вдалася - файли повертаються з резерву й запускається попередня версія (в треї буде повідомлення). Копія старих файлів завжди
+    лежить у %LOCALAPPDATA%\YamatoDesktop\update\backup.
+  * "СКАЧАТИ (ZIP)": просто відкриває в браузері завантаження архіву з релізу - якщо хочеш поставити вручну.
+  * "УСІ РЕЛІЗИ НА GITHUB": відкриває сторінку релізів.
+- БЕЗПЕКА: програма звертається лише до github.com / api.github.com репозиторію YamatoDied/Yamato-Desktop. Нічого не встановлюється без натискання кнопки.
+  Для завантаження й розпакування потрібні інтернет, Windows 10/11 і PowerShell (є в системі).
+- ЯК ВИПУСТИТИ ОНОВЛЕННЯ (для автора):
+  1) На GitHub: Releases -> Draft a new release. Tag - з номером версії, наприклад v3.1 (порівнюються числа: v3.1 новіше за v3.0, v3.10 новіше за v3.9).
+  2) У "Assets" прикріпи ZIP з Windows-версією (в його назві має бути слово Windows, наприклад YamatoDesktop_Windows_Edition_3_1.zip).
+     Усередині має бути (можна в одній вкладеній папці): YamatoHost.cs, Build.bat, README.txt і папка app з index.html.
+  3) Publish release. Чернетки (draft) і pre-release програма не бачить - тільки звичайний останній реліз.
+  4) Якщо до релізу не прикріпити ZIP, програма візьме "Source code (zip)", але тоді в репозиторії мають лежати ті самі файли.
+- ВАЖЛИВО: версії до 3.0 не вміють оновлюватись, тому 3.0 ставиться вручну (Вийти -> замінити папку -> Build.bat). Далі - вже кнопкою.
+  Щоб перевірити, що оновлення працює, опублікуй на GitHub реліз з номером вищим за встановлений (наприклад v3.1).
+- Оновлення з 2.97: Вийти -> замінити папку -> Build.bat (exe треба зібрати заново, старий не знає про оновлення). Налаштування зберігаються.
+===================================================
+
+ПОПЕРЕДНЯ ВЕРСІЯ (2.97, у нотатках 3.1)
+- НАЗВИ КОМПОНЕНТІВ У ПАНЕЛІ // SYSTEM: замість "CPU" і "GPU" тепер пишеться модель, наприклад "Ryzen 5 5600" і "RTX 3060"
+  (повна назва - у підказці при наведенні миші). Назви хост бере у Windows один раз при старті; поки не отримав - лишаються слова CPU / GPU.
+  Якщо в ПК кілька відеокарт, показується потужніша (дискретна), а не вбудована.
+- ТАЙМЕР НА ДРУГОМУ МОНІТОРІ тепер оновлюється одразу: раніше другий екран чекав 2-4 секунди й перезавантажував сторінку, а вікно за іконками
+  могло ще й гальмуватися браузером. Тепер зміни таймера (старт, пауза, розмір, налаштування) підтягуються без перезавантаження кожну секунду,
+  а браузеру заборонено присипляти вікна шпалери. УВАГА: щоб це спрацювало, exe треба зібрати заново (Build.bat).
+- РОЗМІР ТАЙМЕРА: 5 розмірів XS / S / M / L / XL. Міняється в Edit -> РОЗКЛАДКА -> ВІДЖЕТИ (кнопки - / +), а також кнопками - / + на мітці
+  таймера в режимі "ПЕРЕСУВАТИ ЕЛЕМЕНТИ".
+- НАЛАШТУВАННЯ ТАЙМЕРА (Edit -> РОЗКЛАДКА -> ВІДЖЕТИ, коли таймер увімкнено): смужка прогресу (вкл/викл), пульсація, коли час вийшов
+  (вкл/викл), ГУЧНІСТЬ сигналу, ТРИВАЛІСТЬ сигналу (короткий / середній / довгий), ШВИДКІ КНОПКИ (до 6 своїх значень у хвилинах,
+  наприклад "5, 10, 25") і кнопка "СКИНУТИ НАЛАШТУВАННЯ ТАЙМЕРА".
+- ШІ ЗА ЗАМОВЧУВАННЯМ ВИМКНЕНО: поки ти його не ввімкнув, до Ollama ніхто не звертається (ні привітання, ні список моделей), тож модель не займає
+  оперативну пам'ять. Кнопка живлення (⏻): на панелі AI на робочому столі, у шапці ШІ-чату і перемикач "ШІ-модель увімкнена" в Edit -> ШІ.
+  При вимкненні модель одразу вивантажується з пам'яті. Прості команди (палітра, шаблон, таймер, скасування) працюють і з вимкненим ШІ.
+  Сам застосунок Ollama (іконка в треї) лишається запущеним - якщо хочеш звільнити й його, закрий Ollama в треї.
+- ОПТИМІЗАЦІЯ: стрілки аналогового годинника малюються 30 разів/с замість 60, а коли аналоговий годинник вимкнено, сторінка прокидається раз
+  на секунду (а не кожен кадр). Модель після відповіді лишається в пам'яті 5 хвилин (було 30). Браузер шпалери запускається без розширень,
+  синхронізації, фонових оновлень і з обмеженням пам'яті скриптів. Опитування хоста - раз на 0,7 с.
+- Оновлення з 3.0: Вийти -> замінити папку -> Build.bat. Налаштування зберігаються (нові поля таймера підставляються самі).
+===================================================
+
+ЩЕ РАНІШЕ - ВІДЖЕТ "ТАЙМЕР" (у нотатках 3.0)
+- На робочий стіл можна додати віджет-таймер зворотного відліку (години:хвилини:секунди + смужка прогресу). За замовчуванням його немає.
+  * ДОДАТИ: Edit -> РОЗКЛАДКА -> ВІДЖЕТИ -> тумблер "Віджет Таймер". Або в ШІ-чаті (Ctrl+Alt+A): "додай таймер". Прибрати - так само (при цьому таймер зупиняється).
+  * Тривалість: поля ГОДИНИ / ХВИЛИНИ / СЕКУНДИ в тому ж блоці, кнопки СТАРТ / ПАУЗА / ПРОДОВЖИТИ / СКИНУТИ.
+  * Пересувати - як і інші елементи: Edit -> ПЕРЕСУВАТИ ЕЛЕМЕНТИ (віджет має мітку "Таймер", його можна сховати/показати і там).
+  * Коли час вийшов: серія коротких сигналів (можна вимкнути тумблером "Звук, коли час вийшов", є кнопка перевірки звуку) і віджет пульсує 30 с.
+  * ГОЛОСОМ / ЧАТОМ (Ctrl+Alt+A, працює й без Ollama): "таймер на 10 хвилин", "таймер 1 година 30 хвилин", "постав таймер на 90 секунд",
+    "пауза таймера", "продовж таймер", "скинь таймер", "додай таймер", "прибери таймер". Якщо віджета ще немає, він сам з'явиться.
+  * ВАЖЛИВО: шпалера лежить ЗА іконками робочого столу, тому клікнути по віджету там не можна. Кнопки на самому віджеті (5/10/25 хв, -1/+1, старт, скинути)
+    з'являються при наведенні миші й працюють, поки відкритий ШІ-чат (Ctrl+Alt+A) - тоді віджет клікабельний. У Lively / Wallpaper Engine вони працюють при наведенні.
+  * Таймер рахує за годинником ПК: рахунок не збивається, якщо перезапустити шпалеру. Якщо ПК був вимкнений, коли час вийшов, віджет покаже "ЧАС ВИЙШОВ" без звуку.
+  * На кількох моніторах віджет показується на всіх, сигнал лунає один раз (з головного монітора).
+- Оновлення з 2.9: Вийти -> замінити папку -> Build.bat. Змінилися лише файли в папці app (новий файл app\timer.js), exe можна не перезбирати, але Build.bat не завадить.
+  Налаштування зберігаються. "Скинути налаштування" ховає віджет і скидає таймер.
+===================================================
+
+ЩО НОВОГО В 2.9
+- ПРЕСЕТИ (Edit -> ПРЕСЕТИ). Збережи поточний вигляд під назвою ("робочий", "нічний", "ігровий") і повертай одним кліком.
+  Вигляд = стиль годинника + палітра (або власні кольори) + які частини годинника показано. Пресети можна перейменовувати й видаляти
+  (видалення - з другого натискання). Максимум 24. "Скинути налаштування" пресети НЕ стирає.
+  * У чаті: після "🎲 ВИПАДКОВО" під відповіддю з'являється кнопка "💾 ЗБЕРЕГТИ ЦЕЙ ВИГЛЯД" (є й угорі чату). Вона зберігає під назвою "Вигляд N",
+    перейменувати можна в Edit -> ПРЕСЕТИ. Якщо такий вигляд уже збережено - скаже, під яким іменем.
+  * Командами (працюють і без Ollama): "збережи цей вигляд як нічний", "увімкни нічний", "які в мене пресети". Пресет, застосований ШІ, скасовується
+    кнопкою "↶ СКАСУВАТИ", як і інші його зміни.
+- АВТОТЕМА ЗА ЧАСОМ ДОБИ (Edit -> АВТО). Для ДНЯ, ВЕЧОРА і НОЧІ вибираєш пресет або палітру (або "не змінювати").
+  * За годинником: задаєш час початку кожного періоду (за замовчуванням 07:00 / 18:00 / 22:00).
+  * За сходом/заходом сонця: впиши широту й довготу (інтернет не потрібен, усе рахується на ПК). День починається зі сходом, вечір - за годину до заходу,
+    ніч - через годину після заходу. Без координат (або біля полюса) діє час за годинником.
+  * При першому вмиканні підставляються палітри Arctic / Warm Sand / Midnight Blue - їх можна змінити.
+  * Вигляд міняється ТІЛЬКИ в момент переходу між періодами, тож ручна зміна лишається до наступного переходу. "ЗАСТОСУВАТИ ПОТОЧНИЙ ПЕРІОД ЗАРАЗ" - примусово.
+  * ВИНЯТОК: кнопка "СЬОГОДНІ НІЧОГО НЕ МІНЯТИ" (або команда "сьогодні не змінюй") - до кінця доби автотема й розклад мовчать і не "наздоганяють" опівночі.
+    Зняти: та сама кнопка або "знову змінюй".
+  * Команди: "увімкни автотему", "вимкни автотему", "сьогодні не змінюй".
+- РОЗКЛАД ВИПАДКОВОГО (Edit -> АВТО, нижня картка). Що міняти (палітру / стиль / усе / нові кольори) і як часто: щодня в задану годину, щогодини,
+  кожні N хвилин (5-1440). Якщо ПК був вимкнений о 9:00, зміна відбудеться при наступному запуску. Зміни за розкладом не потрапляють в історію скасування.
+  * Команди: "щодня о 9:00 вибирай нову палітру", "міняй стиль щогодини", "міняй палітру кожні 30 хвилин", "вимкни розклад".
+  * Автотема й розклад працюють лише з головного монітора; інші монітори самі підтягують зміни.
+- ПАНЕЛЬ "// SYSTEM" (завантаження ПК) - четверта панель у нижньому ряду: CPU, RAM, GPU, ДИСК (системний, заповненість) і швидкість мережі (↓ ↑).
+  Оновлюється раз на 2 с, дані читає сама програма (YamatoDesktop.exe) і нікуди їх не відправляє. Пересувається, ховається й міняє розмір, як інші панелі.
+  * GPU береться з лічильників Windows "GPU Engine" (Windows 10 1709+ і сучасний драйвер). Якщо їх немає - буде "Н/Д".
+  * Мережа рахує фізичні адаптери (віртуальні VPN/Hyper-V/VMware пропускає, щоб не рахувати трафік двічі).
+  * Панелі в нижньому ряду тепер поділяють ширину між чотирма, тому кожна трохи вужча. Бажаєш - сховай непотрібну або перетягни в режимі пересування.
+  * У версії для Wallpaper Engine / Lively цієї панелі немає (потрібна програма-хост).
+- Оновлення з 2.8: Вийти -> замінити папку -> Build.bat (exe треба зібрати заново, старий не знає про панель SYSTEM). Налаштування зберігаються.
+
+Що це: маленька програма (іконка в треї), яка показує шпалеру з папки app за іконками робочого столу.
+Без консольних вікон.
+
+ЩО НОВОГО В 2.8
+- КНОПКА ПЕРЕЗАПУСКУ ШПАЛЕР: "↻ ПЕРЕЗАПУСК" під кнопкою EDIT, а також у Edit -> РОЗКЛАДКА -> СИСТЕМА. Закриває й заново відкриває вікна
+  шпалери (режим редагування й чат при цьому вимикаються, шпалера повертається за іконки). Налаштування зберігаються. ШІ теж вміє: "перезапусти шпалери".
+- ШІ БІЛЬШЕ НЕ ТУПИТЬ З КОЛЬОРАМИ І СТИЛЕМ:
+  * Короткі зрозумілі команди ШІ розуміє сам, без моделі (тому працюють навіть без Ollama): "зроби випадково все", "випадкову палітру",
+    "випадковий стиль", "наступна палітра", "шаблон 5", "палітра океан", "зроби палітру синьою", "скасуй", "поверни як було", "перезапусти шпалери".
+  * Нова дія "випадково": все (стиль годинника + палітра або нові згенеровані кольори + стрілковий годинник/код-текст), тільки палітра, тільки стиль
+    або нові кольори. Скасовується так само, як інші зміни (↶ СКАСУВАТИ / ↺ ЯК БУЛО).
+  * Назви палітр і шаблонів тепер розпізнаються вільно (українською й англійською, з неточностями); модель може написати "random"/"next".
+  * Якщо модель сказала, що змінила, але дії не зробила - команда виконується все одно.
+- ЧАТ НА РОБОЧОМУ СТОЛІ: панель AI на шпалері тепер завжди показує останнє питання й відповідь. Ctrl+Alt+A відкриває чат прямо поверх шпалери (без
+  затемнення, в кольорах поточної палітри); клік по порожньому місцю шпалери або Esc ховає його. У чаті є кнопка "🎲 ВИПАДКОВО".
+- ЧАТ У МЕНЮ: у редакторі (Ctrl+Alt+E) з'явилась вкладка "ЧАТ" - той самий чат, з мікрофоном, прямо в меню.
+- Нова іконка мікрофона (лінійна, у кольорі теми; під час запису заповнюється).
+- Власні світлі кольори тепер дають і світлі панелі (раніше текст міг зливатися).
+- Оновлення з 2.7: Вийти -> замінити папку -> Build.bat (exe треба зібрати заново). Налаштування зберігаються.
+
+ЩО НОВОГО В 2.7 - ШІ-ПОМІЧНИК (ЛОКАЛЬНИЙ, OLLAMA)
+- Панель Progress (день / тиждень / рік) тепер справа, а на її колишньому місці - панель "// AI" з щоденним привітанням.
+  Порядок панелей: Notes | AI | Progress. Панель можна пересувати, ховати й міняти розмір так само, як інші.
+- ШІ працює локально через Ollama (ollama.com). Сама модель нічого в інтернет не відправляє.
+  Один раз: встанови Ollama, запусти її і завантаж модель, наприклад:  ollama pull gemma3:4b
+  (підійде й інша - qwen2.5, llama3.2 тощо; вибрати можна в Edit -> ШІ -> Модель. Українською краще працюють більші моделі.)
+- ЯК ГОВОРИТИ З ШІ (обидва способи):
+  1) Ctrl+Alt+A (або пункт "ШІ-чат / голос" у меню в треї) - відкривається вікно чату поверх робочого столу і одразу вмикається
+     мікрофон. Закрити: Esc, хрестик або знову Ctrl+Alt+A.
+  2) У режимі редагування (Ctrl+Alt+E) на панелі AI є кнопки чату і мікрофона, а в Edit є вкладка "ШІ" (модель, мова голосу, перемикачі).
+- ТЕКСТ І ГОЛОС: у чаті можна друкувати, а можна натиснути мікрофон і сказати фразу - вона одразу відправляється.
+  ВАЖЛИВО: розпізнавання голосу робить браузер (Edge/Chrome відправляють аудіо на онлайн-сервіс розпізнавання), тому для голосу
+  потрібен інтернет. Друкований чат і сама модель працюють повністю офлайн. Якщо мікрофон мовчить: Параметри Windows ->
+  Конфіденційність -> Мікрофон -> дозволити класичним застосункам.
+- ЩО ВМІЄ ШІ: відповідати на питання (чат); міняти шаблон годинника (1-16), палітру, власні кольори (фон / текст / акцент),
+  нотатку, верхній напис і вмикати/вимикати аналоговий годинник, цифровий, дату, код-блок; щодня писати привітання на панелі.
+  Більше нічого: не відкриває файли й програми і не ходить в інтернет. Кожну зміну видно в чаті галочкою (✓) - це те, що справді застосовано.
+- ПОВЕРНУТИ ЯК БУЛО: кнопка "↶ СКАСУВАТИ" відкочує останню зміну ШІ (до 15 кроків), "↺ ЯК БУЛО" повертає все до стану ДО того, як ШІ
+  щось змінив. Можна й словами ("скасуй", "поверни як було"). Ці ж кнопки є у вкладці Edit -> ШІ. Якщо після змін ШІ ти ще міняв
+  щось вручну в редакторі, "↺ ЯК БУЛО" відкотить і це.
+- Привітання: одне на день, генерується при першому запуску дня (модель може завантажуватись у пам'ять на хвилину). Якщо Ollama ще не
+  запущена - показується звичайне привітання, а ШІ-версія з'явиться, щойно Ollama відповість. Вимкнути: Edit -> ШІ -> Щоденне привітання.
+- Якщо Ollama стоїть не на стандартному порту, задай змінну середовища OLLAMA_HOST (як для самої Ollama).
+- На додаткових моніторах панель AI показує те саме привітання, чат є тільки на головному моніторі.
+- ОНОВЛЕННЯ З 2.5/2.6: Вийти -> замінити папку -> Build.bat (exe треба зібрати заново, старий не знає про ШІ). Налаштування зберігаються.
+- Версія для Wallpaper Engine / Lively цієї панелі не має: там і далі плеєр.
+
+ЩО НОВОГО В 2.5 - ВСІ МОНІТОРИ
+- Шпалера відкривається на КОЖНОМУ моніторі окремо (а не розтягується на всі). На кожному екрані годинник і панелі
+  по центру саме цього екрана, незалежно від роздільної здатності та масштабу Windows (100% / 125% / 150% можуть бути різні).
+- Редагування (Ctrl+Alt+E) відкривається на ГОЛОВНОМУ моніторі (той, що позначений як Main у Параметри -> Дисплей).
+  Інші монітори в цей час лишаються шпалерою, а після змін самі підтягують нові налаштування (за 2-4 секунди).
+- На додаткових моніторах немає кнопок EDIT / ВИЙТИ та підказок - лише шпалера. Вони нічого не записують у налаштування,
+  тому не можуть їх зіпсувати. Налаштування спільні для всіх екранів (state.json один).
+- Підключили / відключили монітор, змінили роздільну здатність чи головний монітор - шпалера сама перебудується (через ~2 с).
+- Меню в треї: галочка "Шпалери на всіх моніторах". Зняти - тільки головний монітор, як було в 2.4. Вибір запам'ятовується.
+- Ціна: кожен монітор - окреме вікно браузера Edge/Chrome (приблизно +150-300 МБ ОЗП на монітор).
+  Додаткові монітори мають свої папки профілю: %LOCALAPPDATA%\YamatoDesktop\profile_m1, profile_m2 ... (їх можна видаляти).
+- Оновлення з 2.4: Вийти -> замінити папку -> Build.bat. Налаштування (state.json) зберігаються.
+
+ЩО НОВОГО В 2.4
+- Усе точно по центру екрана: годинник, дата, код-текст, стрілковий годинник і панелі - один блок, відцентрований
+  по горизонталі й вертикалі (перевірено на 1366x768, 1600x900, 1920x1080, 2560x1440 і на всіх 13 шаблонах).
+  Розстановку 2.3 скинуто один раз, щоб старі зсуви не ламали центр. Шаблон, кольори, тексти й нотатка збережені.
+- Кнопка ВИЙТИ: під кнопкою EDIT (⏻ ВИЙТИ), а також у Edit -> РОЗКЛАДКА -> СИСТЕМА (ВИЙТИ З ПРОГРАМИ).
+  Спрацьовує з другого натискання (захист від випадкового кліку). Ще є кнопка ПОВЕРНУТИ ШПАЛЕРУ НА РОБОЧИЙ СТІЛ.
+- Плеєр у цій версії вимкнено: Windows не віддає програмі дані про музику так, як це робить Wallpaper Engine,
+  тож панель завжди показувала б "NO MEDIA". Лишилися дві панелі (Нотатки, Прогрес), вони ширші й по центру.
+  У версії для Wallpaper Engine плеєр працює як і раніше.
+- Автозапуск - тепер справжній тумблер (Edit -> РОЗКЛАДКА -> СИСТЕМА -> "Запускати разом із Windows").
+- Підказка "Ctrl+Alt+E - режим редагування (EDIT)" написана над кнопкою EDIT, у підказці іконки в треї
+  та в меню в треї.
+- Надійніше збереження: якщо state.json раптом пошкодиться, налаштування читаються з резервної копії state.json.bak.
+
+ЯК ВСТАНОВИТИ (один раз)
+1. Розпакуй папку туди, де вона лежатиме постійно (наприклад C:\YamatoDesktop).
+   Якщо оновлюєш стару версію - спочатку Вийти через іконку в треї (або кнопкою ВИЙТИ), стару папку можна замінити.
+2. Двічі клікни Build.bat - збере YamatoDesktop.exe (~5 секунд) і одразу запустить шпалеру.
+3. Автозапуск з Windows при першому запуску вмикається сам.
+
+РЕДАГУВАННЯ
+- Ctrl+Alt+E (або подвійний клік по іконці в треї) - режим редагування (Edit): шпалера на весь екран, можна клікати
+  ⚙ EDIT, пересувати елементи, міняти шаблони й кольори. Підказка написана над кнопкою EDIT.
+- Ctrl+Alt+E ще раз (або кнопка "Повернути шпалеру на робочий стіл") - шпалера знову за іконками.
+
+АВТОЗАПУСК
+Тумблер: Edit -> РОЗКЛАДКА -> СИСТЕМА, а також галочка в меню в треї. Працює через запис у реєстрі поточного
+користувача (HKCU\...\Run), права адміністратора не потрібні.
+Якщо перенесеш папку - просто запусти YamatoDesktop.exe з нового місця, автозапуск сам оновить шлях.
+Якщо Windows сама вимкнула програму в Параметри -> Програми -> Автозавантаження, там її треба ввімкнути вручну.
+
+ЗБЕРЕЖЕННЯ НАЛАШТУВАНЬ
+Усі налаштування (шаблон, кольори, тексти, позиції, масштаб меню, перемикачі) пишуться у файл
+%LOCALAPPDATA%\YamatoDesktop\state.json (разом із резервною копією state.json.bak). Файл пишеться через
+тимчасовий файл, тому не псується навіть при вимкненні світла/перезавантаженні, і підтягується при кожному запуску.
+Для резервної копії просто скопіюй цей файл.
+
+МЕНЮ В ТРЕЇ (права кнопка по іконці)
+Редагувати / Повернути на робочий стіл, Перезапустити шпалеру, Запускати разом із Windows, Відкрити папку, Вийти.
+
+ВИМОГИ: Windows 10/11 + Microsoft Edge (є в системі) або Google Chrome.
+
+ЯКЩО ЩОСЬ НЕ ПРАЦЮЄ
+Напиши, яка Windows (Win+R -> winver) і що саме видно. Запасний варіант - Lively Wallpaper з app\index.html.
+
+ЯК ВИДАЛИТИ
+Вийти (трей або кнопка ВИЙТИ), вимкнути автозапуск, видалити папку та %LOCALAPPDATA%\YamatoDesktop.
