@@ -58,7 +58,7 @@ const MX_N = 16, MX_FPS_MS = 33,   // 3.71: ~30 frames a second (was 50)
   MX_POLL_MS = 60, MX_MAXSTYLE = [2, 4, 5][MX_LEVEL - 1];
 const MX = {lv: 0, b: 0, m: 0, h: 0, pulse: 0, beat: false, avgB: 0, prevB: 0, tb: new Array(MX_N).fill(0), tl: 0, tbass: 0, tmid: 0, thigh: 0,
   vis: [], pk: [], hold: [], cols: [], sparks: [], clk: null, clkAt: 0, fxAt: 0, pan: null, panAt: 0, tcs: '', tca: null, hk: -1, ha: null,
-  mode: 0, blank: false, errs: 0, got: false, play: false, rest: true, polling: false, last: 0, rgb: '115,168,212', rgbAt: 0, sig: {}, cvs: null, ctx: null, edge: null, W: 0, H: 0, dpr: 1, ecv: null, ectx: null, ev: new Array(MX_N).fill(0), ew: 0, eh: 0, ekick: 0, eflash: 0};
+  mode: 0, blank: false, errs: 0, got: false, play: false, rest: true, polling: false, last: 0, rgb: '115,168,212', rgbAt: 0, sig: {}, cvs: null, ctx: null, edge: null, W: 0, H: 0, dpr: 1, ecv: null, ectx: null, ev: new Array(MX_N).fill(0), ew: 0, eh: 0, ekick: 0, eflash: 0, glowS: 0};
 
 const mxCfg = () => state.music || MX_DEF;
 const mxAny = () => { const M = mxCfg(); return (!!M.on && MX_FX.some(x => M[x[1]] !== false)) || (typeof w2MusicWanted === 'function' && w2MusicWanted()); };
@@ -102,8 +102,9 @@ function mxFetch() {
     clearTimeout(to);
     if (!j || !Array.isArray(j.s) || j.s.length !== MX_N) { MX.errs++; return; }
     MX.errs = 0; MX.mode = j.mode | 0;
-    for (let i = 0; i < MX_N; i++) MX.tb[i] = mxClamp((j.s[i] || 0) / 100);
-    MX.tl = mxClamp((j.lv || 0) / 100); MX.tbass = mxClamp((j.b || 0) / 100); MX.tmid = mxClamp((j.m || 0) / 100); MX.thigh = mxClamp((j.h || 0) / 100);
+    const sharp = (state.music && state.music.vm === 1);   // part 23: SHARP mode stretches the dynamics: the bass hits reach the top, quiet parts stay low
+    for (let i = 0; i < MX_N; i++) { const raw = mxClamp((j.s[i] || 0) / 100); MX.tb[i] = sharp ? mxClamp(Math.pow(raw, 1.5) * (i < 3 ? 1.9 : i < 6 ? 1.5 : 1.25)) : raw; }
+    MX.tl = mxClamp((j.lv || 0) / 100); MX.tbass = sharp ? mxClamp(Math.pow(mxClamp((j.b || 0) / 100), 1.4) * 1.8) : mxClamp((j.b || 0) / 100); MX.tmid = mxClamp((j.m || 0) / 100); MX.thigh = mxClamp((j.h || 0) / 100);
     MX.play = MX.tl > .02; MX.got = true;
   }).catch(() => { clearTimeout(to); MX.errs++; }).then(() => { MX.polling = false; });
 }
@@ -143,7 +144,7 @@ function mxSample(arr, p) {   // smooth curve (Catmull-Rom) through the 16 bands
 function mxUpdateVis(live, g, dt) {
   const M = mxCfg(), N = M.n | 0 || 48, sm = (M.smooth | 0) / 100, k = dt / 32;
   if (MX.vis.length !== N) { MX.vis = new Array(N).fill(0); MX.pk = new Array(N).fill(0); MX.hold = new Array(N).fill(0); }
-  const att = 1 - Math.pow(1 - (.55 - .3 * sm), k), rel = Math.pow(.86 + .12 * sm, k), v = MX.vis, pk = MX.pk, hd = MX.hold;
+  const sh = M.vm === 1, att = sh ? 1 - Math.pow(.04, k) : 1 - Math.pow(1 - (.55 - .3 * sm), k), rel = sh ? Math.pow(.58 + .2 * sm, k) : Math.pow(.86 + .12 * sm, k), v = MX.vis, pk = MX.pk, hd = MX.hold;
   let any = false;
   for (let i = 0; i < N; i++) {
     const d = M.mir ? Math.abs(i - (N - 1) / 2) / ((N - 1) / 2) : i / (N - 1);   // 0 = lowest sound, 1 = highest
@@ -267,88 +268,87 @@ function mxDraw(now, on, dt) {
 /* ---------- 4.7: SCREEN EDGES - six looks (Edit -> MUSIC -> EDGES OF THE SCREEN, with a live preview).
    Every look is first drawn as white light on a spare canvas; then the colour flows over it (a conic gradient around the screen, slowly turning),
    so there are no seams or stripes. All looks: fast attack on the bass, adjustable fade. */
-function mxEdgeNew() { return {eb: 0, kick: 0, lo: 0, pos: 0, v: new Array(MX_N).fill(0), wv: [], oc: null}; }
+function mxEdgeNew() { return {eb: 0, kick: 0, lo: 0, pos: 0, v: new Array(MX_N).fill(0), wv: [], hit: [0, 0, 0, 0]}; }
 MX.E = mxEdgeNew();
+/* part 24: the edges were redone again. No more squares: everything is soft round light (elliptical radial gradients that overlap into one smooth glow).
+   The attack is instant (a bass hit jumps at once), the fall is smooth. On every strong bass hit a big soft "geyser" of light shoots far into the screen from ONE side
+   (mostly the bottom, sometimes left / right / top), and then melts away. Looks: BEAMS (narrow soft beams), GLOW (wide soft light), RINGS (glow + a ring that rolls out of the hit). */
 function mxEdgeStep(E, M, tb, tbass, beat, g, dt, live) {
-  const k = dt / 32, rel = Math.pow(.92 - (M.efade == null ? 70 : M.efade) / 100 * .42, k); let any = false;
-  const tg = []; for (let i = 0; i < MX_N; i++) tg[i] = live ? mxClamp(tb[i] * g) : 0;
-  let sum = 0;
-  for (let i = 0; i < MX_N; i++) { const t = tg[i]; E.v[i] = t > E.v[i] ? E.v[i] + (t - E.v[i]) * (1 - Math.pow(.2, k)) : E.v[i] * Math.min(.96, rel + .1); if (E.v[i] < .01) E.v[i] = 0; else any = true; sum += E.v[i]; }
-  const low = (tg[0] + tg[1] * .8 + tg[2] * .5) / 2.3, bt = live ? mxClamp(Math.max(low, mxClamp(tbass * g) * .9) * 1.15) : 0;
-  E.eb = bt > E.eb ? E.eb + (bt - E.eb) * (1 - Math.pow(.12, k)) : E.eb * rel; if (E.eb < .02) E.eb = 0; else any = true;
-  if (beat && live) { E.wv.push({p: 0, s: .5 + E.eb * .7}); if (E.wv.length > 3) E.wv.shift(); }
-  for (let i = E.wv.length - 1; i >= 0; i--) { E.wv[i].p += dt / 620; if (E.wv[i].p >= 1) E.wv.splice(i, 1); }
-  E.kick = beat ? 1 : E.kick * Math.pow(.6, k); if (E.kick < .02) E.kick = 0;
+  const sh = M.vm === 1, k = dt / 32, fade = (M.efade == null ? 70 : M.efade) / 100;
+  const q = (M.eshp == null ? 60 : M.eshp) / 100, thr = .32 - .28 * ((M.ethr == null ? 50 : M.ethr) / 100);   // part 24c: q = how sharp the launch is (0..1), thr = how strong a hit must be to shoot a geyser
+  const rel = Math.pow(sh ? .46 + fade * .24 : .8 + fade * .12, k), ai = 1 - Math.pow(sh ? .02 : .2 - .19 * q, k);   // the rise is (almost) instant in both modes, only the fall differs
+  if (!E.hit) E.hit = [0, 0, 0, 0];
+  let any = false, sum = 0;
+  for (let i = 0; i < MX_N; i++) { const t = live ? Math.pow(mxClamp(tb[i] * g * 1.5), 1.6) : 0; E.v[i] = t > E.v[i] ? E.v[i] + (t - E.v[i]) * ai : E.v[i] * rel; if (E.v[i] < .008) E.v[i] = 0; else any = true; sum += E.v[i]; }
+  const bt = live ? Math.pow(mxClamp(Math.max((tb[0] + tb[1] * .8 + tb[2] * .5) / 2.3, mxClamp(tbass) * .95) * g * 1.6), 2) : 0;   // part 24b: squared: a calm track gives almost nothing, a heavy one reaches 1
+  E.eb = bt > E.eb ? E.eb + (bt - E.eb) * ai : E.eb * rel; if (E.eb < .015) E.eb = 0; else any = true;
+  const hd = Math.pow(sh ? .5 : .66, k); for (let i = 0; i < 4; i++) { E.hit[i] *= hd; if (E.hit[i] < .02) E.hit[i] = 0; else any = true; }
+  const s = mxClamp((E.eb - thr) / .5);   // how hard the hit is: calm music stays under the threshold and gets NO geyser
+  if (beat && live && s > .1) {
+    const r = Math.random(), side = r < .55 ? 0 : r < .7 ? 2 : r < .85 ? 3 : 1;   // where the geyser goes: 55% from the bottom
+    E.wv.push({p: 0, s, q, side, x: side < 2 ? .2 + Math.random() * .6 : .25 + Math.random() * .5});
+    if (E.wv.length > 4) E.wv.shift();
+    E.hit[side] = Math.max(E.hit[side], s); E.hit[0] = Math.max(E.hit[0], s * .7); E.kick = Math.max(E.kick, s);
+  } else E.kick *= Math.pow(sh ? .42 : .6, k);
+  if (E.kick < .02) E.kick = 0;
+  for (let i = E.wv.length - 1; i >= 0; i--) { E.wv[i].p += dt / ((sh ? 620 : 880) * (1.2 - .45 * (E.wv[i].q == null ? .6 : E.wv[i].q))); if (E.wv[i].p >= 1) E.wv.splice(i, 1); }
   E.lo += (sum / MX_N - E.lo) * .12; if (E.lo < .01) E.lo = 0;
-  E.pos = (E.pos + dt * (.00003 + E.lo * .00032 + E.eb * .00018)) % 1;
+  E.pos = (E.pos + dt * (.00003 + E.lo * .0003)) % 1;
   return any || E.kick > 0 || E.wv.length > 0;
 }
 function mxEdgeUpdate(live, g, dt) { return mxEdgeStep(MX.E, mxCfg(), MX.tb, MX.tbass, MX.beat, g, dt, live); }
+function mxEdgeCol(M, x, now) {   // x 0..1 along the edge -> [r, g, b]
+  const ec = M.ecol | 0;
+  if (ec === 0) { const r = mxThemeRgb(now); if (MX.tcs !== r) { MX.tcs = r; MX.tca = r.split(',').map(Number); } return MX.tca; }
+  if (ec === 1) return mxHsl(now / 45 + x * 200, .9, .6);
+  const R = ec === 2 ? [0, 55] : ec === 3 ? [165, 225] : ec === 4 ? [280, 335] : [(M.ehue || 0) - 35, (M.ehue || 0) + 35], f = .5 - .5 * Math.cos(x * 6.2832);
+  return mxHsl(R[0] + (R[1] - R[0]) * f, .9, ec === 3 ? .66 : .6);
+}
 function mxEdgeRender(c, W, H, now, E, M) {
-  const eb = Math.min(1, E.eb * .9 + E.kick * .12), st = M.est | 0;
-  if (eb < .02 && !E.wv.length && !(st === 5 && E.lo > .02)) return;
-  const A = Math.min(1, (M.eop || 100) / 100) * (M.eint || 100) / 100, e = eb * eb * .35 + eb * .65, m0 = Math.min(W, H), dm = (M.edep || 100) / 100, bf = (M.ebas == null ? 70 : M.ebas) / 100, v = E.v;
-  const oc = E.oc || (E.oc = document.createElement('canvas')); if (oc.width !== W || oc.height !== H) { oc.width = W; oc.height = H; }
-  const o = oc.getContext('2d'); o.globalCompositeOperation = 'source-over'; o.clearRect(0, 0, W, H);
-  const Wt = a => 'rgba(255,255,255,' + Math.min(1, Math.max(0, a)).toFixed(3) + ')';
-  const ease = (g, a) => { g.addColorStop(0, Wt(a)); g.addColorStop(.2, Wt(a * .5)); g.addColorStop(.5, Wt(a * .16)); g.addColorStop(.8, Wt(a * .04)); g.addColorStop(1, Wt(0)); };
-  const mir = d => Math.abs(d - .5) * 2, hump = (m, w) => Math.exp(-Math.pow(m / w, 2) * 2.2), sp = m => mxSample(v, m * (MX_N - 1));
-  const plc = kind => {
-    const f = (a, h, first) => { if (kind === 0) first ? o.moveTo(a, H) : o.lineTo(a, H - h); else if (kind === 1) first ? o.moveTo(a, 0) : o.lineTo(a, h); else if (kind === 2) first ? o.moveTo(0, a) : o.lineTo(h, a); else first ? o.moveTo(W, a) : o.lineTo(W - h, a); };
-    f.grad = d => kind === 0 ? o.createLinearGradient(0, H, 0, H - d) : kind === 1 ? o.createLinearGradient(0, 0, 0, d) : kind === 2 ? o.createLinearGradient(0, 0, d, 0) : o.createLinearGradient(W, 0, W - d, 0);
-    return f;
+  const st = Math.min(2, M.est | 0), eb = Math.min(1, E.eb);
+  if (eb < .015 && !E.wv.length && E.kick < .02) return;
+  const hg = (M.ehgt == null ? 100 : M.ehgt) / 100, A = Math.min(1, (M.eop || 100) / 100) * Math.min(1.5, (M.eint || 100) / 100), m0 = Math.min(W, H), dm = (M.edep || 100) / 100, bf = (M.ebas == null ? 70 : M.ebas) / 100, v = E.v, hit = E.hit || [0, 0, 0, 0];
+  const e = Math.min(1, eb * 1.1 + E.kick * .25), sp = m => mxSample(v, m * (MX_N - 1)), mir = t => Math.abs(t - .5) * 2, hump = (m, w) => Math.exp(-Math.pow(m / w, 2) * 2.2);
+  const rgba = (q, a) => 'rgba(' + q[0] + ',' + q[1] + ',' + q[2] + ',' + Math.max(0, Math.min(1, a)).toFixed(3) + ')';
+  const cs = (x, a) => rgba(mxEdgeCol(M, x, now), a);
+  const cw = (x, a) => { const q = mxEdgeCol(M, x, now); return rgba([Math.round(q[0] + (255 - q[0]) * .55), Math.round(q[1] + (255 - q[1]) * .55), Math.round(q[2] + (255 - q[2]) * .55)], a); };   // the hot white-ish core
+  const lvl = (t, side) => { const m = mir(t); return Math.min(1.15, side ? e * (.55 + .45 * sp(t)) : bf * hump(m, .8) * e + (1 - bf) * sp(m) * 1.05 + sp(m) * .22); };
+  // one soft blob of light: an ellipse (rx along the edge, ry into the screen) with a gaussian-like falloff; half of it is off-screen, so the light sits ON the edge
+  const ROT = [0, Math.PI, Math.PI / 2, -Math.PI / 2], AT = [[0, 1], [.16, .64], [.38, .3], [.66, .09], [1, 0]];
+  const blob = (kind, bx, by, rx, ry, col, a) => {
+    if (a < .01 || ry < 1 || rx < 1) return;
+    c.save(); c.translate(bx, by); c.rotate(ROT[kind]); c.scale(rx, ry);
+    const gr = c.createRadialGradient(0, 0, 0, 0, 0, 1); AT.forEach(q => gr.addColorStop(q[0], col(a * q[1])));
+    c.fillStyle = gr; c.fillRect(-1, -1, 2, 2); c.restore();
   };
-  const swell = (hfn, dH, dV, a) => [[W, dH, 0], [W, dH * .8, 1], [H, dV, 2], [H, dV, 3]].forEach(q => {
-    const place = plc(q[2]), N = 64, hs = []; for (let i = 0; i <= N; i++) hs[i] = 2 + hfn(i / N) * q[1];
-    for (let L = 0; L < 3; L++) {
-      const sc = 1 - L * .26; o.beginPath(); place(0, 0, true); for (let i = 0; i <= N; i++) place(i / N * q[0], hs[i] * sc, false); place(q[0], 0, false); o.closePath();
-      const g = place.grad(q[1] * 1.08); ease(g, a * (.6 + L * .3)); o.fillStyle = g; o.fill();
+  const at = (kind, t) => kind === 0 ? [t * W, H] : kind === 1 ? [t * W, 0] : kind === 2 ? [0, t * H] : [W, t * H];
+  c.globalCompositeOperation = 'lighter';
+  // the four edges: [length, depth, kind 0 bottom 1 top 2 left 3 right]
+  const EDGES = [[W, m0 * .27 * dm * hg, 0], [W, m0 * .2 * dm * hg, 1], [H, m0 * .2 * dm * hg, 2], [H, m0 * .2 * dm * hg, 3]];
+  const beams = st === 0, rxM = beams ? 1.15 : 2.2, ryM = beams ? 1.3 : 1;
+  EDGES.forEach(q => {
+    const len = q[0], D = q[1], kind = q[2], side = kind > 1, N = beams ? (side ? 22 : 44) : (side ? 12 : 22), slot = len / N, hb = 1 + hit[kind] * 1.6;   // a hit on this side lifts the whole edge
+    for (let i = 0; i <= N; i++) {
+      const t = i / N, l = lvl(t, side); if (l < .03) continue;
+      const pt = at(kind, t);
+      blob(kind, pt[0], pt[1], slot * rxM, D * (.05 + l * .85) * hb * ryM, x => cs(t, x), A * (.4 + .6 * l) * .4);
     }
   });
-  const glowAt = (x, y, r, a) => { const g = o.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, Wt(a)); g.addColorStop(.35, Wt(a * .42)); g.addColorStop(.7, Wt(a * .1)); g.addColorStop(1, Wt(0)); o.fillStyle = g; o.fillRect(x - r, y - r, r * 2, r * 2); };
-  const dA = m0 * .2 * dm * (.6 + e * .6), dB = m0 * .14 * dm * (.6 + e * .6);
-  if (st === 0) {   // AURORA: broad, colourful, breathing; bass in the middle, highs to the corners
-    swell(d => { const m = mir(d), s = sp(m); return Math.min(1.2, (bf * hump(m, .85) * e * 1.05 + (1 - bf) * s * .95 + s * .25) * (.88 + .12 * Math.sin(d * 7 + now * .0016))); }, dA, dB, A * .5);
-  } else if (st === 1) {   // BREATH: the whole frame breathes with the bass
-    swell(d => e * (.85 + .15 * hump(mir(d), .9)), m0 * .2 * dm * (.5 + e), m0 * .2 * dm * (.5 + e), A * .55);
-  } else if (st === 2) {   // SPECTRUM: soft glowing mountains - the real spectrum along every edge
-    swell(d => { const m = mir(d); return Math.min(1.3, Math.pow(sp(m), .9) * 1.15 + hump(m, .6) * e * bf * .5); }, m0 * .32 * dm, m0 * .2 * dm, A * .5);
-  } else if (st === 3) {   // RIPPLE: wide, soft rings roll in from the edges on every beat
-    swell(() => e * .6, m0 * .1 * dm, m0 * .1 * dm, A * .3);
-    E.wv.forEach(w => {
-      const p = w.p, f = Math.pow(1 - p, 1.4) * w.s * A * .6, th = m0 * (.16 + .14 * p) * dm;
-      const band = (vert, pos, len) => {
-        const g = vert ? o.createLinearGradient(0, pos - th, 0, pos + th) : o.createLinearGradient(pos - th, 0, pos + th, 0);
-        g.addColorStop(0, Wt(0)); g.addColorStop(.25, Wt(f * .3)); g.addColorStop(.5, Wt(f)); g.addColorStop(.75, Wt(f * .3)); g.addColorStop(1, Wt(0)); o.fillStyle = g;
-        if (vert) o.fillRect(0, pos - th, len, th * 2); else o.fillRect(pos - th, 0, th * 2, len);
-      };
-      band(true, p * H * .36, W); band(true, H - p * H * .36, W); band(false, p * W * .26, H); band(false, W - p * W * .26, H);
-    });
-  } else if (st === 4) {   // CORNERS: each corner is its own light (bass, mids, highs)
-    const avg = (a, b) => { let t = 0; for (let i = a; i <= b; i++) t += v[i]; return t / (b - a + 1); }, mx = (x) => Math.min(1.2, bf * e + (1 - bf) * x * 1.3 + x * .25);
-    const ci = [mx(avg(0, 2)), mx(avg(4, 8)), mx(avg(5, 9)), mx(avg(10, 15))], r = m0 * (.32 + .5 * e) * dm;
-    [[0, 0], [W, 0], [0, H], [W, H]].forEach((q, i) => glowAt(q[0], q[1], r, A * Math.min(1, ci[i] * .9)));
-    swell(() => e * .35, m0 * .08 * dm, m0 * .08 * dm, A * .25);
-  } else {   // COMET: two lights circle the screen, faster with louder sound
-    const P = 2 * (W + H), xy = s => { s = ((s % 1) + 1) % 1 * P; if (s < W) return [s, 0]; if (s < W + H) return [W, s - W]; if (s < 2 * W + H) return [W - (s - W - H), H]; return [0, H - (s - 2 * W - H)]; };
-    const pw = Math.max(e, Math.min(1, E.lo * 1.6)), T = 44;
-    for (let cm = 0; cm < 2; cm++) for (let j = 0; j < T; j++) {
-      const q = xy(E.pos + cm * .5 - j * .0045), f = 1 - j / T, r = m0 * (.02 + .035 * pw) * dm * Math.pow(f, .8) * (j ? 1 : 1.7);
-      glowAt(q[0], q[1], r, A * (.1 + .9 * pw) * Math.pow(f, 1.5));
+  // the geysers: instant rise, then a smooth fall
+  E.wv.forEach(w => {
+    const p = w.p, wq = w.q == null ? .6 : w.q, rise = Math.min(1, p / (.11 - .08 * wq)), f = (1 - Math.pow(1 - rise, 3)) * Math.pow(1 - p, 1.7), kind = w.side, len = kind < 2 ? W : H, pt = at(kind, w.x);
+    const reach = (kind === 0 ? H * .8 : kind === 1 ? H * .5 : W * .42) * (.75 + .25 * Math.min(2, dm)) * hg;
+    const ry = Math.min(reach * (.12 + .88 * Math.pow(w.s, 1.15)) * (w.s > .85 ? 1.15 : 1) * f, (kind < 2 ? H : W) * 1.05), rx = len * (.05 + .035 * w.s) * (1 + p * .6) * (1.1 - .45 * wq);   // a sharp launch is a narrow tall tongue
+    blob(kind, pt[0], pt[1], rx * 2.6, ry * .72, x => cs(w.x, x), A * .6 * f);   // wide soft body
+    blob(kind, pt[0], pt[1], rx * .8, ry, x => cw(w.x, x), A * .85 * f);        // narrow hot core, shoots the highest
+    if (st === 2) {   // RINGS: a soft ring rolls out of the hit
+      const R = m0 * .08 + p * len * .45, a = A * .55 * Math.pow(1 - p, 1.6) * w.s;
+      if (a > .01) { const gr = c.createRadialGradient(pt[0], pt[1], R * .55, pt[0], pt[1], R); gr.addColorStop(0, cs(w.x, 0)); gr.addColorStop(.8, cs(w.x, a)); gr.addColorStop(1, cs(w.x, 0)); c.fillStyle = gr; c.fillRect(pt[0] - R, pt[1] - R, R * 2, R * 2); }
     }
-    swell(() => e * .3, m0 * .06 * dm, m0 * .06 * dm, A * .25);
-  }
-  if (M.ecor !== 0) { const cf = Math.max(E.kick * .5, e * .35); if (cf > .05) { const r = m0 * (.2 + .28 * cf) * dm; [[0, 0], [W, 0], [0, H], [W, H]].forEach(q => glowAt(q[0], q[1], r, A * cf * .55)); } }
-  if (M.elin !== 0) { const lw = 1 + e * 1.4; o.fillStyle = Wt(A * (.06 + e * .35)); o.fillRect(0, 0, W, lw); o.fillRect(0, H - lw, W, lw); o.fillRect(0, 0, lw, H); o.fillRect(W - lw, 0, lw, H); }
-  /* the colour: flows around the screen */
-  o.globalCompositeOperation = 'source-in';
-  const cg = o.createConicGradient ? o.createConicGradient((now * .00022) % (Math.PI * 2), W / 2, H / 2) : o.createLinearGradient(0, 0, W, 0), ec = M.ecol | 0;
-  if (ec === 0) { const c0 = mxBarColor(0, 1, 0, now), c1 = mxBarColor(0, 1, .5, now), c2 = mxBarColor(0, 1, 1, now), col = x => mxRgba(x, 1); cg.addColorStop(0, col(c0)); cg.addColorStop(.25, col(c1)); cg.addColorStop(.5, col(c2)); cg.addColorStop(.75, col(c1)); cg.addColorStop(1, col(c0)); }
-  else if (ec === 1) { const off = now * .04; for (let i = 0; i <= 6; i++) cg.addColorStop(i / 6, 'hsl(' + ((off + i * 60) % 360).toFixed(0) + ',95%,60%)'); }
-  else { const R = ec === 2 ? [0, 55] : ec === 3 ? [165, 225] : ec === 4 ? [280, 335] : [(M.ehue || 0) - 35, (M.ehue || 0) + 35], h = x => 'hsl(' + (((R[0] + (R[1] - R[0]) * x) % 360 + 360) % 360).toFixed(0) + ',95%,' + (ec === 3 ? 66 : 60) + '%)'; cg.addColorStop(0, h(0)); cg.addColorStop(.25, h(.5)); cg.addColorStop(.5, h(1)); cg.addColorStop(.75, h(.5)); cg.addColorStop(1, h(0)); }
-  o.fillStyle = cg; o.fillRect(0, 0, W, H); o.globalCompositeOperation = 'source-over';
-  c.globalCompositeOperation = 'lighter'; c.drawImage(oc, 0, 0);
-  if (M.ebl !== 0 && 'filter' in c) { c.filter = 'blur(' + Math.max(6, Math.round(m0 * .02)) + 'px)'; c.globalAlpha = .7; c.drawImage(oc, 0, 0); c.globalAlpha = 1; c.filter = 'none'; }   // bloom: a soft halo
+  });
+  const glowAt = (x, y, r, a, col) => { const gr = c.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, cs(col, a)); gr.addColorStop(.4, cs(col, a * .35)); gr.addColorStop(1, cs(col, 0)); c.fillStyle = gr; c.fillRect(x - r, y - r, r * 2, r * 2); };
+  if (M.ecor !== 0) { const cf = Math.max(E.kick * .75, e * .3); if (cf > .06) { const r = m0 * (.16 + .26 * cf) * dm; [[0, 0, 0], [W, 0, .33], [0, H, .66], [W, H, 1]].forEach(q => glowAt(q[0], q[1], r, A * cf * .6, q[2])); } }
+  if (M.elin !== 0) { const lw = 1 + e * 1.6; c.fillStyle = cs(.5, A * (.02 + e * .32)); c.fillRect(0, 0, W, lw); c.fillRect(0, H - lw, W, lw); c.fillRect(0, 0, lw, H); c.fillRect(W - lw, 0, lw, H); }
   c.globalCompositeOperation = 'source-over';
 }
 function mxEdgeDraw(now, on) {
@@ -380,10 +380,10 @@ function mxFx(glow, rgb, now) {
   if (MX.edge) mxSet('edge', 'off', () => { MX.edge.style.opacity = '0'; });   // 4.0: the old soft glow is replaced by the edge canvas
   const box = (el, k, s, on) => {
     if (!el) return;
-    if (on && q > 0) mxSet(k + (el.id || el.className), key + s, () => { el.style.boxShadow = `0 0 ${Math.round(8 + q * s)}px rgba(${rgb},${(q / 24 * .6).toFixed(2)}), inset 0 0 ${Math.round(q * s / 2)}px rgba(${rgb},${(q / 24 * .22).toFixed(2)})`; el.style.borderColor = `rgba(${rgb},${(.12 + q / 24 * .6).toFixed(2)})`; });
+    if (on && q >= 4) mxSet(k + (el.id || el.className), key + s, () => { el.style.boxShadow = `0 0 ${Math.round(6 + q * s * 0.8)}px rgba(${rgb},${(q / 24 * .5).toFixed(2)}), inset 0 0 ${Math.round(q * s * 0.25)}px rgba(${rgb},${(q / 24 * .14).toFixed(2)})`; el.style.borderColor = `rgba(${rgb},${(.10 + q / 24 * .5).toFixed(2)})`; });
     else mxSet(k + (el.id || el.className), 'off', () => { el.style.boxShadow = ''; el.style.borderColor = ''; });
   };
-  if (now - MX.panAt > 2000 || !MX.pan) { MX.panAt = now; MX.pan = Array.from(document.querySelectorAll('.panel, .timer-widget, .daily-widget, .calculator-widget, .pct-widget, .mw-widget')); }   // 3.71: the list is looked up every 2 s, not every frame
+  if (now - MX.panAt > 2000 || !MX.pan) { MX.panAt = now; MX.pan = Array.from(document.querySelectorAll('.panel, .timer-widget, .daily-widget, .calculator-widget, .pct-widget, .mw-widget')).filter(el => !el.closest('.editor-overlay')); }   // 3.71: the list is looked up every 2 s, not every frame; Part 6: exclude editor panels
   MX.pan.forEach((el, i) => box(el, 'p' + i, 1.1, M.panels !== false));
   box($('spinnerWidget'), 'sp', 1.3, M.spin !== false);
   const ring = document.querySelector('.analog-clock'), ck = $('clock');
@@ -400,24 +400,26 @@ function mxFrame(ts) {
   const now = Date.now(), g = Math.max(.15, Math.min(3, (M.gain || 60) / 100)), live = active && MX.got;
   const anyBar0 = mxUpdateVis(live, g, dt), k = dt / 32;
   const tB = live ? mxClamp(MX.tbass * g) : 0, tM = live ? mxClamp(MX.tmid * g) : 0, tH = live ? mxClamp(MX.thigh * g) : 0;
-  MX.b = tB > MX.b ? MX.b + (tB - MX.b) * (1 - Math.pow(.6, k)) : MX.b * Math.pow(.92, k); MX.m = tM > MX.m ? MX.m + (tM - MX.m) * (1 - Math.pow(.65, k)) : MX.m * Math.pow(.93, k); MX.h = tH > MX.h ? MX.h + (tH - MX.h) * (1 - Math.pow(.65, k)) : MX.h * Math.pow(.93, k);
+  const shp = M.vm === 1; MX.b = tB > MX.b ? MX.b + (tB - MX.b) * (1 - Math.pow(shp ? .1 : .5, k)) : MX.b * Math.pow(shp ? .78 : .94, k); MX.m = tM > MX.m ? MX.m + (tM - MX.m) * (1 - Math.pow(.65, k)) : MX.m * Math.pow(.95, k); MX.h = tH > MX.h ? MX.h + (tH - MX.h) * (1 - Math.pow(.65, k)) : MX.h * Math.pow(.95, k);
   // a beat = the bass jumps above its recent average
   MX.avgB = MX.avgB * Math.pow(.94, k) + tB * (1 - Math.pow(.94, k));
   MX.beat = false;
   if (tB > MX.avgB * 1.2 + .06 && tB > MX.prevB + .015 && MX.pulse < .7) { MX.pulse = 1; MX.beat = true; }
-  MX.prevB = tB; MX.pulse *= Math.pow(.9, k);
+  MX.prevB = tB; MX.pulse *= Math.pow(shp ? .78 : .9, k);
   const glow = mxClamp((.55 * MX.b + .3 * MX.m + .15 * MX.h) * .85 + MX.pulse * .25);
+  MX.glowS += (glow - MX.glowS) * (shp ? 0.5 : 0.18);   // Part 6: smoothed glow for panels — pleasanter, less twitchy
   const edgeOn = active && M.edge !== false, anyEdge = mxEdgeUpdate(edgeOn && live, g, dt), anyBar = anyBar0 || anyEdge;
   const rgb = mxMainRgb(now), quiet = !anyBar && glow < .004 && !MX.sparks.length;
-  if (!(quiet && MX.blank)) { mxDraw(now, active && M.bars !== false, dt); mxEdgeDraw(now, edgeOn); if (now - MX.fxAt > 70 || quiet) { MX.fxAt = now; mxFx(active ? glow : 0, rgb, now); } }   // 3.71: the glow of panels / clocks / edges is updated ~14 times a second
+  if (!(quiet && MX.blank)) { mxDraw(now, active && M.bars !== false, dt); mxEdgeDraw(now, edgeOn); if (now - MX.fxAt > 70 || quiet) { MX.fxAt = now; mxFx(active ? MX.glowS : 0, rgb, now); } }   // 3.71: the glow of panels / clocks / edges is updated ~14 times a second
   MX.blank = quiet;
-  if (!active && quiet) { MX.rest = true; mxFx(0, rgb, now); mxDraw(now, false, dt); mxEdgeDraw(now, false); MX.ecv.style.display = 'none'; MX.sig = {}; MX.cvs.style.display = 'none'; return; }
+  if (!active && quiet) { MX.rest = true; mxFx(0, rgb, now); mxDraw(now, false, dt); mxEdgeDraw(now, false); MX.ecv.style.display = 'none'; MX.sig = {}; MX.glowS = 0; MX.cvs.style.display = 'none'; return; }
   MX.rest = false; MX.cvs.style.display = ''; MX.ecv.style.display = '';
 }
 
 /* ---------- the editor card (Edit -> LAYOUT -> MUSIC) ---------- */
 /* the look settings are built from this list (3.47): k = key in state.music, lv = the first version that has it, show = when the row is useful */
 const MX_UI = [
+  {k: 'vm', t: 'seg', l: 'mxVmLabel', o: ['mxVm0', 'mxVm1']},
   {k: 'style', t: 'seg', l: 'mxStyleLabel', o: ['mxStBars', 'mxStRound', 'mxStLed', 'mxStWave', 'mxStLine', 'mxStRing'].slice(0, MX_MAXSTYLE + 1)},
   {k: 'col', t: 'seg', l: 'mxColorLabel', o: ['mxColTheme', 'mxColRainbow', 'mxColCustom', 'mxColGrad']},
   {k: 'hue', t: 'range', l: 'mxHueLabel', min: 0, max: 360, step: 5, f: v => v + '°', show: M => M.col >= 2},
@@ -445,68 +447,78 @@ Object.assign(i18n.UA, {
   mxEp1: 'СПОКІЙНО', mxEp2: 'УДАР', mxEp3: 'ШАЛЕНО', mxEp4: 'ВОГОНЬ', mxEp5: 'ЛІД', mxEp6: 'НЕОН-КЛУБ', mxEp7: 'КОМЕТИ', mxEp8: 'КОСМОС', mxEp9: 'ПУЛЬС', mxEp10: 'ЛАЗЕР', mxEp11: 'ГОРИ', mxEp12: 'МОРОЗ',
   mxEcolLabel: 'КОЛІР', mxEc0: 'ТЕМА', mxEc1: 'ВЕСЕЛКА', mxEc2: 'ВОГОНЬ', mxEc3: 'ЛІД', mxEc4: 'НЕОН', mxEc5: 'СВІЙ', mxEopLabel: 'ПРОЗОРІСТЬ', mxEblLabel: 'М’яке гало (bloom)', mxEblSub: 'Додаткове розмите сяйво навколо світла. Вимкни, якщо ПК гальмує.',
   mxEdgeTitle: 'КРАЇ ЕКРАНА', mxEpreLabel: 'ПРЕСЕТИ', mxEpreCalm: 'СПОКІЙНО', mxEprePunch: 'УДАР', mxEpreWild: 'ШАЛЕНО',
-  mxEstLabel: 'ВИГЛЯД', mxEsAurora: 'СЯЙВО', mxEsBreath: 'ДИХАННЯ', mxEsSpec: 'СПЕКТР', mxEsRipple: 'ХВИЛІ', mxEsCorner: 'КУТИ', mxEsComet: 'КОМЕТИ',
+  mxEstLabel: 'ВИГЛЯД', mxEsStrips: 'ПРОМЕНІ', mxEsGlow: 'СВІТІННЯ', mxVmLabel: 'РЕЖИМ ВІЗУАЛІЗАЦІЇ', mxVm0: 'ПЛАВНЕ', mxVm1: 'РІЗКЕ', mxEsAurora: 'СЯЙВО', mxEsBreath: 'ДИХАННЯ', mxEsSpec: 'СПЕКТР', mxEsRipple: 'КІЛЬЦЯ', mxEsCorner: 'КУТИ', mxEsComet: 'КОМЕТИ',
   mxEintLabel: 'ЯСКРАВІСТЬ', mxEbasLabel: 'БАС ↔ ВЕСЬ СПЕКТР', mxEfadeLabel: 'ШВИДКІСТЬ ЗГАСАННЯ', mxEdepLabel: 'ГЛИБИНА СВІТІННЯ',
+  mxEp13: 'ДУЖЕ РІЗКО', mxEhgtLabel: 'ВИСОТА СМУЖОК', mxEhgtSub: 'Наскільки високо підлітають смужки світла. Більше = майже на весь екран.', mxEshpLabel: 'РІЗКІСТЬ ПІДЛЬОТУ', mxEshpSub: 'Праворуч: смужка вистрілює миттєво, вузька й висока. Ліворуч: м’яко й повільно.', mxEthrLabel: 'ЧУТЛИВІСТЬ ДО УДАРУ', mxEthrSub: 'Праворуч: смужки стрибають навіть на слабкий удар. Ліворуч: тільки на дуже сильний.', mxEintSub: 'Яскравість світла.', mxEadv: 'ДОДАТКОВО (для тонкого налаштування)', mxEreset: 'СКИНУТИ КРАЇ ДО СТАНДАРТУ', mxEdgeCardSub: 'Світло по краях екрана танцює під музику. Спершу обери пресет, далі підкрути ВИСОТУ, РІЗКІСТЬ і ЧУТЛИВІСТЬ.',
   mxEcorLabel: 'Спалахи в кутах', mxEcorSub: 'На сильний удар у кутах спалахує світло.', mxElinLabel: 'Тонка лінія по краю', mxElinSub: 'Ледь помітна лінія по краю екрана, яка яскравішає з басом.'
 });
 Object.assign(i18n.EN, {
   mxEp1: 'CALM', mxEp2: 'PUNCH', mxEp3: 'WILD', mxEp4: 'FIRE', mxEp5: 'ICE', mxEp6: 'NEON CLUB', mxEp7: 'COMETS', mxEp8: 'COSMOS', mxEp9: 'PULSE', mxEp10: 'LASER', mxEp11: 'MOUNTAINS', mxEp12: 'FROST',
   mxEcolLabel: 'COLOUR', mxEc0: 'THEME', mxEc1: 'RAINBOW', mxEc2: 'FIRE', mxEc3: 'ICE', mxEc4: 'NEON', mxEc5: 'OWN', mxEopLabel: 'OPACITY', mxEblLabel: 'Soft halo (bloom)', mxEblSub: 'An extra blurred glow around the light. Turn off if the PC struggles.',
   mxEdgeTitle: 'SCREEN EDGES', mxEpreLabel: 'QUICK', mxEpreCalm: 'CALM', mxEprePunch: 'PUNCH', mxEpreWild: 'WILD',
-  mxEstLabel: 'LOOK', mxEsAurora: 'AURORA', mxEsBreath: 'BREATH', mxEsSpec: 'SPECTRUM', mxEsRipple: 'RIPPLES', mxEsCorner: 'CORNERS', mxEsComet: 'COMETS',
+  mxEstLabel: 'LOOK', mxEsStrips: 'BEAMS', mxEsGlow: 'GLOW', mxVmLabel: 'VISUALIZATION MODE', mxVm0: 'SMOOTH', mxVm1: 'SHARP', mxEsAurora: 'AURORA', mxEsBreath: 'BREATH', mxEsSpec: 'SPECTRUM', mxEsRipple: 'RINGS', mxEsCorner: 'CORNERS', mxEsComet: 'COMETS',
   mxEintLabel: 'BRIGHTNESS', mxEbasLabel: 'BASS ↔ FULL SPECTRUM', mxEfadeLabel: 'FADE SPEED', mxEdepLabel: 'GLOW DEPTH',
+  mxEp13: 'VERY SHARP', mxEhgtLabel: 'STRIP HEIGHT', mxEhgtSub: 'How high the light strips shoot. More = almost the whole screen.', mxEshpLabel: 'LAUNCH SHARPNESS', mxEshpSub: 'Right: a strip fires instantly, narrow and tall. Left: soft and slow.', mxEthrLabel: 'HIT SENSITIVITY', mxEthrSub: 'Right: strips jump even on a weak beat. Left: only on a very strong one.', mxEintSub: 'How bright the light is.', mxEadv: 'MORE (fine tuning)', mxEreset: 'RESET EDGES TO DEFAULT', mxEdgeCardSub: 'Light along the screen edges dances to the music. Pick a preset first, then adjust HEIGHT, SHARPNESS and SENSITIVITY.',
   mxEcorLabel: 'Corner flares', mxEcorSub: 'A strong beat flashes light in the corners.', mxElinLabel: 'Thin edge line', mxElinSub: 'A faint line along the screen edge that brightens with the bass.'
 });
-const MX_ES = ['mxEsAurora', 'mxEsBreath', 'mxEsSpec', 'mxEsRipple', 'mxEsCorner', 'mxEsComet'];
+const MX_ES = ['mxEsStrips', 'mxEsGlow', 'mxEsRipple'];
 const MX_EPRE = [
   ['mxEp1', {est: 0, ecol: 0, eop: 80, eint: 70, efade: 40, edep: 80, ebas: 80}],
   ['mxEp2', {est: 1, ecol: 0, eop: 100, eint: 110, efade: 85, edep: 100, ebas: 90}],
   ['mxEp3', {est: 0, ecol: 1, eop: 100, eint: 140, efade: 70, edep: 160, ebas: 30}],
-  ['mxEp4', {est: 2, ecol: 2, eop: 100, eint: 120, efade: 75, edep: 120, ebas: 60}],
-  ['mxEp5', {est: 3, ecol: 3, eop: 100, eint: 100, efade: 50, edep: 110, ebas: 70}],
-  ['mxEp6', {est: 4, ecol: 4, eop: 100, eint: 130, efade: 80, edep: 130, ebas: 40}],
-  ['mxEp7', {est: 5, ecol: 1, eop: 100, eint: 120, efade: 60, edep: 100, ebas: 70}],
+  ['mxEp4', {est: 0, ecol: 2, eop: 100, eint: 120, efade: 75, edep: 120, ebas: 60}],
+  ['mxEp5', {est: 2, ecol: 3, eop: 100, eint: 100, efade: 50, edep: 110, ebas: 70}],
+  ['mxEp6', {est: 1, ecol: 4, eop: 100, eint: 130, efade: 80, edep: 130, ebas: 40}],
+  ['mxEp7', {est: 2, ecol: 1, eop: 100, eint: 120, efade: 60, edep: 100, ebas: 70}],
   ['mxEp8', {est: 0, ecol: 5, ehue: 260, eop: 90, eint: 90, efade: 35, edep: 150, ebas: 50}],
   ['mxEp9', {est: 1, ecol: 4, eop: 100, eint: 150, efade: 92, edep: 140, ebas: 95}],
-  ['mxEp10', {est: 5, ecol: 5, ehue: 130, eop: 100, eint: 130, efade: 80, edep: 100, ebas: 70}],
-  ['mxEp11', {est: 2, ecol: 1, eop: 100, eint: 110, efade: 65, edep: 140, ebas: 20}],
-  ['mxEp12', {est: 4, ecol: 3, eop: 85, eint: 100, efade: 55, edep: 120, ebas: 60}]
-].map(p => [p[0], Object.assign({ecor: 1, elin: 1, ebl: 1, ehue: 200}, p[1])]);
+  ['mxEp10', {est: 2, ecol: 5, ehue: 130, eop: 100, eint: 130, efade: 80, edep: 100, ebas: 70}],
+  ['mxEp11', {est: 0, ecol: 1, eop: 100, eint: 110, efade: 65, edep: 140, ebas: 20}],
+  ['mxEp12', {est: 1, ecol: 3, eop: 85, eint: 100, efade: 55, edep: 120, ebas: 60}]
+  ,['mxEp13', {est: 0, ecol: 0, eop: 100, eint: 130, efade: 40, edep: 100, ebas: 70, ehgt: 190, eshp: 100, ethr: 70}]
+].map(p => [p[0], Object.assign({ecor: 1, elin: 1, ebl: 1, ehue: 200, ehgt: 100, eshp: 60, ethr: 50}, p[1])]);
 const mxEon = M => M.edge !== false;
 MX_UI.push(
   {k: 'est', g: 'edge', t: 'seg', l: 'mxEstLabel', o: MX_ES},
+  {k: 'ehgt', g: 'edge', t: 'range', l: 'mxEhgtLabel', s: 'mxEhgtSub', min: 30, max: 250, step: 10, f: v => v + '%'},
+  {k: 'eshp', g: 'edge', t: 'range', l: 'mxEshpLabel', s: 'mxEshpSub', min: 0, max: 100, step: 5, f: v => v + '%'},
+  {k: 'ethr', g: 'edge', t: 'range', l: 'mxEthrLabel', s: 'mxEthrSub', min: 0, max: 100, step: 5, f: v => v + '%'},
+  {k: 'eint', g: 'edge', t: 'range', l: 'mxEintLabel', s: 'mxEintSub', min: 20, max: 150, step: 5, f: v => v + '%'},
   {k: 'ecol', g: 'edge', t: 'seg', l: 'mxEcolLabel', o: ['mxEc0', 'mxEc1', 'mxEc2', 'mxEc3', 'mxEc4', 'mxEc5']},
   {k: 'ehue', g: 'edge', t: 'range', l: 'mxHueLabel', min: 0, max: 360, step: 5, f: v => v + '°', show: M => M.ecol === 5},
-  {k: 'eop', g: 'edge', t: 'range', l: 'mxEopLabel', min: 10, max: 100, step: 5, f: v => v + '%'},
-  {k: 'eint', g: 'edge', t: 'range', l: 'mxEintLabel', min: 20, max: 150, step: 5, f: v => v + '%'},
-  {k: 'ebas', g: 'edge', t: 'range', l: 'mxEbasLabel', min: 0, max: 100, step: 5, f: v => v + '%', show: M => (M.est | 0) <= 2 || M.est === 4},
-  {k: 'efade', g: 'edge', t: 'range', l: 'mxEfadeLabel', min: 0, max: 100, step: 5, f: v => v + '%'},
-  {k: 'edep', g: 'edge', t: 'range', l: 'mxEdepLabel', min: 40, max: 200, step: 10, f: v => v + '%'},
-  {k: 'ebl', g: 'edge', t: 'sw', l: 'mxEblLabel', s: 'mxEblSub'},
-  {k: 'ecor', g: 'edge', t: 'sw', l: 'mxEcorLabel', s: 'mxEcorSub'},
-  {k: 'elin', g: 'edge', t: 'sw', l: 'mxElinLabel', s: 'mxElinSub'}
+  {k: 'eop', g: 'edge', adv: 1, t: 'range', l: 'mxEopLabel', min: 10, max: 100, step: 5, f: v => v + '%'},
+  {k: 'efade', g: 'edge', adv: 1, t: 'range', l: 'mxEfadeLabel', min: 0, max: 100, step: 5, f: v => v + '%'},
+  {k: 'ebas', g: 'edge', adv: 1, t: 'range', l: 'mxEbasLabel', min: 0, max: 100, step: 5, f: v => v + '%', show: M => (M.est | 0) <= 2 || M.est === 4},
+  {k: 'edep', g: 'edge', adv: 1, t: 'range', l: 'mxEdepLabel', min: 40, max: 200, step: 10, f: v => v + '%'},
+  {k: 'ecor', g: 'edge', adv: 1, t: 'sw', l: 'mxEcorLabel', s: 'mxEcorSub'},
+  {k: 'elin', g: 'edge', adv: 1, t: 'sw', l: 'mxElinLabel', s: 'mxElinSub'}
 );
 function mxBuildLook() {
   const host = $('mxCustom'); if (!host || host.dataset.built) return; host.dataset.built = '1';
   const mk = u => {
     if (u.t === 'seg') return `<div class="ex-field mx-row" data-k="${u.k}"><span data-i18n="${u.l}"></span><div class="seg tw-seg mx-seg">${u.o.map((o, i) => `<button class="mini-btn" type="button" data-v="${i}" data-i18n="${o}"></button>`).join('')}</div></div>`;
-    if (u.t === 'range') return `<label class="ex-field mx-row" data-k="${u.k}"><span><span data-i18n="${u.l}"></span> &middot; <span class="mx-val"></span></span><input class="tw-range" type="range" min="${u.min}" max="${u.max}" step="${u.step}"></label>`;
+    if (u.t === 'range') return `<label class="ex-field mx-row" data-k="${u.k}"><span><span data-i18n="${u.l}"></span> &middot; <span class="mx-val"></span></span><input class="tw-range" type="range" min="${u.min}" max="${u.max}" step="${u.step}">${u.s ? `<small class="mx-hint" data-i18n="${u.s}"></small>` : ''}</label>`;
     return `<div class="switch-row mx-row" data-k="${u.k}"><div class="switch-text"><b data-i18n="${u.l}"></b><small data-i18n="${u.s}"></small></div><button class="switch" type="button" role="switch" aria-checked="false"><i></i></button></div>`;
   };
-  const rows = MX_UI.filter(u => !u.g && (u.lv || 1) <= MX_LEVEL).map(mk), erows = MX_UI.filter(u => u.g === 'edge').map(mk);
+  const rows = MX_UI.filter(u => !u.g && (u.lv || 1) <= MX_LEVEL).map(mk), erows = MX_UI.filter(u => u.g === 'edge' && !u.adv).map(mk), arows = MX_UI.filter(u => u.g === 'edge' && u.adv).map(mk);
   const pre = MX_LEVEL >= 3 ? `<div class="ex-field mx-row"><span data-i18n="mxPresetLabel"></span><div class="seg tw-seg mx-seg">${MX_PRESETS.map((p, i) => `<button class="mini-btn" type="button" data-pre="${i}" data-i18n="${p[0]}"></button>`).join('')}</div></div>` : '';
-  host.innerHTML = `<div class="card-title sp" data-i18n="mxLookTitle"></div>${pre}${rows.join('')}<button class="wide-btn" type="button" data-reset="1" data-i18n="mxReset"></button>`
-    + `<div id="mxEdgeBox"><div class="card-title sp" data-i18n="mxEdgeTitle"></div><canvas id="mxPv" class="mx-pv" width="384" height="216"></canvas><div class="ex-field mx-row"><span data-i18n="mxEpreLabel"></span><div class="seg tw-seg mx-seg">${MX_EPRE.map((p, i) => `<button class="mini-btn" type="button" data-epre="${i}" data-i18n="${p[0]}"></button>`).join('')}</div></div>${erows.join('')}</div>`;
+  host.innerHTML = `<div class="card-title sp" data-i18n="mxLookTitle"></div>${pre}${rows.join('')}<button class="wide-btn" type="button" data-reset="1" data-i18n="mxReset"></button>`;
+  const eh = $('mxEdgeHost');
+  if (eh) eh.innerHTML = `<div id="mxEdgeBox"><canvas id="mxPv" class="mx-pv" width="384" height="216"></canvas><div class="ex-field mx-row"><span data-i18n="mxEpreLabel"></span><div class="seg tw-seg mx-seg">${MX_EPRE.map((p, i) => `<button class="mini-btn" type="button" data-epre="${i}" data-i18n="${p[0]}"></button>`).join('')}</div></div>${erows.join('')}<details class="mx-adv"><summary data-i18n="mxEadv"></summary>${arows.join('')}</details><button class="wide-btn" type="button" data-ereset="1" data-i18n="mxEreset"></button></div>`;
+  const wire = host => {
   host.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.pre !== undefined) { mxChange(M => { Object.assign(M, MX_DEF, MX_PRESETS[+b.dataset.pre][1]); }); return; }
     if (b.dataset.epre !== undefined) { mxChange(M => { Object.assign(M, MX_EPRE[+b.dataset.epre][1]); }); return; }
     if (b.dataset.reset) { mxChange(M => { Object.assign(M, MX_DEF); }); return; }
+    if (b.dataset.ereset) { mxChange(M => { MX_UI.filter(u => u.g === 'edge').forEach(u => { M[u.k] = MX_DEF[u.k]; }); }); return; }
     const row = b.closest('.mx-row'); if (!row || !row.dataset.k) return;
     if (b.dataset.v !== undefined) mxChange(M => { M[row.dataset.k] = +b.dataset.v; });
     else if (b.classList.contains('switch')) mxChange(M => { M[row.dataset.k] = M[row.dataset.k] ? 0 : 1; });
   });
   host.addEventListener('input', e => { const inp = e.target, row = inp.closest('.mx-row'); if (row && inp.type === 'range') mxChange(M => { M[row.dataset.k] = Number(inp.value); }); });
+  };
+  wire(host); if (eh) wire(eh);
 }
 function mxRenderEditor() {
   if (!$('mxOnT')) return;
@@ -514,7 +526,7 @@ function mxRenderEditor() {
   const M = mxCfg(), sw = (id, on) => { const b = $(id); b.classList.toggle('on', !!on); b.setAttribute('aria-checked', String(!!on)); };
   sw('mxOnT', M.on); const ebx = $('mxEdgeBox'); if (ebx) ebx.style.display = mxEon(M) ? '' : 'none';
   MX_FX.forEach(x => sw(x[0], M[x[1]] !== false));
-  document.querySelectorAll('#mxCustom .mx-row[data-k]').forEach(row => {
+  document.querySelectorAll('#mxCustom .mx-row[data-k], #mxEdgeHost .mx-row[data-k]').forEach(row => {
     const u = MX_UI.find(x => x.k === row.dataset.k); if (!u) return;
     row.style.display = (u.g !== 'edge' || mxEon(M)) && (!u.show || u.show(M)) ? '' : 'none';
     const val = M[u.k];

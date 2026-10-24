@@ -5,7 +5,7 @@
    Alt = no snapping, double-click on a handle = default size, Esc = cancel. The top-left corner of the widget stays where it is. */
 (function () {
   if (typeof state === 'undefined' || typeof SECONDARY === 'undefined') return;
-  const SEL = {timer: '#timerWidget', daily: '#dailyWidget', spinner: '#spinnerWidget', calc: '#calcWidget', pct: '#pctWidget', musicw: '#mwWidget'};
+  const SEL = {timer: '#timerWidget', daily: '#dailyWidget', calc: '#calcWidget', pct: '#pctWidget', musicw: '#mwWidget', aiPanel: '#aiPanel'};
   const KEYS = Object.keys(SEL), ALL = KEYS.map(k => SEL[k]).join(',');
   const DEF = [300, 336], MIN = [180, 170], MAX = [900, 1000], STEP = 60, SNAP_PX = 18, NEAR = 130;
   const el = k => document.querySelector(SEL[k]);
@@ -30,7 +30,7 @@
   window.wzApply = apply;
   /* 4.2: lock - a locked widget cannot be moved (mouse or arrow keys) and its resize handles are off; sizes can still be typed in */
   const lang = () => state.uiLang === 'EN' ? 1 : 0;
-  const NAMES = {timer: ['Таймер', 'Timer'], daily: ['Задачі', 'Daily'], spinner: ['Спінер', 'Spinner'], calc: ['Калькулятор', 'Calculator'], pct: ['Відсотки / заряд', 'Percent / battery'], musicw: ['Музика', 'Music'], spin2: ['Спінер', 'Spinner']};
+  const NAMES = {timer: ['Таймер', 'Timer'], daily: ['Задачі', 'Daily'], calc: ['Калькулятор', 'Calculator'], pct: ['Відсотки / заряд', 'Percent / battery'], musicw: ['Музика', 'Music'], aiPanel: ['ШІ-помічник', 'AI assistant']};
   const T = {lock: ['Заблокувати віджет (не посунеш випадково)', 'Lock widget (cannot be moved by accident)'], unlock: ['Розблокувати віджет', 'Unlock widget'], same: ['= як у…', '= same as…'],
     locked: ['Заблоковано', 'Locked'], lockS: ['Заблокувати', 'Lock'], w: ['Ширина', 'Width'], h: ['Висота', 'Height'], def: ['Розмір за замовчуванням', 'Default size']};
   const tt = k => T[k][lang()], nm = k => NAMES[k][lang()];
@@ -199,9 +199,9 @@
   document.addEventListener('pointercancel', e => { if (CZ && e.pointerId === CZ.id) ckEnd(true); }, true);
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && CZ) { e.stopPropagation(); ckEnd(true); } }, true);
   /* ---------- 4.2: settings block: every widget has its own row (lock, width, height, 'same as') ---------- */
-  window.wzEditor = function (card, commit) {
+  window.wzEditor = function (card, commit, which) {   // which: 'w' = only the widgets, 'c' = only the two clocks, nothing = both
     const wrap = document.createElement('div'); wrap.className = 'wz-rows';
-    KEYS.forEach(k => {
+    if (which !== 'c') KEYS.forEach(k => {
       const row = document.createElement('div'); row.className = 'wz-row';
       const lb = document.createElement('span'); lb.className = 'wz-name'; lb.textContent = nm(k);
       const mk = ax => { const i = document.createElement('input'); i.type = 'number'; i.className = 'wz-in'; i.min = MIN[ax]; i.max = MAX[ax]; i.step = 10; i.value = sizeOf(k)[ax]; i.title = ax ? tt('h') : tt('w');
@@ -212,7 +212,7 @@
       lk.onclick = () => { setLock(k, !isLocked(k)); commit(); };
       row.append(lb, mk(0), x, mk(1), df, lk); wrap.append(row);
     });
-    Object.keys(CKS).forEach(k => {   // Release 1: the clocks: one number (px) + reset
+    if (which !== 'w') Object.keys(CKS).forEach(k => {   // Release 1: the clocks: one number (px) + reset
       const c = CKS[k], row = document.createElement('div'); row.className = 'wz-row';
       const lb = document.createElement('span'); lb.className = 'wz-name'; lb.textContent = c.name[lang()];
       const i = document.createElement('input'); i.type = 'number'; i.className = 'wz-in'; i.min = c.lo; i.max = c.hi; i.step = 5; i.value = ckCur(k); i.title = c.name[lang()];

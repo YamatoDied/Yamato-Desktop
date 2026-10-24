@@ -16,7 +16,7 @@ main{position:absolute;inset:0;z-index:3;display:flex;flex-direction:column;alig
 .bottom-grid{width:86vw;display:flex;flex-direction:row;flex-wrap:nowrap;gap:1.2vw;align-items:center;justify-content:center;overflow:visible}
 .panel{flex:0 1 var(--panel-width,31%);width:var(--panel-width,31%);height:var(--panel-height,195px);min-width:0;border:1px solid rgba(var(--t),.10);background:rgba(var(--p),.22);padding:var(--panel-pad,18px 20px);box-shadow:inset 0 0 40px rgba(var(--t),.012),0 14px 36px rgba(0,0,0,.08);overflow:hidden;transition:width .48s cubic-bezier(.2,.75,.2,1),height .48s cubic-bezier(.2,.75,.2,1),padding .48s ease,background-color .48s ease}
 .panel-head{display:flex;justify-content:space-between;align-items:center;font-size:12px;letter-spacing:.19em;color:var(--accent);padding-bottom:13px;border-bottom:1px solid rgba(var(--t),.07)}.panel-code{color:rgba(var(--t),.30);font-size:10px}
-.note-display{margin-top:19px;font-size:16px;line-height:1.58;color:rgba(var(--t),.92);min-height:66px;white-space:pre-wrap;word-break:break-word}.progress-metrics{display:grid;grid-template-columns:1fr 1fr 1fr;gap:17px;margin-top:19px}.metric{min-width:0}.metric>div:first-child{display:flex;justify-content:space-between;gap:7px;font-size:12px;letter-spacing:.13em;color:rgba(var(--t),.5)}.metric b{font-size:13px;font-weight:400;color:var(--text)}.bar{height:3px;background:rgba(var(--t),.10);margin-top:9px;overflow:hidden}.bar i{display:block;width:0;height:100%;background:var(--accent);transition:width .75s cubic-bezier(.2,.75,.2,1)}.day-counter{margin-top:18px;font-size:11px;letter-spacing:.12em;color:rgba(var(--t),.34)}
+.note-display{margin-top:19px;font-size:var(--note-fs,16px);line-height:1.58;color:rgba(var(--t),.92);min-height:66px;white-space:pre-wrap;word-break:break-word}.progress-metrics{display:grid;grid-template-columns:1fr 1fr 1fr;gap:17px;margin-top:19px}.metric{min-width:0}.metric>div:first-child{display:flex;justify-content:space-between;gap:7px;font-size:12px;letter-spacing:.13em;color:rgba(var(--t),.5)}.metric b{font-size:13px;font-weight:400;color:var(--text)}.bar{height:3px;background:rgba(var(--t),.10);margin-top:9px;overflow:hidden}.bar i{display:block;width:0;height:100%;background:var(--accent);transition:width .75s cubic-bezier(.2,.75,.2,1)}.day-counter{margin-top:18px;font-size:11px;letter-spacing:.12em;color:rgba(var(--t),.34)}
 .media-body{display:grid;grid-template-columns:52px minmax(0,1fr);align-items:center;gap:12px;margin-top:18px}.album{width:52px;height:52px;border:1px solid rgba(var(--t),.11);display:grid;place-items:center;color:var(--accent);font-size:21px;background:rgba(var(--p),.18);overflow:hidden;border-radius:2px}.album img{width:100%;height:100%;object-fit:cover}.media-main{min-width:0}.track{font-size:14px;color:rgba(var(--t),.92);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.artist{margin-top:6px;font-size:11px;color:rgba(var(--t),.40);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.media-controls{display:flex;align-items:center;gap:5px}.media-controls button{width:31px;height:30px;border:1px solid rgba(var(--t),.12);background:rgba(var(--t),.025);color:rgba(var(--a),.45);font:14px var(--font);cursor:not-allowed;opacity:.55}.equalizer{display:flex;align-items:end;gap:3px;height:15px;margin-top:13px;opacity:.72}.equalizer i{width:2px;height:25%;background:var(--accent);animation:none}@keyframes beat{0%{height:20%;transform:scaleY(.72)}50%{height:75%;transform:scaleY(1)}100%{height:95%;transform:scaleY(.78)}}.equalizer.playing i{animation:beat .9s ease-in-out infinite}.equalizer.playing i:nth-child(2){animation-delay:-.2s}.equalizer.playing i:nth-child(3){animation-delay:-.5s}.equalizer.playing i:nth-child(4){animation-delay:-.1s}.equalizer.playing i:nth-child(5){animation-delay:-.35s}.equalizer.playing i:nth-child(6){animation-delay:-.6s}.equalizer.playing i:nth-child(7){animation-delay:-.28s}.equalizer.playing i:nth-child(8){animation-delay:-.45s}
 .moveable{transform:translate(var(--move-x,0),var(--move-y,0))}.custom-label{position:absolute;z-index:5;font-size:13px;letter-spacing:.15em;color:rgba(var(--t),.54);white-space:nowrap;transition:opacity .35s ease}.custom-label[data-key="custom1"]{left:4.2%;top:28%}.custom-label[data-key="custom2"]{right:4.2%;top:28%}.custom-label[data-key="custom3"]{left:50%;top:17%;transform:translate(calc(-50% + var(--move-x,0)),var(--move-y,0))}
 
@@ -196,9 +196,6 @@ body[data-tpl="9"] .panel{border-color:rgba(var(--a),.4);box-shadow:0 0 22px rgb
 .move-chip{height:28px}
 
 /* ---- scroll buttons (no mouse wheel in Wallpaper Engine) ---- */
-.scroll-btns{position:absolute;right:16px;bottom:16px;z-index:6;display:flex;flex-direction:column;gap:8px}
-.scroll-btns button{width:46px;height:46px;border:1px solid rgba(115,168,212,.4);background:rgba(16,23,30,.92);color:#b9dcf0;font-size:16px;cursor:pointer;border-radius:12px;transition:background .2s,transform .15s}
-.scroll-btns button:hover{background:rgba(115,168,212,.25)}.scroll-btns button:active{transform:scale(.92)}
 .editor-page{padding-right:74px}
 
 /* ---- v2.2.1 ---- */
@@ -291,6 +288,7 @@ body[data-tpl="12"] .clock{margin-right:0;padding-left:calc(.5em + var(--ls))}
 .move-mode .edge-ui{display:none}
 .host-hint{position:static;margin:0 0 4px;font-size:12px;line-height:1.55;letter-spacing:.08em;white-space:pre-line;text-align:right;color:rgba(var(--t),.74);pointer-events:none}
 body.host.move-mode .host-hint{display:none}
+.lock-btn.on{opacity:.48}
 .quit-btn{color:var(--warm);border-color:rgba(217,144,116,.32)}
 .quit-btn.armed,.quit-sys.armed{opacity:1;color:#f0b8a4;border-color:rgba(217,144,116,.7);background:rgba(217,144,116,.16)}
 
@@ -2387,8 +2385,8 @@ body:not(.swin) .mw-lv{display:none}
 body:not(.swin):not(.wgrz-busy) :is(.timer-widget,.daily-widget,.spinner-widget,.calculator-widget,.pct-widget,.mw-widget){transition:width .22s ease,height .22s ease,box-shadow .25s ease,border-color .25s ease}
 body:not(.swin) :is(.pct-widget,.mw-widget,.calculator-widget):hover{border-color:rgba(var(--a),.35)}
 
-.mx-pv{display:block;width:100%;aspect-ratio:16/9;margin:8px 0 12px;border-radius:12px;border:1px solid rgba(var(--t),.14);background:#0b1118}
-#mxEdgeBox{margin-top:18px;padding-top:6px;border-top:1px solid rgba(var(--t),.1)}
+.mx-pv{display:block;width:min(100%,250px);aspect-ratio:16/9;margin:8px 0 12px;border-radius:12px;border:1px solid rgba(var(--t),.14);background:#0b1118}
+#mxEdgeBox{margin-top:6px}
 
 /* 4.9: battery device list */
 .w2-dim{opacity:.55}
@@ -2407,7 +2405,14 @@ body:not(.swin) #bottomGrid>.mw-widget.mw-docked.wg-custom{box-sizing:border-box
 body:not(.swin) .mw-docked:not(.wg-custom)>.w2-inner{zoom:var(--zoom,1)!important;justify-content:space-between}
 body:not(.swin) .mw-docked:not(.wg-custom) .mw-body{margin-top:6px!important;grid-template-columns:50px minmax(0,1fr)!important;gap:12px!important}
 body:not(.swin) .mw-docked:not(.wg-custom) .mw-album{width:50px!important;height:50px!important;font-size:20px!important}
-body:not(.swin) .mw-docked:not(.wg-custom) :is(.mw-app,.mw-vol,.mw-eq,.mw-lv){display:none!important}
+body:not(.swin) .mw-docked:not(.wg-custom) :is(.mw-app,.mw-eq,.mw-lv){display:none!important}
+/* part 22: the volume slider is back in the docked player: one thin row under the buttons (the buttons got a little smaller to make room) */
+body:not(.swin) .mw-docked:not(.wg-custom) .mw-vol{margin-top:3px!important;height:20px;gap:8px;font-size:9px}
+body:not(.swin) .mw-docked:not(.wg-custom) .mw-vol button{width:20px;height:20px}
+body:not(.swin) .mw-docked:not(.wg-custom) .mw-vol button svg{width:13px;height:13px}
+body:not(.swin) .mw-docked:not(.wg-custom) .mw-ctl{gap:10px}
+body:not(.swin) .mw-docked:not(.wg-custom) .mw-ctl button{width:26px;height:26px}
+body:not(.swin) .mw-docked:not(.wg-custom) .mw-ctl .mw-big{width:34px;height:34px}
 body:not(.swin) .mw-docked:not(.wg-custom) .mw-tl{margin-top:4px!important}
 body:not(.swin) .mw-docked:not(.wg-custom) .mw-ctl{margin-top:2px!important}
 /* ===== Release 1: resize handle of the clocks (wresize.js) ===== */
@@ -2416,5 +2421,285 @@ body:not(.swin) .mw-docked:not(.wg-custom) .mw-ctl{margin-top:2px!important}
 #ckRz.on .ckrz-h{opacity:.8;visibility:visible}#ckRz .ckrz-h:hover{opacity:1}
 #ckRz .ckrz-tip{position:fixed;display:none;padding:3px 9px;border-radius:6px;background:rgba(0,0,0,.78);color:#fff;font:600 12px/1.5 system-ui,sans-serif;pointer-events:none}
 #ckRz .ckrz-tip.show{display:block}
-/* Release 1: the AI panel is removed from the screen for good (its code stays only because ai.js and the AI tab use its elements) */
-#aiPanel{display:none!important}
+
+/* Release 1.1: no native up/down arrows in number fields; export / import code box */
+input[type=number]{-moz-appearance:textfield;appearance:textfield}
+input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;appearance:none;margin:0;display:none}
+.preset-code{display:block;margin-top:10px;min-height:76px;resize:vertical;font:11px/1.45 Consolas,monospace;letter-spacing:0;word-break:break-all;white-space:pre-wrap}
+
+/* ===== Release 1.1: note editor without the on-screen keyboard ===== */
+.kb-sheet .note-editor{height:76px;user-select:text;-webkit-user-select:text;resize:none;font-size:16px;line-height:1.5}
+.kb-sheet.sheet-note .note-editor{height:210px;resize:vertical}
+.kb-sheet .note-editor,.kb-sheet .editor-tools{cursor:auto}
+.editor-tools button:disabled{opacity:.35;cursor:default}
+.editor-tools button.mk{min-width:42px}
+.undo-box button:disabled,.move-bar .mini-btn:disabled{opacity:.35;cursor:default}
+.undo-box{margin-right:8px}
+
+/* ===== Release 1.1: widget DESIGNS (state.wl.ds / state.wl.pd, the data-wd attribute is set in widgets2.js: wdApply). The sliders of LOOK OF ALL WIDGETS (!important) work on top. ===== */
+body:not(.swin) :is(.panel,.timer-widget,.daily-widget,.spinner-widget,.calculator-widget,.pct-widget,.mw-widget)[data-wd][data-wd="1"]{background:linear-gradient(135deg,rgba(var(--t),.10),rgba(var(--t),.03));border:1px solid rgba(var(--t),.22);box-shadow:0 8px 32px rgba(0,0,0,.28),inset 0 1px 0 rgba(var(--t),.25);-webkit-backdrop-filter:blur(18px) saturate(1.3);backdrop-filter:blur(18px) saturate(1.3);border-radius:18px}
+body:not(.swin) :is(.panel,.timer-widget,.daily-widget,.spinner-widget,.calculator-widget,.pct-widget,.mw-widget)[data-wd][data-wd="2"]{background:rgba(var(--p),.94);border:1px solid transparent;box-shadow:0 10px 30px rgba(0,0,0,.45);border-radius:10px}
+body:not(.swin) :is(.panel,.timer-widget,.daily-widget,.spinner-widget,.calculator-widget,.pct-widget,.mw-widget)[data-wd][data-wd="3"]{background:transparent;border:1.5px solid var(--accent);box-shadow:none;border-radius:6px}
+body:not(.swin) :is(.panel,.timer-widget,.daily-widget,.spinner-widget,.calculator-widget,.pct-widget,.mw-widget)[data-wd][data-wd="4"]{background:rgba(var(--p),.55);border:1px solid var(--accent);box-shadow:0 0 14px rgba(var(--a),.55),0 0 38px rgba(var(--a),.25),inset 0 0 18px rgba(var(--a),.14);border-radius:12px}
+body:not(.swin) :is(.panel,.timer-widget,.daily-widget,.spinner-widget,.calculator-widget,.pct-widget,.mw-widget)[data-wd][data-wd="5"]{background:none;border:1px solid transparent;box-shadow:none;text-shadow:0 1px 8px rgba(0,0,0,.55);border-radius:0}
+body:not(.swin) :is(.panel,.timer-widget,.daily-widget,.spinner-widget,.calculator-widget,.pct-widget,.mw-widget)[data-wd][data-wd="6"]{background:rgba(var(--p),.5);border:1px solid transparent;border-radius:26px;box-shadow:10px 10px 24px rgba(0,0,0,.35),-6px -6px 18px rgba(var(--t),.05),inset 0 0 0 1px rgba(var(--t),.04)}
+body:not(.swin) :is(.panel,.timer-widget,.daily-widget,.spinner-widget,.calculator-widget,.pct-widget,.mw-widget)[data-wd][data-wd="7"]{background:linear-gradient(145deg,rgba(var(--a),.30),rgba(var(--p),.55));border:1px solid rgba(var(--a),.35);box-shadow:0 10px 28px rgba(0,0,0,.3);border-radius:16px}
+body:not(.swin) :is(.panel,.timer-widget,.daily-widget,.spinner-widget,.calculator-widget,.pct-widget,.mw-widget)[data-wd][data-wd="8"]{--c:var(--accent);border:1px solid transparent;border-radius:0;box-shadow:none;background:linear-gradient(var(--c),var(--c)) 0 0/16px 2px no-repeat,linear-gradient(var(--c),var(--c)) 0 0/2px 16px no-repeat,linear-gradient(var(--c),var(--c)) 100% 0/16px 2px no-repeat,linear-gradient(var(--c),var(--c)) 100% 0/2px 16px no-repeat,linear-gradient(var(--c),var(--c)) 0 100%/16px 2px no-repeat,linear-gradient(var(--c),var(--c)) 0 100%/2px 16px no-repeat,linear-gradient(var(--c),var(--c)) 100% 100%/16px 2px no-repeat,linear-gradient(var(--c),var(--c)) 100% 100%/2px 16px no-repeat,rgba(var(--p),.18)}
+body:not(.swin) :is(.panel,.timer-widget,.daily-widget,.spinner-widget,.calculator-widget,.pct-widget,.mw-widget)[data-wd][data-wd="9"]{background:rgba(0,0,0,.62);border:1px dashed var(--accent);border-radius:0;box-shadow:none;font-family:Consolas,"Courier New",monospace}
+body:not(.swin) :is(.panel,.timer-widget,.daily-widget,.spinner-widget,.calculator-widget,.pct-widget,.mw-widget)[data-wd][data-wd="10"]{--t:28,34,42;--p:255,255,255;--a:35,95,149;--accent:#235f95;background:rgba(250,248,242,.94);border:1px solid rgba(0,0,0,.12);border-radius:8px;box-shadow:0 10px 26px rgba(0,0,0,.28);color:rgb(28,34,42)}
+body:not(.swin) :is(.panel,.timer-widget,.daily-widget,.spinner-widget,.calculator-widget,.pct-widget,.mw-widget)[data-wd][data-wd="11"]{background:rgba(var(--p),.85);border:2px solid var(--accent);box-shadow:5px 5px 0 var(--accent);border-radius:0}
+body:not(.swin) :is(.panel,.timer-widget,.daily-widget,.spinner-widget,.calculator-widget,.pct-widget,.mw-widget)[data-wd][data-wd="12"]{background:radial-gradient(120% 90% at 0% 0%,rgba(var(--a),.35),transparent 55%),radial-gradient(100% 90% at 100% 100%,rgba(120,220,170,.22),transparent 60%),rgba(var(--p),.55);border:1px solid rgba(var(--t),.12);border-radius:20px;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);box-shadow:0 10px 30px rgba(0,0,0,.3)}
+body:not(.swin) :is(.panel,.timer-widget,.daily-widget,.spinner-widget,.calculator-widget,.pct-widget,.mw-widget)[data-wd][data-wd="13"]{background:rgba(var(--p),.3);border:1px solid transparent;border-left:3px solid var(--accent);border-radius:0;box-shadow:none}
+body [data-wd="9"] .panel-head,body [data-wd="9"].panel .panel-head{letter-spacing:.12em}
+body [data-wd="5"] .panel-head{border-bottom-color:transparent}
+.wd-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px;margin:6px 0 12px}
+.wd-card{background:none;border:1px solid rgba(255,255,255,.08);padding:8px;color:#cfd9e0;cursor:pointer;border-radius:10px;display:flex;flex-direction:column;gap:7px;font:11px var(--font);letter-spacing:.08em;text-align:center;transition:border-color .2s,background .2s}
+.wd-card:hover{border-color:rgba(115,168,212,.4)}
+.wd-card.active{border-color:rgba(115,168,212,.8);background:rgba(115,168,212,.12);color:#fff}
+body .wd-prev.panel{width:100%;height:62px;flex:none;padding:10px 12px;display:flex;flex-direction:column;justify-content:center;gap:7px;pointer-events:none;margin:0;overflow:hidden;animation:none}
+.wd-prev b{font-weight:400;font-size:12px;color:var(--accent);letter-spacing:.12em;text-align:left}
+.wd-prev i{display:block;height:5px;width:70%;background:rgba(var(--t),.35);border-radius:3px}
+.wd-sub{margin-top:14px}
+.wd-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:5px 0;font-size:13px;color:rgba(235,241,244,.8)}
+.wd-sel{background:rgba(255,255,255,.05);color:#dfe8ee;border:1px solid rgba(255,255,255,.12);padding:6px 8px;font:12px var(--font);border-radius:6px;min-width:150px;cursor:pointer}
+.wd-sel option{background:#10171e;color:#dfe8ee}
+
+/* ---------- Release 1.1 part 4: the note on the NOTES panel scrolls up / down with the mouse wheel, the scrollbar or a swipe (no editor needed) ---------- */
+#notesPanel{display:flex;flex-direction:column}
+#notesPanel>*{flex:none}
+#notesPanel>.note-display{flex:1 1 auto;min-height:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;padding-right:6px}
+
+/* ===== Release 1.1 part 5: LAYOUT of the setting blocks (every editor page) ===== */
+/* rows with a frame had no inner padding (the old 7px 0 rule) = text and switches sat on the frame; every row has air again */
+.editor-page .layout-card .switch-row{padding:11px 14px;border-radius:10px;gap:14px}
+.editor-page .layout-card .switch-row+.switch-row,.editor-page .layout-card .ex-field+.switch-row,.editor-page .layout-card .switch-row+.ex-field,.editor-page .layout-card .ex-field+.ex-field{margin-top:12px}
+.editor-page .layout-card .range-row{padding:7px 0}
+.editor-page .layout-card .ex-field{display:flex;flex-direction:column;gap:7px}
+.editor-page .layout-card .ex-field>span{line-height:1.4}
+.editor-page .layout-card .seg{border-radius:9px;overflow:hidden}
+.editor-page .layout-card .wide-btn{margin-top:14px;padding:10px 14px}
+.editor-page .layout-card .ex-row{display:flex;gap:10px;align-items:stretch;margin-top:12px}
+.editor-page .layout-card .ex-row .ex-input{flex:1 1 auto;min-width:0}
+.editor-page .layout-card .ex-row .wide-btn.ex-inline{width:auto;flex:0 0 auto;margin-top:0}
+.editor-page .layout-card .preset-code{margin:12px 0 0}
+.editor-page .layout-card .size-row,.editor-page .layout-card .panel-size-list>*{padding:9px 12px;border-radius:10px}
+.editor-page .layout-card .panel-size-list{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+.editor-page .layout-card .size-controls .size-lock,.editor-page .layout-card .size-row button{white-space:nowrap}
+/* pages that were a plain block (clock, presets, auto, style, about): the cards stood glued to each other */
+.editor-page.active[data-page="clock"],.editor-page.active[data-page="presets"],.editor-page.active[data-page="auto"],.editor-page.active[data-page="style"],.editor-page.active[data-page="about"]{display:flex;flex-direction:column;gap:14px;align-items:stretch}
+.editor-page.active[data-page="clock"]>#w2Clk{display:contents}
+/* WIDGETS page: cards flow in two even columns (no empty holes next to a tall card), the heading and the wide cards span both */
+.editor-page.active[data-page="widgets"]{display:block;column-count:2;column-gap:14px}
+.editor-page.active[data-page="widgets"]>.page-heading,.editor-page.active[data-page="widgets"] #w2Root>.page-heading{column-span:all;margin-bottom:14px}
+.editor-page.active[data-page="widgets"] .layout-card.move-card{break-inside:avoid;-webkit-column-break-inside:avoid;margin:0 0 14px;display:flex;width:100%;box-sizing:border-box}
+.editor-page.active[data-page="widgets"] .layout-card.w2-wide{column-span:all}
+@media (max-width:900px){.editor-page.active[data-page="widgets"]{column-count:1}}
+.wd-grid{grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:10px;margin:8px 0 4px}
+.wd-card{min-width:0}
+.wd-card span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wd-row{padding:7px 0;border-bottom:1px solid rgba(255,255,255,.04)}
+.wd-row:last-of-type{border-bottom:0}
+
+/* ===== Release 1.1 part 5: 16 more widget DESIGNS (14..29). Some bring their own colours on purpose, so they look different in every theme. ===== */
+body:not(.swin) :is(.panel,.timer-widget,.daily-widget,.spinner-widget,.calculator-widget,.pct-widget,.mw-widget)[data-wd][data-wd="14"]{--accent:#fcee0a;--a:252,238,10;--t:238,240,255;--p:10,6,24;background:rgba(10,6,24,.9);border:0;border-left:4px solid #fcee0a;border-bottom:2px solid #ff2a6d;border-radius:0;box-shadow:none;clip-path:polygon(0 0,calc(100% - 18px) 0,100% 18px,100% 100%,18px 100%,0 calc(100% - 18px))}
+body:not(.swin) :is(.panel,.timer-widget,.daily-widget,.spinner-widget,.calculator-widget,.pct-widget,.mw-widget)[data-wd][data-wd="15"]{--t:20,20,20;--p:255,255,255;--a:225,29,72;--accent:#e11d48;color:#141414;background:#ffe14d radial-gradient(rgba(0,0,0,.16) 1.3px,transparent 1.6px) 0 0/9px 9px;border:3px solid #141414;border-radius:14px;box-shadow:6px 6px 0 #141414}
+body:not(.swin) :is(.panel,.timer-widget,.daily-widget,.spinner-widget,.calculator-widget,.pct-widget,.mw-widget)[data-wd][data-wd="16"]{--t:0,0,0;--p:192,192,192;--a:0,0,128;--accent:#000080;color:#000;font-family:Tahoma,"MS Sans Serif",Verdana,sans-serif;background:#c0c0c0;border:0;border-radius:0;box-shadow:inset -1px -1px #0a0a0a,inset 1px 1px #fff,inset -2px -2px #808080,inset 2px 2px #dfdfdf,4px 4px 0 rgba(0,0,0,.35)}
+body:not(.swin) :is(.panel,.timer-widget,.daily-widget,.spinner-widget,.calculator-widget,.pct-widget,.mw-widget)[data-wd][data-wd="17"]{--t:214,232,255;--p:11,61,145;--a:155,209,255;--accent:#9bd1ff;background:linear-gradient(rgba(255,255,255,.16) 1px,transparent 1px) 0 0/18px 18px,linear-gradient(90deg,rgba(255,255,255,.16) 1px,transparent 1px) 0 0/18px 18px,#0b3d91;border:1px dashed rgba(255,255,255,.75);border-radius:2px;box-shadow:0 10px 26px rgba(0,0,0,.35)}
+body:not(.swin) :is(.panel,.timer-widget,.daily-widget,.spinner-widget,.calculator-widget,.pct-widget,.mw-widget)[data-wd][data-wd="18"]{background:linear-gradient(180deg,rgba(var(--a),.30),rgba(var(--p),.78));border:2px solid rgba(var(--a),.55);border-radius:36px;box-shadow:0 12px 30px rgba(0,0,0,.35),inset 0 2px 0 rgba(var(--t),.18)}
+body:not(.swin) :is(.panel,.timer-widget,.daily-widget,.spinner-widget,.calculator-widget,.pct-widget,.mw-widget)[data-wd][data-wd="19"]{background:radial-gradient(120% 120% at 18% 0%,rgba(255,255,255,.16),transparent 60%),rgba(0,0,0,.45);border:0;border-radius:30px;box-shadow:0 34px 70px rgba(0,0,0,.55);-webkit-backdrop-filter:blur(26px) saturate(1.2);backdrop-filter:blur(26px) saturate(1.2)}
+body:not(.swin) :is(.panel,.timer-widget,.daily-widget,.spinner-widget,.calculator-widget,.pct-widget,.mw-widget)[data-wd][data-wd="20"]{--accent:#e8c766;--a:232,199,102;--t:244,232,200;--p:27,20,8;background:linear-gradient(145deg,#1b1408,#2c200c);border:1px solid #d4af37;border-radius:4px;box-shadow:inset 0 0 0 3px #1b1408,inset 0 0 0 4px rgba(212,175,55,.65),0 14px 34px rgba(0,0,0,.55)}
+body:not(.swin) :is(.panel,.timer-widget,.daily-widget,.spinner-widget,.calculator-widget,.pct-widget,.mw-widget)[data-wd][data-wd="21"]{--t:18,40,62;--p:236,246,255;--a:29,111,184;--accent:#1d6fb8;color:#12283e;background:linear-gradient(160deg,rgba(255,255,255,.72),rgba(205,228,250,.5));border:1px solid rgba(255,255,255,.85);border-radius:18px;box-shadow:0 10px 34px rgba(110,160,215,.4),inset 0 1px 0 #fff;-webkit-backdrop-filter:blur(22px);backdrop-filter:blur(22px)}
+body:not(.swin) :is(.panel,.timer-widget,.daily-widget,.spinner-widget,.calculator-widget,.pct-widget,.mw-widget)[data-wd][data-wd="22"]{background:repeating-linear-gradient(0deg,rgba(var(--a),.08) 0 1px,transparent 1px 4px),rgba(var(--p),.82);border:1px solid rgba(var(--a),.28);border-top:3px solid var(--accent);border-radius:0;box-shadow:0 10px 26px rgba(0,0,0,.35)}
+body:not(.swin) :is(.panel,.timer-widget,.daily-widget,.spinner-widget,.calculator-widget,.pct-widget,.mw-widget)[data-wd][data-wd="23"]{background:rgba(var(--p),.86);border:1px solid var(--accent);outline:1px solid rgba(var(--a),.55);outline-offset:-8px;border-radius:0;box-shadow:0 12px 30px rgba(0,0,0,.4)}
+body:not(.swin) :is(.panel,.timer-widget,.daily-widget,.spinner-widget,.calculator-widget,.pct-widget,.mw-widget)[data-wd][data-wd="24"]{background:rgba(var(--p),.82);border:2px dashed rgba(var(--t),.38);border-radius:12px;box-shadow:none;-webkit-mask:radial-gradient(circle 11px at 0 50%,#0000 97%,#000) left/51% 100% no-repeat,radial-gradient(circle 11px at 100% 50%,#0000 97%,#000) right/51% 100% no-repeat;mask:radial-gradient(circle 11px at 0 50%,#0000 97%,#000) left/51% 100% no-repeat,radial-gradient(circle 11px at 100% 50%,#0000 97%,#000) right/51% 100% no-repeat}
+body:not(.swin) :is(.panel,.timer-widget,.daily-widget,.spinner-widget,.calculator-widget,.pct-widget,.mw-widget)[data-wd][data-wd="25"]{--accent:#ffa45c;--a:255,164,92;--t:255,236,220;--p:43,10,5;background:linear-gradient(160deg,#2b0a05,#4a1507 55%,#7a2a0c);border:1px solid #ff7a2f;border-radius:14px;box-shadow:0 0 26px rgba(255,90,20,.38),inset 0 -34px 52px rgba(255,120,30,.2)}
+body:not(.swin) :is(.panel,.timer-widget,.daily-widget,.spinner-widget,.calculator-widget,.pct-widget,.mw-widget)[data-wd][data-wd="26"]{--accent:#7ff5e6;--a:127,245,230;--t:225,255,252;--p:6,48,63;background:linear-gradient(180deg,#06303f,#0a5a6e 68%,#0d7d86);border:1px solid rgba(120,240,230,.45);border-radius:22px 22px 48px 22px;box-shadow:0 12px 30px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.25)}
+body:not(.swin) :is(.panel,.timer-widget,.daily-widget,.spinner-widget,.calculator-widget,.pct-widget,.mw-widget)[data-wd][data-wd="27"]{--accent:#ffcd75;--a:255,205,117;--t:244,244,244;--p:26,28,44;font-family:"Courier New",Consolas,monospace;background:#1a1c2c;border:0;border-radius:0;box-shadow:0 -4px 0 0 #f4f4f4,0 4px 0 0 #f4f4f4,-4px 0 0 0 #f4f4f4,4px 0 0 0 #f4f4f4,8px 8px 0 0 rgba(0,0,0,.5)}
+body:not(.swin) :is(.panel,.timer-widget,.daily-widget,.spinner-widget,.calculator-widget,.pct-widget,.mw-widget)[data-wd][data-wd="28"]{--accent:#00ff66;--a:0,255,102;--t:150,255,190;--p:0,12,2;font-family:Consolas,"Courier New",monospace;background:rgba(0,12,2,.84);border:1px solid #00ff66;border-radius:3px;box-shadow:0 0 14px rgba(0,255,102,.45),inset 0 0 22px rgba(0,255,102,.1);text-shadow:0 0 6px rgba(0,255,102,.55)}
+body:not(.swin) :is(.panel,.timer-widget,.daily-widget,.spinner-widget,.calculator-widget,.pct-widget,.mw-widget)[data-wd][data-wd="29"]{--t:255,255,255;--p:154,123,255;--a:255,255,255;--accent:#ffffff;color:#fff;background:linear-gradient(135deg,#ff9ac8,#b58cff 55%,#7aa8ff);border:2px solid #fff;border-radius:26px;box-shadow:0 12px 32px rgba(154,123,255,.5),inset 0 0 28px rgba(255,255,255,.22)}
+body:not(.swin) [data-wd][data-wd="16"] .panel-head,body:not(.swin) [data-wd][data-wd="16"] .tw-head,body:not(.swin) [data-wd][data-wd="16"] .dw-head,body:not(.swin) [data-wd][data-wd="16"] .cl-head,body:not(.swin) [data-wd][data-wd="16"] .pw-head,body:not(.swin) [data-wd][data-wd="16"] .sp-head{background:linear-gradient(90deg,#000080,#1084d0);color:#fff!important;padding:4px 8px!important;border-bottom:0!important;margin:0 0 10px!important}
+body:not(.swin) [data-wd][data-wd="15"] :is(.panel-head,.tw-head,.dw-head,.cl-head,.pw-head,.sp-head){font-weight:700;border-bottom:3px solid #141414!important}
+body:not(.swin) [data-wd][data-wd="20"] :is(.panel-head,.tw-head,.dw-head,.cl-head,.pw-head,.sp-head){border-bottom:1px solid rgba(212,175,55,.5)!important;letter-spacing:.28em}
+body:not(.swin) [data-wd][data-wd="23"] :is(.panel-head,.tw-head,.dw-head,.cl-head,.pw-head,.sp-head){text-align:center;justify-content:center;letter-spacing:.3em}
+body:not(.swin) [data-wd][data-wd="27"] :is(.panel-head,.tw-head,.dw-head,.cl-head,.pw-head,.sp-head){border-bottom:4px solid #f4f4f4!important;text-transform:uppercase}
+body:not(.swin) [data-wd][data-wd="29"] :is(.panel-head,.tw-head,.dw-head,.cl-head,.pw-head,.sp-head){border-bottom:2px dotted rgba(255,255,255,.75)!important}
+.wd-prev[data-wd]{overflow:hidden}
+.editor-page.active[data-page="widgets"]{height:100%!important;min-height:0!important;column-fill:auto;box-sizing:border-box;overflow-y:auto;overflow-x:hidden}
+
+/* part 5: light designs (Comic 15, Classic 95 16, Frost 21, Candy 29): dark/own colours for everything inside, so text and buttons stay readable */
+body:not(.swin) [data-wd][data-wd="15"] :is(button,input,.tw-time,.cl-disp,.cl-btn,.pw-name,.track,.artist,.dw-text,span,b,small,div,i){color:#141414}
+body:not(.swin) [data-wd][data-wd="16"] :is(button,input,.tw-time,.cl-disp,.cl-btn,.pw-name,.track,.artist,.dw-text,span,b,small,div,i){color:#000}
+body:not(.swin) [data-wd][data-wd="21"] :is(button,input,.tw-time,.cl-disp,.cl-btn,.pw-name,.track,.artist,.dw-text,span,b,small,div,i){color:#12283e}
+body:not(.swin) [data-wd][data-wd="29"] :is(button,input,.tw-time,.cl-disp,.cl-btn,.pw-name,.track,.artist,.dw-text,span,b,small,div,i){color:#fff}
+body:not(.swin) [data-wd][data-wd="15"] :is(button,input,.cl-disp){background:rgba(255,255,255,.75);border:2px solid #141414;border-radius:8px}
+body:not(.swin) [data-wd][data-wd="16"] :is(button,input,.cl-disp){background:#c0c0c0;border:0;border-radius:0;box-shadow:inset -1px -1px #0a0a0a,inset 1px 1px #fff,inset -2px -2px #808080,inset 2px 2px #dfdfdf}
+body:not(.swin) [data-wd][data-wd="21"] :is(button,input,.cl-disp){background:rgba(255,255,255,.6);border:1px solid rgba(29,111,184,.35)}
+body:not(.swin) [data-wd][data-wd="29"] :is(button,input,.cl-disp){background:rgba(255,255,255,.25);border:1px solid rgba(255,255,255,.7)}
+body:not(.swin) [data-wd][data-wd="16"] :is(.panel-head,.tw-head,.dw-head,.cl-head,.pw-head,.sp-head),body:not(.swin) [data-wd][data-wd="16"] :is(.panel-head,.tw-head,.dw-head,.cl-head,.pw-head,.sp-head) *{color:#fff!important;background-color:transparent}
+body:not(.swin) [data-wd][data-wd="16"] :is(.panel-head,.tw-head,.dw-head,.cl-head,.pw-head,.sp-head){background:linear-gradient(90deg,#000080,#1084d0)}
+
+
+/* === Part 6: Widgets tab scroll fix === */
+.editor-page.active[data-page="widgets"]{display:grid!important;column-count:unset!important;height:100%!important;overflow-y:auto!important;overflow-x:hidden!important;column-fill:unset!important}
+.editor-page.active[data-page="widgets"] .layout-card.move-card{break-inside:auto!important;-webkit-column-break-inside:auto!important}
+
+/* Part 6: note markdown styles */
+.note-display strong{font-weight:700;color:var(--text)}
+.note-display em{font-style:italic;color:rgba(var(--t),.8)}
+/* ===== Release 1.1 part 8: note formatting toolbar + live preview ===== */
+.kb-sheet .fmt-tools,.kb-sheet .note-preview{display:none}
+.kb-sheet.sheet-note .fmt-tools{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:8px 0}
+.fmt-tools button,.fmt-tools select,.fmt-tools input[type=number],.fmt-tools .fmt-color{height:34px;border-radius:8px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.05);color:#eaf0f4;font:13px var(--font);cursor:pointer}
+.fmt-tools button{min-width:36px;padding:0 10px}
+.fmt-tools button:hover,.fmt-tools select:hover,.fmt-tools .fmt-color:hover{background:rgba(115,168,212,.16)}
+.fmt-tools button.on{background:rgba(115,168,212,.32);border-color:rgba(115,168,212,.7)}
+.fmt-tools .fmt-b{font-weight:700}.fmt-tools .fmt-small{font-size:11px}.fmt-tools .fmt-big{font-size:15px}.fmt-tools .fmt-huge{font-size:17px;font-weight:700}
+.fmt-tools select{padding:0 8px;min-width:92px;color-scheme:dark}
+.fmt-tools select option{background:#10171e;color:#eaf0f4}
+.fmt-tools input[type=number]{width:54px;text-align:center;cursor:text;padding:0 4px}
+.fmt-tools .fmt-gap{width:8px}
+.fmt-tools .fmt-color{position:relative;display:inline-flex;align-items:center;justify-content:center;width:38px;overflow:hidden}
+.fmt-tools .fmt-color input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+.fmt-tools .fmt-color span{font-weight:700;border-bottom:3px solid #ffb347;line-height:1;padding-bottom:1px;pointer-events:none}
+.kb-sheet.sheet-note .note-editor{height:130px}
+.kb-sheet.sheet-note .note-preview{display:block;margin-top:8px;max-height:130px;min-height:46px;overflow-y:auto;padding:10px 12px;border:1px dashed rgba(115,168,212,.35);border-radius:10px;background:rgba(255,255,255,.03);color:#eaf0f4;font-size:16px;line-height:1.55;word-break:break-word;user-select:none;-webkit-user-select:none}
+.kb-sheet.sheet-note .note-preview.empty:before{content:"Перегляд тексту";opacity:.4;font-size:12px;letter-spacing:.12em}
+.note-preview strong{font-weight:700}.note-preview em{font-style:italic}
+.note-display u{text-decoration:underline}.note-display s{text-decoration:line-through;opacity:.8}
+
+/* Release 1.1 part 8: the text of the chat cannot be selected (a selection brings up the browser's "Search" button that leaves the page); each answer has a COPY button instead */
+.ai-log,.ai-log *,.ai-msg,.ai-text{-webkit-user-select:none!important;user-select:none!important;-webkit-touch-callout:none}
+.ai-input{-webkit-user-select:text!important;user-select:text!important}
+.ai-copybtn{align-self:flex-start;margin-top:8px;padding:3px 10px;border-radius:6px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.05);color:inherit;font:11px var(--font);letter-spacing:.1em;opacity:.65;cursor:pointer}
+.ai-copybtn:hover{opacity:1;background:rgba(115,168,212,.18)}
+.ai-msg.bot{display:flex;flex-direction:column}
+
+/* ===== Release 1.1 part 8b: note window - drag by the head, resize by the edges, tidy tool row ===== */
+.kb-sheet{width:var(--kwu,var(--kw,min(880px,96vw)));max-width:calc(100vw - 12px);cursor:auto}
+.kb-sheet.dragging,.kb-sheet.resizing{transition:none!important;user-select:none}
+.kb-sheet.dragging{box-shadow:0 18px 80px rgba(0,0,0,.65);border-color:rgba(115,168,212,.5)}
+.sheet-head{cursor:grab;touch-action:none;padding:2px 0}
+.kb-sheet.dragging .sheet-head{cursor:grabbing}
+.sheet-head *{cursor:auto}.sheet-head button{cursor:pointer}
+.sheet-drag{font-style:normal;color:rgba(143,184,214,.55);letter-spacing:-2px;font-size:14px;margin-right:-4px}
+.sheet-fs{display:none;align-items:center;gap:4px;margin-right:4px}
+.kb-sheet.sheet-note .sheet-fs{display:inline-flex}
+.sheet-fs button{height:28px;min-width:32px;padding:0 6px;border-radius:7px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.05);color:#cfe3ef;font:12px var(--font);cursor:pointer}
+.sheet-fs button:hover:not(:disabled){background:rgba(115,168,212,.2)}
+.sheet-fs button:disabled{opacity:.3;cursor:default}
+.sheet-fs span{min-width:26px;text-align:center;font-size:11px;color:rgba(231,238,243,.6)}
+.kb-sheet.sheet-note .note-editor{height:var(--ked,130px);min-height:70px;resize:none}
+.kb-sheet.sheet-note .note-preview{max-height:calc(var(--ked,130px)*.9)}
+/* the row of small tools: one height, same shape, nothing sticks out */
+.kb-sheet .editor-tools{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px}
+.kb-sheet .editor-tools button{height:34px;padding:0 12px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;line-height:1;letter-spacing:.08em;transform:none}
+.kb-sheet .editor-tools button.mk{width:38px;min-width:38px;padding:0;font:17px/1 "Segoe UI Symbol","Segoe UI Emoji",var(--font)}
+.kb-sheet .editor-tools button.mk-ok,.kb-sheet .editor-tools button.mk-no{font-size:18px;font-weight:700}
+.kb-sheet .editor-tools button.mk-ok{background:rgba(159,224,180,.1)}
+.kb-sheet .editor-tools button.mk-no{background:rgba(240,164,147,.1)}
+.kb-sheet .editor-tools button:hover{transform:none;background:rgba(115,168,212,.16)}
+.tool-sep{width:1px;height:22px;background:rgba(255,255,255,.14);margin:0 4px}
+.kb-sheet .editor-tools .tool-gap{flex:1 1 8px;min-width:0}
+/* resize grips */
+.sheet-grip{position:absolute;z-index:2;display:block}
+.g-w,.g-e{top:18px;bottom:18px;width:10px;cursor:ew-resize}.g-w{left:-5px}.g-e{right:-5px}
+.g-s{left:18px;right:18px;bottom:-5px;height:10px;cursor:ns-resize}
+.g-sw,.g-se{bottom:-6px;width:20px;height:20px}.g-sw{left:-6px;cursor:nesw-resize}.g-se{right:-6px;cursor:nwse-resize}
+.g-se:after,.g-sw:after{content:"";position:absolute;bottom:9px;width:9px;height:9px;border-bottom:2px solid rgba(143,184,214,.55)}
+.g-se:after{right:9px;border-right:2px solid rgba(143,184,214,.55);border-bottom-right-radius:4px}
+.g-sw:after{left:9px;border-left:2px solid rgba(143,184,214,.55);border-bottom-left-radius:4px}
+.sheet-grip:hover:after{border-color:#b9dcf0}
+.note-fs-btn{width:auto;min-width:26px;padding:0 5px;font:700 11px var(--font);letter-spacing:0;margin-right:4px}
+
+/* Release 1.1: player: the old title dims while the next one is on its way */
+.mw-widget.mw-switching :is(.mw-track,.mw-artist){opacity:.38;transition:opacity .12s}
+.mw-widget :is(.mw-track,.mw-artist){transition:opacity .25s}
+
+/* ===== Release 1.1 part 13: the AI widget floats on its own (a tile like the battery one); it is NOT in the bottom row any more, so it never changes the other widgets ===== */
+body:not(.swin) .ai-widget{left:calc(4.2% + (var(--wg-w) + 16px)*var(--wgs,1));right:auto;top:calc(110px + (var(--wg-h) + 16px)*var(--wgs,1))}
+body:not(.swin) .ai-widget .ai-q{margin:12px 0 0;flex:none}
+body:not(.swin) .ai-widget .ai-greeting{flex:1 1 0!important;min-height:0;margin-top:10px;display:block;-webkit-line-clamp:unset;overflow-y:auto;overflow-x:hidden}
+body:not(.swin) .ai-widget .ai-q + .ai-greeting{margin-top:6px}
+body:not(.swin) .ai-widget .ai-foot{flex:none;margin-top:12px;padding-top:10px}
+body:not(.swin) .ai-widget>.ai-q,body:not(.swin) .ai-widget>.ai-greeting{flex-shrink:1}
+
+/* ===== Release 1.1 part 13b/13c: AI chat window = the look of the NOTE window (same colours, radius, head, buttons); movable and resizable like it ===== */
+html body #aiShell{position:relative;box-sizing:border-box;display:flex;flex-direction:column;background:#10171e!important;border:1px solid rgba(255,255,255,.13)!important;border-radius:20px!important;color:#eaf0f4;
+  box-shadow:0 10px 60px rgba(0,0,0,.55)!important;-webkit-backdrop-filter:none;backdrop-filter:none;overflow:hidden}
+html body #aiShell.embedded{box-shadow:none!important;width:100%;height:100%}
+html body #aiShell:not(.embedded){translate:var(--adx,0px) var(--ady,0px);
+  width:var(--aw,min(860px,calc(94vw / var(--ui,1))))!important;height:var(--ah,min(600px,calc(78vh / var(--ui,1))))!important;max-width:calc(100vw / var(--ui,1) - 8px);max-height:calc(100vh / var(--ui,1) - 8px)}
+html body #aiShell.dragging,html body #aiShell.resizing{user-select:none;border-color:rgba(var(--a),.5)!important}
+html body #aiShell.dragging{box-shadow:0 18px 80px rgba(0,0,0,.65)!important}
+/* head: row 1 = grip, title, model, close; row 2 = the small tools (like the format row of the note window) */
+html body #aiShell .ai-head{display:flex;flex-wrap:wrap;justify-content:flex-start;align-items:center;gap:8px 10px;padding:14px 18px 10px;border-bottom:0;flex:none}
+html body #aiShell:not(.embedded) .ai-head{cursor:grab;touch-action:none}
+html body #aiShell.dragging .ai-head{cursor:grabbing}
+html body #aiShell .ai-title{order:0;display:flex;align-items:center;gap:10px;min-width:0;flex:1 1 auto}
+html body #aiShell .ai-title b{font-weight:400;font-size:11px;letter-spacing:.16em;color:var(--accent,#8fb8d6);white-space:nowrap;flex:none}
+html body #aiShell .ai-modeltag{font-size:11px;color:rgba(231,238,243,.4);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.ai-dragi{display:none;font-style:normal;letter-spacing:-2px;font-size:14px;color:rgba(143,184,214,.55);margin-right:-2px;flex:none}
+html body #aiShell:not(.embedded) .ai-dragi{display:inline}
+html body #aiShell .ai-head-btns{display:contents}
+html body #aiShell .ai-head::after{content:"";order:2;flex:0 0 100%;height:0}
+html body #aiShell .ai-hbtn{order:3;height:34px;padding:0 12px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;line-height:1;letter-spacing:.08em;font:11px var(--font);
+  border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.05);color:#cfe3ef;cursor:pointer;transition:background .15s}
+html body #aiShell .ai-hbtn:hover:not(:disabled){background:rgba(var(--a),.2)}
+html body #aiShell .ai-hbtn:disabled{opacity:.35;cursor:not-allowed}
+html body #aiShell .ai-hbtn.pw{width:38px;padding:0}
+html body #aiShell #aiClose{order:1;margin-left:auto;width:auto;padding:0 16px;font-size:11px;letter-spacing:.12em;border-color:rgba(var(--a),.45);background:rgba(var(--a),.14);color:var(--accent,#b9dcf0)}
+html body #aiShell #aiClose:hover{background:rgba(var(--a),.28)}
+html body #aiShell #aiClear,html body #aiShell #aiClearTop{margin-left:auto}
+/* conversation */
+html body #aiShell .ai-log{flex:1;min-height:0;padding:8px 18px 12px;gap:12px}
+html body #aiShell .ai-msg{max-width:86%;padding:11px 15px;border-radius:14px;font-size:15px;line-height:1.6}
+html body #aiShell .ai-msg.user{border-bottom-right-radius:4px;background:rgba(var(--a),.18);border:1px solid rgba(var(--a),.45);color:#eaf0f4}
+html body #aiShell .ai-msg.bot{border-bottom-left-radius:4px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.10);color:#eaf0f4}
+html body #aiShell .ai-msg.err{border-color:rgba(217,144,116,.5);color:#f0b8a4}
+html body #aiShell .ai-chip{border-radius:8px;background:rgba(0,0,0,.28)}
+html body #aiShell .ai-copybtn{border-radius:8px;border-color:rgba(255,255,255,.14);background:rgba(255,255,255,.05)}
+html body #aiShell .ai-line{padding:0 20px 6px;color:rgba(231,238,243,.5)}
+/* input row = the text field of the note window */
+html body #aiShell .ai-inrow{display:flex;gap:8px;padding:0 18px 18px;flex:none}
+html body #aiShell .ai-input{height:46px;padding:0 14px;border-radius:10px;background:#0b1218;color:#eaf0f4;border:1px solid rgba(var(--a),.45);font:16px var(--font)}
+html body #aiShell .ai-input:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(var(--a),.14)}
+html body #aiShell :is(.ai-micbtn,.ai-send){height:46px;border-radius:10px;border:1px solid rgba(var(--a),.45);background:rgba(var(--a),.14);color:var(--accent,#cfe3ef);cursor:pointer}
+html body #aiShell :is(.ai-micbtn,.ai-send):hover:not(:disabled){background:rgba(var(--a),.28)}
+html body #aiShell .ai-send{padding:0 20px;font-size:11px;letter-spacing:.12em}
+/* resize grips (not in the editor) */
+.ai-grip{position:absolute;z-index:3;display:none}
+html body #aiShell:not(.embedded) .ai-grip{display:block}
+.ag-n,.ag-s{left:24px;right:24px;height:8px}.ag-n{top:0;cursor:ns-resize}.ag-s{bottom:0;cursor:ns-resize}
+.ag-w,.ag-e{top:24px;bottom:24px;width:8px}.ag-w{left:0;cursor:ew-resize}.ag-e{right:0;cursor:ew-resize}
+.ag-nw,.ag-ne,.ag-sw,.ag-se{width:24px;height:24px}
+.ag-nw{top:0;left:0;cursor:nwse-resize}.ag-se{bottom:0;right:0;cursor:nwse-resize}
+.ag-ne{top:0;right:0;cursor:nesw-resize}.ag-sw{bottom:0;left:0;cursor:nesw-resize}
+.ag-se:after,.ag-sw:after{content:"";position:absolute;bottom:8px;width:9px;height:9px;border-bottom:2px solid rgba(143,184,214,.55)}
+.ag-se:after{right:8px;border-right:2px solid rgba(143,184,214,.55);border-bottom-right-radius:4px}
+.ag-sw:after{left:8px;border-left:2px solid rgba(143,184,214,.55);border-bottom-left-radius:4px}
+.ag-se:hover:after,.ag-sw:hover:after{border-color:#b9dcf0}
+/* the overlay: no dimming, the same as the note window */
+.ai-chat{background:transparent!important;backdrop-filter:none!important}
+
+/* ===== Release 1.1 part 13d: both windows can be open together (the chat layer does not block the desk), same small buttons on NOTES and AI, pretty scrollbars ===== */
+.ai-chat{pointer-events:none!important}
+html body #aiShell{pointer-events:auto}
+/* small buttons of the NOTES and AI widgets: one design */
+html body :is(.ai-mini,.note-edit-btn){width:30px;height:26px;min-width:30px;display:inline-grid;place-items:center;padding:0;border:1px solid rgba(var(--a),.32);background:rgba(var(--a),.08);color:var(--accent);
+  border-radius:8px;font:13px/1 var(--font);cursor:pointer;opacity:.78;transition:opacity .2s ease,background-color .2s ease,border-color .2s ease,transform .15s ease;box-shadow:none}
+html body :is(.ai-mini,.note-edit-btn):hover{opacity:1;background:rgba(var(--a),.22);border-color:rgba(var(--a),.6)}
+html body :is(.ai-mini,.note-edit-btn):active{transform:scale(.94)}
+html body .note-edit-btn.note-fs-btn{width:auto;min-width:30px;padding:0 6px;font:700 11px/1 var(--font);letter-spacing:0;margin-right:0}
+html body :is(.ai-mini,.note-edit-btn) :is(svg,.mic-ico){width:14px;height:14px}
+html body .ai-mini.live{opacity:1;color:var(--warm);border-color:var(--warm);background:rgba(var(--a),.08)}
+html body .panel-head-r{display:inline-flex;align-items:center;gap:6px}
+/* scrollbars: thin rounded slider in the theme colour (notes widget, note window, chat, AI widget) */
+html body :is(.note-display,#sheetEditor,.note-preview,.ai-log,.ai-greeting,.dw-list,.pw-body){scrollbar-width:auto;scrollbar-color:auto}
+html body :is(.note-display,#sheetEditor,.note-preview,.ai-log,.ai-greeting){--sbw:10px}
+html body :is(.note-display,#sheetEditor,.note-preview,.ai-log,.ai-greeting)::-webkit-scrollbar{width:var(--sbw);height:var(--sbw)}
+html body :is(.note-display,#sheetEditor,.note-preview,.ai-log,.ai-greeting)::-webkit-scrollbar-track{background:rgba(var(--t),.05);border-radius:99px;margin:4px 0}
+html body :is(.note-display,#sheetEditor,.note-preview,.ai-log,.ai-greeting)::-webkit-scrollbar-thumb{background:linear-gradient(180deg,rgba(var(--a),.75),rgba(var(--a),.4));border:2px solid transparent;background-clip:padding-box;border-radius:99px;min-height:34px}
+html body :is(.note-display,#sheetEditor,.note-preview,.ai-log,.ai-greeting)::-webkit-scrollbar-thumb:hover{background:linear-gradient(180deg,var(--accent),rgba(var(--a),.7));background-clip:padding-box;border:2px solid transparent}
+html body :is(.note-display,#sheetEditor,.note-preview,.ai-log,.ai-greeting)::-webkit-scrollbar-corner{background:transparent}
+html body #notesPanel>.note-display{padding-right:4px}
+html body .note-preview{padding-right:8px}

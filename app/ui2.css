@@ -1,0 +1,95 @@
+/* ui2.css - Editor comfort (Release 1.1 part 10)
+   1) look of the editor window itself (opacity, blur of the wallpaper behind, size, corners, 5 designs); values come from state.ed via ui2.js
+   2) cards of every tab can be folded; the WIDGETS tab is a plain list (name + ON/OFF), a click unfolds the settings below
+   3) search / fold-all bar under the tabs */
+
+/* ---------- 1) the editor window ---------- */
+html .editor-overlay{background:rgba(0,0,0,var(--ed-dim,.64));-webkit-backdrop-filter:blur(var(--ed-bl,8px));backdrop-filter:blur(var(--ed-bl,8px))}
+html .editor-shell{
+  --ed-acc:#7fb3d8;--ed-line:rgba(255,255,255,.08);--ed-c1:19,28,37;--ed-c2:15,22,29;
+  width:min(calc(var(--ew,1000px) * var(--ed-ws,1)),calc(94vw / var(--ui,1)));
+  height:min(calc(var(--eh,720px) * var(--ed-hs,1)),calc(92vh / var(--ui,1)));
+  border-radius:var(--ed-r,18px);
+  background:linear-gradient(180deg,rgba(var(--ed-c1),var(--ed-a,1)) 0%,rgba(var(--ed-c2),var(--ed-a,1)) 100%);
+}
+html .editor-shell[data-edtheme="1"]{--ed-acc:#8fd0ff;--ed-line:rgba(255,255,255,.15);--ed-c1:28,40,56;--ed-c2:18,28,42;border-color:rgba(255,255,255,.28);box-shadow:0 30px 80px rgba(0,0,0,.5),0 0 0 1px rgba(255,255,255,.12) inset,0 1px 0 rgba(255,255,255,.35) inset}
+html .editor-shell[data-edtheme="2"]{--ed-acc:#cfcfd8;--ed-line:rgba(255,255,255,.1);--ed-c1:32,32,35;--ed-c2:22,22,25}
+html .editor-shell[data-edtheme="3"]{--ed-acc:#19e3ff;--ed-line:rgba(25,227,255,.2);--ed-c1:10,14,26;--ed-c2:6,10,19;border-color:rgba(25,227,255,.45);box-shadow:0 0 0 1px rgba(25,227,255,.25),0 0 46px rgba(25,227,255,.2),0 30px 80px rgba(0,0,0,.6)}
+html .editor-shell[data-edtheme="4"]{--ed-acc:#e8a87c;--ed-line:rgba(255,226,205,.11);--ed-c1:38,29,27;--ed-c2:27,21,20}
+html .editor-shell .editor-kicker{color:var(--ed-acc);opacity:.8}
+html .editor-shell .editor-tab.active{background:color-mix(in srgb,var(--ed-acc) 14%,transparent);color:var(--ed-acc)}
+html .editor-shell .editor-tab:hover{color:var(--ed-acc)}
+html .editor-shell .wide-btn.primary{color:var(--ed-acc);border-color:color-mix(in srgb,var(--ed-acc) 38%,transparent);background:color-mix(in srgb,var(--ed-acc) 9%,transparent)}
+html .editor-page .layout-card.move-card:hover{border-color:color-mix(in srgb,var(--ed-acc) 28%,transparent)}
+
+/* ---------- 2) foldable cards ---------- */
+html .editor-page .layout-card.acc>.card-title{cursor:pointer;user-select:none;-webkit-user-select:none;outline:none;border-radius:6px}
+html .editor-page .layout-card.acc>.card-title:hover{filter:brightness(1.18)}
+html .editor-page .layout-card.acc>.card-title:focus-visible{box-shadow:0 0 0 2px color-mix(in srgb,var(--ed-acc) 55%,transparent)}
+html .editor-page .layout-card.acc>.card-title .acc-sp{flex:1 1 auto;min-width:6px}
+html .editor-page .layout-card.acc>.card-title::after{content:"";flex:none;width:7px;height:7px;margin:0 4px 0 6px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(-45deg);transition:transform .18s ease;opacity:.7}
+html .editor-page .layout-card.acc.open>.card-title::after,html .editor-page .layout-card.acc.ed-force>.card-title::after{transform:rotate(45deg) translate(-2px,-2px)}
+html .editor-page .layout-card.acc:not(.open):not(.ed-force)>:not(.card-title){display:none!important}
+html .editor-page .layout-card.acc:not(.open):not(.ed-force){padding-top:13px;padding-bottom:13px;min-height:0}
+html .editor-page .layout-card.acc:not(.open):not(.ed-force)>.card-title{margin:0;padding-bottom:0;border-bottom:0}
+html .editor-page .layout-card.acc.open{border-color:color-mix(in srgb,var(--ed-acc) 26%,transparent)}
+html .editor-page .layout-card.ed-nomatch{display:none!important}
+.acc-pill{flex:none;font-size:10px;font-weight:700;letter-spacing:.12em;padding:3px 10px 3px 9px;border-radius:99px;border:1px solid var(--ed-line);color:rgba(231,238,243,.5);background:rgba(255,255,255,.03);white-space:nowrap}
+.acc-pill::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:currentColor;margin-right:7px;vertical-align:1px;opacity:.8}
+.acc-pill.on{color:#8fe0b0;border-color:rgba(88,214,141,.45);background:rgba(88,214,141,.1)}
+.acc-pill.on::before{background:#58d68d;box-shadow:0 0 7px #58d68d;opacity:1}
+
+/* ---------- WIDGETS tab: one plain list ---------- */
+html .editor-page.active[data-page="widgets"]{display:flex;flex-direction:column;column-count:auto;column-gap:0;gap:8px;align-items:stretch}
+html .editor-page.active[data-page="widgets"] .layout-card.move-card{margin:0;width:100%;break-inside:auto;column-span:none;grid-column:auto}
+html .editor-page.active[data-page="widgets"] .page-heading{order:0;margin-bottom:6px}
+html .editor-page.active[data-page="widgets"] .ed-g1{order:1}
+html .editor-page.active[data-page="widgets"] .layout-card[data-wkey]{order:2;border-left:3px solid rgba(231,238,243,.14)}
+html .editor-page.active[data-page="widgets"] .layout-card[data-wkey].w2-on{border-left-color:rgba(88,214,141,.6)}
+html .editor-page.active[data-page="widgets"] .ed-g2{order:3}
+html .editor-page.active[data-page="widgets"] .layout-card:not([data-wkey]){order:4}
+html .editor-page.active[data-page="widgets"] .w2-oldhdr{display:none!important}
+.ed-group{margin:14px 0 2px;font-size:10.5px;font-weight:700;letter-spacing:.18em;color:rgba(231,238,243,.4)}
+.ed-group:first-of-type{margin-top:4px}
+html .editor-page:not([data-page="widgets"]) .ed-group{display:none}
+
+/* ---------- 3) search / fold-all bar ---------- */
+.ed-tools{display:flex;align-items:center;gap:8px;flex:none;padding:8px 26px;border-bottom:1px solid var(--ed-line);background:rgba(0,0,0,.1)}
+.ed-search{flex:1 1 auto;min-width:120px;height:32px;box-sizing:border-box;border-radius:9px;border:1px solid var(--ed-line);background:rgba(255,255,255,.04);color:inherit;padding:0 12px;font:inherit;font-size:12px;outline:none}
+.ed-search:focus{border-color:color-mix(in srgb,var(--ed-acc) 55%,transparent);background:rgba(255,255,255,.06)}
+.ed-tb{flex:none;height:32px;padding:0 12px;border-radius:9px;border:1px solid var(--ed-line);background:rgba(255,255,255,.04);color:rgba(231,238,243,.75);font-size:10.5px;font-weight:600;letter-spacing:.08em;cursor:pointer;white-space:nowrap}
+.ed-tb:hover{color:var(--ed-acc);border-color:color-mix(in srgb,var(--ed-acc) 40%,transparent)}
+.editor-tab.ed-dim{opacity:.28}
+.editor-tab[data-n]:not([data-n="0"])::after{content:attr(data-n);display:inline-block;margin-left:7px;min-width:15px;padding:1px 4px;border-radius:99px;background:color-mix(in srgb,var(--ed-acc) 30%,transparent);color:#fff;font-size:9.5px;letter-spacing:0;vertical-align:1px}
+
+/* ---------- EDITOR tab (window look) ---------- */
+html .editor-page.active[data-page="edwin"]{display:flex;flex-direction:column;gap:14px;align-items:stretch}
+.ed-themes{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:10px;margin-top:4px}
+.ed-th{display:flex;flex-direction:column;gap:8px;padding:8px;border-radius:12px;border:1px solid var(--ed-line);background:rgba(255,255,255,.03);color:inherit;font-size:11px;letter-spacing:.06em;cursor:pointer;text-align:center}
+.ed-th i{display:block;height:36px;border-radius:8px;border:1px solid rgba(255,255,255,.16)}
+.ed-th:hover{border-color:color-mix(in srgb,var(--ed-acc) 40%,transparent)}
+.ed-th.active{border-color:var(--ed-acc);box-shadow:0 0 0 1px var(--ed-acc) inset;color:var(--ed-acc)}
+
+/* ---------- 4) styled scrollbars + sliders (no more white native ones) ---------- */
+html .editor-overlay *{scrollbar-width:auto;scrollbar-color:auto}
+html .editor-overlay ::-webkit-scrollbar{width:10px;height:10px;background:transparent}
+html .editor-overlay ::-webkit-scrollbar-track{background:rgba(255,255,255,.035);border-radius:99px;margin:4px 0}
+html .editor-overlay ::-webkit-scrollbar-thumb{border:2px solid transparent;border-radius:99px;background:linear-gradient(180deg,color-mix(in srgb,var(--ed-acc,#7fb3d8) 75%,transparent),color-mix(in srgb,var(--ed-acc,#7fb3d8) 38%,transparent));background-clip:padding-box;min-height:36px}
+html .editor-overlay ::-webkit-scrollbar-thumb:hover{background:linear-gradient(180deg,var(--ed-acc,#7fb3d8),color-mix(in srgb,var(--ed-acc,#7fb3d8) 60%,transparent));background-clip:padding-box;box-shadow:0 0 8px color-mix(in srgb,var(--ed-acc,#7fb3d8) 60%,transparent)}
+html .editor-overlay ::-webkit-scrollbar-thumb:active{background:var(--ed-acc,#7fb3d8);background-clip:padding-box}
+html .editor-overlay ::-webkit-scrollbar-button{display:none;width:0;height:0}
+html .editor-overlay ::-webkit-scrollbar-corner{background:transparent}
+html .editor-overlay .editor-tabs::-webkit-scrollbar{height:6px}
+html .sp-popup,html .sp-body{scrollbar-width:auto;scrollbar-color:auto}
+html .sp-popup::-webkit-scrollbar,html .sp-body::-webkit-scrollbar{width:8px;height:8px}
+html .sp-popup::-webkit-scrollbar-track,html .sp-body::-webkit-scrollbar-track{background:rgba(255,255,255,.04);border-radius:99px}
+html .sp-popup::-webkit-scrollbar-thumb,html .sp-body::-webkit-scrollbar-thumb{border:2px solid transparent;border-radius:99px;background:rgba(115,168,212,.5);background-clip:padding-box}
+html .sp-popup::-webkit-scrollbar-thumb:hover,html .sp-body::-webkit-scrollbar-thumb:hover{background:rgba(115,168,212,.85);background-clip:padding-box}
+
+html .tw-range{-webkit-appearance:none;appearance:none;height:20px;background:transparent;cursor:pointer;outline:none;--p:50%}
+html .tw-range::-webkit-slider-runnable-track{height:6px;border-radius:99px;background:linear-gradient(90deg,var(--ed-acc,#73a8d4) 0,var(--ed-acc,#73a8d4) var(--p),rgba(255,255,255,.12) var(--p),rgba(255,255,255,.12) 100%);box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}
+html .tw-range::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:16px;height:16px;margin-top:-5px;border-radius:50%;background:#0f161d;border:2px solid var(--ed-acc,#73a8d4);box-shadow:0 0 0 3px color-mix(in srgb,var(--ed-acc,#73a8d4) 16%,transparent),0 0 10px color-mix(in srgb,var(--ed-acc,#73a8d4) 45%,transparent);transition:transform .12s ease,box-shadow .12s ease}
+html .tw-range:hover::-webkit-slider-thumb{transform:scale(1.12)}
+html .tw-range:active::-webkit-slider-thumb{transform:scale(1.2);box-shadow:0 0 0 5px color-mix(in srgb,var(--ed-acc,#73a8d4) 22%,transparent),0 0 14px var(--ed-acc,#73a8d4)}
+html .tw-range:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 4px color-mix(in srgb,var(--ed-acc,#73a8d4) 35%,transparent)}
+html .tw-range:disabled{opacity:.4;cursor:default}

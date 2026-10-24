@@ -6,7 +6,9 @@
 const AI_HOST = HOST;                    // needs the standalone host
 const AI_PRIMARY = HOST && !SECONDARY;   // only the primary monitor talks to the model and writes settings
 const AI_UNDO_MAX = 15;
-const AI_DEFAULT = {on: false, provider: 'ollama', pm: {}, base: '', model: '', voiceLang: 'auto', greet: true, autoListen: true, greeting: {date: '', text: '', fb: false}, last: {q: '', a: ''}, undo: [], base: null};
+const AI_LOG_MAX = 60;    // Release 1.1 part 8: the chat is remembered again (kept in the settings, survives a restart)
+const AI_HIST_MAX = 40;   // messages kept for the model in memory (a plain chat sends up to 20 of them)
+const AI_DEFAULT = {on: false, provider: 'ollama', pm: {}, base: '', model: '', voiceLang: 'auto', greet: true, autoListen: true, greeting: {date: '', text: '', fb: false}, last: {q: '', a: ''}, undo: [], base: null, log: []};
 
 const AI_PROV = {
   ollama: {name: 'Ollama (local)', cloud: false},
@@ -107,6 +109,8 @@ Object.assign(i18n.UA, {
   aiErrNet: 'Не вдається зв\'язатися з провайдером (інтернет?).'
 });
 
+Object.assign(i18n.EN, {aiErrBusy: 'Google is overloaded right now (the tried models are all busy). Wait a minute and ask again, or pick another model in the AI tab.', aiErrSlow: 'The model is answering too slowly and the wait ran out. Try a shorter question, or pick a smaller / faster model (in the cloud: a mini or flash model).', aiCopy: 'COPY', aiCopied: 'Copied', aiClearTop: 'CLEAR', aiClearDone: 'Chat cleared.'});
+Object.assign(i18n.UA, {aiErrBusy: 'Google зараз перевантажений (усі спробувані моделі зайняті). Зачекай хвилинку й спитай ще раз або обери іншу модель у вкладці ШІ.', aiErrSlow: 'Модель відповідає надто довго, час очікування вийшов. Спробуй коротше питання або меншу / швидшу модель (у хмарі: mini чи flash).', aiCopy: 'КОПІЮВАТИ', aiCopied: 'Скопійовано', aiClearTop: 'ОЧИСТИТИ', aiClearDone: 'Чат очищено.'});
 /* ---------- settings kept in state.ai (saved with the rest of the settings) ---------- */
 function A() {
   if (!state.ai || typeof state.ai !== 'object') state.ai = clone(AI_DEFAULT);
@@ -128,6 +132,8 @@ function A() {
   if (!Array.isArray(a.undo)) a.undo = [];
   a.undo = a.undo.filter(s => s && typeof s === 'object').slice(-AI_UNDO_MAX);
   if (!a.base || typeof a.base !== 'object') a.base = null;
+  if (!Array.isArray(a.log)) a.log = [];
+  a.log = a.log.filter(x => x && typeof x.t === 'string' && (x.c === 'user' || x.c === 'bot')).slice(-AI_LOG_MAX).map(x => ({c: x.c, t: x.t.slice(0, 700)}));
   return a;
 }
 function aiLang() { return state.uiLang === 'EN' ? 'en' : 'uk'; }
@@ -143,7 +149,9 @@ function ollama(path, body, timeoutMs) {
     return JSON.parse(txt);
   }));
 }
+function aiLiteDone(set) { try { if (set) localStorage.setItem('yd.gemLite', '1'); return localStorage.getItem('yd.gemLite') === '1'; } catch (_) { return true; } }
 let aiModels = null;        // null = unknown yet, [] = the provider answers but has no models
+let aiUsedModel = '';       // the model that really answered last time (differs from the chosen one when the fallback was used)
 let aiOnline = false;
 let aiKeyHas = {};          // provider -> a key is saved on this PC (the key itself never comes back to the page)
 let aiNeedKey = false, aiLastErr = '';
@@ -155,7 +163,18 @@ function pickModel(list) {
   for (const re of pref) { const m = ok.find(n => re.test(n)); if (m) return m; }
   return ok[0] || '';
 }
+const LITE_RE = /^gemini-\d+(\.\d+)?-flash-lite$/i;
+function pickLite(list) {   // Release 1.1: the default Gemini model is Flash Lite (the free one that works for everybody)
+  if (list.includes('gemini-flash-lite-latest')) return 'gemini-flash-lite-latest';
+  const l = list.filter(n => LITE_RE.test(n)).sort((x, y) => parseFloat(y.split('-')[1]) - parseFloat(x.split('-')[1]));
+  if (l[0]) return l[0];
+  return list.find(n => /flash-lite/i.test(n) && !/preview|exp/i.test(n)) || '';
+}
 function pickCloudModel(list) {   // a small, cheap model first: the wallpaper only needs short answers
+  const lite = pickLite(list); if (lite) return lite;
+  if (list.includes('gemini-flash-latest')) return 'gemini-flash-latest';   // Google moves this alias to the current Flash model by itself: fewer "model not found" / overload problems
+  const fl = list.filter(n => /^gemini-\d+(\.\d+)?-flash$/i.test(n)).sort((x, y) => parseFloat(y.split('-')[1]) - parseFloat(x.split('-')[1]));
+  if (fl[0]) return fl[0];
   const cheap = list.filter(n => /mini|nano|haiku|flash|instant|small|8b/i.test(n) && !/preview|exp|thinking|image|tts/i.test(n));
   return cheap[0] || list[0] || '';
 }
@@ -191,7 +210,7 @@ async function aiList() {
   if (p.kind === 'anthropic') { const j = await cloudReq('GET', '/v1/models?limit=100'); return (j.data || []).map(m => m.id).filter(Boolean); }
   if (p.kind === 'gemini') {
     const j = await cloudReq('GET', '/v1beta/models?pageSize=100');
-    return (j.models || []).filter(m => (m.supportedGenerationMethods || []).includes('generateContent') && !/embedding|aqa|imagen|veo|tts|image|live|audio/i.test(m.name)).map(m => String(m.name).replace(/^models\//, ''));
+    return (j.models || []).filter(m => (m.supportedGenerationMethods || []).includes('generateContent') && /^models\/gemini/i.test(m.name) && !/embedding|aqa|imagen|veo|tts|image|live|audio|robotics|computer-use|deep-research|learnlm|banana/i.test(m.name)).map(m => String(m.name).replace(/^models\//, '')).sort();
   }
   const j = await cloudReq('GET', '/models');
   let ids = (j.data || j.models || []).map(m => m.id || m.name).filter(Boolean);
@@ -212,30 +231,81 @@ function mergeSame(msgs, first) {   // Claude / Gemini want alternating roles th
 async function aiChat(o) {
   const a = A(), p = AI_PROV[a.provider], msgs = o.messages || [];
   if (!p.cloud) {
-    const body = {model: a.model, stream: false, think: false, keep_alive: o.keep || '5m', options: {temperature: o.temp == null ? 0.4 : o.temp}, messages: (o.system ? [{role: 'system', content: o.system}] : []).concat(msgs)};
+    const body = {model: a.model, stream: false, think: false, keep_alive: o.keep || '30m', options: {temperature: o.temp == null ? 0.4 : o.temp, num_ctx: 6144, num_predict: o.maxTokens || 360}, messages: (o.system ? [{role: 'system', content: o.system}] : []).concat(msgs)};
     if (o.json) body.format = 'json';
-    if (o.maxTokens) body.options.num_predict = o.maxTokens;
-    const j = await ollama('chat', body, o.timeout || 300000);
+    const j = await ollama('chat', body, o.timeout || 120000);
     return String((j.message && j.message.content) || '');
   }
   if (p.kind === 'anthropic') {
-    const j = await cloudReq('POST', '/v1/messages', {model: a.model, max_tokens: o.maxTokens || 1024, system: o.system || undefined, messages: mergeSame(msgs)}, o.timeout || 120000);
+    const j = await cloudReq('POST', '/v1/messages', {model: a.model, max_tokens: o.maxTokens || 400, system: o.system || undefined, messages: mergeSame(msgs)}, o.timeout || 90000);
     return (j.content || []).filter(c => c && c.type === 'text').map(c => c.text).join('');
   }
   if (p.kind === 'gemini') {
     const g = mergeSame(msgs).map(m => ({role: m.role === 'assistant' ? 'model' : 'user', parts: [{text: m.content}]}));
-    const cfg = {}; if (o.temp != null) cfg.temperature = o.temp; if (o.json) cfg.responseMimeType = 'application/json'; if (o.maxTokens) cfg.maxOutputTokens = Math.max(o.maxTokens, 256);
+    const cfg = {}; if (o.temp != null) cfg.temperature = o.temp; if (o.json) cfg.responseMimeType = 'application/json'; cfg.maxOutputTokens = Math.max(o.maxTokens || 400, 256);
     const body = {contents: g, generationConfig: cfg}; if (o.system) body.systemInstruction = {parts: [{text: o.system}]};
-    const j = await cloudReq('POST', '/v1beta/models/' + encodeURIComponent(a.model) + ':generateContent', body, o.timeout || 120000);
-    const c = j.candidates && j.candidates[0];
-    return c && c.content && c.content.parts ? c.content.parts.map(x => x.text || '').join('') : '';
+    const one = async (model, tmo) => {
+      const url = '/v1beta/models/' + encodeURIComponent(model) + ':generateContent';
+      /* Gemini 2.5 / 3 "think" before answering by default: that was most of the waiting. Thinking is switched off (Pro cannot be fully off: smallest budget) */
+      let think = null;
+      if (/gemini-2\.5-pro/i.test(model)) think = {thinkingBudget: 128};
+      else if (/gemini-3/i.test(model)) think = {thinkingLevel: 'low'};
+      else if (/gemini-2\.5|flash/i.test(model) && !/lite.*1\.5|1\.5|2\.0/i.test(model)) think = {thinkingBudget: 0};
+      let j;
+      if (think) {
+        try { cfg.thinkingConfig = think; j = await cloudReq('POST', url, body, tmo); }
+        catch (e) { if (e.status !== 400) throw e; delete cfg.thinkingConfig; j = await cloudReq('POST', url, body, tmo); }
+      } else { delete cfg.thinkingConfig; j = await cloudReq('POST', url, body, tmo); }
+      const c = j.candidates && j.candidates[0];
+      return c && c.content && c.content.parts ? c.content.parts.map(x => x.text || '').join('') : '';
+    };
+    /* the chosen model first; if Google says "high demand" (503 / 429 / timeout) it is tried once more, then the best other Flash models take over: no endless "thinking", no dead end */
+    const rank = n => /flash-lite/i.test(n) && !/preview|exp/i.test(n) ? 0 : /^gemini-flash-latest$/i.test(n) ? 1 : /^gemini-\d+(\.\d+)?-flash$/i.test(n) ? 1 : /flash-lite/i.test(n) ? 3 : /flash/i.test(n) && !/preview|exp/i.test(n) ? 2 : /flash/i.test(n) ? 4 : 9;
+    const ver = n => parseFloat((n.match(/gemini-(\d+(?:\.\d+)?)/) || [0, 0])[1]);
+    const fb = (aiModels || []).filter(m => m !== a.model && rank(m) < 9).sort((x, y) => rank(x) - rank(y) || ver(y) - ver(x)).slice(0, 2);
+    const order = [a.model].concat(fb);
+    const deadline = Date.now() + Math.min(o.timeout || 90000, 45000);
+    const isTimeout = e => !!e && (e.name === 'TimeoutError' || e.name === 'AbortError');
+    const transient = e => !!e && (isTimeout(e) || [429, 500, 502, 503, 504].includes(e.status) || /high demand|overload|unavailable|try again later/i.test(String(e.message || '')));
+    let lastErr = null;
+    for (const m of order) {
+      if (!m) continue;
+      for (let at = 0; at < 2; at++) {
+        const left = deadline - Date.now(); if (left < 3000) break;
+        try { const txt = await one(m, Math.min(20000, left)); aiUsedModel = m; aiRenderStatus(); return txt; }
+        catch (e) {
+          lastErr = e;
+          if (e.status === 404) { setTimeout(() => { aiRefreshModels(); }, 0); break; }   // this model does not exist (any more): go on with the next one and clean the list
+          if (!transient(e)) throw e;   // key / request problems: another model will not help, the real message is shown
+          if (isTimeout(e)) break;      // it did not answer in time: do not wait for the same model again
+          await new Promise(r => setTimeout(r, 1200 * (at + 1)));   // overloaded: a short pause, then one more try
+        }
+      }
+    }
+    throw lastErr || Object.assign(new Error('did not answer in time'), {name: 'TimeoutError'});
   }
   /* OpenAI-compatible: OpenAI, OpenRouter, Groq, LM Studio, any gateway */
   const base = {model: a.model, messages: (o.system ? [{role: 'system', content: o.system}] : []).concat(msgs.map(m => ({role: m.role, content: m.content})))};
+  if (a.provider !== 'openai') base.max_tokens = o.maxTokens || 400;   // a short answer is all the wallpaper needs; OpenAI's newer models use another field name, so it is left alone there
   if (o.temp != null && a.provider !== 'openai') base.temperature = o.temp;   // some OpenAI models accept only the default temperature
-  let j;
-  try { j = await cloudReq('POST', '/chat/completions', o.json ? Object.assign({response_format: {type: 'json_object'}}, base) : base, o.timeout || 120000); }
-  catch (e) { if (o.json && e.status === 400) j = await cloudReq('POST', '/chat/completions', base, o.timeout || 120000); else throw e; }   // not every server knows response_format
+  if (a.provider === 'openai') base.max_completion_tokens = 900;   // a cap, so a long answer cannot run for minutes (reasoning tokens are counted here too)
+  /* reasoning models (gpt-5, o-series, gpt-oss, qwen3 ...) think for a long time unless told not to: ask for the least thinking; if the server does not know the field, retry without it */
+  const reasoning = /(^|[\/-])(o\d|gpt-5|gpt-oss|qwen3|deepseek-r1|magistral)/i.test(a.model);
+  const tries = [];
+  if (reasoning && a.provider === 'openai') { tries.push({reasoning_effort: /gpt-5/i.test(a.model) ? 'minimal' : 'low'}); tries.push({reasoning_effort: 'low'}); }
+  else if (reasoning && a.provider === 'groq') tries.push({reasoning_effort: /qwen3/i.test(a.model) ? 'none' : 'low'});
+  else if (a.provider === 'openrouter' && reasoning) tries.push({reasoning: {effort: 'low'}});
+  tries.push({});
+  let j, lastErr = null;
+  for (const extra of tries) {
+    for (const withFmt of (o.json ? [true, false] : [false])) {
+      const body2 = Object.assign({}, base, extra); if (withFmt) body2.response_format = {type: 'json_object'};
+      try { j = await cloudReq('POST', '/chat/completions', body2, o.timeout || 90000); lastErr = null; break; }
+      catch (e) { lastErr = e; if (e.status !== 400) throw e; }   // 400 = the server does not know one of the extra fields: try the next variant
+    }
+    if (!lastErr) break;
+  }
+  if (lastErr) throw lastErr;
   const ch = j.choices && j.choices[0];
   return String((ch && ch.message && ch.message.content) || '');
 }
@@ -249,14 +319,15 @@ async function aiRefreshModels() {
       if (!aiKeyHas[a.provider] && a.provider !== 'custom') { aiModels = null; aiOnline = false; aiNeedKey = true; aiRenderStatus(); return false; }
       if (a.provider === 'custom' && !/^https?:\/\//i.test(a.base)) { aiModels = null; aiOnline = false; aiLastErr = t('aiNeedBase'); aiRenderStatus(); return false; }
     }
-    let list;
+    let list, fromApi = true;
     try { list = await aiList(); }
     catch (e) {
-      if (cloud && a.model && !(e.status === 401 || e.status === 403 || e.status === 404 && false)) list = [a.model];   // the list is not available (some gateways), but a model typed by hand can still work
+      if (cloud && a.model && !(e.status === 401 || e.status === 403 || e.status === 404 && false)) { list = [a.model]; fromApi = false; }   // the list is not available (some gateways), but a model typed by hand can still work
       else throw e;
     }
     aiModels = list; aiOnline = true;
-    if (cloud && a.model && !aiModels.includes(a.model)) aiModels = [a.model].concat(aiModels);   // keep a model typed by hand
+    if (cloud && a.model && !aiModels.includes(a.model) && (!fromApi || a.provider === 'custom')) aiModels = [a.model].concat(aiModels);   // a typed model is kept only when the provider gave no list; a model the provider really does not have is dropped and the best real one is chosen below
+    if (cloud && a.provider === 'gemini' && !aiLiteDone()) { const lt = pickLite(aiModels); if (lt) { if (a.model !== lt) { a.model = lt; if (AI_PRIMARY) save(); } aiLiteDone(1); } }   // one time: everybody moves to Flash Lite (the others were overloaded)
     if (!a.model || !aiModels.includes(a.model)) { const m = cloud ? pickCloudModel(aiModels) : pickModel(aiModels); if (m !== a.model) { a.model = m; if (AI_PRIMARY) save(); } }
   } catch (e) { aiModels = null; aiOnline = false; aiLastErr = cloud ? String((e && e.message) || e).slice(0, 160) : ''; }
   aiRenderStatus();
@@ -265,6 +336,7 @@ async function aiRefreshModels() {
 function aiSetProvider(id) {
   const a = A(); if (!AI_PROV[id] || a.provider === id) return;
   a.pm[a.provider] = a.model; a.provider = id; a.model = a.pm[id] || '';
+  aiUsedModel = '';
   aiModels = null; aiOnline = false; aiNeedKey = false; aiLastErr = '';
   if (AI_PRIMARY) save();
   history.length = 0;
@@ -326,7 +398,7 @@ function aiRenderStatus() {
     sel.disabled = !aiModels || !aiModels.length;
   }
   const mi = $('aiModelManual'); if (mi && document.activeElement !== mi) mi.value = cloud ? a.model : '';
-  const tag = $('aiModelTag'); if (tag) tag.textContent = a.model || '';
+  const tag = $('aiModelTag'); if (tag) tag.textContent = (a.model || '') + (aiUsedModel && a.model && aiUsedModel !== a.model ? ' \u2192 ' + aiUsedModel : '');
 }
 function aiRenderSwitches() {
   const a = A();
@@ -340,6 +412,13 @@ function aiRenderSwitches() {
 function aiRenderAll() { aiRenderPanel(); aiRenderStatus(); aiRenderSwitches(); const i = $('aiInput'); if (i) i.placeholder = t('aiPlaceholder'); }
 
 /* ---------- 3.1: power switch (off by default). Off = nothing talks to Ollama and the loaded model is released from RAM. ---------- */
+/* the first answer is slow only because the model has to be loaded into memory: do it as soon as the chat opens (Ollama only, once in a while) */
+let aiWarmAt = 0;
+function aiWarm() {
+  const m = A().model; if (!A().on || !m || isCloud() || Date.now() - aiWarmAt < 240000) return;
+  aiWarmAt = Date.now();
+  ollama('chat', {model: m, messages: [], keep_alive: '30m', options: {num_ctx: 6144}}, 120000).catch(() => { aiWarmAt = 0; });
+}
 function aiUnload() { const m = A().model; if (m && !isCloud()) ollama('chat', {model: m, messages: [], keep_alive: 0}, 8000).catch(() => {}); }
 function aiSetOn(on) {
   const a = A(); if (!AI_PRIMARY || a.on === on) return;
@@ -361,7 +440,7 @@ async function aiGreet(force) {
     const now = new Date(), yp = $('yearPct') ? $('yearPct').textContent : '';
     const lang = state.uiLang === 'EN' ? 'English' : 'Ukrainian';
     const prompt = `Today is ${now.toDateString()}. Year progress: ${yp}. Write ONE short friendly greeting for the user's desktop (max 22 words, ${lang}). Mention the weekday or something about the date. Do not say good morning/afternoon/evening, because the text stays on screen all day. Plain text, no quotes, no emoji, no markdown.`;
-    let txt = await aiChat({messages: [{role: 'user', content: prompt}], temp: 0.8, maxTokens: 90, keep: '1m', timeout: 120000});
+    let txt = await aiChat({messages: [{role: 'user', content: prompt}], temp: 0.8, maxTokens: 90, keep: '30m', timeout: 60000});
     txt = String(txt || '').replace(/<think>[\s\S]*?<\/think>/g, '').replace(/[\r\n]+/g, ' ').replace(/^["'\u00ab]+|["'\u00bb]+$/g, '').trim().slice(0, 200);
     if (!txt) throw new Error('empty');
     if (a.greeting.date !== dayKey()) a.last = {q: '', a: ''};
@@ -611,12 +690,12 @@ const ACTIONS = {
   },
   apply_preset(a) {   // 2.9
     const p = findPresetByName(a.value !== undefined ? a.value : (a.name !== undefined ? a.name : a.preset)); if (!p) return null;
-    applyLook(p.look); return `${t('presetApplied')}: ${p.name}`;
+    applyPresetFull(p); return `${t('presetApplied')}: ${p.name}`;
   },
-  set_note(a) { state.note = String(a.text == null ? '' : a.text).slice(0, 500); return t('aiAct_note'); },
+  set_note(a) { state.note = String(a.text == null ? '' : a.text).slice(0, NOTE_MAX); return t('aiAct_note'); },
   append_note(a) {
     const add = String(a.text == null ? '' : a.text).trim(); if (!add) return null;
-    state.note = (state.note ? state.note + '\n' : '') + add; state.note = state.note.slice(0, 500); return t('aiAct_note');
+    state.note = (state.note ? state.note + '\n' : '') + add; state.note = state.note.slice(0, NOTE_MAX); return t('aiAct_note');
   },
   set_text(a) {
     if (!textKeys.includes(a.key)) return null;
@@ -713,18 +792,43 @@ function parseModel(content) {
 /* ---------- chat window ---------- */
 let chatOpen = false, chatFromHost = false, busy = false, ignoreAssistUntil = 0, docked = false;
 const chatActive = () => chatOpen || docked;   // overlay on the desktop OR embedded in the editor (CHAT tab)
-const history = [];   // [{role, content}] - only in memory, last turns
-function logAdd(cls, text, chips) {
+const history = [];   // [{role, content, actions?}] kept in memory (and rebuilt from the saved chat), up to AI_HIST_MAX
+function histPush(role, content, actions) { history.push({role, content: String(content || ''), actions: actions || []}); while (history.length > AI_HIST_MAX) history.shift(); }
+/* what the model sees: a plain chat gets a long memory (about 20 messages), a wallpaper command a short one (the long prompt is already big) */
+function histForModel(json) {
+  const maxN = json ? 8 : 20, budget = json ? 3000 : 7000;
+  const out = []; let used = 0;
+  for (let i = history.length - 1; i >= 0 && out.length < maxN; i--) {
+    const m = history[i], c = m.content.slice(0, 900);
+    if (used + c.length > budget && out.length) break;
+    used += c.length;
+    out.unshift({role: m.role, content: (json && m.role === 'assistant') ? JSON.stringify({reply: c, actions: m.actions || []}) : c});
+  }
+  while (out.length && out[0].role !== 'user') out.shift();
+  return out;
+}
+function logAdd(cls, text, chips, noSave) {
   const log = $('aiLog'), d = document.createElement('div'); d.className = 'ai-msg ' + cls;
   const p = document.createElement('div'); p.className = 'ai-text'; p.textContent = text; d.appendChild(p);
   (chips || []).forEach(([c, tx]) => { const s = document.createElement('div'); s.className = 'ai-chip ' + c; s.textContent = tx; d.appendChild(s); });
-  log.appendChild(d); log.scrollTop = log.scrollHeight; return d;
+  if (cls === 'bot' && text && text.length > 1) {   // the text of the chat cannot be selected (a selection made the browser offer "Search the web"): copying is a button
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'ai-copybtn'; b.textContent = t('aiCopy');
+    b.onclick = async e => { e.stopPropagation(); const ok = await copyText(text); b.textContent = ok ? t('aiCopied') : t('aiCopy'); setTimeout(() => { b.textContent = t('aiCopy'); }, 1400); };
+    d.appendChild(b);
+  }
+  log.appendChild(d); log.scrollTop = log.scrollHeight;
+  if (!noSave && (cls === 'user' || cls === 'bot') && AI_PRIMARY) { const a = A(); a.log.push({c: cls, t: String(text).slice(0, 700)}); a.log = a.log.slice(-AI_LOG_MAX); save(); }
+  return d;
+}
+function aiClearLog() {
+  const a = A(); a.log = []; history.length = 0; $('aiLog').innerHTML = ''; save();
+  logAdd('bot', t('aiClearDone'), null, true);
 }
 function setLine(txt) { $('aiLine').textContent = txt || ''; }
 function setBusy(b) {
   busy = b; $('aiSend').disabled = b; $('aiInput').disabled = b;
   $('aiChat').classList.toggle('busy', b); setLine(b ? t('aiThinking') : '');
-  if (!b && chatActive()) setTimeout(() => $('aiInput').focus({preventScroll: true}), 30);
+  if (!b && chatActive()) setTimeout(() => { const a = document.activeElement; if (!a || a === document.body || a.closest('#aiShell')) $('aiInput').focus({preventScroll: true}); }, 30);   // part 13: do not steal the focus from the note window
 }
 /* shows the reply + what really changed (chips), remembers the last exchange for the desktop panel */
 function aiFinish(q, out) {
@@ -738,6 +842,16 @@ function aiFinish(q, out) {
   if (res.special === 'restart') setTimeout(restartWallpaper, 900);
   return res;
 }
+/* a plain question needs no wallpaper commands: a short prompt and a plain-text answer are several times faster than the full prompt with the JSON format */
+const CMD_RE = /(тем[аиуі]|палітр|шаблон|колір|кольор|фон\b|годинник|стрілк|дат[аиуі]\b|нотат|запиш|додай|таймер|пресет|збереж|змін|постав|встанов|увімк|вимк|покаж|сховай|приховай|прибер|скас|поверн|відміни|випадков|рандом|на твій вибір|перезапуст|стиль|вигляд|оформ|шпалер|віджет|код\b|підпис|автотем|розклад|сьогодні не|undo|restore|palette|template|colou?r|theme|clock|date\b|note|timer|preset|save|change|set\b|switch|turn\b|show\b|hide|random|surprise|restart|wallpaper|widget|style|look\b|schedule|caption|remove|reset)/i;
+function lightPrompt() {
+  const now = new Date();
+  return ['You are the friendly assistant built into a desktop wallpaper app called "Yamato Desktop". Chat naturally and be helpful.',
+    'Reply in the language of the user\'s last message (default: Ukrainian). Be brief: 1-4 sentences unless the user asks for more. Plain text, no markdown, no JSON.',
+    'Right now you are only chatting: you cannot change the wallpaper in this mode and you must not claim that you changed anything. If the user wants a wallpaper change, tell them to ask for it directly (for example "change the palette").',
+    'You have no internet, files or programs.',
+    `Now: ${now.toLocaleString('en-GB', {weekday: 'long', year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit'})}.`].join('\n');
+}
 async function aiSend(text) {
   text = String(text || '').trim(); if (!text || busy) return;
   stopMic();
@@ -745,7 +859,7 @@ async function aiSend(text) {
   setBusy(true);
   const local = localIntent(text, true);   // a short, clear command does not need the model at all
   if (local) {
-    history.push({role: 'user', content: text}); history.push({role: 'assistant', content: JSON.stringify({reply: local.reply, actions: local.actions})}); while (history.length > 10) history.shift();
+    histPush('user', text); histPush('assistant', local.reply, local.actions);
     aiFinish(text, local); setBusy(false); aiRenderSwitches(); return;
   }
   if (!A().on) {   // model is off: only commands that need no model
@@ -755,12 +869,20 @@ async function aiSend(text) {
   }
   try {
     if (!A().model && !(await aiRefreshModels())) throw new Error(aiNeedKey ? 'nokey' : 'offline');
-    history.push({role: 'user', content: text}); while (history.length > 10) history.shift();
-    const raw = await aiChat({system: systemPrompt(), messages: history, json: true, temp: 0.4, keep: '5m', timeout: 300000});
-    let out = parseModel(raw);
-    if (!Array.isArray(out.actions) || !out.actions.length) { const l2 = localIntent(text, false); if (l2) out = l2; }   // the model talked about it but did nothing
-    history.push({role: 'assistant', content: JSON.stringify({reply: String(out.reply || ''), actions: Array.isArray(out.actions) ? out.actions : []})});
-    while (history.length > 10) history.shift();
+    histPush('user', text);
+    const cmd = CMD_RE.test(text);
+    let out;
+    if (cmd) {
+      const raw = await aiChat({system: systemPrompt(), messages: histForModel(true), json: true, temp: 0.3, maxTokens: 360, keep: '30m', timeout: isCloud() ? 90000 : 120000});
+      out = parseModel(raw);
+      if (!Array.isArray(out.actions) || !out.actions.length) { const l2 = localIntent(text, false); if (l2) out = l2; }   // the model talked about it but did nothing
+    } else {
+      const raw = await aiChat({system: lightPrompt(), messages: histForModel(false), json: false, temp: 0.6, maxTokens: 320, keep: '30m', timeout: isCloud() ? 90000 : 120000});
+      const txt = String(raw || '').replace(/<think>[\s\S]*?<\/think>/g, '').trim();
+      out = /^\s*\{[\s\S]*\}\s*$/.test(txt) ? parseModel(txt) : {reply: txt, actions: []};   // some models answer in JSON anyway
+      if (!/^\s*\{/.test(txt)) out.actions = [];
+    }
+    histPush('assistant', String(out.reply || ''), Array.isArray(out.actions) ? out.actions : []);
     aiFinish(text, out);
     aiOnline = true; aiRenderStatus();
   } catch (e) {
@@ -768,16 +890,19 @@ async function aiSend(text) {
     const l3 = localIntent(text, false);
     if (l3) aiFinish(text, l3);   // the model failed, but the command itself is clear
     else {
-      const cloud = isCloud();
-      const off = e && (e.message === 'offline' || e.status === 502 && /unreachable|refused|connect/i.test(e.message) || e.name === 'TypeError');
+      const cloud = isCloud(), em = String((e && e.message) || '');
+      const slow = !!e && (e.name === 'TimeoutError' || e.name === 'AbortError' || /timeout|timed out|too slow|did not answer in time/i.test(em));   // the wait ran out: that is NOT "cannot reach the provider"
+      const off = !slow && e && (em === 'offline' || e.status === 502 && /unreachable|refused|connect/i.test(em) || e.name === 'TypeError');
       if (off && !cloud) { aiOnline = false; aiRenderStatus(); }
       let msg;
-      if (e && e.message === 'nokey') msg = t('aiErrNoKey');
-      else if (cloud && e && (e.status === 401 || e.status === 403)) msg = t('aiErrKeyBad') + ' ' + String(e.message || '').slice(0, 160);
-      else if (cloud && e && e.status === 429) msg = t('aiErrLimit') + ' ' + String(e.message || '').slice(0, 160);
-      else if (cloud && e && (e.status === 502 || e.name === 'TypeError' || e.name === 'TimeoutError')) msg = t('aiErrNet') + ' ' + String(e.message || '').slice(0, 120);
-      else msg = off ? t('aiErrOffline') : t('aiErrGeneric') + String((e && e.message) || e).slice(0, 300);
-      logAdd('bot err', msg);
+      if (e && em === 'nokey') msg = t('aiErrNoKey');
+      else if (slow) msg = t('aiErrSlow');
+      else if (cloud && e && (e.status === 401 || e.status === 403)) msg = t('aiErrKeyBad') + ' ' + em.slice(0, 160);
+      else if (cloud && e && e.status === 429) msg = t('aiErrLimit') + ' ' + em.slice(0, 160);
+      else if (cloud && e && (e.status === 503 || e.status === 500 || e.status === 504 || /high demand|overload|unavailable/i.test(em))) msg = t('aiErrBusy');
+      else if (cloud && e && (e.status === 502 || e.name === 'TypeError')) msg = t('aiErrNet') + ' ' + em.slice(0, 160);
+      else msg = off ? t('aiErrOffline') : t('aiErrGeneric') + em.slice(0, 300);
+      logAdd('bot err', msg, null, true);
     }
   }
   setBusy(false); aiRenderSwitches();
@@ -790,14 +915,23 @@ function aiSaveBtn(msgEl) {
   b.onclick = () => { b.disabled = true; aiSaveLook(); };
   msgEl.appendChild(b); $('aiLog').scrollTop = $('aiLog').scrollHeight;
 }
-function seedLog() { if (!$('aiLog').children.length) logAdd('bot', A().greeting.text && A().greeting.date === dayKey() && A().greet ? A().greeting.text : staticGreeting()); }
+function seedLog() {
+  if ($('aiLog').children.length) return;
+  const a = A();
+  if (a.log.length) {   // the earlier conversation comes back (also for the model)
+    a.log.forEach(m => logAdd(m.c, m.t, null, true));
+    if (!history.length) a.log.forEach(m => histPush(m.c === 'user' ? 'user' : 'assistant', m.t));
+    return;
+  }
+  logAdd('bot', a.greeting.text && a.greeting.date === dayKey() && a.greet ? a.greeting.text : staticGreeting(), null, true);
+}
 function openChat(fromHost, listen) {
   if (!AI_PRIMARY) return;
   chatFromHost = !!fromHost;
   if (docked) { setTimeout(() => $('aiInput').focus({preventScroll: true}), 60); if (listen) setTimeout(startMic, 250); return; }
   if (!chatOpen) {
     chatOpen = true; $('aiChat').classList.add('open'); $('aiChat').setAttribute('aria-hidden', 'false');
-    seedLog(); aiRefreshModels();
+    seedLog(); aiRefreshModels().then(ok => { if (ok) aiWarm(); });
   }
   aiRenderAll();
   setTimeout(() => { $('aiInput').focus({preventScroll: true}); }, 60);
@@ -807,7 +941,6 @@ function closeChat(tellHost) {
   if (!chatOpen) return;
   stopMic(); chatOpen = false;
   $('aiChat').classList.remove('open'); $('aiChat').setAttribute('aria-hidden', 'true');
-  if (typeof sheetFromDesk !== 'undefined' && sheetFromDesk) closeSheet();   // 3.02: the note editor opened from the desktop pencil leaves with the chat (the window goes back behind the icons)
   if (chatFromHost && tellHost !== false) {
     fetch('/__assist', {method: 'POST', headers: {'X-YD': '1'}, body: '{"on":false}'}).catch(() => {});
     ignoreAssistUntil = Date.now() + 1500;   // the host needs a moment to switch off: do not reopen from a stale answer
@@ -821,7 +954,7 @@ function syncDock() {
   if (want && !docked) {
     if (chatOpen) { chatOpen = false; $('aiChat').classList.remove('open'); $('aiChat').setAttribute('aria-hidden', 'true'); }
     $('aiDock').appendChild(shell); shell.classList.add('embedded'); docked = true;
-    seedLog(); aiRefreshModels(); aiRenderAll(); setTimeout(() => $('aiInput').focus({preventScroll: true}), 80);
+    seedLog(); aiRefreshModels().then(ok => { if (ok) aiWarm(); }); aiRenderAll(); setTimeout(() => $('aiInput').focus({preventScroll: true}), 80);
   } else if (!want && docked) {
     stopMic(); $('aiChat').appendChild(shell); shell.classList.remove('embedded'); docked = false;
   }
@@ -888,14 +1021,15 @@ if (AI_HOST) {
   $('aiRefresh').onclick = () => aiRefreshModels().then(aiRenderAll);
   $('aiProvider').onchange = e => aiSetProvider(e.target.value);
   $('aiBase').onchange = e => { const a = A(); a.base = e.target.value.trim(); save(); aiModels = null; aiOnline = false; if (a.on) aiRefreshModels().then(aiRenderAll); else aiRenderAll(); };
-  $('aiModelManual').onchange = e => { const v = e.target.value.trim(); if (!v) return; const a = A(); a.model = v; if (!aiModels) aiModels = []; if (!aiModels.includes(v)) aiModels.unshift(v); if (AI_PRIMARY) save(); aiRenderStatus(); };
+  $('aiModelManual').onchange = e => { const v = e.target.value.trim(); if (!v) return; const a = A(); if (a.provider !== 'custom' && aiOnline && aiModels && aiModels.length && !aiModels.includes(v)) { aiRenderStatus(); return; }   // a model the provider does not list does not exist: ignore it
+  aiUsedModel = ''; a.model = v; if (!aiModels) aiModels = []; if (!aiModels.includes(v)) aiModels.unshift(v); if (AI_PRIMARY) save(); aiRenderStatus(); };
   $('aiKeySave').onclick = () => {
     const inp = $('aiKey'), v = inp.value.trim(); if (!v) return;
     aiSaveKey(v).then(() => { inp.value = ''; toast(t('aiKeyDone')); if (A().on) aiRefreshModels().then(aiRenderAll); else aiRenderAll(); }).catch(e => toast(t('aiKeyFail') + ' ' + String((e && e.message) || '').slice(0, 80)));
   };
   $('aiKey').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('aiKeySave').click(); } });
   $('aiKeyDel').onclick = () => { aiSaveKey('').then(() => { toast(t('aiKeyGone')); aiModels = null; aiOnline = false; if (A().on) aiRefreshModels().then(aiRenderAll); else aiRenderAll(); }).catch(() => {}); };
-  $('aiModel').onchange = e => { A().model = e.target.value; save(); aiRenderStatus(); };
+  $('aiModel').onchange = e => { A().model = e.target.value; aiUsedModel = ''; save(); aiRenderStatus(); };
   $('aiVoiceLang').onchange = e => { A().voiceLang = e.target.value; save(); };
   ['aiOnToggle', 'aiPower', 'aiPowerTop'].forEach(id => $(id).onclick = () => aiSetOn(!A().on));
   $('aiGreetToggle').onclick = () => { const a = A(); a.greet = !a.greet; save(); aiRenderAll(); if (a.greet) aiGreet(false); };
@@ -904,6 +1038,7 @@ if (AI_HOST) {
   const doRestore = () => { if (aiRestore()) logAdd('bot', t('aiRestored'), [['ok', '\u2713 \u21ba']]); else logAdd('bot', t('aiNothingToUndo')); aiRenderSwitches(); };
   ['aiUndoBtn', 'aiUndoTop'].forEach(id => $(id).onclick = doUndo);
   ['aiRestoreBtn', 'aiRestoreTop'].forEach(id => $(id).onclick = doRestore);
+  if ($('aiClearTop')) $('aiClearTop').onclick = aiClearLog;
   /* the host tells us when Ctrl+Alt+A (or the tray item) toggled the chat */
   if (AI_PRIMARY) {
     setInterval(() => {

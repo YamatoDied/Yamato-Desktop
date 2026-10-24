@@ -6,7 +6,7 @@
    - Edit -> LAYOUT -> UPDATES: "UPDATE" installs the new version (files are replaced, the exe is rebuilt, the program restarts),
      "DOWNLOAD" just opens the zip in the browser. Nothing is installed without a button press. */
 
-const UPD_VER = 'Release 1';                                              // version of these files (the host has the same number inside the exe)
+const UPD_VER = 'Release 1.1';                                              // version of these files (the host has the same number inside the exe)
 const UPD_RELEASES = 'https://github.com/YamatoDied/Yamato-Desktop/releases';
 const UPD_EVERY_MS = 6 * 3600 * 1000;                               // automatic check: at start and then every 6 hours
 

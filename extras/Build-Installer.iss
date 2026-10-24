@@ -1,7 +1,8 @@
-﻿; Yamato Desktop Release 1 - installer (Inno Setup 6). Build it with Build-Installer.bat (it also rebuilds YamatoDesktop.exe).
+﻿; Yamato Desktop Release 1.1 - installer (Inno Setup 6). Build it with Build-Installer.bat (it also rebuilds YamatoDesktop.exe).
 #define AppName "Yamato Desktop"
-#define AppVersion "Release 1"
-#define AppVersionNum "1"   ; only the number N of "YD Release N" (used where Windows wants digits)
+#define AppVersion "Release 1.1"
+#define AppVersionNum "1.1"   ; only the number N of "YD Release N" (used in the file name)
+#define AppVersionInfo "1.1.0.0"   ; N padded to four numbers (Windows file properties)
 #define AppExe "YamatoDesktop.exe"
 #define Src ".."
 
@@ -14,7 +15,7 @@ AppPublisher=YamatoDied
 AppPublisherURL=https://github.com/YamatoDied/Yamato-Desktop
 AppSupportURL=https://github.com/YamatoDied/Yamato-Desktop/issues
 AppUpdatesURL=https://github.com/YamatoDied/Yamato-Desktop/releases
-VersionInfoVersion={#AppVersionNum}.0.0.0
+VersionInfoVersion={#AppVersionInfo}
 VersionInfoProductName={#AppName}
 DefaultDirName={autopf}\Yamato Desktop
 UsePreviousAppDir=yes

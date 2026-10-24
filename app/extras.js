@@ -4,7 +4,7 @@
    Only the primary monitor changes and saves anything (SECONDARY pages just mirror the settings file). */
 
 const EX_PRIMARY = !SECONDARY;
-const PRESET_MAX = 24;
+const PRESET_MAX = 24, PRESET_SLOTS = 6;
 
 Object.assign(i18n.EN, {
   tabPresets: 'PRESETS', tabAuto: 'AUTO',
@@ -87,15 +87,15 @@ function savePreset(name) {
   name = String(name || '').replace(/\s+/g, ' ').trim().slice(0, 24);
   const look = curLook();
   if (!name) {
-    const dup = state.presets.find(p => lookEq(p.look, look)); if (dup) return {p: dup, status: 'same'};
+    const dk = ydDeskSnap(), dup = state.presets.find(p => lookEq(p.look, look) && JSON.stringify(p.desk || null) === JSON.stringify(dk)); if (dup) return {p: dup, status: 'same'};
     let n = state.presets.length + 1, nm;
     do { nm = t('presetAuto') + ' ' + n++; } while (state.presets.some(p => flat(p.name) === flat(nm)));
     name = nm;
   }
-  const ex = state.presets.find(p => flat(p.name) === flat(name));
-  if (ex) { ex.look = look; save(); renderAll(); return {p: ex, status: 'updated'}; }
+  const ex = state.presets.find(p => flat(p.name) === flat(name)), desk = ydKeepDesk(ydDeskSnap());   // Release 1.1: a preset is the whole desktop
+  if (ex) { ex.look = look; if (desk) ex.desk = desk; else delete ex.desk; save(); renderAll(); return {p: ex, status: 'updated'}; }
   if (state.presets.length >= PRESET_MAX) return {p: null, status: 'full'};
-  const p = {id: 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name, look};
+  const p = {id: 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name, look}; if (desk) p.desk = desk;
   state.presets.push(p); save(); renderAll();
   return {p, status: 'new'};
 }
@@ -105,30 +105,88 @@ function presetMsg(r) {
 }
 function presetListText() { return state.presets.length ? t('presetListIs') + state.presets.map(p => '\u00ab' + p.name + '\u00bb').join(', ') : t('presetListNone'); }
 
+function presetSlotSave(n) {   // Release 1.1: quick slot = a preset that remembers a number
+  const look = curLook(), desk = ydKeepDesk(ydDeskSnap()), ex = state.presets.find(p => p.slot === n);
+  if (ex) { ex.look = look; if (desk) ex.desk = desk; else delete ex.desk; save(); renderAll(); toast(t('slotSaved') + ' ' + n); return ex; }
+  if (state.presets.length >= PRESET_MAX) { toast(t('presetFull')); return null; }
+  const p = {id: 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name: ydUniqueName(t('slotWord') + ' ' + n), look, slot: n}; if (desk) p.desk = desk;
+  state.presets.push(p); save(); renderAll(); toast(t('slotSaved') + ' ' + n); return p;
+}
+function presetSetSlot(p, n) {   // n = 0 -> no slot; a slot holds one preset: the old one just loses its number
+  state.presets.forEach(x => { if (n && x !== p && x.slot === n) x.slot = 0; });
+  p.slot = n; save(); renderAll();
+}
+const presetLast = () => { try { return localStorage.getItem('yd.lastPreset') || ''; } catch (_) { return ''; } };
+function presetSwatch(p, cls) {
+  const sw = document.createElement('div'); sw.className = cls || 'preset-sw';
+  const c = lookColors(p.look); [c.bg, c.accent, c.text, c.warm].forEach(col => { const s = document.createElement('span'); s.style.background = col; sw.appendChild(s); });
+  return sw;
+}
+function presetArmed(btn, label, sure, fn) {   // a button that needs a second click within 3 s
+  let armed = null;
+  btn.textContent = label;
+  btn.onclick = e => {
+    e.stopPropagation();
+    if (!armed) { btn.textContent = sure; btn.classList.add('armed'); armed = setTimeout(() => { armed = null; btn.textContent = label; btn.classList.remove('armed'); }, 3000); return; }
+    clearTimeout(armed); armed = null; fn();
+  };
+}
+function renderPresetSlots() {
+  const box = $('presetSlots'); if (!box) return;
+  box.innerHTML = '';
+  const last = presetLast();
+  for (let n = 1; n <= PRESET_SLOTS; n++) {
+    const p = state.presets.find(x => x.slot === n);
+    const card = document.createElement('div'); card.className = 'slot-card' + (p ? ' full' : ' empty') + (p && p.id === last ? ' last' : '');
+    const num = document.createElement('div'); num.className = 'slot-n'; num.textContent = String(n);
+    const body = document.createElement('div'); body.className = 'slot-body';
+    if (p) {
+      body.appendChild(presetSwatch(p, 'slot-sw'));
+      const nm = document.createElement('div'); nm.className = 'slot-name'; nm.textContent = p.name; nm.title = p.name;
+      const meta = document.createElement('div'); meta.className = 'slot-meta'; meta.textContent = (p.id === last ? '● ' + t('presetActive') + ' · ' : '') + t(p.desk ? 'presetFullTag' : 'presetLookTag');
+      body.append(nm, meta);
+      card.onclick = () => { applyPresetFull(p); };
+      card.tabIndex = 0; card.setAttribute('role', 'button');
+      card.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); applyPresetFull(p); } };
+    } else {
+      const e0 = document.createElement('div'); e0.className = 'slot-empty'; e0.textContent = t('slotEmpty'); body.appendChild(e0);
+    }
+    const act = document.createElement('div'); act.className = 'slot-act';
+    const sv = document.createElement('button'); sv.type = 'button'; sv.className = 'mini-act';
+    if (p) presetArmed(sv, t('slotOver'), t('slotSure'), () => presetSlotSave(n)); else { sv.textContent = t('slotSaveHere'); sv.onclick = e => { e.stopPropagation(); presetSlotSave(n); }; }
+    act.appendChild(sv);
+    if (p) { const fr = document.createElement('button'); fr.type = 'button'; fr.className = 'mini-act'; fr.textContent = t('slotFree'); fr.onclick = e => { e.stopPropagation(); presetSetSlot(p, 0); }; act.appendChild(fr); }
+    card.append(num, body, act); box.appendChild(card);
+  }
+}
 function renderPresets() {
+  renderPresetSlots();
   const box = $('presetList'); if (!box) return;
   box.innerHTML = '';
   if (!state.presets.length) { const e = document.createElement('div'); e.className = 'preset-empty'; e.textContent = t('presetNone'); box.appendChild(e); return; }
+  const last = presetLast();
   state.presets.forEach(p => {
-    const row = document.createElement('div'); row.className = 'preset-row';
-    const sw = document.createElement('div'); sw.className = 'preset-sw';
-    const c = lookColors(p.look); [c.bg, c.accent, c.text, c.warm].forEach(col => { const s = document.createElement('span'); s.style.background = col; sw.appendChild(s); });
+    const row = document.createElement('div'); row.className = 'preset-row' + (p.id === last ? ' last' : '');
+    const sw = presetSwatch(p);
     const inp = document.createElement('input'); inp.type = 'text'; inp.className = 'ex-input'; inp.maxLength = 24; inp.value = p.name; inp.spellcheck = false;
     inp.onchange = () => {
       const nv = inp.value.replace(/\s+/g, ' ').trim().slice(0, 24);
       if (!nv || state.presets.some(x => x !== p && flat(x.name) === flat(nv))) { inp.value = p.name; return; }
       p.name = nv; save(); renderAll();
     };
-    const meta = document.createElement('span'); meta.className = 'preset-meta'; meta.textContent = String(p.look.tpl + 1).padStart(2, '0') + ' ' + tpls[p.look.tpl][0];
-    const ap = document.createElement('button'); ap.type = 'button'; ap.className = 'mini-act'; ap.textContent = t('presetApply');
-    ap.onclick = () => { applyLook(p.look); refreshLook(); replay(); };
-    const del = document.createElement('button'); del.type = 'button'; del.className = 'mini-act'; del.textContent = t('presetDelete');
-    let armed = null;
-    del.onclick = () => {
-      if (!armed) { del.textContent = t('presetDeleteConfirm'); del.classList.add('armed'); armed = setTimeout(() => { armed = null; del.textContent = t('presetDelete'); del.classList.remove('armed'); }, 3000); return; }
-      clearTimeout(armed); state.presets = state.presets.filter(x => x !== p); sanitize(state); save(); renderAll();
-    };
-    row.append(sw, inp, meta, ap, del); box.appendChild(row);
+    const meta = document.createElement('span'); meta.className = 'preset-meta'; meta.textContent = String(p.look.tpl + 1).padStart(2, '0') + ' ' + tpls[p.look.tpl][0] + ' · ' + t(p.desk ? 'presetFullTag' : 'presetLookTag');
+    const sl = document.createElement('select'); sl.className = 'preset-slot-sel'; sl.title = t('slotWord');
+    for (let n = 0; n <= PRESET_SLOTS; n++) { const o = document.createElement('option'); o.value = String(n); o.textContent = n ? '№ ' + n : '—'; sl.appendChild(o); }
+    sl.value = String(p.slot || 0); sl.onchange = () => presetSetSlot(p, +sl.value);
+    const ap = document.createElement('button'); ap.type = 'button'; ap.className = 'mini-act primary'; ap.textContent = t('presetApply');
+    ap.onclick = () => { applyPresetFull(p); };
+    const up = document.createElement('button'); up.type = 'button'; up.className = 'mini-act'; up.title = t('presetUpdateTip');
+    presetArmed(up, t('presetUpdateBtn'), t('slotSure'), () => { const look = curLook(), desk = ydKeepDesk(ydDeskSnap()); p.look = look; if (desk) p.desk = desk; else delete p.desk; save(); renderAll(); toast(t('presetUpdated') + ': «' + p.name + '»'); });
+    const cp = document.createElement('button'); cp.type = 'button'; cp.className = 'mini-act'; cp.textContent = t('presetCopy');
+    cp.onclick = () => { ydCopyCode(ydPresetsExport([p])); };
+    const del = document.createElement('button'); del.type = 'button'; del.className = 'mini-act';
+    presetArmed(del, t('presetDelete'), t('presetDeleteConfirm'), () => { state.presets = state.presets.filter(x => x !== p); sanitize(state); save(); renderAll(); });
+    row.append(sw, inp, meta, sl, ap, up, cp, del); box.appendChild(row);
   });
 }
 

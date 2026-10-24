@@ -1,12 +1,12 @@
 # Правило версій (для наступних збірок)
 
-Якщо реліз названо чітко **«YD Release N»**, то саме число **N** іде в усі місця, і більше ніяких інших номерів:
+Якщо реліз названо чітко **«YD Release N»**, то саме число **N** (воно може бути й з крапкою, наприклад 1.1) іде в усі місця, і більше ніяких інших номерів:
 
 - `YamatoHost.cs`: `APP_VERSION = "Release N"`
 - `app/update.js`: `UPD_VER = "Release N"`
-- `extras/Build-Installer.iss`: `AppVersion "Release N"` і `AppVersionNum "N"`
+- `extras/Build-Installer.iss`: `AppVersion "Release N"`, `AppVersionNum "N"` і `AppVersionInfo` (N, доповнене до чотирьох чисел, наприклад 1.1.0.0)
 - заголовок у `README.txt`: `YD RELEASE N`
-- назва архіву: `YD_Release_N.zip` (усередині папка `YD Release`)
+- назва архіву: `YD_Release_N.zip` (усередині папка `YD Release`); якщо реліз віддається частинами: `YD_Release_N_part1.zip`, `_part2`, `_part3`, і в усіх частинах стоїть однаковий номер N
 
 Перед тим як віддати архів, перевір, що в усіх цих місцях однакове число. Старі номери (1.2, 4.1, 999.0) не повертати.
 

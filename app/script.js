@@ -90,11 +90,13 @@ Object.assign(i18n.EN,{restart:'↻ RESTART',restartFull:'RESTART WALLPAPER',loc
 Object.assign(i18n.UA,{restart:'↻ ПЕРЕЗАПУСК',restartFull:'ПЕРЕЗАПУСТИТИ ШПАЛЕРУ',lockScreen:'🔒 НА ЕКРАН БЛОКУВАННЯ',lockScreenSuccess:'Шпалеру встановлено на екран блокування!',subScenes:'ШПАЛЕРИ (140+)',subDtheme:'ОСОБЛИВІ ТЕМИ',hostHint: 'Ctrl+Alt+E · EDIT',sysTitle:'СИСТЕМА',sysText:'Ctrl+Alt+E вмикає й вимикає режим редагування (або подвійний клік по іконці в треї). Налаштування зберігаються автоматично у файл і не губляться після перезапуску.',autoLabel:'Запускати разом із Windows',autoSub:'Шпалера стартує сама, коли ти входиш у систему',toDesktop:'ПОВЕРНУТИ ШПАЛЕРУ НА РОБОЧИЙ СТІЛ',quit:'⏻ ВИЙТИ',quitFull:'ВИЙТИ З ПРОГРАМИ',quitConfirm:'НАТИСНИ ЩЕ РАЗ, ЩОБ ВИЙТИ',clockOn:'ЦИФРОВИЙ ГОДИННИК: УВІМК',clockOff:'ЦИФРОВИЙ ГОДИННИК: ВИМК',dateOn:'ДАТА: УВІМК',dateOff:'ДАТА: ВИМК',codeOn:'ТЕКСТ-КОД: УВІМК',codeOff:'ТЕКСТ-КОД: ВИМК',subTpl:'ШАБЛОНИ',subCol:'ПАЛІТРИ',analogOn:'СТРІЛКОВИЙ ГОДИННИК: УВІМК',analogOff:'СТРІЛКОВИЙ ГОДИННИК: ВИМК',tabLayout:'РОЗКЛАДКА',tabStyle:'СТИЛЬ',moveText:'Тягни елементи на робочому столі. На кожній мітці: ✎ — змінити текст, − / + — розмір панелі, СХОВАТИ — сховати.',templates:'ШАБЛОНИ ГОДИННИКА',colors:'КОЛЬОРОВІ ПАЛІТРИ',customColors:'ВЛАСНІ КОЛЬОРИ',customPal:'Власна',cBg:'ФОН',cText:'ТЕКСТ',cAccent:'АКЦЕНТ',cWarm:'ДЕТАЛІ',notePlaceholder:'…',layoutSub:'Усе редагується прямо на робочому столі.',tgChannel:'Telegram-канал',editing:'РЕДАГУЄМО',enter:'ENTER',ok:'ОК'});
 Object.assign(i18n.EN,{gpuLabel:'Use graphics card (GPU)',gpuSub:'Drawing, animations and video decoding run on the graphics card instead of the processor. Changing it restarts the wallpaper.'});
 Object.assign(i18n.UA,{gpuLabel:'Відеокарта замість процесора (GPU)',gpuSub:'Малювання, анімації та декодування відео виконує відеокарта, а не процесор. Після зміни шпалери перезапускаються.'});
-Object.assign(i18n.EN,{megaLabel:'MEGA optimization',megaSub:'While a maximized or fullscreen window covers the screen (game, video, browser), the picture sleeps: nothing is drawn and nothing is polled, but the spinner, coins and gadgets keep being calculated. It wakes up by itself.'});
-Object.assign(i18n.UA,{megaLabel:'МЕГА оптимізація',megaSub:'Поки вікно на весь екран або розгорнуте (гра, відео, браузер) закриває робочий стіл, картинка спить: нічого не малюється й не опитується, але спінер, монети й гаджети далі рахуються. Прокидається сама.'});
+Object.assign(i18n.EN,{megaLabel:'MEGA optimization',megaSub:'While a maximized or fullscreen window covers the screen (game, video, browser), the picture sleeps: nothing is drawn and nothing is polled. It wakes up by itself.'});
+Object.assign(i18n.UA,{megaLabel:'МЕГА оптимізація',megaSub:'Поки вікно на весь екран або розгорнуте (гра, відео, браузер) закриває робочий стіл, картинка спить: нічого не малюється й не опитується. Прокидається сама.'});
+Object.assign(i18n.EN,{dskFxLabel:'Wallpaper sees the whole desktop',dskFxSub:'The mouse movement and clicks on the empty desktop reach the wallpaper (cursor trail, click effect). The desktop and icons work as usual.',dskT0:'UNDER ICONS',dskT1:'SHORT',dskT2:'OFF',dskTitle:'DESKTOP CLICKS & EDIT',dskText:'Controls how the wallpaper takes the mouse while the icons stay visible. Needs the standalone program (YamatoDesktop.exe).',dskClickLabel:'Widgets clickable without Edit',dskClickSub:'Buttons, sliders and dragging on widgets work straight on the desktop. OFF: widgets are only touched in Edit mode.',dskEmbedLabel:'Edit mode keeps the icons',dskEmbedSub:'Edit / the editor no longer cover the screen: the wallpaper stays behind the icons. OFF: the old fullscreen Edit.',dskAllLabel:'Edit works everywhere on the screen',dskAllSub:'While editing, the mouse goes to the wallpaper over the whole screen (the icons stay visible but are not clickable). OFF: only over widgets and edit panels.',dskTypeLabel:'Typing in text fields',dskTypeSub:'HIDDEN: the picture stays behind the icons and the keys are passed to it (default; if they do not arrive after 3 keys it switches to SHORT by itself). SHORT: while you type the picture briefly leaves the icon layer. OFF: typing on the desktop is not possible.'});
+Object.assign(i18n.UA,{dskFxLabel:'Шпалери бачать весь стіл',dskFxSub:'Рух миші та кліки по порожньому столу доходять до шпалер (слід від курсора, ефект кліку). Стіл та іконки працюють як завжди.',dskT0:'ПІД ІКОНКАМИ',dskT1:'КОРОТКО',dskT2:'ВИМК',dskTitle:'КЛІКИ ПО СТОЛУ ТА EDIT',dskText:'Як шпалери беруть мишу, поки іконки лишаються видні. Потрібна окрема програма (YamatoDesktop.exe).',dskClickLabel:'Віджети натискаються без Edit',dskClickSub:'Кнопки, повзунки й перетягування на віджетах працюють прямо на столі. ВИМК: віджетів торкаєшся лише в режимі Edit.',dskEmbedLabel:'Edit лишає іконки',dskEmbedSub:'Edit / редактор більше не закривають екран: шпалери лишаються під іконками. ВИМК: старий Edit на весь екран.',dskAllLabel:'Edit працює по всьому екрану',dskAllSub:'Під час редагування миша йде у шпалери по всьому екрану (іконки видно, але не натискаються). ВИМК: лише над віджетами та панелями редагування.',dskTypeLabel:'Друк у полях',dskTypeSub:'ПІД ІКОНКАМИ: картинка не рухається, клавіші передаються їй (за замовчуванням; якщо після 3 клавіш вони не дійшли, сама перемикається на КОРОТКО). КОРОТКО: поки друкуєш, картинка на мить виходить із шару іконок. ВИМК: друкувати на столі не можна.'});
 /* 3.8: special desktop themes (rewards of achievements, see SP_DT in spinner-shared.js) */
-Object.assign(i18n.EN,{dtHead:'SPECIAL DESKTOP THEMES',dtSub:'Rewards for achievements in the spinner. A theme changes the colours and adds a living background. Tap a finished one to turn it on, tap it again to turn it off. Choosing an ordinary palette below also turns it off.',dtLocked:'Locked: finish the achievement in the spinner (ACHIEVEMENTS tab)'});
-Object.assign(i18n.UA,{dtHead:'ОСОБЛИВІ ТЕМИ СТОЛУ',dtSub:'Нагороди за досягнення у спінері. Тема змінює кольори й додає живий фон. Торкнись виконаної, щоб увімкнути, ще раз - щоб вимкнути. Вибір звичайної палітри нижче теж вимикає її.',dtLocked:'Закрито: виконай досягнення у спінері (вкладка ДОСЯГНЕННЯ)'});
+Object.assign(i18n.EN,{dtHead:'SPECIAL DESKTOP THEMES',dtSub:'Rewards for achievements. A theme changes the colours and adds a living background. Tap a finished one to turn it on, tap it again to turn it off. Choosing an ordinary palette below also turns it off.',dtLocked:'Locked: finish the achievement (ACHIEVEMENTS tab)'});
+Object.assign(i18n.UA,{dtHead:'ОСОБЛИВІ ТЕМИ СТОЛУ',dtSub:'Нагороди за досягнення. Тема змінює кольори й додає живий фон. Торкнись виконаної, щоб увімкнути, ще раз - щоб вимкнути. Вибір звичайної палітри нижче теж вимикає її.',dtLocked:'Закрито: виконай досягнення (вкладка ДОСЯГНЕННЯ)'});
 Object.assign(i18n.EN,{hkTitle:'HOTKEYS',hkText:'Click a button, then press the combination you want: two of Ctrl, Alt, Shift (or Win) plus a key. Esc cancels. It is saved at once and works without a restart.',hkEditLabel:'Edit mode',hkEditSub:'Opens and closes the editor',hkAssistLabel:'AI chat / voice',hkAssistSub:'Opens and closes the chat with the microphone',hkPress:'Press keys…',hkPressSub:'Press the new combination (Esc to cancel)…',hkSaved:'Saved: ',hkBusy:'This combination is already used by another program. Try a different one.',hkSame:'This combination is already used for the other action.',hkInvalid:'Use two of Ctrl, Alt, Shift (or Win) together with a key. A single modifier would break normal shortcuts like Ctrl+C.',hkNoKey:'This key cannot be used as a hotkey.',hkErr:'Could not change the hotkey.',hkReset:'RESET HOTKEYS TO DEFAULT',hkResetDone:'Default hotkeys restored.',hkBadStart:'Taken by another program, does not work: '});
 Object.assign(i18n.UA,{hkTitle:'ГАРЯЧІ КЛАВІШІ',hkText:'Натисни кнопку, потім потрібну комбінацію: два з Ctrl, Alt, Shift (або Win) плюс клавіша. Esc — скасувати. Зберігається одразу, перезапуск не потрібен.',hkEditLabel:'Режим редагування',hkEditSub:'Відкриває й закриває редактор',hkAssistLabel:'ШІ-чат / голос',hkAssistSub:'Відкриває й закриває чат із мікрофоном',hkPress:'Натисни клавіші…',hkPressSub:'Натисни нову комбінацію (Esc — скасувати)…',hkSaved:'Збережено: ',hkBusy:'Ця комбінація вже зайнята іншою програмою. Спробуй іншу.',hkSame:'Ця комбінація вже призначена для іншої дії.',hkInvalid:'Потрібні два з Ctrl, Alt, Shift (або Win) плюс клавіша. Один модифікатор зламає звичайні скорочення на кшталт Ctrl+C.',hkNoKey:'Цю клавішу не можна використати як гарячу.',hkErr:'Не вдалося змінити гарячу клавішу.',hkReset:'СКИНУТИ ГАРЯЧІ КЛАВІШІ',hkResetDone:'Стандартні гарячі клавіші повернуто.',hkBadStart:'Зайнято іншою програмою, не працює: '});
 
@@ -103,14 +105,14 @@ const editKeyList = ['brand','heroGroup','analog','bottomGrid','notesPanel','aiP
 const elementIds  = {brand:'brandText',heroGroup:'heroCopy',analog:'analogWrap',bottomGrid:'bottomGrid',notesPanel:'notesPanel',aiPanel:'aiPanel',progressPanel:'progressPanel',sysPanel:'sysPanel',mediaPanel:'mediaPanel',timer:'timerWidget',daily:'dailyWidget',spinner:'spinnerWidget',calc:'calcWidget',pct:'pctWidget',musicw:'mwWidget',spin2:'sp2Widget',custom1:'customText1',custom2:'customText2',custom3:'customText3'};
 const chipNames   = {brand:'elBrand',heroGroup:'elHero',analog:'elAnalog',bottomGrid:'elGrid',notesPanel:'elNotes',aiPanel:'elAi',progressPanel:'elProgress',sysPanel:'elSys',mediaPanel:'elPlayer',timer:'elTimer',daily:'elDaily',spinner:'elSpinner',calc:'elCalc',pct:'elPct',musicw:'elMusicW',spin2:'elSpin2',custom1:'elCustom1',custom2:'elCustom2',custom3:'elCustom3'};
 const textKeys    = ['brand','custom1','custom2','custom3'];
-const panelKeys   = ['notesPanel','aiPanel','progressPanel','sysPanel','mediaPanel'];
+const panelKeys   = ['notesPanel','progressPanel','sysPanel','mediaPanel'];
 Object.assign(i18n.UA, {elSpin2: 'СПІНЕР (віджет)'}); Object.assign(i18n.EN, {elSpin2: 'SPINNER (widget)'});
 const defaultOffsets = {brand:[0,0],heroGroup:[0,0],analog:[0,0],bottomGrid:[0,0],notesPanel:[0,0],aiPanel:[0,0],progressPanel:[0,0],sysPanel:[0,0],mediaPanel:[0,0],timer:[0,0],daily:[0,0],spinner:[0,0],calc:[0,0],pct:[0,0],musicw:[0,0],spin2:[0,0],custom1:[0,0],custom2:[0,0],custom3:[0,0]};
 /* the player only exists in Wallpaper Engine (Media Integration); the standalone host has no media API, so it is hidden there */
 /* the AI panel needs the standalone host (local bridge to Ollama), so Wallpaper Engine / Lively keep the player instead */
-const chipKeys = HOST ? editKeyList.filter(k => k !== 'mediaPanel' && k !== 'aiPanel') : editKeyList.filter(k => k !== 'aiPanel' && k !== 'sysPanel');   // Release 1: the AI panel is removed from the screen in both modes   // 2.9: the system panel reads CPU/RAM/GPU from the host, so it is host-only too
+const chipKeys = (HOST ? editKeyList.filter(k => k !== 'mediaPanel') : editKeyList.filter(k => k !== 'aiPanel' && k !== 'sysPanel')).filter(k => k !== 'spinner');   // Release 1.1: the AI widget is back (standalone program only; it is installed in the WIDGETS tab)   // 2.9: the system panel reads CPU/RAM/GPU from the host, so it is host-only too
 /* 3.47: default look of the music visualiser (see sanitizeMusic) */
-const MX_DEF = {style: 0, n: 48, hgt: 20, pos: 0, mir: 0, col: 0, hue: 200, op: 92, gap: 40, peak: 1, smooth: 50, glow: 0, beat: 1, spark: 0, est: 0, eint: 100, efade: 70, edep: 100, ebas: 70, ecor: 1, elin: 1, eop: 100, ecol: 0, ehue: 260, ebl: 1};
+const MX_DEF = {style: 0, n: 48, hgt: 20, pos: 0, mir: 0, col: 0, hue: 200, op: 92, gap: 40, peak: 1, smooth: 50, glow: 0, beat: 1, spark: 0, vm: 0, est: 0, eint: 100, efade: 70, edep: 100, ebas: 70, ecor: 1, elin: 1, eop: 100, ecol: 0, ehue: 260, ebl: 1, ehgt: 100, eshp: 60, ethr: 50};
 /* 3.95: the own look of the spinner window (see scenes.js) */
 const SWIN_DEF = {on:0, bg:'#0b1226', text:'#e8eeff', accent:'#6fb3ff', warm:'#ffc27a', panel:'#050a18', r:20, pa:92, bd:1, gl:30, f:0, sc:0, dim:25, an:1};
 function sanitizeSwin(w) {
@@ -127,11 +129,12 @@ function sanitizeWfx(w) {
 /* YD Release: own widgets (% and music), look of all widgets, clock settings, free dragging outside the edit mode (see widgets2.js) */
 const W2_DEF = {
   pct: {size:2, st:0, lap:1, dev:1, ex:[]},   // the % widget is now only the laptop battery (day / week / year live in the Progress panel)
-  mw:  {size:2, eq:1, art:1, lvl:1, st:0, ctl:1},
+  mw:  {size:2, eq:1, art:1, lvl:1, st:0, ctl:1, web:1},
   fm:  {on:1, shift:1, cell:48},
-  wl:  {r:0, bl:0, bg:0, bd:1, sz:100},
+  wl:  {r:0, bl:0, bg:0, bd:1, sz:100, ds:0, pd:{}, nfs:16},   // Release 1.1: ds = widget design (0 = standard, 1..29), pd = own design of single widgets {key: design}; nfs = notes font size px
   cx:  {cur:0, clk:0, col:0, hex:'#73a8d4', sz:100, am:100},   // 4.1: effect that follows the mouse (0 off, 1 trail, 2 sparkles, 3 comet, 4 ring, 5 bubbles, 6 aura) + effect on click (0 off, 1 ripple, 2 burst, 3 stars, 4 shockwave, 5 confetti)
   wz:  {on:1, s:{}, lk:{}},   // 4.1: own width x height of each widget, set by dragging its edge / corner (s = {key: [w, h]})
+  ed:  {a:100, dim:64, bl:8, w:100, h:100, r:18, th:0},   // Editor window look (ui2.js): a = window background opacity %, dim = darkening of the wallpaper behind %, bl = blur of the wallpaper behind px, w / h = window size %, r = corner radius px, th = design 0..4
   eu:  {x:-1, y:-1},   // 4.0: place of the EDIT button + hint (% of the screen), -1 = default (right edge, middle)
   clk: {h12:0, sec:1, cs:100, font:0, dfmt:0, as:100, hand:1, smooth:1, ticks:0, cpx:0, apx:0}   // Release 1: cpx / apx = own size in px of the digital (font) / analog (diameter) clock, 0 = automatic
 };
@@ -146,13 +149,16 @@ function sanitizeW2(s) {
   }
   if (!s.ydm) { s.ydm = 1; if (s.hidden) s.hidden.aiPanel = true; }   // one time: the AI panel is off by default (it can be installed in the WIDGETS tab)
   if (!s.yd41m) { s.yd41m = 1; if (s.music && Number.isFinite(s.music.gain) && s.music.gain >= 100) s.music.gain = 60; }   // 4.1, one time: the sound visualisation was too sensitive and jerky -> lower sensitivity (can be raised again in the music settings)
-  s.mw = {size: nm(m.size, 0, 4, 2), eq: bo(m.eq, 1), art: bo(m.art, 1), lvl: bo(m.lvl, 1), st: nm(m.st, 0, 2, 0), ctl: bo(m.ctl, 1)};
+  s.mw = {size: nm(m.size, 0, 4, 2), eq: bo(m.eq, 1), art: bo(m.art, 1), lvl: bo(m.lvl, 1), st: nm(m.st, 0, 2, 0), ctl: bo(m.ctl, 1), web: bo(m.web, 1)};
   const eu = (s.eu && typeof s.eu === 'object') ? s.eu : {}; s.eu = {x: Number.isFinite(eu.x) ? Math.min(98, Math.max(-1, eu.x)) : -1, y: Number.isFinite(eu.y) ? Math.min(98, Math.max(-1, eu.y)) : -1};
   s.fm = {on: bo(f.on, 1), shift: bo(f.shift, 1), cell: [24, 32, 48, 64].includes(f.cell) ? f.cell : 48};
-  s.wl = {r: nm(w.r, 0, 28, 0), bl: nm(w.bl, 0, 30, 0), bg: nm(w.bg, 0, 90, 0), bd: bo(w.bd, 1), sz: nm(w.sz, 60, 150, 100)};
+  const ed = (s.ed && typeof s.ed === 'object') ? s.ed : {}; s.ed = {a: nm(ed.a, 30, 100, 100), dim: nm(ed.dim, 0, 90, 64), bl: nm(ed.bl, 0, 40, 8), w: nm(ed.w, 70, 150, 100), h: nm(ed.h, 70, 130, 100), r: nm(ed.r, 0, 32, 18), th: nm(ed.th, 0, 4, 0)};   // editor window look (ui2.js)
+  const WD_N = 29, WD_KEYS = ['notesPanel', 'progressPanel', 'sysPanel', 'mediaPanel', 'timer', 'daily', 'calc', 'pct', 'musicw', 'aiPanel'], wpd = {};
+  if (w.pd && typeof w.pd === 'object' && !Array.isArray(w.pd)) WD_KEYS.forEach(k => { if (Number.isFinite(w.pd[k])) wpd[k] = Math.min(WD_N, Math.max(0, Math.round(w.pd[k]))); });
+  s.wl = {r: nm(w.r, 0, 28, 0), bl: nm(w.bl, 0, 30, 0), bg: nm(w.bg, 0, 90, 0), bd: bo(w.bd, 1), sz: nm(w.sz, 60, 150, 100), ds: nm(w.ds, 0, WD_N, 0), pd: wpd, nfs: nm(w.nfs, 10, 44, 16)};
   const z = (s.wz && typeof s.wz === 'object') ? s.wz : {}, zs = {};   // 4.1: own widget sizes
-  for (const k of ['timer', 'daily', 'spinner', 'calc', 'pct', 'musicw', 'spin2']) { const a = z.s && z.s[k]; if (Array.isArray(a) && a.length === 2 && a.every(Number.isFinite)) zs[k] = [nm(a[0], 180, 900, 300), nm(a[1], 170, 1000, 336)]; }
-  const zl = {}; if (z.lk && typeof z.lk === 'object') for (const k of ['timer', 'daily', 'spinner', 'calc', 'pct', 'musicw', 'spin2']) if (z.lk[k]) zl[k] = 1;   // 4.2: locked widgets (cannot be moved by accident)
+  for (const k of ['timer', 'daily', 'spinner', 'calc', 'pct', 'musicw', 'spin2', 'aiPanel']) { const a = z.s && z.s[k]; if (Array.isArray(a) && a.length === 2 && a.every(Number.isFinite)) zs[k] = [nm(a[0], 180, 900, 300), nm(a[1], 170, 1000, 336)]; }
+  const zl = {}; if (z.lk && typeof z.lk === 'object') for (const k of ['timer', 'daily', 'spinner', 'calc', 'pct', 'musicw', 'spin2', 'aiPanel']) if (z.lk[k]) zl[k] = 1;   // 4.2: locked widgets (cannot be moved by accident)
   s.wz = {on: bo(z.on, 1), s: zs, lk: zl};
   if (!s.ydmw) { s.ydmw = 1; if (s.hidden) s.hidden.musicw = false; if (s.offsets) s.offsets.musicw = [0, 0]; delete s.wz.s.musicw; }   // Release 1, one time: the player widget is ON and sits in the bottom row between NOTES and PROGRESS
   if (!s.ydsp1) { s.ydsp1 = 1; if (s.hidden) { s.hidden.spinner = false; s.hidden.spin2 = true; } if (s.offsets) s.offsets.spinner = [0, 0]; delete s.wz.s.spinner; s.wz.lk.spinner = 1; }   // Release 1.1, one time: the OLD spinner is back on the wallpaper (with the panel inside the page), locked from moving by default (unlock: size settings of the widget)
@@ -163,9 +169,9 @@ function sanitizeW2(s) {
   s.clk = {h12: bo(c.h12, 0), sec: bo(c.sec, 1), cs: nm(c.cs, 60, 160, 100), font: nm(c.font, 0, 4, 0), dfmt: nm(c.dfmt, 0, 3, 0), as: nm(c.as, 60, 150, 100), hand: bo(c.hand, 1), smooth: bo(c.smooth, 1), ticks: nm(c.ticks, 0, 2, 0), cpx: (Number.isFinite(c.cpx) && c.cpx >= 40) ? Math.min(320, Math.round(c.cpx)) : 0, apx: (Number.isFinite(c.apx) && c.apx >= 120) ? Math.min(800, Math.round(c.apx)) : 0};
 }
 const defaults = {
-  pct: W2_DEF.pct, mw: W2_DEF.mw, eu: W2_DEF.eu, fm: W2_DEF.fm, wl: W2_DEF.wl, wz: W2_DEF.wz, cx: W2_DEF.cx, clk: W2_DEF.clk,
+  pct: W2_DEF.pct, mw: W2_DEF.mw, ed: W2_DEF.ed, eu: W2_DEF.eu, fm: W2_DEF.fm, wl: W2_DEF.wl, wz: W2_DEF.wz, cx: W2_DEF.cx, clk: W2_DEF.clk,
   texts:{brand:'YAMATO / DESKTOP',custom1:'',custom2:'',custom3:''},
-  note:'', palette:8, dtheme:0, scene:0, scrot:0, swin:SWIN_DEF, wfx:WFX_DEF, scfav:[], tpl:8, show:{}, uiScale:2, custom:{bg:'#2c4154',text:'#e7edf2',accent:'#73a8d4',warm:'#d99074'}, uiLang:'UA', keyLang:'UA', snap:'free', ver:STATE_VER,
+  note:'', palette:8, dtheme:0, scene:0, scrot:0, swin:SWIN_DEF, wfx:WFX_DEF, scfav:[], tpl:8, show:{}, uiScale:2, custom:{bg:'#2c4154',text:'#e7edf2',accent:'#73a8d4',warm:'#d99074'}, uiLang:'UA', keyLang:'UA', snap:'free', dsk:{click:true, embed:true, all:true, fx:true, tmode:'fwd'}, ver:STATE_VER,
   offsets:defaultOffsets,
   hidden:{...Object.fromEntries(editKeyList.map(k => [k,false])), aiPanel:true, timer:true, daily:true, spinner:true, calc:true, pct:true, musicw:false, spin2:true},   // 3.0: widgets hidden by default until installed
   timer:{mode:'idle', total:300, left:300, endAt:0, sound:true, size:2, bar:true, ring:true, vol:70, beeps:4, quick:[1,5,10,15,25,45]},   // 3.1: size 0-4, progress bar, pulse, volume, signal length, quick buttons
@@ -179,22 +185,6 @@ const defaults = {
   auto:{skip:'', theme:{on:false,mode:'time',day:'',eve:'',night:'',t:{day:'07:00',eve:'18:00',night:'22:00'},lat:'',lon:'',last:''}, sched:{on:false,what:'palette',every:'daily',at:'09:00',mins:60,last:0}}
 };
 const SZ = [.8,.9,1,1.1,1.2];
-
-/* Letters are stored lowercase; "a|b" = normal|shifted symbol. */
-const keyMaps = {
-  EN:[
-    ['1|!','2|@','3|#','4|$','5|%','6|^','7|&','8|*','9|(','0|)','-|_','=|+'],
-    ['q','w','e','r','t','y','u','i','o','p','[|{',']|}'],
-    ['a','s','d','f','g','h','j','k','l',';|:',"'|\""],
-    ['z','x','c','v','b','n','m',',|<','.|>','/|?']
-  ],
-  UA:[
-    ['1|!','2|"','3|№','4|;','5|%','6|:','7|?','8|*','9|(','0|)','-|_','=|+'],
-    ['й','ц','у','к','е','н','г','ш','щ','з','х','ї'],
-    ['ф','і','в','а','п','р','о','л','д','ж','є','ґ'],
-    ['я','ч','с','м','и','т','ь','б','ю','.|,',"'|ʼ"]
-  ]
-};
 
 /* ---------- state ---------- */
 const clone = v => JSON.parse(JSON.stringify(v));
@@ -238,21 +228,23 @@ function sanitize(s) {
   sanitizeExtra(s); sanitizeTimer(s); sanitizeDaily(s); sanitizeSpinner(s); sanitizeUpdate(s); sanitizeMusic(s); sanitizeW2(s);
   return s;
 }
+/* Release 1.1: a preset may carry `desk` (the visual part of the whole desktop, see presets2.js); it is cleaned again whenever it is applied or imported */
+function ydKeepDesk(d) { try { if (!d || typeof d !== 'object' || Array.isArray(d)) return undefined; const s = JSON.stringify(d); return s.length > 40000 ? undefined : JSON.parse(s); } catch (_) { return undefined; } }
 /* 2.9: saved looks (presets) and the auto theme / schedule settings */
 const HM_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 function sanitizeExtra(s) {
   const hex = (v, d) => /^#[0-9a-f]{6}$/i.test(v) ? v : d;
   if (!Array.isArray(s.presets)) s.presets = [];
-  const seen = {};
+  const seen = {}, seenSlot = {};
   s.presets = s.presets.filter(p => p && typeof p === 'object' && typeof p.name === 'string' && p.look && typeof p.look === 'object').slice(0, 24).map(p => {
     const l = p.look, tpl = Number.isInteger(l.tpl) && l.tpl >= 0 && l.tpl < TPL_COUNT ? l.tpl : 0;
     const pal = (l.palette === -1 || (Number.isInteger(l.palette) && palettes[l.palette])) ? l.palette : 0;
     const c = l.custom && typeof l.custom === 'object' ? l.custom : {}, d = tplDef(tpl), sh = l.show && typeof l.show === 'object' ? l.show : {};
     let id = typeof p.id === 'string' && /^[A-Za-z0-9_-]{1,24}$/.test(p.id) ? p.id : 'p' + Math.random().toString(36).slice(2, 9);
     while (seen[id]) id += 'x'; seen[id] = 1;
-    return {id, name: p.name.trim().slice(0, 24) || 'Look',
+    return {id, slot: (Number.isInteger(p.slot) && p.slot >= 1 && p.slot <= 6 && !seenSlot[p.slot] && (seenSlot[p.slot] = 1)) ? p.slot : 0, name: p.name.trim().slice(0, 24) || 'Look',
       look: {tpl, palette: pal, custom: {bg: hex(c.bg, defaults.custom.bg), text: hex(c.text, defaults.custom.text), accent: hex(c.accent, defaults.custom.accent), warm: hex(c.warm, defaults.custom.warm)},
-        show: {analog: typeof sh.analog === 'boolean' ? sh.analog : d.analog, clock: typeof sh.clock === 'boolean' ? sh.clock : d.clock, date: typeof sh.date === 'boolean' ? sh.date : d.date, code: typeof sh.code === 'boolean' ? sh.code : d.code}}};
+        show: {analog: typeof sh.analog === 'boolean' ? sh.analog : d.analog, clock: typeof sh.clock === 'boolean' ? sh.clock : d.clock, date: typeof sh.date === 'boolean' ? sh.date : d.date, code: typeof sh.code === 'boolean' ? sh.code : d.code}}, desk: ydKeepDesk(p.desk)};
   });
   const D = defaults.auto, a = (s.auto && typeof s.auto === 'object') ? s.auto : {};
   const th = (a.theme && typeof a.theme === 'object') ? a.theme : {}, sc = (a.sched && typeof a.sched === 'object') ? a.sched : {}, tt = (th.t && typeof th.t === 'object') ? th.t : {};
@@ -326,9 +318,10 @@ function sanitizeMusic(s) {
     col: nm(Number.isFinite(M.col) ? M.col : (M.color === 1 ? 1 : 0), 0, 3, 0, 1), hue: nm(M.hue, 0, 360, D.hue, 5), op: nm(M.op, 30, 100, D.op, 5), gap: nm(M.gap, 0, 80, D.gap, 5),
     peak: M.peak === undefined ? D.peak : (M.peak ? 1 : 0), smooth: nm(M.smooth, 0, 100, D.smooth, 5), glow: nm(M.glow, 0, 100, D.glow, 5),
     beat: M.beat === undefined ? D.beat : (M.beat ? 1 : 0), spark: M.spark ? 1 : 0,
-    est: nm(M.est, 0, 5, D.est, 1), eint: nm(M.eint, 20, 150, D.eint, 5), efade: nm(M.efade, 0, 100, D.efade, 5), edep: nm(M.edep, 40, 200, D.edep, 10), ebas: nm(M.ebas, 0, 100, D.ebas, 5),
+    vm: M.vm === 1 ? 1 : 0, est: (M.est | 0) > 2 ? 0 : nm(M.est, 0, 2, D.est, 1), eint: nm(M.eint, 20, 150, D.eint, 5), efade: nm(M.efade, 0, 100, D.efade, 5), edep: nm(M.edep, 40, 200, D.edep, 10), ebas: nm(M.ebas, 0, 100, D.ebas, 5),
     ecor: M.ecor === undefined ? D.ecor : (M.ecor ? 1 : 0), elin: M.elin === undefined ? D.elin : (M.elin ? 1 : 0),
-    eop: nm(M.eop, 10, 100, D.eop, 5), ecol: nm(M.ecol, 0, 5, D.ecol, 1), ehue: nm(M.ehue, 0, 360, D.ehue, 5), ebl: M.ebl === undefined ? D.ebl : (M.ebl ? 1 : 0)};
+    eop: nm(M.eop, 10, 100, D.eop, 5), ecol: nm(M.ecol, 0, 5, D.ecol, 1), ehue: nm(M.ehue, 0, 360, D.ehue, 5), ebl: M.ebl === undefined ? D.ebl : (M.ebl ? 1 : 0),
+    ehgt: nm(M.ehgt, 30, 250, D.ehgt, 10), eshp: nm(M.eshp, 0, 100, D.eshp, 5), ethr: nm(M.ethr, 0, 100, D.ethr, 5)};
 }
 /* 3.0: update settings (only the on/off switch for the automatic check is stored) */
 function sanitizeUpdate(s) { const u = (s.update && typeof s.update === 'object') ? s.update : {}; s.update = {auto: u.auto !== false}; }
@@ -506,8 +499,6 @@ function onQuit() {
 
 let selectedKey = 'brand';      // which static text is being edited
 let activeField = 'text';       // 'text' | 'note' – where the keyboard types
-let keyboardLang = state.keyLang;
-let shiftOn = false, capsOn = false;
 let editorOpen = false, moveMode = false, dragging = null, selectedMove = null, mediaState = 'stopped';
 
 /* ---------- visuals ---------- */
@@ -551,8 +542,8 @@ function setShow(k, v) { state.show[state.tpl] = {...show(), [k]: v}; save(); ap
 function applyUiScale() {
   const s = SCALES[state.uiScale], r = document.documentElement.style;
   r.setProperty('--ui', s);
-  r.setProperty('--ew', Math.min(1000, innerWidth * .94 / s) + 'px');
-  r.setProperty('--eh', Math.min(720, innerHeight * .92 / s) + 'px');
+  r.setProperty('--ew', Math.min(1180, innerWidth * .94 / s) + 'px');
+  r.setProperty('--eh', Math.min(760, innerHeight * .92 / s) + 'px');
   r.setProperty('--kw', Math.min(880, innerWidth * .96 / s) + 'px');
   $('uiScaleVal').textContent = Math.round(s * 100) + '%';
   $('uiScaleDown').disabled = state.uiScale <= 0; $('uiScaleUp').disabled = state.uiScale >= SCALES.length - 1;
@@ -571,7 +562,7 @@ function applyVisual() {
   $('customText1').textContent = state.texts.custom1;
   $('customText2').textContent = state.texts.custom2;
   $('customText3').textContent = state.texts.custom3;
-  $('noteDisplay').textContent = state.note || t('notePlaceholder');
+  setNoteText();
   applyOffsets(); applySizes(); lockLayout();
 }
 /* 3.41: STABLE LAYOUT. The page is one centred column (clock block + analog clock above, panels below). When the digital clock, date, code card or analog clock were switched off,
@@ -659,17 +650,40 @@ function updateCount() { $('sheetCount').textContent = `${ta().value.length} / $
 function refreshSheet() {
   ta().value = isNote() ? state.note : (state.texts[target] || ''); updateCount();
   $('sheetTitle').textContent = `${t('editing')} · ${t(chipNames[isNote() ? 'notesPanel' : target]).toUpperCase()}`;
-  $('keyboardEnter').textContent = isNote() ? t('enter') : t('ok');
 }
 function openSheet(k) {
-  target = k; ta().maxLength = isNote() ? 500 : 120; refreshSheet(); sheetOpen = true;
-  $('kbSheet').classList.add('open'); $('kbSheet').setAttribute('aria-hidden', 'false'); renderKeyboard();
+  target = k; ta().maxLength = isNote() ? NOTE_MAX : 120; refreshSheet(); ydHistReset(); sheetOpen = true; $('kbSheet').classList.toggle('sheet-note', isNote());
+  $('kbSheet').classList.add('open'); $('kbSheet').setAttribute('aria-hidden', 'false');
   setTimeout(() => ta().focus({preventScroll: true}), 80);
 }
 function closeSheet() { sheetOpen = false; sheetFromDesk = false; $('kbSheet').classList.remove('emoji-on'); $('kbSheet').classList.remove('open'); $('kbSheet').setAttribute('aria-hidden', 'true'); ta().blur(); }
-function commitField() {
-  if (isNote()) state.note = ta().value.slice(0, 500); else state.texts[target] = ta().value.slice(0, 120);
+const NOTE_MAX = 2000;   // Release 1.1 part 8: 2000 characters (the formatting marks count too)
+/* Release 1.1: own undo / redo for the text field (Ctrl+Z / Ctrl+Y or Ctrl+Shift+Z, and the buttons): it also sees paste, clear and emoji, which the browser's own undo cannot */
+let hist = [''], hIdx = 0, hLast = 0;
+function ydHistReset() { hist = [ta().value]; hIdx = 0; hLast = 0; ydHistBtns(); }
+function ydHistBtns() { const u = $('noteUndo'), r = $('noteRedo'); if (u) u.disabled = hIdx <= 0; if (r) r.disabled = hIdx >= hist.length - 1; }
+function ydHistPush(typing) {
+  const v = ta().value; if (v === hist[hIdx]) return;
+  const now = Date.now();
+  hist.length = hIdx + 1;
+  if (typing && hIdx > 0 && now - hLast < 900) hist[hIdx] = v;   // fast typing is one step
+  else { hist.push(v); if (hist.length > 200) hist.shift(); hIdx = hist.length - 1; }
+  hLast = typing ? now : 0; ydHistBtns();
+}
+function ydHistStep(d) {
+  const n = hIdx + d; if (n < 0 || n >= hist.length) return;
+  hIdx = n; hLast = 0; ta().value = hist[hIdx]; commitState(); ta().focus({preventScroll: true});
+  const L = ta().value.length; try { ta().setSelectionRange(L, L); } catch (_) {}
+  ydHistBtns();
+}
+function commitState() {
+  if (isNote()) state.note = ta().value.slice(0, NOTE_MAX); else state.texts[target] = ta().value.slice(0, 120);
   save(); applyVisual(); updateCount(); if (moveMode) positionChips();
+}
+function commitField(e) {
+  const typing = !!(e && e.type === 'input');
+  if (!isNote()) { const v = ta().value.replace(/[\r\n]+/g, ' '); if (v !== ta().value) ta().value = v; }   // a one-line text never gets a line break
+  ydHistPush(typing); commitState();
 }
 function insertAtCaret(text) {
   const e0 = ta(); e0.focus({preventScroll: true});
@@ -698,29 +712,6 @@ function deskNoteEdit() {
 }
 $('noteEditBtn').addEventListener('click', e => { e.stopPropagation(); deskNoteEdit(); });
 
-/* ---------- virtual keyboard ---------- */
-function resolveKey(spec) {
-  const [a, b] = spec.split('|');
-  if (b !== undefined) return shiftOn ? b : a;
-  return (shiftOn !== capsOn) ? a.toUpperCase() : a;
-}
-function renderKeyboard() {
-  const box = $('virtualKeyboard'); box.innerHTML = '';
-  keyMaps[keyboardLang].forEach(row => {
-    const r = document.createElement('div'); r.className = 'keyboard-row';
-    row.forEach(spec => {
-      const b = document.createElement('button'); b.type = 'button'; b.textContent = resolveKey(spec);
-      b.onclick = () => { insertAtCaret(resolveKey(spec)); if (shiftOn) { shiftOn = false; renderKeyboard(); } };
-      r.appendChild(b);
-    });
-    box.appendChild(r);
-  });
-  $('keyEN').classList.toggle('active', keyboardLang === 'EN'); $('keyUA').classList.toggle('active', keyboardLang === 'UA');
-  $('keyShift').classList.toggle('active', shiftOn); $('keyCaps').classList.toggle('active', capsOn);
-}
-let repeatTimer = null;
-function stopRepeat() { clearTimeout(repeatTimer); repeatTimer = null; }
-function startRepeat(fn) { fn(); stopRepeat(); repeatTimer = setTimeout(function loop() { fn(); repeatTimer = setTimeout(loop, 55); }, 420); }
 
 /* ---------- sizes, templates, palettes ---------- */
 function cycleSize(k, d) {
@@ -816,11 +807,41 @@ function renderPickers() {
 }
 
 /* ---------- translations ---------- */
+/* Release 1.1 part 8: note formatting. Markup kept in the note text (so undo, AI, presets keep working):
+   **bold**  *italic*  ++underline++  ~~strike~~  {s24}bigger text{/}  {f:serif}other font{/}  {c:#ff8800}colour{/}  */
+const NOTE_FONTS = {sans: "'Segoe UI',system-ui,sans-serif", serif: "Georgia,'Times New Roman',serif", mono: "Consolas,'Courier New',monospace", hand: "'Segoe Print','Comic Sans MS',cursive", bold: "Impact,'Arial Black',sans-serif", elegant: "'Palatino Linotype',Palatino,'Book Antiqua',serif"};
+function noteMarkdown(s) {
+  let h = String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  h = h.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/__(.+?)__/g, '<strong>$1</strong>');
+  h = h.replace(/\+\+(.+?)\+\+/g, '<u>$1</u>').replace(/~~(.+?)~~/g, '<s>$1</s>');
+  h = h.replace(/\*([^*\n]+?)\*/g, '<em>$1</em>').replace(/_([^_\n]+?)_/g, '<em>$1</em>');
+  let open = 0;
+  h = h.replace(/\{(?:s(\d{1,2})|f:([a-z]+)|c:(#[0-9a-fA-F]{6}))\}|\{\/\}/g, (m, sz, f, c) => {
+    if (m === '{/}') { if (open > 0) { open--; return '</span>'; } return ''; }
+    let st = '';
+    if (sz) st = 'font-size:' + Math.max(8, Math.min(72, +sz)) + 'px;line-height:1.3';
+    else if (f && NOTE_FONTS[f]) st = 'font-family:' + NOTE_FONTS[f];
+    else if (c) st = 'color:' + c;
+    else return m;
+    open++; return '<span style="' + st + '">';
+  });
+  while (open-- > 0) h += '</span>';
+  return h.replace(/\n/g, '<br>');
+}
+function setNoteText() {
+  const el = $('noteDisplay');
+  if (!el) return;
+  const raw = state.note || '';
+  if (!raw) { el.textContent = t('notePlaceholder'); el._noteHtml = null; if (window.ydNotePrev) window.ydNotePrev(); return; }   // placeholder as text
+  const html = noteMarkdown(raw);
+  if (el._noteHtml !== html) { el._noteHtml = html; el.innerHTML = html; }
+  if (window.ydNotePrev) window.ydNotePrev();   // Part 6: markdown bold/italic; same html = no repaint
+}
 function applyTranslations() {
   document.querySelectorAll('[data-i18n]').forEach(e => e.textContent = t(e.dataset.i18n));
   document.documentElement.lang = state.uiLang === 'UA' ? 'uk' : 'en';
   $('uiEN').classList.toggle('active', state.uiLang === 'EN'); $('uiUA').classList.toggle('active', state.uiLang === 'UA');
-  $('noteDisplay').textContent = state.note || t('notePlaceholder');
+  setNoteText();
   renderPalettes(); renderTemplates(); renderAuto(); renderGpu(); renderMega(); renderHotkeys(); quitLabels(); if (sheetOpen) refreshSheet();
   if (resetTimer) $('resetEditor').textContent = t('resetConfirm');
   if (moveMode) buildChips();
@@ -994,7 +1015,7 @@ window.wallpaperPropertyListener = {
       customText2: v => state.texts.custom2 = String(v).slice(0, 120),
       customText3: v => state.texts.custom3 = String(v).slice(0, 120),
       template:    v => { const n = Number(v); if (n >= 0 && n < TPL_COUNT) state.tpl = n; },
-      desktopNote: v => state.note          = String(v).slice(0, 500),
+      desktopNote: v => state.note          = String(v).slice(0, NOTE_MAX),
       palette:     v => { const n = Number(v); if (palettes[n]) { state.palette = n; state.dtheme = 0; state.scene = 0; } },
       uiLanguage:  v => state.uiLang        = String(v).toUpperCase() === 'UA' ? 'UA' : 'EN'
     };
@@ -1021,7 +1042,20 @@ $('uiUA').onclick = () => { state.uiLang = 'UA'; save(); applyTranslations(); re
 
 ta().addEventListener('input', commitField);
 $('pasteBtn').onclick = pasteInto;
-$('clearBtn').onclick = () => { ta().value = ''; commitField(); ta().focus({preventScroll: true}); };
+$('clearBtn').onclick = () => { ta().value = ''; commitField(); ta().focus({preventScroll: true}); };   // Release 1.1: not lost for good: Ctrl+Z brings the text back
+$('noteUndo').onclick = () => ydHistStep(-1);
+$('noteRedo').onclick = () => ydHistStep(1);
+$('noteList').onclick = () => {   // Release 1.1: a check-list line: puts ☐ at the start of the current line (again = ☑, again = removes it)
+  const e0 = ta(); e0.focus({preventScroll: true});
+  const v = e0.value, p = e0.selectionStart ?? v.length, s = v.lastIndexOf('\n', p - 1) + 1;
+  const m = /^(☐|☑) ?/.exec(v.slice(s));
+  let rep2;
+  if (!m) rep2 = '☐ '; else if (m[1] === '☐') rep2 = '☑ '; else rep2 = '';
+  const old = m ? m[0] : '';
+  const out = v.slice(0, s) + rep2 + v.slice(s + old.length);
+  if (out.length > e0.maxLength) return;
+  e0.value = out; const np = Math.max(s, p + rep2.length - old.length); e0.setSelectionRange(np, np); commitField();
+};
 $('sheetDone').onclick = closeSheet;
 $('markOk').onclick = () => insertAtCaret('✓');
 $('markNo').onclick = () => insertAtCaret('✗');
@@ -1118,17 +1152,6 @@ $('deskBtn').onclick = () => { setEditor(false); hostCall('/__desktop'); };
 $('uiScaleDown').onclick = () => changeUiScale(-1);
 $('uiScaleUp').onclick = () => changeUiScale(1);
 $('kbSheet').addEventListener('mousedown', e => { if (e.target.closest('button')) e.preventDefault(); });
-$('keyEN').onclick = () => { keyboardLang = 'EN'; state.keyLang = 'EN'; save(); renderKeyboard(); };
-$('keyUA').onclick = () => { keyboardLang = 'UA'; state.keyLang = 'UA'; save(); renderKeyboard(); };
-$('keyShift').onclick = () => { shiftOn = !shiftOn; renderKeyboard(); };
-$('keyCaps').onclick = () => { capsOn = !capsOn; renderKeyboard(); };
-$('keyboardSpace').onclick = () => insertAtCaret(' ');
-$('keyboardEnter').onclick = () => { if (isNote()) insertAtCaret('\n'); else closeSheet(); };
-const bsp = $('keyboardBackspace');
-bsp.addEventListener('pointerdown', e => { if (e.button === 0) startRepeat(backspace); });
-['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => bsp.addEventListener(ev, stopRepeat));
-bsp.addEventListener('click', e => { if (e.detail === 0) backspace(); });
-
 $('startMove').onclick = beginMove;
 $('doneMove').onclick = endMove;
 $('modeFree').onclick = () => setDragMode('free');
@@ -1151,8 +1174,8 @@ $('resetEditor').onclick = () => {
   if (!resetTimer) { b.textContent = t('resetConfirm'); b.classList.add('armed'); resetTimer = setTimeout(disarmReset, 3500); return; }
   disarmReset();
   const props = state.props, keep = state.presets; state = clone(defaults); state.props = props; state.presets = keep;   // saved looks survive a settings reset
-  keyboardLang = state.keyLang; shiftOn = capsOn = false; closeSheet();
-  save(); applyVisual(); applyTranslations(); renderTemplates(); renderPickers(); renderKeyboard();
+  closeSheet();
+  save(); applyVisual(); applyTranslations(); renderTemplates(); renderPickers();
 };
 
 document.addEventListener('pointerdown', onPointerDown, true);
@@ -1163,13 +1186,22 @@ document.addEventListener('dblclick', e => { if (moveMode) { const k = moveTarge
 window.addEventListener('resize', () => { lockLayout(); applyUiScale(); if (moveMode) { positionChips(); $('gridOverlay').style.setProperty('--cell', gridStep() + 'px'); } });
 
 document.addEventListener('keydown', e => {
+  const inChat = !!(e.target && e.target.closest && e.target.closest('#aiShell'));   // part 13: the chat and the note window can be open together; keys go to the window that has the focus
+  if (e.key === 'Escape' && inChat && window.aiEscape && window.aiEscape()) return;
   if (e.key === 'Escape' && sheetOpen && sheetFromDesk) { closeSheet(); return; }   // 3.02: Esc first puts away the note editor opened from the desktop pencil
   if (e.key === 'Escape' && window.aiEscape && window.aiEscape()) return;
   if (e.key === 'Escape') { if (sheetOpen) closeSheet(); else if (moveMode) endMove(); else if (editorOpen) setEditor(false); return; }
-  if (sheetOpen) {
-    if (e.ctrlKey || e.metaKey || e.altKey || document.activeElement === ta()) return;
+  if (sheetOpen && !inChat) {
+    const k = e.key.toLowerCase(), mod = e.ctrlKey || e.metaKey;
+    if (mod && !e.altKey && (k === 'z' || k === 'y' || e.code === 'KeyZ' || e.code === 'KeyY')) {   // Release 1.1: Ctrl+Z / Ctrl+Y inside the note
+      e.preventDefault(); e.stopPropagation();
+      ydHistStep((k === 'y' || e.code === 'KeyY' || e.shiftKey) ? 1 : -1); return;
+    }
+    if (mod && e.key === 'Enter') { e.preventDefault(); closeSheet(); return; }
+    if (document.activeElement === ta()) { if (e.key === 'Enter' && !isNote() && !e.shiftKey) { e.preventDefault(); closeSheet(); } return; }
+    if (mod || e.altKey) return;
     if (e.key === 'Backspace') { e.preventDefault(); backspace(); }
-    else if (e.key === 'Enter') { e.preventDefault(); $('keyboardEnter').click(); }
+    else if (e.key === 'Enter') { e.preventDefault(); if (isNote()) insertAtCaret('\n'); else closeSheet(); }
     else if (e.key.length === 1) { e.preventDefault(); insertAtCaret(e.key); }
     return;
   }
@@ -1183,22 +1215,11 @@ document.addEventListener('keydown', e => {
   }
 });
 document.addEventListener('paste', e => {
-  if (!sheetOpen || document.activeElement === ta()) return;
+  if (!sheetOpen || document.activeElement === ta() || (e.target && e.target.closest && e.target.closest('#aiShell'))) return;
   const txt = e.clipboardData?.getData('text'); if (txt) { e.preventDefault(); insertAtCaret(txt); }
 });
 
-/* ---------- scrolling without a mouse wheel: ▲ ▼ buttons (hold to scroll) + drag on empty space ---------- */
-const pageEl = () => document.querySelector('.editor-page.active');
-let scrollTimer = null;
-function holdScroll(dir) {
-  const step = () => { const p = pageEl(); if (p) p.scrollTop += dir * 16; };
-  step(); clearInterval(scrollTimer); scrollTimer = setInterval(step, 16);
-}
-const stopScroll = () => { clearInterval(scrollTimer); scrollTimer = null; };
-[['scUp', -1], ['scDn', 1]].forEach(([id, d]) => {
-  const b = $(id); b.addEventListener('pointerdown', e => { e.preventDefault(); holdScroll(d); });
-  ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => b.addEventListener(ev, stopScroll));
-});
+/* ---------- scrolling without a mouse wheel: drag on empty space (Release 1.1: the ugly up / down buttons are gone) ---------- */
 let pageDrag = null;
 $('editorOverlay').addEventListener('pointerdown', e => {
   const p = e.target.closest('.editor-page'); if (!p || e.target.closest('button,input,label')) return;
@@ -1234,7 +1255,7 @@ if (SECONDARY) {
 
 /* ---------- init ---------- */
 if (HOST) document.body.classList.add('host');
-applyVisual(); applyTranslations(); renderKeyboard(); renderTemplates(); renderPickers();
+applyVisual(); applyTranslations(); renderTemplates(); renderPickers();
 if (HOST) { if (hostKnown) hostSave(); hostAuto('GET'); hostGpu('GET'); hostMega('GET'); hkLoad(); }
 if (HOST && !SECONDARY) {
   if (!hostKnown) hostRecover();
