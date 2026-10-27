@@ -6,7 +6,7 @@
    - Edit -> LAYOUT -> UPDATES: "UPDATE" installs the new version (files are replaced, the exe is rebuilt, the program restarts),
      "DOWNLOAD" just opens the zip in the browser. Nothing is installed without a button press. */
 
-const UPD_VER = 'Release 1.1';                                              // version of these files (the host has the same number inside the exe)
+const UPD_VER = 'Release 1.2';                                              // version of these files (the host has the same number inside the exe)
 const UPD_RELEASES = 'https://github.com/YamatoDied/Yamato-Desktop/releases';
 const UPD_EVERY_MS = 6 * 3600 * 1000;                               // automatic check: at start and then every 6 hours
 
@@ -49,17 +49,47 @@ Object.assign(i18n.UA, {
 
 const UPD = {exeVer: '', warned: false, rel: null, asset: null, err: '', checking: false, checked: false, busy: false, armed: null, stage: null, fail: '', poll: null, misses: 0};
 
-/* RELEASE RULE: only a name that contains the word "Release" followed by a number is a version ("Release 1", "Release 4.10").
-   The number is read part by part as plain integers: Release 4.10 is NEWER than Release 4.9, Release 5 is newer than Release 4.99.
-   Any other name (3.34, v3.6, YD 2.8 ...) is an OLD version and is never newer than a Release. */
-function updVer(s) { const m = String(s || '').match(/release\s*[-_:]?\s*v?(\d+(?:\.\d+)*)/i); return m ? m[1].split('.').map(Number) : null; }
+/* RELEASE & VERSION RULE:
+   - Modern releases: "Release 1.2", "YD Release 1.2", "Release-1.2", "v1.2", "1.2".
+   - Supports beta / pre-release suffixes: "Release 1.3-beta1" is older than "Release 1.3".
+   - Legacy pre-releases (e.g. old "YD 3.73", "YD 3.78", "3.34") are Epoch 0 and never override modern Release 1.x+ (Epoch 1). */
+function updVer(s) {
+  const str = String(s || '').trim();
+  if (!str) return null;
+  // 1. Explicit modern Release format: "Release 1.2", "YD Release 1.2", "Release-1.2", "Release v1.2"
+  const mRel = str.match(/release\s*[-_:]?\s*v?(\d+(?:\.\d+)*)(?:[-._]?(beta|rc|alpha|pre)\.?(\d+)*)?/i);
+  if (mRel) {
+    const nums = mRel[1].split('.').map(Number);
+    const preType = mRel[2] ? mRel[2].toLowerCase() : null;
+    const preNum = mRel[3] ? Number(mRel[3]) : (preType ? 1 : 0);
+    return { epoch: 1, nums, pre: preType ? preNum : 999 };
+  }
+  // 2. Standard SemVer: "v1.2", "1.2", "YD 1.2" (modern era >= 1.0, but NOT legacy 2.x/3.x)
+  const mVer = str.match(/(?:^|[^a-z0-9])v?(\d+(?:\.\d+)*)(?:[-._]?(beta|rc|alpha|pre)\.?(\d+)*)?/i);
+  if (mVer) {
+    const nums = mVer[1].split('.').map(Number);
+    const isLegacy = /YD\s*[23]\./i.test(str) || (nums[0] >= 2 && nums[0] <= 3 && !/release/i.test(str));
+    if (isLegacy) {
+      return { epoch: 0, nums, pre: 0 };
+    }
+    const preType = mVer[2] ? mVer[2].toLowerCase() : null;
+    const preNum = mVer[3] ? Number(mVer[3]) : (preType ? 1 : 0);
+    return { epoch: 1, nums, pre: preType ? preNum : 999 };
+  }
+  return null;
+}
 function updCmp(a, b) {      // 1 = a is newer, -1 = older, 0 = same
   const x = updVer(a), y = updVer(b);
   if (!x && !y) return 0;
   if (!x) return -1;
   if (!y) return 1;
-  const n = Math.max(x.length, y.length);
-  for (let i = 0; i < n; i++) { const p = x[i] || 0, q = y[i] || 0; if (p !== q) return p > q ? 1 : -1; }
+  if (x.epoch !== y.epoch) return x.epoch > y.epoch ? 1 : -1;
+  const n = Math.max(x.nums.length, y.nums.length);
+  for (let i = 0; i < n; i++) {
+    const p = x.nums[i] || 0, q = y.nums[i] || 0;
+    if (p !== q) return p > q ? 1 : -1;
+  }
+  if (x.pre !== y.pre) return x.pre > y.pre ? 1 : -1;
   return 0;
 }
 /* which file of the release to install: a .zip asset (the one with "windows" in its name first), otherwise GitHub's source archive */

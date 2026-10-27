@@ -5,9 +5,10 @@
   if (typeof state === 'undefined' || typeof SECONDARY === 'undefined' || SECONDARY) return;
   const cv = document.createElement('canvas'); cv.id = 'cfxCanvas'; document.body.append(cv);
   const g = cv.getContext('2d'); let W = 0, H = 0;
-  const fit = () => { W = cv.width = innerWidth; H = cv.height = innerHeight; };
+  let dpr = 1;   // 1.2 part 8.1: the canvas follows the screen scale (max 1.5) so round shapes are not blocky on 125-150% Windows scaling
+  const fit = () => { dpr = Math.min(window.devicePixelRatio || 1, 1.5); W = innerWidth; H = innerHeight; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); g.setTransform(dpr, 0, 0, dpr, 0, 0); };
   fit(); addEventListener('resize', fit);
-  const P = [], R = []; let trail = [], mx = -1, my = -1, px = -1, py = -1, fx = 0, fy = 0, last = 0, raf = 0, lastSpawn = 0, idleUntil = 0, acc = ['115,168,212', 0];
+  const P = [], R = []; let trail = [], mx = -1, my = -1, px = -1, py = -1, fx = 0, fy = 0, last = 0, raf = 0, lastSpawn = 0, idleUntil = 0, hv = 0, lx = 0, ly = 0, m0x = 0, m0y = 0, lastMove = 0, dk = 0, acc = ['115,168,212', 0];
   const rnd = (a, b) => a + Math.random() * (b - a), X = () => state.cx;
   const hex2 = h => { const n = parseInt(h.slice(1), 16); return (n >> 16) + ',' + ((n >> 8) & 255) + ',' + (n & 255); };
   function hsl(h) { const f = n => { const k = (n + h / 30) % 12; return Math.round(255 * (.5 - .5 * Math.max(-1, Math.min(k - 3, 9 - k, 1)))); }; return f(0) + ',' + f(8) + ',' + f(4); }
@@ -20,22 +21,36 @@
     return acc[2] || acc[0];
   }
   const kick = () => { if (!raf && !document.hidden) { last = performance.now(); raf = requestAnimationFrame(loop); } };
-  function add(p) { if (P.length < 600) P.push(p); }
+  function add(p) { if (P.length >= 1200) P.shift(); P.push(p); }
   function star(x, y, r, rot) { g.beginPath(); for (let i = 0; i < 8; i++) { const a = rot + i * Math.PI / 4, rr = i % 2 ? r * .32 : r; g.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } g.closePath(); }
+
+  /* 1.2: continuous smooth curve with dense sampling */
+  function curve(x, y, step) {
+    const out = []; if (!hv) { hv = 1; lx = x; ly = y; m0x = x; m0y = y; return out; }
+    const m1x = (lx + x) / 2, m1y = (ly + y) / 2, len = Math.hypot(lx - m0x, ly - m0y) + Math.hypot(m1x - lx, m1y - ly), n = Math.min(100, Math.max(1, Math.ceil(len / step)));
+    for (let i = 1; i <= n; i++) { const t = i / n, u = 1 - t, a = u * u, b = 2 * u * t, c = t * t; out.push(a * m0x + b * lx + c * m1x, a * m0y + b * ly + c * m1y); }
+    m0x = m1x; m0y = m1y; lx = x; ly = y; return out;
+  }
 
   /* ---------- spawning ---------- */
   function onMove(e) {
     const c = X(); mx = e.clientX; my = e.clientY; if (!c.cur) { px = mx; py = my; return; }
+    if (mx < 0 || my < 0) { hv = 0; px = -1; py = -1; return; }
     const now = performance.now(), sz = c.sz / 100, am = c.am / 100;
-    if (px < 0) { px = mx; py = my; fx = mx; fy = my; }
-    if (c.cur === 1) { const d = Math.hypot(mx - px, my - py), st = Math.max(3, 6 * sz), n = Math.min(14, Math.floor(d / st));
-      for (let i = 1; i <= n; i++) add({t: 'd', x: px + (mx - px) * i / n, y: py + (my - py) * i / n, s: 7 * sz, v: 0, w: 0, age: 0, life: 420 * am, c: color(), al: .8}); }
-    else if (c.cur === 2 && now - lastSpawn > 28) { lastSpawn = now; for (let i = 0; i < 2; i++) add({t: 's', x: mx + rnd(-6, 6), y: my + rnd(-6, 6), s: rnd(4, 9) * sz, v: rnd(-.35, .35), w: rnd(.15, .7), r: rnd(0, 6), vr: rnd(-.12, .12), age: 0, life: rnd(500, 900) * am, c: color(), al: 1}); }
-    else if (c.cur === 3) {   // comet: tapered ribbon + a few glowing dots that stay behind
-      trail.push({x: mx, y: my, t: now, c: color()}); if (trail.length > 90) trail.shift();
-      const d = Math.hypot(mx - px, my - py), n = Math.min(6, Math.floor(d / 9));
-      for (let i = 1; i <= n; i++) add({t: 'd', x: px + (mx - px) * i / n + rnd(-1.5, 1.5), y: py + (my - py) * i / n + rnd(-1.5, 1.5), s: rnd(3, 6) * sz, v: 0, w: 0, age: 0, life: 650 * am, c: color(), al: .55});
+    if (px < 0) { px = mx; py = my; fx = mx; fy = my; hv = 0; }
+    if (now - lastMove > 600 || Math.hypot(mx - px, my - py) > 600) hv = 0; lastMove = now;
+    if (c.cur === 1 || c.cur === 3) {   // trail / comet: all points the mouse really passed (coalesced events) joined by a smooth curve
+      const ev = e.getCoalescedEvents ? e.getCoalescedEvents() : null, list = ev && ev.length ? ev : [e], col = color();
+      for (let k = 0; k < list.length; k++) {
+        const pts = curve(list[k].clientX, list[k].clientY, c.cur === 1 ? Math.max(3, 4 * sz) : 5);
+        for (let i = 0; i < pts.length; i += 2) {
+          if (c.cur === 1) add({t: 'd', x: pts[i], y: pts[i + 1], s: 7 * sz, v: 0, w: 0, age: 0, life: 420 * am, c: col, al: .8});
+          else { trail.push({x: pts[i], y: pts[i + 1], t: now, c: col}); if (++dk % 2 === 0) add({t: 'd', x: pts[i] + rnd(-1.5, 1.5), y: pts[i + 1] + rnd(-1.5, 1.5), s: rnd(3, 6) * sz, v: 0, w: 0, age: 0, life: 650 * am, c: col, al: .55}); }
+        }
+      }
+      if (trail.length > 500) trail.splice(0, trail.length - 500);
     }
+    else if (c.cur === 2 && now - lastSpawn > 28) { lastSpawn = now; for (let i = 0; i < 2; i++) add({t: 's', x: mx + rnd(-6, 6), y: my + rnd(-6, 6), s: rnd(4, 9) * sz, v: rnd(-.35, .35), w: rnd(.15, .7), r: rnd(0, 6), vr: rnd(-.12, .12), age: 0, life: rnd(500, 900) * am, c: color(), al: 1}); }
     else if (c.cur === 5 && now - lastSpawn > 45) { lastSpawn = now; add({t: 'b', x: mx + rnd(-8, 8), y: my + rnd(-4, 8), s: rnd(3, 10) * sz, v: rnd(-.25, .25), w: -rnd(.3, .9), age: 0, life: 900 * am, c: color(), al: .85}); }
     px = mx; py = my; idleUntil = now + 1500; kick();
   }
@@ -59,7 +74,7 @@
       for (let pass = 0; pass < 2; pass++) for (let i = 1; i < trail.length; i++) {   // pass 0: wide soft glow, pass 1: bright thin core; the ribbon is smooth (midpoint curves) and tapers to nothing
         const a = 1 - (now - trail[i].t) / life; if (a <= 0) continue;
         const p0 = trail[i - 1], p1 = trail[i], p2 = trail[Math.min(trail.length - 1, i + 1)], ax = (p0.x + p1.x) / 2, ay = (p0.y + p1.y) / 2, bx = (p1.x + p2.x) / 2, by = (p1.y + p2.y) / 2, e = a * a * (3 - 2 * a);
-        g.strokeStyle = 'rgba(' + p1.c + ',' + (pass ? e * .95 : e * .22).toFixed(3) + ')'; g.lineWidth = Math.max(.4, (pass ? 3.2 : 13) * sz * e);
+        g.strokeStyle = 'rgba(' + p1.c + ',' + (pass ? e * .95 : e * .15).toFixed(3) + ')'; g.lineWidth = Math.max(.4, (pass ? 3.2 : 13) * sz * e);
         g.beginPath(); g.moveTo(ax, ay); g.quadraticCurveTo(p1.x, p1.y, bx, by); g.stroke(); }
       const h = trail[trail.length - 1], ha = Math.max(0, 1 - (now - h.t) / life), r = 15 * sz; if (ha > 0) { const gr = g.createRadialGradient(h.x, h.y, 0, h.x, h.y, r); gr.addColorStop(0, 'rgba(255,255,255,' + (ha * .9).toFixed(3) + ')'); gr.addColorStop(.25, 'rgba(' + h.c + ',' + (ha * .6).toFixed(3) + ')'); gr.addColorStop(1, 'rgba(' + h.c + ',0)'); g.fillStyle = gr; g.fillRect(h.x - r, h.y - r, r * 2, r * 2); } } }
     if ((c.cur === 4 || c.cur === 6) && mx >= 0) { fx += (mx - fx) * Math.min(1, .2 * k); fy += (my - fy) * Math.min(1, .2 * k); const col = color();
@@ -86,6 +101,6 @@
   }
   document.addEventListener('pointermove', onMove, {capture: true, passive: true});
   document.addEventListener('pointerdown', onClick, {capture: true, passive: true});
-  document.addEventListener('visibilitychange', () => { if (document.hidden) { P.length = R.length = 0; trail = []; } });
-  window.cfxApply = () => { P.length = R.length = 0; trail = []; px = -1; if (!X().cur) { g.clearRect(0, 0, W, H); } };
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { P.length = R.length = 0; trail = []; hv = 0; } });
+  window.cfxApply = () => { P.length = R.length = 0; trail = []; px = -1; hv = 0; if (!X().cur) { g.clearRect(0, 0, W, H); } };
 })();

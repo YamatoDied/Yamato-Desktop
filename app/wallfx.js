@@ -44,7 +44,7 @@ const st = document.createElement('style'); st.textContent = css; document.head.
 
 /* ---------- classes that follow the switches ---------- */
 function sync() { R.classList.toggle('wfx-nofin', !W('fin')); R.classList.toggle('wfx-par', W('par')); if (!W('par')) { R.style.removeProperty('--wpx'); R.style.removeProperty('--wpy'); } }
-sync();
+sync(); window.ydWfxSync = sync;
 
 /* ---------- parallax + star trail (one pointer listener) ---------- */
 let pRaf = 0, pX = 0, pY = 0, lastSp = 0;

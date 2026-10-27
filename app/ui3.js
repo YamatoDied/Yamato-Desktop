@@ -15,7 +15,7 @@
     {n: ['РОБОЧИЙ СТІЛ', 'DESKTOP'], t: ['layout', 'desk', 'widgets', 'clock']},
     {n: ['ВИГЛЯД', 'LOOK'], t: ['style', 'effects', 'sound', 'presets']},
     {n: ['РОЗУМНЕ', 'SMART'], t: ['ai', 'chat', 'auto']},
-    {n: ['ПРОГРАМА', 'APP'], t: ['system', 'edwin', 'about']}
+    {n: ['ПРОГРАМА', 'APP'], t: ['perf', 'system', 'edwin', 'about']}
   ];
   const tabsEl = document.querySelector('.editor-tabs');
   const tabBtn = k => tabsEl.querySelector('.editor-tab[data-tab="' + k + '"]');
@@ -66,7 +66,7 @@
   const WN = {
     notesPanel: ['Нотатки', 'Notes', '✎'], aiPanel: ['ШІ-помічник', 'AI assistant', '✦'], progressPanel: ['Прогрес', 'Progress', '%'],
     sysPanel: ['Система', 'System', '▤'], mediaPanel: ['Плеєр', 'Player', '▶'], musicw: ['Музика', 'Music', '♪'], pct: ['Заряд', 'Battery', '⚡'],
-    timer: ['Таймер', 'Timer', '⏱'], daily: ['Щоденні задачі', 'Daily tasks', '✓'], calc: ['Калькулятор', 'Calculator', '=']
+    timer: ['Таймер', 'Timer', '⏱'], daily: ['Щоденні задачі', 'Daily tasks', '✓'], calc: ['Калькулятор', 'Calculator', '='], chaos: ['Хаос', 'Chaos', '☠']
   };
   const sentence = s => {
     s = s.replace(/^\s*\/\/\s*/, '').trim();

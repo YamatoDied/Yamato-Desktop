@@ -16,12 +16,12 @@ const f1 = v => v.toFixed(1);
 function cv(c, draw, o) {
   o = o || {}; const cn = document.createElement('canvas'); cn.className = 'sc-cv'; c.appendChild(cn);
   const ctx = cn.getContext('2d'); if (!ctx) return; const S = {}; let last = 0, W = 0, H = 0;
-  S.qm = 1.4;   // 3.99: canvas scenes now draw ~40% sharper; if a scene is slow on this PC the factor drops by itself (never below the old size)
+  S.qm = window.ydPf ? ydPf.sceneQ(1.4) : 1.4;   // Release 1.2: from the OPTIMIZATION tab. 3.99: canvas scenes now draw ~40% sharper; if a scene is slow on this PC the factor drops by itself (never below the old size)
   const fit = () => { const w = c.clientWidth || innerWidth || 1280, h = c.clientHeight || innerHeight || 720, q = Math.min(1, Math.min(1600, (o.mw || 1100) * S.qm) / w), nw = Math.max(160, Math.round(w * q)), nh = Math.max(90, Math.round(h * q)); if (nw !== W || nh !== H) { W = cn.width = nw; H = cn.height = nh; S.s = null; S.cols = null; } };
   const loop = t => {
     if (!cn.isConnected) return; requestAnimationFrame(loop);
-    if (document.hidden || document.documentElement.classList.contains('yd-paused') || c.classList.contains('still')) return;
-    if (t - last < 1000 / (o.fps || 30)) return; const dt = Math.min(.1, (t - last) / 1000); last = t;
+    if (document.hidden || document.documentElement.classList.contains('yd-paused') || c.classList.contains('still') || (window.ydPf && ydPf.still())) return;
+    if (t - last < 1000 / (window.ydPf ? ydPf.sceneFps(o.fps || 30) : (o.fps || 30)) - 2) return;   /* part 8.5: -2 ms: on a 144 Hz screen a 60 FPS cap no longer falls to ~48 */ const dt = Math.min(.1, (t - last) / 1000); last = t;
     fit(); const t0 = performance.now(); try { draw(ctx, W, H, dt, S, t / 1000); } catch (_) {}
     const ms = performance.now() - t0; S.ema = S.ema === undefined ? ms : S.ema * .94 + ms * .06;
     if (S.ema > 13 && S.qm > 1) { S.qm = Math.max(1, S.qm - .15); S.ema = 0; }
@@ -1249,8 +1249,10 @@ const nm = s => s[1].split('|')[(typeof state !== 'undefined' && state.uiLang ==
 const $id = id => document.getElementById(id);
 function afterChange() { save(); applyPalette(); if (typeof renderPalettes === 'function') renderPalettes(); if (typeof renderPickers === 'function') renderPickers(); }
 
-Object.assign(TX.UA, {scDay: 'ШПАЛЕРА ДНЯ', scFavT: 'Улюблена (якщо їх 2+, «Випадкова» й автозміна беруть лише їх)', scPrevHint: 'Обери шпалеру: тут з\u2019явиться живий предпоказ', scApply: 'ЗАСТОСУВАТИ', scUnapply: 'ВИМКНУТИ', scNow: 'Зараз на столі', scTry: 'Попередній перегляд (ще не застосовано)', scRot: 'Автозміна', scRotOff: 'ВИМК.', scMin: 'хв', scRotNote: 'Шпалери самі міняються на випадкову через обраний час. Не працює, якщо вибрано особливу тему столу. Подвійний клік по картці застосовує одразу.'});
-Object.assign(TX.EN, {scDay: 'WALLPAPER OF THE DAY', scFavT: 'Favourite (with 2+, RANDOM and the auto-change pick only from them)', scPrevHint: 'Pick a wallpaper: a live preview appears here', scApply: 'APPLY', scUnapply: 'TURN OFF', scNow: 'On the desktop now', scTry: 'Preview (not applied yet)', scRot: 'Auto-change', scRotOff: 'OFF', scMin: 'min', scRotNote: 'The wallpaper switches to a random one after the chosen time. It does not work while a special desktop theme is on. Double-click a card to apply it at once.'});
+Object.assign(TX.UA, {rndT: 'Що змінює «Випадкова»', rnd_sc: 'Шпалера', rnd_th: 'Особливий стиль', rnd_pal: 'Проста палітра', rnd_tpl: 'Шаблон годинника', rnd_fx: 'Ефекти шпалер', rndDone: 'Випадковий вигляд', rndLast: 'Хоча б один пункт має лишатися ввімкненим', rndNote: 'З увімкнених «основ» (шпалера, особливий стиль столу, проста палітра) береться одна випадкова, а шаблон годинника й ефекти (кіно-фініш, паралакс, хвилі від кліку) додаються поверх. Особливі стилі беруться лише з відкритих.'});
+Object.assign(TX.EN, {rndT: 'What RANDOM changes', rnd_sc: 'Wallpaper', rnd_th: 'Special style', rnd_pal: 'Plain palette', rnd_tpl: 'Clock template', rnd_fx: 'Wallpaper effects', rndDone: 'Random look', rndLast: 'At least one item must stay on', rndNote: 'One random base is taken from the ticked ones (wallpaper, special desktop style, plain palette); the clock template and the effects (film finish, parallax, click ripples) are added on top. Special styles come only from the unlocked ones.'});
+Object.assign(TX.UA, {scDay: 'ШПАЛЕРА ДНЯ', scFavT: 'Улюблена (якщо їх 2+, «Випадкова» й автозміна беруть лише їх)', scPrevHint: 'Обери шпалеру: тут з\u2019явиться живий предпоказ', scApply: 'ЗАСТОСУВАТИ', scUnapply: 'ВИМКНУТИ', scNow: 'Зараз на столі', scTry: 'Попередній перегляд (ще не застосовано)', scRot: 'Автозміна', scRotOff: 'ВИМК.', scMin: 'хв', scRotNote: 'Шпалери самі міняються на випадкову через обраний час. Міняє те саме, що кнопка «Випадкова» (див. вище). Подвійний клік по картці застосовує одразу.'});
+Object.assign(TX.EN, {scDay: 'WALLPAPER OF THE DAY', scFavT: 'Favourite (with 2+, RANDOM and the auto-change pick only from them)', scPrevHint: 'Pick a wallpaper: a live preview appears here', scApply: 'APPLY', scUnapply: 'TURN OFF', scNow: 'On the desktop now', scTry: 'Preview (not applied yet)', scRot: 'Auto-change', scRotOff: 'OFF', scMin: 'min', scRotNote: 'The wallpaper switches to a random one after the chosen time. It changes the same things as the RANDOM button (see above). Double-click a card to apply it at once.'});
 
 Object.assign(TX.UA, {
   scG1: ['ЛЕГЕНДАРНІ · ЗА ЧЕЛЕНДЖІ', 'Нагорода за виконаний челендж. За монети не продаються.'],
@@ -1368,6 +1370,27 @@ window.ydDtUi = function () {
 /* 3.96: FAVOURITES (state.scfav = ids): with two or more, RANDOM and the auto-change pick only from them; WALLPAPER OF THE DAY = the same scene for everybody on the same date */
 const favIdx = () => (typeof state !== 'undefined' && Array.isArray(state.scfav)) ? state.scfav.map(scIdx).filter(i => i >= 0) : [];
 function randScene(cur) { const f = favIdx().filter(i => !scLocked(i)), pool = f.length >= 2 ? f : scFree(); let i, g = 0; do { i = pool[Math.floor(Math.random() * pool.length)]; } while (pool.length > 1 && i === cur && ++g < 30); return i; }
+/* 1.2: RANDOM changes the whole look. state.rnd = which parts it may touch. ONE base is drawn from the ticked ones (scene / special style / plain palette), the clock template and the effects are added on top. */
+const RND_KEYS = ['sc', 'th', 'pal', 'tpl', 'fx'];
+function rndOpts() { const r = (typeof state !== 'undefined' && state.rnd && typeof state.rnd === 'object') ? state.rnd : {}, o = {}; RND_KEYS.forEach(k => o[k] = r[k] === undefined ? ((k === 'sc' || k === 'th') ? 1 : 0) : (r[k] ? 1 : 0)); if (!RND_KEYS.some(k => o[k])) o.sc = 1; return o; }
+function ydRandomLook() {
+  const o = rndOpts(), rn = n => Math.floor(Math.random() * n), tx = T(), did = [];
+  const own = []; if (o.th && typeof SP_DT !== 'undefined' && typeof spDtOwn === 'function') SP_DT.forEach((d, j) => { if (spDtOwn(state.spinner, j)) own.push(j); });
+  const bases = []; if (o.sc) bases.push('sc'); if (own.length) bases.push('th'); if (o.pal) bases.push('pal');
+  if (!bases.length && !o.tpl && !o.fx) bases.push('sc');
+  const base = bases.length ? bases[rn(bases.length)] : '';
+  if (base === 'sc') { const i = randScene((state.scene | 0) - 1); scSel = i; scHover = -1; state.scene = i + 1; state.dtheme = 0; did.push(tx.rnd_sc); }
+  else if (base === 'th') { const cur = (state.dtheme | 0) - 1, pool = own.filter(j => j !== cur), j = (pool.length ? pool : own)[rn(pool.length ? pool.length : own.length)]; state.dtheme = j + 1; state.scene = 0; did.push(tx.rnd_th); }
+  else if (base === 'pal') { let i, g = 0; do { i = rn(palettes.length); } while (palettes.length > 1 && i === state.palette && ++g < 30); state.palette = i; state.scene = 0; state.dtheme = 0; did.push(tx.rnd_pal); }
+  if (o.tpl) { let i, g = 0; do { i = rn(TPL_COUNT); } while (TPL_COUNT > 1 && i === state.tpl && ++g < 30); state.tpl = i; did.push(tx.rnd_tpl); }
+  if (o.fx) { state.wfx = Object.assign({}, state.wfx || {}, {fin: rn(2), par: rn(2), rip: rn(2)}); did.push(tx.rnd_fx); }
+  afterChange();
+  try { if (o.tpl && typeof applyVisual === 'function') { applyVisual(); if (typeof renderTemplates === 'function') renderTemplates(); if (typeof replay === 'function') replay(); } } catch (_) {}
+  try { if (o.fx && typeof ydWfxSync === 'function') ydWfxSync(); } catch (_) {}
+  try { if (typeof ydScUi === 'function') ydScUi(); } catch (_) {}
+  try { if (typeof toast === 'function' && arguments[0] !== true) toast(tx.rndDone + ': ' + did.join(' · ')); } catch (_) {}
+}
+window.ydRandomLook = ydRandomLook;
 function dayScene() { const d = new Date(), n = d.getFullYear() * 372 + (d.getMonth() + 1) * 31 + d.getDate(); const pool = scFree(); return pool[Math.floor(((n * 2654435761) % 4294967296) / 4294967296 * pool.length)]; }   // 3.97: the wallpaper of the day is never a legendary one
 window.ydScDay = dayScene;
 window.ydScFavToggle = function (id) { if (!Array.isArray(state.scfav)) state.scfav = []; const k = state.scfav.indexOf(id); if (k >= 0) state.scfav.splice(k, 1); else if (state.scfav.length < 80) state.scfav.push(id); save(); };
@@ -1471,7 +1494,12 @@ window.ydScUi = function () {
   scPrevUpdate();
   const bx = $id('sceneBtns'); if (bx) {
     bx.innerHTML = '';
-    [[tx.scRnd, () => { const i = randScene((state.scene | 0) - 1); scSel = i; scHover = -1; ydScSet(i); }], [tx.scDay, () => { const i = dayScene(); scSel = i; scHover = -1; if ((state.scene | 0) !== i + 1) ydScSet(i); else scPrevUpdate(); }], [tx.scOff, () => ydScSet(-1)]].forEach(([l, fn]) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'sc-b'; b.textContent = l; b.onclick = fn; bx.appendChild(b); });
+    [[tx.scRnd, () => ydRandomLook()], [tx.scDay, () => { const i = dayScene(); scSel = i; scHover = -1; if ((state.scene | 0) !== i + 1) ydScSet(i); else scPrevUpdate(); }], [tx.scOff, () => ydScSet(-1)]].forEach(([l, fn]) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'sc-b'; b.textContent = l; b.onclick = fn; bx.appendChild(b); });
+    let rb = $id('sceneRndBox'); if (!rb) { rb = document.createElement('div'); rb.id = 'sceneRndBox'; bx.parentNode.insertBefore(rb, bx.nextSibling); }
+    rb.className = 'sc-rot sc-rnd'; rb.innerHTML = ''; const rl = document.createElement('span'); rl.textContent = tx.rndT; rb.appendChild(rl);
+    { const ro = rndOpts(); RND_KEYS.forEach(k => { const b = document.createElement('button'); b.type = 'button'; b.className = 'sc-b' + (ro[k] ? ' on' : ''); b.textContent = tx['rnd_' + k];
+      b.onclick = () => { const cur = rndOpts(); cur[k] = cur[k] ? 0 : 1; if (!RND_KEYS.some(x => cur[x])) { if (typeof toast === 'function') toast(tx.rndLast); return; } state.rnd = cur; save(); ydScUi(); }; rb.appendChild(b); });
+      const rn2 = document.createElement('p'); rn2.className = 'sc-note'; rn2.style.flexBasis = '100%'; rn2.textContent = tx.rndNote; rb.appendChild(rn2); }
     let rot = $id('sceneRot'); if (!rot) { rot = document.createElement('div'); rot.id = 'sceneRot'; bx.parentNode.insertBefore(rot, bx.nextSibling); }
     rot.className = 'sc-rot'; rot.innerHTML = ''; const lb = document.createElement('span'); lb.textContent = tx.scRot; rot.appendChild(lb);
     [0, 1, 5, 15, 30, 60].forEach(n => { const b = document.createElement('button'); b.type = 'button'; b.className = 'sc-b' + ((state.scrot | 0) === n ? ' on' : ''); b.textContent = n ? n + ' ' + tx.scMin : tx.scRotOff; b.onclick = () => { state.scrot = n; rotLast = Date.now(); save(); ydScUi(); }; rot.appendChild(b); });
@@ -1484,9 +1512,7 @@ window.ydScUi = function () {
 setInterval(() => {
   if (typeof state === 'undefined' || !$id('sceneGrid') || document.hidden) return;
   const m = state.scrot | 0; if (!m || Date.now() - rotLast < m * 60000) return; rotLast = Date.now();
-  if (typeof ydDtTheme === 'function' && ydDtTheme()) return;
-  const i = randScene((state.scene | 0) - 1);
-  scSel = i; scHover = -1; state.scene = i + 1; state.dtheme = 0; afterChange();
+  ydRandomLook(true);   // 1.2: the same full random look as the button (a special theme no longer blocks it)
 }, 5000);
 
 /* the look of the spinner window: the controls are built once per language, then only their values are updated */

@@ -1,0 +1,72 @@
+/* perf.css - Release 1.2 part 1: tab OPTIMIZATION, the FPS panel and the CSS switches (html classes set by perf.js) */
+
+/* side bar icon: a gauge */
+.editor-tab[data-tab="perf"]{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 17a9 9 0 1117 0'/%3E%3Cpath d='M12 17l4.2-5.6'/%3E%3Cpath d='M12 17h.01'/%3E%3C/svg%3E")}
+
+/* cards */
+.editor-page[data-page="perf"] .pf-card{margin-top:12px}
+.editor-page[data-page="perf"] .pf-card:first-child{margin-top:0}
+#pfRoot.pf-off .pf-card:not(:first-child):not(:nth-child(2)):not(:nth-child(3)){opacity:.45}
+.pf-btns{display:grid;gap:8px;margin-top:8px}
+.pf-btns .wide-btn{margin-top:0}
+.pf-sub{margin:16px 0 4px;font-size:10.5px;font-weight:700;letter-spacing:.16em;opacity:.7}
+.pf-hint{font-size:11px;opacity:.55;margin:0 0 4px}
+
+/* the live numbers and the tables */
+.pf-live,.pf-tbl{margin:8px 0;padding:8px 12px;border-radius:10px;font-size:12px;line-height:1.5;background:color-mix(in srgb,var(--ed-acc,#73a8d4) 9%,transparent);border:1px solid color-mix(in srgb,var(--ed-acc,#73a8d4) 22%,transparent);font-variant-numeric:tabular-nums}
+.pf-tbl:empty{display:none}
+.pf-r{display:flex;justify-content:space-between;align-items:baseline;gap:14px;padding:2px 0}
+.pf-r+.pf-r{border-top:1px solid color-mix(in srgb,var(--ed-acc,#73a8d4) 12%,transparent)}
+.pf-r span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;opacity:.82}
+.pf-r b{flex:none;font-weight:600;text-align:right;white-space:nowrap}
+.pf-h b{opacity:.6;font-weight:500;font-size:11px}
+.pf-good{color:#6fdc9a;font-style:normal}
+.pf-bad{color:#ff8a7a;font-style:normal}
+
+/* the segmented rows may wrap in a narrow window (same idea as ui4.css) */
+.pf-segrow .seg{flex-wrap:wrap}
+
+/* FPS panel on the wallpaper (any monitor) */
+#pfHud{position:fixed;left:10px;top:10px;z-index:2147483000;pointer-events:none;padding:5px 10px;border-radius:8px;background:rgba(0,0,0,.72);color:#9fffb4;font:600 12px/1.3 Consolas,"Courier New",monospace;letter-spacing:.02em;white-space:nowrap;box-shadow:0 0 0 1px rgba(159,255,180,.25)}
+
+/* ---- CSS switches ---- */
+/* no backdrop-filter (the glass behind panels): the most expensive thing on big areas over an animated wallpaper */
+html.pf-nobd *,html.pf-nobd *::before,html.pf-nobd *::after{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+/* endless animations of the interface run once (not the wallpaper, not the colon of the clock, not the Edit window) */
+html.pf-noanim body *:not(.wallpaper):not(.wallpaper *):not(.clock i):not(.editor-overlay *):not(.editor-overlay){animation-iteration-count:1!important}
+/* frozen wallpaper: CSS animations on pause (canvas scenes are skipped by scenes.js) */
+html.pf-still .wallpaper,html.pf-still .wallpaper *,html.pf-still .wallpaper::before,html.pf-still .wallpaper::after,html.pf-still .wallpaper *::before,html.pf-still .wallpaper *::after{animation-play-state:paused!important}
+
+/* Release 1.2 part 8.5: the set / switch that is ON is lit with a soft, even glow (static box-shadow: no repaint cost) */
+.pf-btns .wide-btn.active{color:#fff;border-color:var(--ed-acc,#73a8d4);background:linear-gradient(180deg,color-mix(in srgb,var(--ed-acc,#73a8d4) 28%,transparent),color-mix(in srgb,var(--ed-acc,#73a8d4) 12%,transparent));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ed-acc,#73a8d4) 55%,transparent),0 0 12px color-mix(in srgb,var(--ed-acc,#73a8d4) 32%,transparent)}
+.pf-btns .wide-btn.active::before{content:"\25CF";margin-right:8px;color:var(--ed-acc,#73a8d4);text-shadow:0 0 6px var(--ed-acc,#73a8d4)}
+.editor-page .switch.on{box-shadow:0 0 0 1px color-mix(in srgb,var(--ed-acc,#73a8d4) 35%,transparent),0 0 10px color-mix(in srgb,var(--ed-acc,#73a8d4) 30%,transparent)}
+.editor-page .mini-btn.active{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ed-acc,#73a8d4) 45%,transparent),0 0 8px color-mix(in srgb,var(--ed-acc,#73a8d4) 22%,transparent)}
+.pf-noanim .editor-page .switch.on{box-shadow:none}
+
+/* Release 1.2 part 8.5: the big canvases are their own GPU layers (no repaint of the page under them when they change) */
+.sc-cv,.mx-bars,.mx-edgec,#cfxCanvas{will-change:transform;backface-visibility:hidden}
+
+/* Release 1.2: EASY / DETAILED view of the optimization tab */
+.pf-mode{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+.pf-mode .wide-btn{margin-top:0}
+.pf-mode .wide-btn.active{color:#fff;border-color:var(--ed-acc,#73a8d4);background:linear-gradient(180deg,color-mix(in srgb,var(--ed-acc,#73a8d4) 28%,transparent),color-mix(in srgb,var(--ed-acc,#73a8d4) 12%,transparent));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ed-acc,#73a8d4) 55%,transparent)}
+#pfRoot.pf-easy .pf-card:not(.pf-ecard){display:none}
+#pfRoot:not(.pf-easy) .pf-ecard{display:none}
+#pfRoot .pf-ecard{margin-top:0!important;opacity:1!important}
+.pf-ecard .pf-live{margin:8px 0}
+.pf-bigbtn{display:flex!important;flex-direction:column;align-items:flex-start;gap:3px;padding:14px 16px!important;text-align:left;min-height:64px}
+.pf-bigbtn b{font-size:15px;letter-spacing:.04em}
+.pf-bigbtn small{font-size:12px;opacity:.72;font-weight:400;letter-spacing:0;text-transform:none;line-height:1.35;white-space:normal}
+.pf-ecard .pf-btns{margin:12px 0}
+.pf-bigbtn.active::before{display:none!important}
+.pf-bigbtn.active b::before{content:"\25CF";margin-right:8px;color:var(--ed-acc,#73a8d4)}
+.pf-ecard .pf-live#pfEGpu{margin-top:14px}
+
+/* Stress test & Windows System Stats */
+.pf-stress-btn{background:linear-gradient(180deg,rgba(235,75,75,.28),rgba(235,75,75,.12))!important;border-color:rgba(235,75,75,.5)!important;color:#ff8a7a!important;font-weight:700!important}
+.pf-stress-btn:hover{background:linear-gradient(180deg,rgba(235,75,75,.4),rgba(235,75,75,.2))!important}
+.pf-stress-rec{margin-top:8px;padding:10px 12px;border-radius:8px;background:rgba(115,168,212,.15);border:1px solid rgba(115,168,212,.35);font-size:12px;line-height:1.45}
+html.pf-stress-blur-active body *{-webkit-backdrop-filter:blur(28px)!important;backdrop-filter:blur(28px)!important;box-shadow:0 0 35px rgba(0,160,255,.5)!important}
+html.pf-stress-dom-active body *{animation:pfStressSpin .35s infinite linear!important}
+@keyframes pfStressSpin{0%{transform:scale(1) rotate(0deg)}50%{transform:scale(1.02) rotate(1deg)}100%{transform:scale(1) rotate(0deg)}}

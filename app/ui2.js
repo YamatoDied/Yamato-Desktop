@@ -53,6 +53,7 @@
     const on = isOn(k), tx = on ? L('on') : L('off');
     if (p.textContent !== tx) p.textContent = tx;
     if (p.classList.contains('on') !== on) p.classList.toggle('on', on);
+    const cd = p.closest('.layout-card'); if (cd && cd.classList.contains('w2-on') !== on) cd.classList.toggle('w2-on', on);   // Release 1.2 part 8.5: the green tile glow for EVERY widget (Chaos has its own install bar and never got it)
   }
   function syncAria(card) {
     const t = card.firstElementChild; if (!t || !t.classList.contains('card-title')) return;
@@ -97,6 +98,12 @@
     document.querySelectorAll('.acc-pill').forEach(p => { const c = p.closest('.layout-card'); if (c && c.dataset.wkey) paintPill(p, c.dataset.wkey); });
     if (obs) obs.takeRecords();
   }
+  function pillToggle(card) {   // presses the card's own install / uninstall button, so every widget keeps its own logic
+    const k = card && card.dataset.wkey; if (!k) return;
+    const on = isOn(k), b = card.querySelector(on ? '.inst-btn.uninst' : '.inst-btn:not(.uninst)');
+    if (b) { b.click(); return; }
+    try { state.hidden[k] = on; if (typeof setOffsetStyle === 'function') setOffsetStyle(k); if (typeof save === 'function') save(); } catch (_) {}
+  }
   function toggleCard(card) {
     if (card.classList.contains('ed-force')) { card.classList.remove('ed-force'); card.classList.remove('open'); }   // opened only by the search: a click folds it
     else card.classList.toggle('open');
@@ -105,6 +112,8 @@
   const pagesEl = document.querySelector('.editor-pages');
   if (pagesEl) {
     pagesEl.addEventListener('click', e => {
+      const pl = e.target.closest('.layout-card.acc > .card-title > .acc-pill');
+      if (pl) { pillToggle(pl.closest('.layout-card')); setTimeout(refreshPills, 40); return; }   // Release 1.2 part 8.5: a click on ON / OFF switches the widget at once (the card does not fold)
       const t = e.target.closest('.layout-card.acc > .card-title');
       if (t) toggleCard(t.parentElement);
       setTimeout(refreshPills, 40);   // install / remove buttons change ON / OFF
@@ -201,7 +210,7 @@
   const ED_DEF = {a: 100, dim: 64, bl: 8, w: 100, h: 100, r: 18, th: 0};
   const THEMES = [
     {sw: 'linear-gradient(135deg,#131c25,#0f161d)', p: {a: 100, dim: 64, bl: 8}},
-    {sw: 'linear-gradient(135deg,rgba(143,208,255,.6),rgba(28,40,56,.75))', p: {a: 70, dim: 38, bl: 18}},
+    {sw: 'linear-gradient(135deg,rgba(143,208,255,.6),rgba(28,40,56,.75))', p: {a: 92, dim: 68, bl: 16}},
     {sw: 'linear-gradient(135deg,#2c2c30,#161619)', p: {a: 100, dim: 64, bl: 8}},
     {sw: 'linear-gradient(135deg,#0a0e1a,#07111d 55%,#19e3ff)', p: {a: 94, dim: 70, bl: 10}},
     {sw: 'linear-gradient(135deg,#261b1a,#44302a)', p: {a: 100, dim: 64, bl: 8}}
@@ -213,12 +222,14 @@
     const E = ed(), sig = [E.a, E.dim, E.bl, E.w, E.h, E.r, E.th].join('|');
     if (sig === appliedSig) return; appliedSig = sig;
     const r = document.documentElement.style, sh = OV.querySelector('.editor-shell');
-    r.setProperty('--ed-a', (E.a / 100).toFixed(2));
-    r.setProperty('--ed-dim', (E.dim / 100).toFixed(2));
-    r.setProperty('--ed-bl', E.bl + 'px');
-    r.setProperty('--ed-ws', (E.w / 100).toFixed(2));
-    r.setProperty('--ed-hs', (E.h / 100).toFixed(2));
-    r.setProperty('--ed-r', E.r + 'px');
+    const safeA = Math.max(0.85, (E.a == null ? 100 : E.a) / 100);
+    const safeDim = Math.max(0.55, (E.dim == null ? 64 : E.dim) / 100);
+    r.setProperty('--ed-a', safeA.toFixed(2));
+    r.setProperty('--ed-dim', safeDim.toFixed(2));
+    r.setProperty('--ed-bl', (E.bl || 8) + 'px');
+    r.setProperty('--ed-ws', ((E.w || 100) / 100).toFixed(2));
+    r.setProperty('--ed-hs', ((E.h || 100) / 100).toFixed(2));
+    r.setProperty('--ed-r', (E.r || 18) + 'px');
     if (sh) sh.setAttribute('data-edtheme', String(E.th | 0));
   }
   window.edApply = applyEd;

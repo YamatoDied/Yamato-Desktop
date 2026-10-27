@@ -72,6 +72,7 @@ html .editor-page.active[data-page="widgets"] .layout-card[data-wkey="sysPanel"]
 html .editor-page.active[data-page="widgets"] .layout-card[data-wkey="mediaPanel"]{order:14}
 html .editor-page.active[data-page="widgets"] .layout-card[data-wkey="musicw"]{order:15}
 html .editor-page.active[data-page="widgets"] .layout-card[data-wkey="pct"]{order:16}
+html .editor-page.active[data-page="widgets"] .layout-card[data-wkey="chaos"]{order:17}
 html .editor-page.active[data-page="widgets"] .layout-card[data-wkey="timer"]{order:17}
 html .editor-page.active[data-page="widgets"] .layout-card[data-wkey="daily"]{order:18}
 html .editor-page.active[data-page="widgets"] .layout-card[data-wkey="calc"]{order:19}

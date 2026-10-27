@@ -154,9 +154,11 @@ class HostContext : ApplicationContext
     bool editMode = false, exiting = false, allMonitors = true, notFoundShown = false, started = false;
     uint taskbarMsg;
     // 3.3: configurable hotkeys (MOD_ALT=1, MOD_CONTROL=2, MOD_SHIFT=4, MOD_WIN=8 + virtual-key code); saved in the registry
-    const int HK_EDIT = 1, HK_ASSIST = 2, WM_APP_HOTKEYS = 0x8006;
+    const int HK_EDIT = 1, HK_ASSIST = 2, HK_MEDIA = 3, HK_DESK = 4, HK_RANDOM = 5, WM_APP_HOTKEYS = 0x8006;
     static uint hkEditMods = 0x3, hkEditVk = 0x45, hkAssistMods = 0x3, hkAssistVk = 0x41;
-    bool hkEditOk = true, hkAssistOk = true, hkSuspended = false;
+    static uint hkMediaMods = 0x3, hkMediaVk = 0x4D, hkDeskMods = 0x3, hkDeskVk = 0x44, hkRandomMods = 0x3, hkRandomVk = 0x52;
+    bool hkEditOk = true, hkAssistOk = true, hkMediaOk = true, hkDeskOk = true, hkRandomOk = true, hkSuspended = false;
+    int rndSeq = 0;
     System.Windows.Forms.Timer hkResumeTimer;
     readonly object hkLock = new object();
     string hkPendingBody = null, hkResultJson = null;
@@ -266,7 +268,7 @@ class HostContext : ApplicationContext
     {
         string k = HotkeyLabel(hkEditMods, hkEditVk);
         return on ? "\u041f\u043e\u0432\u0435\u0440\u043d\u0443\u0442\u0438 \u043d\u0430 \u0440\u043e\u0431\u043e\u0447\u0438\u0439 \u0441\u0442\u0456\u043b  (" + k + ")"
-                  : "\u0420\u0435\u0434\u0430\u0433\u0443\u0432\u0430\u0442\u0438 - \u0440\u0435\u0436\u0438\u043c Edit  (" + k + ")";
+                  : "\u041f\u043e\u0432\u043d\u043e\u0435\u043a\u0440\u0430\u043d\u043d\u0438\u0439 \u0440\u0435\u0436\u0438\u043c  (" + k + ")";
     }
     static string AiText(bool on)
     {
@@ -505,6 +507,13 @@ class HostContext : ApplicationContext
                 if (a != null && b != null && HotkeyValid((uint)Convert.ToInt32(a), (uint)Convert.ToInt32(b))) { hkEditMods = (uint)Convert.ToInt32(a); hkEditVk = (uint)Convert.ToInt32(b); }
                 if (c != null && d != null && HotkeyValid((uint)Convert.ToInt32(c), (uint)Convert.ToInt32(d))) { hkAssistMods = (uint)Convert.ToInt32(c); hkAssistVk = (uint)Convert.ToInt32(d); }
                 if (hkEditMods == hkAssistMods && hkEditVk == hkAssistVk) { hkEditMods = 0x3; hkEditVk = 0x45; hkAssistMods = 0x3; hkAssistVk = 0x41; }
+                // 1.2: media / desk / random
+                object mm = k.GetValue("HkMediaMods"), mv = k.GetValue("HkMediaVk");
+                object dm = k.GetValue("HkDeskMods"),  dv = k.GetValue("HkDeskVk");
+                object rm = k.GetValue("HkRandomMods"), rv = k.GetValue("HkRandomVk");
+                if (mm != null && mv != null && HotkeyValid((uint)Convert.ToInt32(mm), (uint)Convert.ToInt32(mv))) { hkMediaMods = (uint)Convert.ToInt32(mm); hkMediaVk = (uint)Convert.ToInt32(mv); }
+                if (dm != null && dv != null && HotkeyValid((uint)Convert.ToInt32(dm), (uint)Convert.ToInt32(dv))) { hkDeskMods  = (uint)Convert.ToInt32(dm); hkDeskVk  = (uint)Convert.ToInt32(dv); }
+                if (rm != null && rv != null && HotkeyValid((uint)Convert.ToInt32(rm), (uint)Convert.ToInt32(rv))) { hkRandomMods = (uint)Convert.ToInt32(rm); hkRandomVk = (uint)Convert.ToInt32(rv); }
             }
         }
         catch (Exception) { }
@@ -517,6 +526,9 @@ class HostContext : ApplicationContext
             {
                 k.SetValue("HkEditMods", (int)hkEditMods); k.SetValue("HkEditVk", (int)hkEditVk);
                 k.SetValue("HkAssistMods", (int)hkAssistMods); k.SetValue("HkAssistVk", (int)hkAssistVk);
+                k.SetValue("HkMediaMods", (int)hkMediaMods); k.SetValue("HkMediaVk", (int)hkMediaVk);
+                k.SetValue("HkDeskMods",  (int)hkDeskMods);  k.SetValue("HkDeskVk",  (int)hkDeskVk);
+                k.SetValue("HkRandomMods",(int)hkRandomMods); k.SetValue("HkRandomVk",(int)hkRandomVk);
             }
         }
         catch (Exception) { }
@@ -524,10 +536,14 @@ class HostContext : ApplicationContext
     // UI thread only (RegisterHotKey belongs to the thread that owns the window)
     void RegisterHotkeys()
     {
-        try { Native.UnregisterHotKey(msg.Handle, HK_EDIT); Native.UnregisterHotKey(msg.Handle, HK_ASSIST); } catch (Exception) { }
-        if (hkSuspended) { hkEditOk = true; hkAssistOk = true; return; }
-        hkEditOk = Native.RegisterHotKey(msg.Handle, HK_EDIT, hkEditMods | 0x4000, hkEditVk);        // 0x4000 = MOD_NOREPEAT
+        try { Native.UnregisterHotKey(msg.Handle, HK_EDIT); Native.UnregisterHotKey(msg.Handle, HK_ASSIST);
+              Native.UnregisterHotKey(msg.Handle, HK_MEDIA); Native.UnregisterHotKey(msg.Handle, HK_DESK); Native.UnregisterHotKey(msg.Handle, HK_RANDOM); } catch (Exception) { }
+        if (hkSuspended) { hkEditOk = true; hkAssistOk = true; hkMediaOk = true; hkDeskOk = true; hkRandomOk = true; return; }
+        hkEditOk   = Native.RegisterHotKey(msg.Handle, HK_EDIT,   hkEditMods   | 0x4000, hkEditVk);        // 0x4000 = MOD_NOREPEAT
         hkAssistOk = Native.RegisterHotKey(msg.Handle, HK_ASSIST, hkAssistMods | 0x4000, hkAssistVk);
+        hkMediaOk  = Native.RegisterHotKey(msg.Handle, HK_MEDIA,  hkMediaMods  | 0x4000, hkMediaVk);       // 1.2: Play/Pause media
+        hkDeskOk   = Native.RegisterHotKey(msg.Handle, HK_DESK,   hkDeskMods   | 0x4000, hkDeskVk);        // 1.2: Boss key
+        hkRandomOk = Native.RegisterHotKey(msg.Handle, HK_RANDOM, hkRandomMods | 0x4000, hkRandomVk);      // 1.2: Random style
     }
     void HkSetSuspended(bool on)
     {
@@ -543,6 +559,9 @@ class HostContext : ApplicationContext
     {
         return "{\"edit\":{\"mods\":" + hkEditMods + ",\"vk\":" + hkEditVk + ",\"label\":\"" + JsEsc(HotkeyLabel(hkEditMods, hkEditVk)) + "\",\"ok\":" + (hkEditOk ? "true" : "false") + "},"
              + "\"assist\":{\"mods\":" + hkAssistMods + ",\"vk\":" + hkAssistVk + ",\"label\":\"" + JsEsc(HotkeyLabel(hkAssistMods, hkAssistVk)) + "\",\"ok\":" + (hkAssistOk ? "true" : "false") + "},"
+             + "\"media\":{\"mods\":" + hkMediaMods + ",\"vk\":" + hkMediaVk + ",\"label\":\"" + JsEsc(HotkeyLabel(hkMediaMods, hkMediaVk)) + "\",\"ok\":" + (hkMediaOk ? "true" : "false") + "},"
+             + "\"desk\":{\"mods\":" + hkDeskMods + ",\"vk\":" + hkDeskVk + ",\"label\":\"" + JsEsc(HotkeyLabel(hkDeskMods, hkDeskVk)) + "\",\"ok\":" + (hkDeskOk ? "true" : "false") + "},"
+             + "\"random\":{\"mods\":" + hkRandomMods + ",\"vk\":" + hkRandomVk + ",\"label\":\"" + JsEsc(HotkeyLabel(hkRandomMods, hkRandomVk)) + "\",\"ok\":" + (hkRandomOk ? "true" : "false") + "},"
              + "\"status\":\"" + status + "\"}";
     }
     static string JsEsc(string x) { return x.Replace("\\", "\\\\").Replace("\"", "\\\""); }
@@ -551,7 +570,7 @@ class HostContext : ApplicationContext
         System.Text.RegularExpressions.Match m = System.Text.RegularExpressions.Regex.Match(body, "\"" + name + "\"\\s*:\\s*(-?\\d+)");
         return m.Success ? Convert.ToInt32(m.Groups[1].Value) : def;
     }
-    // runs on the UI thread. body: {"action":"suspend"|"resume"|"reset"} or {"which":"edit"|"assist","mods":N,"vk":N}
+    // runs on the UI thread. body: {"action":"suspend"|"resume"|"reset"} or {"which":"edit"|"assist"|"media"|"desk"|"random","mods":N,"vk":N}
     void ApplyHotkeyRequest(string body)
     {
         string status = "ok";
@@ -563,28 +582,70 @@ class HostContext : ApplicationContext
             {
                 hkResumeTimer.Stop(); hkSuspended = false;
                 hkEditMods = 0x3; hkEditVk = 0x45; hkAssistMods = 0x3; hkAssistVk = 0x41;
+                hkMediaMods = 0x3; hkMediaVk = 0x4D; hkDeskMods = 0x3; hkDeskVk = 0x44; hkRandomMods = 0x3; hkRandomVk = 0x52;
                 RegisterHotkeys(); SaveHotkeys(); RefreshHotkeyTexts();
-                status = (hkEditOk && hkAssistOk) ? "ok" : "busy";
+                status = (hkEditOk && hkAssistOk && hkMediaOk && hkDeskOk && hkRandomOk) ? "ok" : "busy";
             }
             else
             {
-                bool isEdit = body.IndexOf("\"edit\"", StringComparison.Ordinal) >= 0;
-                bool isAssist = body.IndexOf("\"assist\"", StringComparison.Ordinal) >= 0;
+                string which = "";
+                Match wm = Regex.Match(body, "\"which\"\\s*:\\s*\"([a-zA-Z0-9_]+)\"");
+                if (wm.Success) which = wm.Groups[1].Value.ToLowerInvariant();
+                else if (body.IndexOf("\"edit\"", StringComparison.Ordinal) >= 0) which = "edit";
+                else if (body.IndexOf("\"assist\"", StringComparison.Ordinal) >= 0) which = "assist";
+                else if (body.IndexOf("\"media\"", StringComparison.Ordinal) >= 0) which = "media";
+                else if (body.IndexOf("\"desk\"", StringComparison.Ordinal) >= 0) which = "desk";
+                else if (body.IndexOf("\"random\"", StringComparison.Ordinal) >= 0) which = "random";
+
                 uint mods = (uint)HkField(body, "mods", 0), vk = (uint)HkField(body, "vk", 0);
                 hkResumeTimer.Stop(); hkSuspended = false;
-                if (!(isEdit ^ isAssist) || !HotkeyValid(mods, vk)) { status = "invalid"; RegisterHotkeys(); }
-                else if ((isEdit && mods == hkAssistMods && vk == hkAssistVk) || (isAssist && mods == hkEditMods && vk == hkEditVk)) { status = "same"; RegisterHotkeys(); }
+
+                if (string.IsNullOrEmpty(which) || !HotkeyValid(mods, vk))
+                {
+                    status = "invalid"; RegisterHotkeys();
+                }
                 else
                 {
-                    uint oM = isEdit ? hkEditMods : hkAssistMods, oV = isEdit ? hkEditVk : hkAssistVk;
-                    if (isEdit) { hkEditMods = mods; hkEditVk = vk; } else { hkAssistMods = mods; hkAssistVk = vk; }
-                    RegisterHotkeys();
-                    if (isEdit ? hkEditOk : hkAssistOk) { SaveHotkeys(); RefreshHotkeyTexts(); }
+                    // Check duplicate conflict across keys
+                    bool duplicate = false;
+                    if (which != "edit" && mods == hkEditMods && vk == hkEditVk) duplicate = true;
+                    if (which != "assist" && mods == hkAssistMods && vk == hkAssistVk) duplicate = true;
+                    if (which != "media" && mods == hkMediaMods && vk == hkMediaVk) duplicate = true;
+                    if (which != "desk" && mods == hkDeskMods && vk == hkDeskVk) duplicate = true;
+                    if (which != "random" && mods == hkRandomMods && vk == hkRandomVk) duplicate = true;
+
+                    if (duplicate)
+                    {
+                        status = "same"; RegisterHotkeys();
+                    }
                     else
-                    {   // another program owns this combination: keep the old one
-                        if (isEdit) { hkEditMods = oM; hkEditVk = oV; } else { hkAssistMods = oM; hkAssistVk = oV; }
+                    {
+                        uint oM = 0, oV = 0;
+                        if (which == "edit") { oM = hkEditMods; oV = hkEditVk; hkEditMods = mods; hkEditVk = vk; }
+                        else if (which == "assist") { oM = hkAssistMods; oV = hkAssistVk; hkAssistMods = mods; hkAssistVk = vk; }
+                        else if (which == "media") { oM = hkMediaMods; oV = hkMediaVk; hkMediaMods = mods; hkMediaVk = vk; }
+                        else if (which == "desk") { oM = hkDeskMods; oV = hkDeskVk; hkDeskMods = mods; hkDeskVk = vk; }
+                        else if (which == "random") { oM = hkRandomMods; oV = hkRandomVk; hkRandomMods = mods; hkRandomVk = vk; }
+
                         RegisterHotkeys();
-                        status = "busy";
+                        bool ok = (which == "edit" && hkEditOk) || (which == "assist" && hkAssistOk) || (which == "media" && hkMediaOk)
+                               || (which == "desk" && hkDeskOk) || (which == "random" && hkRandomOk);
+
+                        if (ok)
+                        {
+                            SaveHotkeys(); RefreshHotkeyTexts();
+                        }
+                        else
+                        {
+                            // Rollback
+                            if (which == "edit") { hkEditMods = oM; hkEditVk = oV; }
+                            else if (which == "assist") { hkAssistMods = oM; hkAssistVk = oV; }
+                            else if (which == "media") { hkMediaMods = oM; hkMediaVk = oV; }
+                            else if (which == "desk") { hkDeskMods = oM; hkDeskVk = oV; }
+                            else if (which == "random") { hkRandomMods = oM; hkRandomVk = oV; }
+                            RegisterHotkeys();
+                            status = "busy";
+                        }
                     }
                 }
             }
@@ -926,7 +987,7 @@ class HostContext : ApplicationContext
         if (slots.Count == 0 || slots[0].Hwnd == IntPtr.Zero || !Native.IsWindow(slots[0].Hwnd)) return;
         bool wasLoose = EditLoose;
         editMode = !editMode;
-        editFull = editMode && viaHotkey && IsHkFull();
+        editFull = editMode && viaHotkey;   // Release 1.2 part 3d: Ctrl+Alt+E ALWAYS opens the fullscreen Edit (the setting is no longer needed)
         editItem.Text = EditText(editMode);
         if (wasLoose != EditLoose) DockSlot(slots[0]);   // part 18: with "embed" the window does not move at all, the page just opens / closes its editor
     }
@@ -1032,7 +1093,7 @@ class HostContext : ApplicationContext
         return false;
     }
     volatile bool fwdCap = false, fwdInside = false, fxDown = false, moveDirty = false;
-    int fwdBtn = 0, fxBtn = 0, curX = 0, curY = 0, idleTicks = 0;
+    int fwdBtn = 0, fxBtn = 0, curX = 0, curY = 0, idleTicks = 0, outTicks = 0;
     IntPtr renderHwnd = IntPtr.Zero, renderOwner = IntPtr.Zero, boundsOwner = IntPtr.Zero;
     Rectangle boundsCache = Rectangle.Empty; int boundsAt = 0;
     Native.RECT rrCache; int rrAt = 0; IntPtr rrOwner = IntPtr.Zero;
@@ -1084,8 +1145,35 @@ class HostContext : ApplicationContext
     void SetTyping(bool on)
     {
         if (on == typingOn) return;
-        if (on) { typingFg = Native.GetForegroundWindow(); typingOn = true; } else typingOn = false;
+        if (on) { typingFg = Native.GetForegroundWindow(); capsHeld = false; capsTog = (Native.GetKeyState(0x14) & 1) != 0; diagKeys = 0; typingOn = true; Diag("typing ON: caps=" + capsTog + " shift=" + KeyDown(0x10) + " ctrl=" + KeyDown(0x11) + " fg=" + typingFg.ToInt64().ToString("X")); }
+        else { typingOn = false; Diag("typing OFF"); }
     }
+    // Release 1.2 part 3: detailed diagnostics. One text file in %TEMP% (yd-diag.log, capped at 300 KB); the page can add its own lines (/__diag) and read the tail back
+    static readonly object diagLock = new object();
+    static void Diag(string text)
+    {
+        try
+        {
+            lock (diagLock)
+            {
+                string lf = Path.Combine(Path.GetTempPath(), "yd-diag.log");
+                if (File.Exists(lf) && new FileInfo(lf).Length > 300000) { try { File.Delete(lf + ".old"); File.Move(lf, lf + ".old"); } catch (Exception) { File.Delete(lf); } }
+                File.AppendAllText(lf, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss.fff") + "  " + text + "\r\n");
+            }
+        }
+        catch (Exception) { }
+    }
+    static string DiagTail(string name, int max)
+    {
+        try
+        {
+            string f = Path.Combine(Path.GetTempPath(), name); if (!File.Exists(f)) return "(no " + name + ")";
+            lock (diagLock) { string t = File.ReadAllText(f); return t.Length > max ? t.Substring(t.Length - max) : t; }
+        }
+        catch (Exception e) { return "(cannot read " + name + ": " + e.Message + ")"; }
+    }
+    static bool KeyDown(int vk) { return (Native.GetAsyncKeyState(vk) & 0x8000) != 0; }   // the PHYSICAL state: GetKeyState inside a low-level hook is not up to date
+    volatile bool capsTog = false, capsHeld = false; int diagKeys = 0;
     void SetLoose(bool on)
     {
         if (looseMode == on) return;
@@ -1137,7 +1225,7 @@ class HostContext : ApplicationContext
             IntPtr hm = Native.GetModuleHandle(null);
             mouseHook = Native.SetWindowsHookEx(WH_MOUSE_LL, mouseProc, hm, 0);
             keyHook = Native.SetWindowsHookEx(WH_KEYBOARD_LL, keyProc, hm, 0);
-            moveTimer = new System.Windows.Forms.Timer(); moveTimer.Interval = 16;
+            moveTimer = new System.Windows.Forms.Timer(); moveTimer.Interval = 10;
             moveTimer.Tick += delegate { MoveTick(); };
             Application.Run();
         }
@@ -1268,8 +1356,11 @@ class HostContext : ApplicationContext
             int x = curX, y = curY;
             if (fwdCap) { PostMouse(s, (uint)WM_MOUSEMOVE_, x, y, 0, false); return; }
             bool over = OverPage(x, y, s) || (FxLive() && OverDesktop(x, y, s));
-            if (over) { PostMouse(s, (uint)WM_MOUSEMOVE_, x, y, 0, false); fwdInside = true; }
-            else if (fwdInside) { fwdInside = false; PostMouse(s, (uint)WM_MOUSEMOVE_, x, y, 0, true); }
+            if (over) { outTicks = 0; PostMouse(s, (uint)WM_MOUSEMOVE_, x, y, 0, false); fwdInside = true; }
+            else if (fwdInside)
+            {
+                if (++outTicks >= 4) { fwdInside = false; outTicks = 0; PostMouse(s, (uint)WM_MOUSEMOVE_, x, y, 0, true); }
+            }
         }
         catch (Exception) { }
     }
@@ -1306,7 +1397,7 @@ class HostContext : ApplicationContext
             return isDown || isUp;
         }
         bool over = OverPage(mx, my, s);   // part 21: an icon / folder on a widget keeps its click
-        if (isDown && !over && typingOn) { typingOn = false; typingKilled++; }   // a click elsewhere ends "typing into the wallpaper"
+        if (isDown && !over && typingOn) { typingOn = false; typingKilled++; Diag("typing OFF: click outside the page"); }   // a click elsewhere ends "typing into the wallpaper"
         if (isWheel)
         {
             if (!over) return false;
@@ -1348,9 +1439,11 @@ class HostContext : ApplicationContext
         int flags = Marshal.ReadInt32(lParam, 8);
         if ((flags & 0x10) != 0) return false;   // injected
         if (EditLoose || assistMode || looseMode || slots.Count == 0) return false;
-        if (Native.GetForegroundWindow() != typingFg) { typingOn = false; typingKilled++; return false; }   // the user went to another window
-        bool ctrl = Native.GetKeyState(0x11) < 0, shift = Native.GetKeyState(0x10) < 0;
-        if ((flags & 0x20) != 0 || Native.GetKeyState(0x12) < 0 || Native.GetKeyState(0x5B) < 0 || Native.GetKeyState(0x5C) < 0) return false;   // Alt / Win combinations stay with Windows
+        if (Native.GetForegroundWindow() != typingFg) { typingOn = false; typingKilled++; Diag("typing OFF: the foreground window changed"); return false; }   // the user went to another window
+        /* Release 1.2 part 3 (Shift / Ctrl / CapsLock did nothing): before, these keys were swallowed here, so Windows never saw them as held and every letter came out small.
+           Now the modifier keys go on to Windows (their state is then real: GetAsyncKeyState), and the letters are made with that state. */
+        bool ctrl = KeyDown(0x11), shift = KeyDown(0x10);
+        if ((flags & 0x20) != 0 || KeyDown(0x12) || KeyDown(0x5B) || KeyDown(0x5C)) return false;   // Alt / Win combinations stay with Windows
         if (vk == 0x5B || vk == 0x5C || vk == 0x12 || vk == 0xA4 || vk == 0xA5) return false;
         uint mods = (ctrl ? 2u : 0u) | (shift ? 4u : 0u);
         if (mods != 0 && ((mods == hkEditMods && (uint)vk == hkEditVk) || (mods == hkAssistMods && (uint)vk == hkAssistVk))) return false;   // the program's own hotkeys
@@ -1358,6 +1451,13 @@ class HostContext : ApplicationContext
         if (s.Hwnd == IntPtr.Zero || !Native.IsWindow(s.Hwnd)) return false;
         IntPtr rw = RenderWindowOf(s);
         int lp = 1 | ((scan & 0xFF) << 16) | ((flags & 1) != 0 ? (1 << 24) : 0);
+        if (vk == 0x10 || vk == 0x11 || vk == 0x14 || (vk >= 0xA0 && vk <= 0xA3))   // Shift, Ctrl, CapsLock: the page may see them, Windows must see them too
+        {
+            if (vk == 0x14) { if (down) { if (!capsHeld) { capsHeld = true; capsTog = !capsTog; } } else capsHeld = false; }
+            else Native.PostMessage(rw, (uint)(down ? WM_KEYDOWN_ : WM_KEYUP_), new IntPtr(vk), new IntPtr(down ? lp : (lp | unchecked((int)0xC0000000))));
+            if (diagKeys < 12) { diagKeys++; Diag("modifier vk=0x" + vk.ToString("X") + (down ? " down" : " up") + " caps=" + capsTog); }
+            return false;
+        }
         if (up)
         {
             if (charKeyDown[vk & 0xFF]) { charKeyDown[vk & 0xFF] = false; return true; }   // a letter key: its press was sent as text only, so no release either
@@ -1370,7 +1470,7 @@ class HostContext : ApplicationContext
         {
             byte[] ks = new byte[256];
             if (shift) ks[0x10] = 0x80;
-            if ((Native.GetKeyState(0x14) & 1) != 0) ks[0x14] = 1;
+            if (capsTog) ks[0x14] = 1;
             uint pid; uint tid = Native.GetWindowThreadProcessId(Native.GetForegroundWindow(), out pid);
             StringBuilder sb = new StringBuilder(8);
             int n = Native.ToUnicodeEx((uint)vk, (uint)scan, ks, sb, 8, 4, Native.GetKeyboardLayout(tid));   // 4: do not touch the dead-key state of the system
@@ -1379,6 +1479,7 @@ class HostContext : ApplicationContext
             {
                 charKeyDown[vk & 0xFF] = true;
                 for (int i = 0; i < n && i < sb.Length; i++) Native.PostMessage(rw, (uint)WM_CHAR_, new IntPtr((int)sb[i]), new IntPtr(lp));
+                if (diagKeys < 12) { diagKeys++; Diag("char vk=0x" + vk.ToString("X") + " -> U+" + ((int)sb[0]).ToString("X4") + " shift=" + shift + " caps=" + capsTog); }
                 keysFwd++;
                 return true;
             }
@@ -1524,6 +1625,47 @@ class HostContext : ApplicationContext
         r.OutputStream.Close();
     }
     static void SendText(HttpListenerResponse r, int code, string text) { Send(r, code, "text/plain; charset=utf-8", Encoding.UTF8.GetBytes(text)); }
+    static string GetSysInfoJson()
+    {
+        try
+        {
+            Native.MEMORYSTATUSEX mem = new Native.MEMORYSTATUSEX();
+            mem.dwLength = (uint)Marshal.SizeOf(typeof(Native.MEMORYSTATUSEX));
+            Native.GlobalMemoryStatusEx(ref mem);
+            double ramTotGb = (double)mem.ullTotalPhys / 1073741824.0;
+            double ramAvailGb = (double)mem.ullAvailPhys / 1073741824.0;
+            double ramUsedGb = ramTotGb - ramAvailGb;
+            int ramPct = (int)mem.dwMemoryLoad;
+
+            DriveInfo drive = null;
+            try
+            {
+                string root = Path.GetPathRoot(AppDomain.CurrentDomain.BaseDirectory);
+                drive = new DriveInfo(root);
+            }
+            catch (Exception)
+            {
+                drive = new DriveInfo("C");
+            }
+            double diskTotGb = (double)drive.TotalSize / 1073741824.0;
+            double diskFreeGb = (double)drive.TotalFreeSpace / 1073741824.0;
+            double diskUsedGb = diskTotGb - diskFreeGb;
+            int diskPct = diskTotGb > 0 ? (int)(diskUsedGb * 100.0 / diskTotGb) : 0;
+
+            Process p = Process.GetCurrentProcess();
+            double procMb = (double)p.WorkingSet64 / 1048576.0;
+            double procPrivMb = (double)p.PrivateMemorySize64 / 1048576.0;
+            int cpus = Environment.ProcessorCount;
+
+            return string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                "{{\"ok\":true,\"ramTot\":{0:F1},\"ramUsed\":{1:F1},\"ramAvail\":{2:F1},\"ramPct\":{3},\"diskName\":\"{4}\",\"diskTot\":{5:F1},\"diskUsed\":{6:F1},\"diskFree\":{7:F1},\"diskPct\":{8},\"procMb\":{9:F1},\"procPrivMb\":{10:F1},\"cpus\":{11}}}",
+                ramTotGb, ramUsedGb, ramAvailGb, ramPct, drive.Name.Replace("\\", "/"), diskTotGb, diskUsedGb, diskFreeGb, diskPct, procMb, procPrivMb, cpus);
+        }
+        catch (Exception ex)
+        {
+            return "{\"ok\":false,\"err\":\"" + ex.Message.Replace("\"", "'") + "\"}";
+        }
+    }
     void Handle(HttpListenerContext c)
     {
         string path = c.Request.Url.AbsolutePath;
@@ -1569,6 +1711,21 @@ class HostContext : ApplicationContext
                 pageFlushedAt = DateTime.UtcNow;   // the page wrote its settings before it asked
                 // the UI thread does the real work (tray / window handles belong to it)
                 Native.PostMessage(msg.Handle, (uint)(path == "/__quit" ? WM_APP_QUIT : WM_APP_DESKTOP), IntPtr.Zero, IntPtr.Zero);
+                return;
+            }
+            if (path == "/__diag")   // Release 1.2 part 3: GET = the tails of all diagnostic logs (text); POST = the page adds one line
+            {
+                if (post)
+                {
+                    byte[] dgb = ReadBody(c.Request, 2048);
+                    string dgt = dgb == null ? "" : Encoding.UTF8.GetString(dgb);
+                    if (dgt.Length > 600) dgt = dgt.Substring(0, 600);
+                    Diag("page: " + dgt.Replace("\r", " ").Replace("\n", " "));
+                    SendText(r, 200, "ok");
+                    return;
+                }
+                string dgRep = "== yd-diag.log ==\r\n" + DiagTail("yd-diag.log", 12000) + "\r\n== yd-media-vol.log ==\r\n" + DiagTail("yd-media-vol.log", 6000) + "\r\n== yd-media-art.log ==\r\n" + DiagTail("yd-media-art.log", 3000);
+                Send(r, 200, "text/plain; charset=utf-8", Encoding.UTF8.GetBytes(dgRep));
                 return;
             }
             if (path == "/__note")   // 3.84: the page writes a line into restart.log before it reloads itself (so every restart has a reason)
@@ -1617,7 +1774,7 @@ class HostContext : ApplicationContext
             }
             if (path == "/__hostinfo")
             {
-                Send(r, 200, "application/json", Encoding.UTF8.GetBytes((assistMode ? "{\"assist\":true" : "{\"assist\":false") + (WheelInject() ? ",\"wi\":true" : ",\"wi\":false") + (editMode ? ",\"edit\":true" : ",\"edit\":false") + ",\"kf\":" + keysFwd + ",\"tk\":" + typingKilled + ",\"flush\":" + Thread.VolatileRead(ref flushSeq) + "}"));
+                Send(r, 200, "application/json", Encoding.UTF8.GetBytes((assistMode ? "{\"assist\":true" : "{\"assist\":false") + (WheelInject() ? ",\"wi\":true" : ",\"wi\":false") + (editMode ? ",\"edit\":true" : ",\"edit\":false") + ",\"full\":" + (editFull ? "true" : "false") + ",\"kf\":" + keysFwd + ",\"tk\":" + typingKilled + ",\"flush\":" + Thread.VolatileRead(ref flushSeq) + ",\"rnd\":" + Thread.VolatileRead(ref rndSeq) + "}"));
                 return;
             }
             if (path == "/__flushed")
@@ -1746,6 +1903,7 @@ class HostContext : ApplicationContext
                 if ((mc != "vol" && mc != "mute" && mc != "seek") || mv == null || !Regex.IsMatch(mv, "^[0-9]{1,6}$")) { SendText(r, 400, "bad"); return; }
                 int mn = int.Parse(mv); if (mc == "vol" && mn > 100) mn = 100;
                 MediaEnsure();
+                Diag("page asked: " + mc + " " + mn);
                 try { lock (medLock) { File.AppendAllText(Path.Combine(Path.GetTempPath(), "yd-media-cmd.txt"), mc + "|" + mn.ToString() + "\n"); } } catch (Exception) { }
                 SendText(r, 200, "ok");
                 return;
@@ -2162,7 +2320,7 @@ class HostContext : ApplicationContext
     // The page never talks to the internet itself: it asks the host. The host reads the latest GitHub release, downloads the package,
     // unpacks it, and a small hidden script (apply.cmd) replaces the files, rebuilds the exe with Build.bat and starts it again.
     // Settings (state.json) live in %LOCALAPPDATA% and are not touched. If the build fails, the previous files are restored.
-    const string APP_VERSION = "Release 1.1";
+    const string APP_VERSION = "Release 1.2";
     const string GH_API_LATEST = "https://api.github.com/repos/YamatoDied/Yamato-Desktop/releases/latest";
     const int WM_APP_UPDNOTE = 0x8005;
     readonly object updLock = new object();
@@ -2176,25 +2334,58 @@ class HostContext : ApplicationContext
         Match m = Regex.Match(s, @"\d+(?:\.\d+)*");
         return m.Success ? m.Value : "";
     }
-    // true when version a is newer than version b ("v3.1" vs "3.0")
-    static bool UpdNewer(string a, string b)
+    class UpdVerInfo
     {
-        // only "Release N" names are versions; N is compared part by part as integers (Release 4.10 is newer than Release 4.9); anything else is an old version
-        int[] x = UpdRelParts(a), y = UpdRelParts(b);
-        if (x == null) return false;
-        if (y == null) return true;
-        int n = Math.Max(x.Length, y.Length);
-        for (int i = 0; i < n; i++) { int p = i < x.Length ? x[i] : 0, q = i < y.Length ? y[i] : 0; if (p != q) return p > q; }
-        return false;
+        public int epoch;
+        public int[] nums;
+        public int pre;
+    }
+    static UpdVerInfo ParseUpdVer(string s)
+    {
+        if (string.IsNullOrEmpty(s)) return null;
+        s = s.Trim();
+        Match mRel = Regex.Match(s, @"release\s*[-_:]?\s*v?(\d+(?:\.\d+)*)(?:[-._]?(beta|rc|alpha|pre)\.?(\d+)*)?", RegexOptions.IgnoreCase);
+        if (mRel.Success)
+        {
+            string[] a = mRel.Groups[1].Value.Split('.');
+            int[] r = new int[a.Length];
+            for (int i = 0; i < a.Length; i++) { long v; if (!long.TryParse(a[i], out v) || v > 1000000) v = 1000000; r[i] = (int)v; }
+            string preType = mRel.Groups[2].Success ? mRel.Groups[2].Value.ToLower() : null;
+            int preNum = 999;
+            if (preType != null) { long v; preNum = (mRel.Groups[3].Success && long.TryParse(mRel.Groups[3].Value, out v)) ? (int)v : 1; }
+            return new UpdVerInfo { epoch = 1, nums = r, pre = preNum };
+        }
+        Match mVer = Regex.Match(s, @"(?:^|[^a-zA-Z0-9])v?(\d+(?:\.\d+)*)(?:[-._]?(beta|rc|alpha|pre)\.?(\d+)*)?", RegexOptions.IgnoreCase);
+        if (mVer.Success)
+        {
+            string[] a = mVer.Groups[1].Value.Split('.');
+            int[] r = new int[a.Length];
+            for (int i = 0; i < a.Length; i++) { long v; if (!long.TryParse(a[i], out v) || v > 1000000) v = 1000000; r[i] = (int)v; }
+            bool isLegacy = Regex.IsMatch(s, @"YD\s*[23]\.", RegexOptions.IgnoreCase) || (r.Length > 0 && r[0] >= 2 && r[0] <= 3 && !s.ToLower().Contains("release"));
+            if (isLegacy) return new UpdVerInfo { epoch = 0, nums = r, pre = 0 };
+            string preType = mVer.Groups[2].Success ? mVer.Groups[2].Value.ToLower() : null;
+            int preNum = 999;
+            if (preType != null) { long v; preNum = (mVer.Groups[3].Success && long.TryParse(mVer.Groups[3].Value, out v)) ? (int)v : 1; }
+            return new UpdVerInfo { epoch = 1, nums = r, pre = preNum };
+        }
+        return null;
     }
     static int[] UpdRelParts(string s)
     {
-        if (s == null) return null;
-        Match m = Regex.Match(s, @"release\s*[-_:]?\s*v?(\d+(?:\.\d+)*)", RegexOptions.IgnoreCase);
-        if (!m.Success) return null;
-        string[] a = m.Groups[1].Value.Split('.'); int[] r = new int[a.Length];
-        for (int i = 0; i < a.Length; i++) { long v; if (!long.TryParse(a[i], out v) || v > 1000000) v = 1000000; r[i] = (int)v; }
-        return r;
+        UpdVerInfo v = ParseUpdVer(s);
+        return v != null ? v.nums : null;
+    }
+    // true when version a is newer than version b ("v3.1" vs "3.0")
+    static bool UpdNewer(string a, string b)
+    {
+        UpdVerInfo x = ParseUpdVer(a), y = ParseUpdVer(b);
+        if (x == null) return false;
+        if (y == null) return true;
+        if (x.epoch != y.epoch) return x.epoch > y.epoch;
+        int n = Math.Max(x.nums.Length, y.nums.Length);
+        for (int i = 0; i < n; i++) { int p = i < x.nums.Length ? x.nums[i] : 0, q = i < y.nums.Length ? y.nums[i] : 0; if (p != q) return p > q; }
+        if (x.pre != y.pre) return x.pre > y.pre;
+        return false;
     }
     // only our own repository on GitHub may be downloaded or opened
     static bool UpdAllowedUrl(string u)
@@ -2703,29 +2894,19 @@ Add-Type -AssemblyName System.Runtime.WindowsRuntime
 $null=[Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager,Windows.Media.Control,ContentType=WindowsRuntime]
 $null=[Windows.Storage.Streams.DataReader,Windows.Storage.Streams,ContentType=WindowsRuntime]
 $null=[Windows.Storage.Streams.IRandomAccessStreamWithContentType,Windows.Storage.Streams,ContentType=WindowsRuntime]
-$hasVol=$false
-try{ Add-Type -TypeDefinition 'using System;using System.Runtime.InteropServices;
-[Guid(""5CDF2C82-841E-4546-9722-0CF74078229A""),InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-interface IAudioEndpointVolume{int a();int b();int c();int d();int SetMasterVolumeLevelScalar(float l,Guid g);int e();int GetMasterVolumeLevelScalar(out float l);int f();int g();int h();int i();int SetMute([MarshalAs(UnmanagedType.Bool)]bool m,Guid g);int GetMute([MarshalAs(UnmanagedType.Bool)]out bool m);}
-[Guid(""D666063F-1587-4E43-81F1-B948E807363F""),InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-interface IMMDevice{int Activate(ref Guid id,int ctx,IntPtr p,out IAudioEndpointVolume v);}
-[Guid(""A95664D2-9614-4F35-A746-DE8DB63617E6""),InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-interface IMMDeviceEnumerator{int a();int GetDefaultAudioEndpoint(int flow,int role,out IMMDevice d);}
-[ComImport,Guid(""BCDE0395-E52F-49B9-9E75-8C7B3B8F3E0E"")]class MMDevEnumCom{}
-public class YDAudio{
- static IAudioEndpointVolume V(){IMMDeviceEnumerator en=(IMMDeviceEnumerator)(new MMDevEnumCom());IMMDevice d;Marshal.ThrowExceptionForHR(en.GetDefaultAudioEndpoint(0,1,out d));IAudioEndpointVolume v;Guid g=typeof(IAudioEndpointVolume).GUID;Marshal.ThrowExceptionForHR(d.Activate(ref g,23,IntPtr.Zero,out v));return v;}
- public static int Get(){float l;Marshal.ThrowExceptionForHR(V().GetMasterVolumeLevelScalar(out l));return (int)Math.Round(l*100);}
- public static void Set(int p){if(p<0)p=0;if(p>100)p=100;Marshal.ThrowExceptionForHR(V().SetMasterVolumeLevelScalar(p/100f,Guid.Empty));}
- public static bool GetMute(){bool m;Marshal.ThrowExceptionForHR(V().GetMute(out m));return m;}
- public static void SetMute(bool m){Marshal.ThrowExceptionForHR(V().SetMute(m,Guid.Empty));}
-}'; $hasVol=$true }catch{}
+$null=[Windows.Storage.Streams.IInputStream,Windows.Storage.Streams,ContentType=WindowsRuntime]
+$null=[Windows.Storage.Streams.IRandomAccessStream,Windows.Storage.Streams,ContentType=WindowsRuntime]
+$vl=Join-Path $env:TEMP 'yd-media-vol.log'
+function Lg($m){ try{ Add-Content $vl ((Get-Date -Format 'HH:mm:ss.fff')+'  '+[string]$m) }catch{} }
+try{ if((Test-Path $vl) -and ((Get-Item $vl).Length -gt 200000)){ Remove-Item $vl -Force } }catch{}
+Lg ('media script started; PS '+$PSVersionTable.PSVersion+'; apartment '+[Threading.Thread]::CurrentThread.GetApartmentState()+'; OS '+[Environment]::OSVersion.Version)
 $hasApp=$false
 try{ Add-Type -TypeDefinition 'using System;using System.Diagnostics;using System.Runtime.InteropServices;
 [Guid(""D666063F-1587-4E43-81F1-B948E807363F""),InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
 interface IMMDevice2{int Activate(ref Guid id,int ctx,IntPtr p,[MarshalAs(UnmanagedType.IUnknown)]out object o);}
 [Guid(""A95664D2-9614-4F35-A746-DE8DB63617E6""),InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
 interface IMMDeviceEnumerator2{int a();int GetDefaultAudioEndpoint(int flow,int role,out IMMDevice2 d);}
-[ComImport,Guid(""BCDE0395-E52F-49B9-9E75-8C7B3B8F3E0E"")]class MMDevEnumCom2{}
+[ComImport,Guid(""BCDE0395-E52F-467C-8E3D-C4579291692E"")]class MMDevEnumCom2{}
 [Guid(""77AA99A0-1BD6-484F-8BC7-2C654C9A9B6F""),InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
 interface IASM2{int a();int b();int GetSessionEnumerator(out IASE e);}
 [Guid(""E2F5BB11-0570-40CA-ACDD-3AA01277DEE8""),InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
@@ -2734,32 +2915,70 @@ interface IASE{int GetCount(out int n);int GetSession(int i,out IASC2 s);}
 interface IASC2{int GetState(out int st);int b();int c();int d();int e();int f();int g();int h();int i();int j();int k();int GetProcessId(out uint pid);}
 [Guid(""87CE5498-68D6-44E5-9215-6DA47EF883D8""),InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
 interface ISAV{int SetMasterVolume(float l,ref Guid g);int GetMasterVolume(out float l);int SetMute([MarshalAs(UnmanagedType.Bool)]bool m,ref Guid g);int GetMute([MarshalAs(UnmanagedType.Bool)]out bool m);}
+[Guid(""C02216F6-8C67-4B5B-9D00-D008E73E0064""),InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+interface IAMI{int GetPeakValue(out float p);}
 public class YDApp{
  static IASM2 M(){IMMDeviceEnumerator2 en=(IMMDeviceEnumerator2)(new MMDevEnumCom2());IMMDevice2 d;Marshal.ThrowExceptionForHR(en.GetDefaultAudioEndpoint(0,1,out d));Guid g=typeof(IASM2).GUID;object o;Marshal.ThrowExceptionForHR(d.Activate(ref g,23,IntPtr.Zero,out o));return (IASM2)o;}
- static string Tok(string app){if(app==null)return """";int i=app.IndexOf(""!"");if(i>=0&&i<app.Length-1)app=app.Substring(i+1);if(app.EndsWith("".exe"",StringComparison.OrdinalIgnoreCase))app=app.Substring(0,app.Length-4);return app.ToLowerInvariant();}
- static bool Is(uint pid,string tok){if(pid==0||tok.Length<3)return false;try{string n=Process.GetProcessById((int)pid).ProcessName.ToLowerInvariant();return n==tok||(n.Length>=4&&tok.IndexOf(n)>=0)||(tok.Length>=4&&n.IndexOf(tok)>=0);}catch(Exception){return false;}}
- // vol: 0..100 or -1 (leave); mute: 0 / 1 / 2 (toggle) or -1 (leave). Returns how many audio sessions of that program were changed (0 = the program has no audio session)
+ static string Tok(string app){if(app==null)return """";int i=app.IndexOf(""!"");if(i>=0&&i<app.Length-1)app=app.Substring(i+1);if(app.EndsWith("".exe"",StringComparison.OrdinalIgnoreCase))app=app.Substring(0,app.Length-4);return app.ToLowerInvariant().Replace("" "","""").Replace(""_"","""").Replace(""-"","""");}
+ static string PN(uint pid){if(pid==0)return """";try{return Process.GetProcessById((int)pid).ProcessName.ToLowerInvariant();}catch(Exception){return """";}}
+ static bool Is(string n,string app,string tok){string nn=n.Replace("" "","""").Replace(""_"","""").Replace(""-"","""");if(nn.Length<3)return false;if(tok==nn)return true;string a=(app==null?"""":app.ToLowerInvariant().Replace("" "","""").Replace(""_"","""").Replace(""-"",""""));if(nn.Length>=5&&a.IndexOf(nn)>=0)return true;return tok.Length>=4&&nn.IndexOf(tok)>=0;}
+ class S{public ISAV v;public string n;public float pk;}
+ static System.Collections.Generic.List<S> Find(string app){
+  var res=new System.Collections.Generic.List<S>();var act=new System.Collections.Generic.List<S>();
+  string tok=Tok(app);int me=Process.GetCurrentProcess().Id;
+  IASM2 m=M();IASE en;Marshal.ThrowExceptionForHR(m.GetSessionEnumerator(out en));int n;en.GetCount(out n);
+  for(int i=0;i<n;i++){try{IASC2 s;if(en.GetSession(i,out s)!=0)continue;uint pid;s.GetProcessId(out pid);if(pid==0||pid==(uint)me)continue;
+   int st;s.GetState(out st);if(st==2)continue;string pn=PN(pid);if(pn.Length==0)continue;
+   S x=new S();x.v=(ISAV)s;x.n=pn;x.pk=0;
+   if(Is(pn,app,tok)){res.Add(x);continue;}
+   if(st==1){float p=0;try{((IAMI)s).GetPeakValue(out p);}catch(Exception){p=0;}x.pk=p;act.Add(x);}}catch(Exception){}}
+  if(res.Count>0)return res;
+  var tot=new System.Collections.Generic.Dictionary<string,float>();
+  foreach(S y in act){float c;tot.TryGetValue(y.n,out c);tot[y.n]=c+y.pk;}
+  if(tot.Count==0)return res;
+  string best="""";float bv=-1;bool tie=false;
+  foreach(var kv in tot){if(kv.Value>bv){bv=kv.Value;best=kv.Key;tie=false;}else if(kv.Value==bv){tie=true;}}
+  if(tot.Count>1&&(tie||bv<=0))return res;
+  foreach(S z in act){if(z.n==best)res.Add(z);}
+  return res;}
  public static int Do(string app,int vol,int mute){
-  string tok=Tok(app);int c=0;IASM2 m=M();IASE en;Marshal.ThrowExceptionForHR(m.GetSessionEnumerator(out en));int n;en.GetCount(out n);Guid gg=Guid.Empty;
-  for(int pass=0;pass<2&&c==0;pass++)
-  for(int i=0;i<n;i++){IASC2 s;if(en.GetSession(i,out s)!=0)continue;uint pid;s.GetProcessId(out pid);int st;s.GetState(out st);if(pass==0?!Is(pid,tok):(st!=1||pid==0))continue;ISAV v=(ISAV)s;
+  int c=0;Guid gg=Guid.Empty;
+  foreach(S x in Find(app)){try{ISAV v=x.v;
    if(vol>=0){v.SetMasterVolume(vol/100f,ref gg);if(mute<0)v.SetMute(false,ref gg);}
    if(mute==2){bool cur;v.GetMute(out cur);v.SetMute(!cur,ref gg);}else if(mute==0||mute==1){v.SetMute(mute==1,ref gg);}
-   c++;}
+   c++;}catch(Exception){}}
   return c;}
- // the loudest session of the program: volume 0..100, +1000 when it is muted; -1 when the program has no audio session
- public static int Get(string app){
-  string tok=Tok(app);int best=-1;IASM2 m=M();IASE en;Marshal.ThrowExceptionForHR(m.GetSessionEnumerator(out en));int n;en.GetCount(out n);
-  for(int pass=0;pass<2&&best<0;pass++)
-  for(int i=0;i<n;i++){IASC2 s;if(en.GetSession(i,out s)!=0)continue;uint pid;s.GetProcessId(out pid);int st;s.GetState(out st);if(pass==0?!Is(pid,tok):(st!=1||pid==0))continue;ISAV v=(ISAV)s;float l;bool mu;v.GetMasterVolume(out l);v.GetMute(out mu);int r=(int)Math.Round(l*100)+(mu?1000:0);if(best<0||(r%1000)>(best%1000))best=r;}
-  return best;}
-}'; $hasApp=$true }catch{ try{Add-Content (Join-Path $env:TEMP 'yd-media-vol.log') ('YDApp compile error: '+$_.Exception.Message)}catch{} }
+
+ public static string Dump(string app){
+  try{
+   string tok=Tok(app);
+   IASM2 m=M();IASE en;Marshal.ThrowExceptionForHR(m.GetSessionEnumerator(out en));int n;en.GetCount(out n);
+   string r=""sessions=""+n;
+   for(int i=0;i<n;i++){IASC2 s;if(en.GetSession(i,out s)!=0)continue;uint pid;s.GetProcessId(out pid);int st;s.GetState(out st);
+    float l=-1;float pk=-1;bool mu=false;
+    try{ISAV v=(ISAV)s;v.GetMasterVolume(out l);v.GetMute(out mu);}catch(Exception){}
+    try{((IAMI)s).GetPeakValue(out pk);}catch(Exception){}
+    string pn=PN(pid);
+    r+="" [""+pid+"":""+pn+"":st""+st+"":v""+(int)Math.Round(l*100)+(mu?""M"":"""")+"":pk""+(int)Math.Round(pk*100)+(Is(pn,app,tok)?"":MATCH"":"""")+""]"";}
+   return r;
+  }catch(Exception e){return ""dump error: ""+e.Message;}}
+ public static string Info(string app){
+  var f=Find(app);if(f.Count==0)return """";
+  int best=-1;string nm="""";bool mu=false;
+  foreach(S x in f){try{float l;bool m2;x.v.GetMasterVolume(out l);x.v.GetMute(out m2);int r=(int)Math.Round(l*100);if(r>best){best=r;mu=m2;}if(nm.IndexOf(x.n)<0){nm+=(nm.Length>0?"","":"""")+x.n;}}catch(Exception){}}
+  if(best<0)return """";
+  return best.ToString()+""|""+(mu?""1"":""0"")+""|""+nm;}
+}'; $hasApp=$true }catch{ Lg ('YDApp compile error: '+$_.Exception.Message) }
+if($hasApp -and -not ('YDApp' -as [type])){ $hasApp=$false; Lg 'YDApp type is missing after Add-Type' }
+Lg ('YDApp ready: '+$hasApp)
+$dgT=[DateTime]::UtcNow;$dgLogT=[DateTime]::UtcNow.AddSeconds(-60);$dgTxt=''
 $at=([System.WindowsRuntimeSystemExtensions].GetMethods()|Where-Object{$_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1'})[0]
 function Aw($op,$t){$k=$at.MakeGenericMethod($t).Invoke($null,@($op));[void]$k.Wait(4000);$k.Result}
 $mgr=Aw ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager]::RequestAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager])
 $cf=Join-Path $env:TEMP 'yd-media-cmd.txt'
 Remove-Item $cf -Force
 $fast=[DateTime]::UtcNow
+$pv=-1;$pvT=[DateTime]::UtcNow
 $last='';$n=0;$an=0;$img='';$tries=9;$i=0
 while($true){
  if($i % 12 -eq 0 -and -not (Get-Process -Id PARENTPID)){break}
@@ -2768,14 +2987,19 @@ while($true){
   $lines=@(); $c2=$cf+'.run'
   try{ Move-Item $cf $c2 -Force; $lines=@(Get-Content $c2); Remove-Item $c2 -Force }catch{}
   foreach($ln in $lines){ $q=([string]$ln).Split('|'); try{
-   if($q[0] -eq 'vol'){ $dn=0; if($hasApp -and $s){ try{ $dn=[YDApp]::Do([string]$s.SourceAppUserModelId,[int]$q[1],-1) }catch{ try{Add-Content (Join-Path $env:TEMP 'yd-media-vol.log') ('app volume error: '+$_.Exception.Message)}catch{} } }
-    if($dn -eq 0 -and $hasVol -and -not ($hasApp -and $s)){ [YDAudio]::Set([int]$q[1]); if([YDAudio]::GetMute()){[YDAudio]::SetMute($false)} } }
-   elseif($q[0] -eq 'mute'){ $dn=0; if($hasApp -and $s){ try{ $dn=[YDApp]::Do([string]$s.SourceAppUserModelId,-1,[int]$q[1]) }catch{} }
-    if($dn -eq 0 -and $hasVol -and -not ($hasApp -and $s)){ if($q[1] -eq '2'){[YDAudio]::SetMute(-not [YDAudio]::GetMute())}else{[YDAudio]::SetMute($q[1] -eq '1')} } }
+   if($q[0] -eq 'vol'){ $dn=0; $aid=''; if($s){ $aid=[string]$s.SourceAppUserModelId }
+    if($hasApp -and $s){ try{ $dn=[YDApp]::Do($aid,[int]$q[1],-1) }catch{ Lg ('vol: app volume error: '+$_.Exception.Message) } }
+    $rb=''; if($dn -gt 0){ try{ $rb=[YDApp]::Info($aid) }catch{} }
+    Lg ('vol cmd '+$q[1]+' app='+$aid+' hasApp='+$hasApp+' session='+[bool]$s+' set='+$dn+' readback(vol|mute|names)='+$rb)
+    if($dn -eq 0){ try{ if($hasApp){ Lg ('vol: no audio session found for the app. '+[YDApp]::Dump($aid)) } }catch{}; $pv=[int]$q[1]; $pvT=[DateTime]::UtcNow.AddSeconds(20) } else { $pv=-1 } }
+   elseif($q[0] -eq 'mute'){ $dn=0; $aid=''; if($s){ $aid=[string]$s.SourceAppUserModelId }
+    if($hasApp -and $s){ try{ $dn=[YDApp]::Do($aid,-1,[int]$q[1]) }catch{ Lg ('mute: app volume error: '+$_.Exception.Message) } }
+    Lg ('mute cmd '+$q[1]+' app='+$aid+' set='+$dn) }
    elseif($q[0] -eq 'fast'){ $fast=[DateTime]::UtcNow.AddSeconds(3) }
    elseif($q[0] -eq 'seek' -and $s){ [void](Aw ($s.TryChangePlaybackPositionAsync([long]([double]$q[1]*10000000))) ([bool])) }
   }catch{} }
  }
+ if($pv -ge 0){ if([DateTime]::UtcNow -gt $pvT){ Lg 'vol: the pending value expired (no session in 20 s)'; $pv=-1 } elseif($hasApp -and $s){ try{ if([YDApp]::Do([string]$s.SourceAppUserModelId,$pv,-1) -gt 0){ $pv=-1 } }catch{} } }
  if(($i % 2 -eq 0) -or ([DateTime]::UtcNow -lt $fast)){
   $o=@{ok=$false}
   if($s){ try{
@@ -2796,17 +3020,33 @@ while($true){
    }
    $o=@{ok=$true;t=[string]$p.Title;a=[string]$p.Artist;al=[string]$p.AlbumTitle;st=[int]$b.PlaybackStatus;app=[string]$s.SourceAppUserModelId;pos=[int]$ps;len=[int]$ln2;n=$n;an=$an}
   }catch{} }
-  if($hasVol -and -not ($hasApp -and $s)){ try{ $o.vol=[YDAudio]::Get(); $o.mute=[int][YDAudio]::GetMute(); $o.sc='sys' }catch{} }
-  if($hasApp -and $s){ try{ $rv=[YDApp]::Get([string]$s.SourceAppUserModelId); if($rv -ge 0){ $o.vol=[int]($rv % 1000); $o.mute=[int]($rv -ge 1000); $o.sc='app' } }catch{} }
+  $o.sc='none'
+  if($hasApp -and $s){ try{ $rv=[YDApp]::Info([string]$s.SourceAppUserModelId); if($rv){ $pp=([string]$rv).Split('|'); $o.vol=[int]$pp[0]; $o.mute=[int]$pp[1]; $o.vp=[string]$pp[2]; $o.sc='app' } }catch{ Lg ('app volume read error: '+$_.Exception.Message) } }
+  if($o.sc -eq 'none'){
+   if([DateTime]::UtcNow -gt $dgT){ $dgT=[DateTime]::UtcNow.AddSeconds(5); $aid2=''; if($s){ $aid2=[string]$s.SourceAppUserModelId }
+    $dgTxt='hasApp='+$hasApp+' session='+[bool]$s+' app='+$aid2; if($hasApp){ try{ $dgTxt+=' | '+[YDApp]::Dump($aid2) }catch{ $dgTxt+=' | dump error: '+$_.Exception.Message } }
+    if([DateTime]::UtcNow -gt $dgLogT){ $dgLogT=[DateTime]::UtcNow.AddSeconds(30); Lg ('no volume session: '+$dgTxt) } }
+   $o.dg=$dgTxt }
   [Console]::Out.WriteLine(($o|ConvertTo-Json -Compress));[Console]::Out.Flush()
  }
  $i++
- Start-Sleep -Milliseconds 120
+ $sl=180; if([DateTime]::UtcNow -lt $fast){ $sl=80 }; Start-Sleep -Milliseconds $sl
 }".Replace("PARENTPID", Process.GetCurrentProcess().Id.ToString());
             string enc = Convert.ToBase64String(Encoding.Unicode.GetBytes(script));
-            ProcessStartInfo psi = new ProcessStartInfo("powershell.exe", "-NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand " + enc);
-            psi.UseShellExecute = false; psi.CreateNoWindow = true; psi.RedirectStandardOutput = true; psi.StandardOutputEncoding = Encoding.UTF8;
+            string psArgs = "-NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand " + enc;
+            if (psArgs.Length > 30000)   // Release 1.2 part 3: Windows allows 32767 characters in a command line; a longer script is run from a file
+            {
+                string psf = Path.Combine(Path.GetTempPath(), "yd-media-" + Process.GetCurrentProcess().Id.ToString() + ".ps1");
+                File.WriteAllText(psf, script, new UTF8Encoding(true));
+                psArgs = "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File \"" + psf + "\"";
+            }
+            ProcessStartInfo psi = new ProcessStartInfo("powershell.exe", psArgs);
+            psi.UseShellExecute = false; psi.CreateNoWindow = true; psi.RedirectStandardOutput = true; psi.StandardOutputEncoding = Encoding.UTF8; psi.RedirectStandardError = true;
+            Diag("media script: " + script.Length + " chars, " + (psArgs.IndexOf("-File") >= 0 ? "run from a file" : "run as a command") + ", command line " + psArgs.Length + " chars");
             pr = Process.Start(psi);
+            int medErrN = 0;
+            pr.ErrorDataReceived += delegate(object medSender, DataReceivedEventArgs medEv) { if (medEv.Data != null && medErrN < 30) { medErrN++; Diag("media script stderr: " + medEv.Data); } };
+            pr.BeginErrorReadLine();
             string line;
             while ((line = pr.StandardOutput.ReadLine()) != null)
             {
@@ -2816,7 +3056,8 @@ while($true){
                 if (idle) break;
             }
         }
-        catch (Exception) { }
+        catch (Exception medEx) { Diag("media loop error: " + medEx.Message); }
+        try { Diag("media loop ended" + (pr != null && pr.HasExited ? "; exit code " + pr.ExitCode : "")); } catch (Exception) { }
         try { if (pr != null && !pr.HasExited) pr.Kill(); } catch (Exception) { }
         lock (medLock) { medThread = null; medJson = "{\"ok\":false}"; medArt = ""; }
     }
@@ -2857,10 +3098,22 @@ while($true){
                 }
             }
             catch (Exception) { }
+
+            double procMb = 0, procPrivMb = 0;
+            int cpus = Environment.ProcessorCount;
+            try
+            {
+                Process p = Process.GetCurrentProcess();
+                procMb = (double)p.WorkingSet64 / 1048576.0;
+                procPrivMb = (double)p.PrivateMemorySize64 / 1048576.0;
+            }
+            catch (Exception) { }
+
             System.Globalization.CultureInfo ic = System.Globalization.CultureInfo.InvariantCulture;   // always a dot as the decimal separator
             sysCache = string.Format(ic,
-                "{{\"cpu\":{0:0.0},\"ram\":{{\"pct\":{1:0.0},\"usedGb\":{2:0.0},\"totalGb\":{3:0.0}}},\"gpu\":{4:0.0},\"disk\":{{\"pct\":{5:0.0},\"usedGb\":{6:0.0},\"totalGb\":{7:0.0},\"drive\":\"{8}\"}},\"net\":{{\"down\":{9:0},\"up\":{10:0}}}}}",
-                cpu, ramPct, ramUsed, ramTotal, gpu, diskPct, diskUsed, diskTotal, drive, netDown, netUp);
+                "{{\"ok\":true,\"cpu\":{0:0.0},\"ram\":{{\"pct\":{1:0.0},\"usedGb\":{2:0.0},\"totalGb\":{3:0.0}}},\"gpu\":{4:0.0},\"disk\":{{\"pct\":{5:0.0},\"usedGb\":{6:0.0},\"totalGb\":{7:0.0},\"drive\":\"{8}\"}},\"net\":{{\"down\":{9:0},\"up\":{10:0}}},\"ramTot\":{3:0.0},\"ramUsed\":{2:0.0},\"ramAvail\":{11:0.0},\"ramPct\":{1:0},\"diskName\":\"{8}\",\"diskTot\":{7:0.0},\"diskUsed\":{6:0.0},\"diskFree\":{12:0.0},\"diskPct\":{5:0},\"procMb\":{13:0.0},\"procPrivMb\":{14:0.0},\"cpus\":{15}}}",
+                cpu, ramPct, ramUsed, ramTotal, gpu, diskPct, diskUsed, diskTotal, drive, netDown, netUp,
+                Math.Max(0, ramTotal - ramUsed), Math.Max(0, diskTotal - diskUsed), procMb, procPrivMb, cpus);
             return sysCache;
         }
     }
@@ -3289,6 +3542,9 @@ while($true){
     {
         if (m.Msg == 0x0312 && m.WParam.ToInt32() == HK_EDIT) ToggleEdit(true);                 // WM_HOTKEY: Edit (default Ctrl+Alt+E)
         else if (m.Msg == 0x0312 && m.WParam.ToInt32() == HK_ASSIST) SetAssist(!assistMode);   // WM_HOTKEY: AI chat (default Ctrl+Alt+A)
+        else if (m.Msg == 0x0312 && m.WParam.ToInt32() == HK_MEDIA)  { Native.keybd_event(0xB3, 0, 0, UIntPtr.Zero); Native.keybd_event(0xB3, 0, 2, UIntPtr.Zero); }  // 1.2: Play/Pause media key (VK_MEDIA_PLAY_PAUSE)
+        else if (m.Msg == 0x0312 && m.WParam.ToInt32() == HK_DESK)   { if (editMode) ToggleEdit(); if (assistMode) SetAssist(false); }   // 1.2: Boss key — collapse to desktop
+        else if (m.Msg == 0x0312 && m.WParam.ToInt32() == HK_RANDOM) Interlocked.Increment(ref rndSeq);  // 1.2: Random style (notified via /__hostinfo rnd)
         else if (m.Msg == WM_APP_HOTKEYS) { string hb; lock (hkLock) hb = hkPendingBody ?? ""; ApplyHotkeyRequest(hb); hkDone.Set(); }   // hotkey change from the page
         else if (m.Msg == WM_APP_ASSIST) SetAssist(m.WParam.ToInt32() != 0);          // chat opened / closed from the page
         else if (m.Msg == WM_APP_LOOSE) SetLoose(m.WParam.ToInt32() != 0);             // part 13: a typing window opened / closed in the page
@@ -3313,7 +3569,8 @@ while($true){
             try { SpMerge(); } catch (Exception) { }   // ... and after the main page has written its settings, the window's numbers are put into the file (they are the newest)
             exiting = true;
             try { watchTimer.Stop(); findTimer.Stop(); reEmbedTimer.Stop(); spTimer.Stop(); } catch (Exception) { }
-            try { Native.UnregisterHotKey(msg.Handle, HK_EDIT); Native.UnregisterHotKey(msg.Handle, HK_ASSIST); } catch (Exception) { }
+            try { Native.UnregisterHotKey(msg.Handle, HK_EDIT); Native.UnregisterHotKey(msg.Handle, HK_ASSIST);
+                  Native.UnregisterHotKey(msg.Handle, HK_MEDIA); Native.UnregisterHotKey(msg.Handle, HK_DESK); Native.UnregisterHotKey(msg.Handle, HK_RANDOM); } catch (Exception) { }
             RemoveMouseHook();
             try { SystemEvents.DisplaySettingsChanged -= OnDisplayChanged; SystemEvents.PowerModeChanged -= OnPowerChanged; SystemEvents.SessionSwitch -= OnSessionChanged; } catch (Exception) { }
             try { tray.Visible = false; tray.Dispose(); } catch (Exception) { }
@@ -3668,6 +3925,7 @@ static class Program
     [STAThread]
     static void Main()
     {
+        try { Process.GetCurrentProcess().PriorityClass = ProcessPriorityClass.AboveNormal; } catch (Exception) { }
         SetDpi();
         bool created;
         Mutex m = new Mutex(true, "YamatoDesktopHostSingleInstance", out created);

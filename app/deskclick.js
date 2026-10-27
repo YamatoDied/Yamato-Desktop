@@ -8,7 +8,7 @@
 (function () {
   if (typeof HOST === 'undefined' || !HOST || (typeof SECONDARY !== 'undefined' && SECONDARY)) return;
   const $ = id => document.getElementById(id);
-  const SEL = ['#notesPanel', '#progressPanel', '#sysPanel', '#mediaPanel', '#aiPanel', '#mwWidget', '#timerWidget', '#dailyWidget', '#spinnerWidget', '#sp2Widget', '#calcWidget', '#pctWidget',
+  const SEL = ['#notesPanel', '#progressPanel', '#sysPanel', '#mediaPanel', '#aiPanel', '#mwWidget', '#timerWidget', '#dailyWidget', '#spinnerWidget', '#sp2Widget', '#calcWidget', '#pctWidget', '#chaosWidget',
     '#openEditor', '#restartBtn', '#quitBtn', '#lockBtn', '#hostHint'];
   const EDIT_SEL = ['.editor-shell', '#moveBar', '#kbSheet.open', '#moveLayer > *', '#aiShell'];
   /* part 20: the things that were NOT in SEL (clocks, brand text, free labels): a click on them went to the file under them */
@@ -16,8 +16,10 @@
   let wheelRecv = 0;   // wheel steps that really reached the page (reported to the host, which switches its wheel channel when none arrive)
   const H = {'X-YD': '1'};
   const KEYS = ['click', 'embed', 'all', 'fx'];   // on/off switches; 'tmode' (fwd | loose | off) is the typing choice
-  let lastRects = '', lastLoose = null, hostOld = false, lastEmbed = null, lastFx = null, lastTyping = null, hostEdit = false, hostEditOpened = false;
+  window.ydFullNow = () => hostFull;   // Release 1.2 part 8.5: perf.js asks whether the wallpaper is in fullscreen Edit (otherwise it is the normal desktop behind the icons)
+  let hostFull = false, lastRects = '', lastLoose = null, hostOld = false, lastEmbed = null, lastFx = null, lastTyping = null, hostEdit = false, hostEditOpened = false, fsWas = false;
   let keyRecv = 0, kfBase = 0, recvBase = 0, kfNow = 0, tkSeen = 0, fwdBroken = false;   // fwdBroken: the posted keys did not arrive -> typing falls back to the short fullscreen way
+  const rawEmbed = () => { const d = (typeof state !== 'undefined' && state && state.dsk) || {}; return d.embed !== false; };   // the saved setting (hostFull must not overwrite it)
   function opts() {
     const d = (typeof state !== 'undefined' && state && state.dsk) || {};
     const o = {}; KEYS.forEach(k => { o[k] = d[k] !== false; });
@@ -29,6 +31,7 @@
     o.wmode = (d.wmode === 'page' || d.wmode === 'top' || d.wmode === 'inject') ? d.wmode : 'auto';
     const t = d.tmode || (d.type === false ? 'off' : 'fwd');   // part 18 saved a true/false 'type'
     o.tmode = (t === 'loose' || t === 'off') ? t : 'fwd';
+    if (hostFull) o.embed = false;   // part 3d: the hotkey opened the FULLSCREEN Edit: no embedded layout meanwhile
     return o;
   }
   const isEditing = () => !!(($('editorOverlay') && $('editorOverlay').classList.contains('open')) || document.body.classList.contains('move-mode') || ($('kbSheet') && $('kbSheet').classList.contains('open')));
@@ -52,7 +55,7 @@
       const b = $('lockBtn'); if (visible(b)) { const r = b.getBoundingClientRect(); if (r.width >= 4 && r.height >= 4) out.push(box(r)); }
       return (window.devicePixelRatio || 1).toFixed(3) + '|' + out.join(';');
     }
-    if (embedEdit && o.all) out.push([0, 0, Math.round(innerWidth), Math.round(innerHeight), 1].join(','));   // editing: the whole screen belongs to the page
+    if ((embedEdit && o.all) || (window.ydChaosOn && window.ydChaosOn())) out.push([0, 0, Math.round(innerWidth), Math.round(innerHeight), 1].join(','));   // editing (or a CHAOS tool in hand, part 3e): the whole screen belongs to the page
     else {
       if (o.click || embedEdit) for (const q of (o.shield ? SEL.concat(SEL_EXTRA) : SEL)) {
         const e = document.querySelector(q); if (!visible(e)) continue;
@@ -105,33 +108,61 @@
   }
   function sendOpts() {
     if (hostOld) return;
-    const o = opts(), lk = o.lock && !isEditing(), sig = o.embed + '|' + o.fx + '|' + o.wmode + '|' + o.ip + '|' + o.hf + '|' + lk + '|' + wheelRecv; if (sig === lastEmbed) return; lastEmbed = sig; lastFx = o.fx;
-    fetch('/__deskopts', {method: 'POST', headers: H, body: JSON.stringify({embed: o.embed, fx: o.fx, wm: o.wmode, wr: wheelRecv, ip: o.ip, hf: o.hf, lk: lk})}).then(r => { if (r.status === 404) hostOld = true; }).catch(() => { lastEmbed = null; });
+    const o = opts(), lk = o.lock && !isEditing(), sig = rawEmbed() + '|' + o.fx + '|' + o.wmode + '|' + o.ip + '|' + o.hf + '|' + lk + '|' + wheelRecv; if (sig === lastEmbed) return; lastEmbed = sig; lastFx = o.fx;
+    fetch('/__deskopts', {method: 'POST', headers: H, body: JSON.stringify({embed: rawEmbed(), fx: o.fx, wm: o.wmode, wr: wheelRecv, ip: o.ip, hf: o.hf, lk: lk})}).then(r => { if (r.status === 404) hostOld = true; }).catch(() => { lastEmbed = null; });
   }
   /* Ctrl+Alt+E with the embedded Edit: the window does not move, so the page opens / closes its editor by itself */
   function pollEdit() {
     if (hostOld) { hostEdit = false; return; }
     fetch('/__hostinfo', {headers: H, cache: 'no-store'}).then(r => r.json()).then(j => {
       if (j) {
+        if (typeof j.rnd === 'number') {
+          if (window._ydLastRnd === undefined) window._ydLastRnd = j.rnd;
+          else if (j.rnd !== window._ydLastRnd) {
+            window._ydLastRnd = j.rnd;
+            try { if (typeof ydRandomLook === 'function') ydRandomLook(); } catch (_) {}
+          }
+        }
         whInj = opts().wmode === 'inject' || j.wi === true; if (whInj) wheelLoop();   // part 23: the wheel comes through the host
-        kfNow = j.kf | 0;
+        kfNow = j.kf | 0; hostFull = !!j.full && !!j.edit;
         if ((j.tk | 0) !== tkSeen) { tkSeen = j.tk | 0; const a = document.activeElement; if (a && a !== document.body && typing() && a.blur) a.blur(); }   // the host stopped catching keys (click elsewhere / other window): leave the field
         if (lastTyping && !fwdBroken && kfNow - kfBase >= 3 && keyRecv - recvBase === 0) { fwdBroken = true; lastTyping = null; lastLoose = null; tick(); }   // 3 keys posted, none arrived: use the short fullscreen way
       }
+      fsUi(); if (hostFull) fsWas = true;
       const on = !!(j && j.edit); if (on === hostEdit) return; hostEdit = on;
       try {
-        if (on) { if (!isEditing() && typeof setEditor === 'function') { setEditor(true); hostEditOpened = true; } }
-        else if (hostEditOpened) { hostEditOpened = false; if (typeof setEditor === 'function' && $('editorOverlay').classList.contains('open')) setEditor(false); }
+        /* part 3e: the hotkey opens ONLY the fullscreen (no Edit window); the Edit window is still one click away (EDIT button) */
+        if (on) { if (hostFull) hostEditOpened = false; else if (!isEditing() && typeof setEditor === 'function') { setEditor(true); hostEditOpened = true; } }
+        else if (hostEditOpened || fsWas) { hostEditOpened = false; fsWas = false; if (typeof setEditor === 'function' && $('editorOverlay').classList.contains('open')) setEditor(false); }
       } catch (_) {}
     }).catch(() => {});
   }
   /* the editor was closed by the page itself while the host still thinks "Edit is on" -> tell the host, so the next Ctrl+Alt+E opens it again */
   function syncHostEdit() {
+    if (hostFull) return;   // part 3e: fullscreen without the Edit window is a state of its own: the host stays in it until Ctrl+Alt+E / Esc / the exit button
     if (hostEdit && !hostEditOpened && !isEditing()) { hostEdit = false; fetch('/__desktop', {method: 'POST', headers: H, body: '1'}).catch(() => {}); }
     if (hostEditOpened && !isEditing()) { hostEditOpened = false; if (hostEdit) { hostEdit = false; fetch('/__desktop', {method: 'POST', headers: H, body: '1'}).catch(() => {}); } }
   }
+  /* part 3e: fullscreen without the Edit window: a small pill says how to leave (click, Esc or the hotkey again) */
+  const fsPill = document.createElement('button'); fsPill.id = 'fsExit'; fsPill.type = 'button'; fsPill.className = 'fs-exit'; document.body.append(fsPill);
+  const fsLeave = () => { fetch('/__desktop', {method: 'POST', headers: H, body: '1'}).catch(() => {}); };
+  fsPill.onclick = e => { e.stopPropagation(); fsLeave(); };
+  let fsHoverTop = false;
+  document.addEventListener('pointermove', e => {
+    if (!document.body.classList.contains('yd-fs')) return;
+    const nearTop = e.clientY <= 36;
+    if (nearTop && !fsHoverTop) { fsHoverTop = true; fsPill.classList.add('fs-visible'); }
+    else if (!nearTop && e.clientY > 55 && fsHoverTop) { fsHoverTop = false; fsPill.classList.remove('fs-visible'); }
+  });
+  function fsUi() {
+    const on = hostFull && !isEditing();
+    document.body.classList.toggle('yd-fs', on);
+    if (!on) { fsHoverTop = false; fsPill.classList.remove('fs-visible'); }
+    else { const tx = t('fsExit'); if (fsPill.textContent !== tx) fsPill.textContent = tx; }
+  }
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && hostFull && !isEditing() && !(window.ydChaosOn && window.ydChaosOn())) { e.preventDefault(); fsLeave(); } }, true);
   const asleep = () => document.hidden || document.documentElement.classList.contains('yd-paused');   // a covered / sleeping picture costs nothing here
-  function tick() { sendOpts(); sendTyping(); sendLoose(); if (!asleep()) sendRects(); syncHostEdit(); }
+  function tick() { fsUi(); sendOpts(); sendTyping(); sendLoose(); if (!asleep()) sendRects(); syncHostEdit(); }
   setInterval(tick, 500);
   (function slow() { if (!asleep() || lastTyping) pollEdit(); setTimeout(slow, lastTyping ? 300 : 1200); })();   // fast only while typing into the wallpaper
   document.addEventListener('keydown', e => { if (e.isTrusted) keyRecv++; }, true);

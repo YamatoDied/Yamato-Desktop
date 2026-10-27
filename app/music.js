@@ -110,7 +110,7 @@ function mxFetch() {
 }
 function mxPollLoop() {
   if (mxActive()) mxFetch();
-  setTimeout(mxPollLoop, !mxActive() ? 700 : MX.errs > 5 ? 4000 : MX_POLL_MS);   // 3.71: 16 questions a second (was 28)
+  setTimeout(mxPollLoop, !mxActive() ? 700 : MX.errs > 5 ? 4000 : (window.ydPf ? ydPf.audioMs(MX_POLL_MS) : MX_POLL_MS));   // 3.71: 16 questions a second (was 28)
 }
 
 /* ---------- the canvas ---------- */
@@ -125,7 +125,7 @@ function mxDom() {
 /* size and place of the canvas: a strip (bottom / top / middle) or - for the ring - the whole screen */
 function mxSize() {
   const M = mxCfg(), st = mxStyle(), ring = st === 5, W = innerWidth, full = innerHeight;
-  let dpr = Math.min(ring ? 1 : 1.25, window.devicePixelRatio || 1); dpr = Math.min(dpr, (ring ? 1100 : 2000) / W);   // 3.71: a lighter canvas (the ring is drawn small and stretched, a strip is never more than 2000 px wide)
+  let dpr = Math.min(ring ? 1 : (window.ydPf ? ydPf.dprCap(1.25) : 1.25), window.devicePixelRatio || 1); dpr = Math.min(dpr, (ring ? 1100 : 2000) / W);   // 3.71: a lighter canvas (the ring is drawn small and stretched, a strip is never more than 2000 px wide)
   const pos = ring ? 3 : M.pos | 0, H = ring ? full : Math.min(full, Math.max(80, Math.round(full * M.hgt / 100 * (pos === 2 ? 2 : 1))));
   const sig = W + 'x' + H + '@' + dpr + 'p' + pos;
   if (sig === MX.sig.size) return; MX.sig.size = sig;
@@ -353,7 +353,7 @@ function mxEdgeRender(c, W, H, now, E, M) {
 }
 function mxEdgeDraw(now, on) {
   const c = MX.ectx, cv = MX.ecv; if (!c) return;
-  const sc = Math.min(1, 1920 / Math.max(1, innerWidth)), W = Math.max(2, Math.round(innerWidth * sc)), H = Math.max(2, Math.round(innerHeight * sc));
+  const sc = Math.min(1, 1920 / Math.max(1, innerWidth)) * (window.ydPf ? ydPf.edgeScale() : 1), W = Math.max(2, Math.round(innerWidth * sc)), H = Math.max(2, Math.round(innerHeight * sc));   // Release 1.2: edge canvas resolution (100 / 50 / 25 %)
   if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
   c.clearRect(0, 0, W, H); if (!on) return;
   mxEdgeRender(c, W, H, now, MX.E, mxCfg());
@@ -361,7 +361,7 @@ function mxEdgeDraw(now, on) {
 /* live preview in the settings: a fake 120 bpm beat drives the same engine */
 const MXPV = {E: null, last: 0, bi: -1};
 function mxPvFrame() {
-  const cv = $('mxPv'); if (!cv || !cv.offsetParent || !$('editorOverlay').classList.contains('open')) return;
+  const cv = $('mxPv'); if (!cv || !$('editorOverlay').classList.contains('open') || !cv.offsetParent) return;   // Release 1.2: editor closed -> no layout work 25 times a second
   const M = mxCfg(); if (!MXPV.E) MXPV.E = mxEdgeNew();
   const now = performance.now(), dt = Math.min(100, MXPV.last ? now - MXPV.last : 40); MXPV.last = now;
   const bi = Math.floor(now / 520), ph = (now % 520) / 520, kick = Math.pow(1 - ph, 2.6), beat = bi !== MXPV.bi; MXPV.bi = bi;
@@ -392,9 +392,9 @@ function mxFx(glow, rgb, now) {
 }
 function mxFrame(ts) {
   requestAnimationFrame(mxFrame);
-  if (ts - MX.last < MX_FPS_MS) return;
+  if (ts - MX.last < (window.ydPf ? ydPf.fpsMs(MX_FPS_MS) : MX_FPS_MS)) return;   // Release 1.2: FPS cap from the OPTIMIZATION tab (lower on the extra monitor)
   const dt = Math.min(100, MX.last ? ts - MX.last : 32); MX.last = ts;
-  const M = mxCfg(), active = mxActive();
+  const M = mxCfg(), listen = mxActive(), active = listen && !!M.on;   // Release 1.2 part 3: the master switch really turns every effect off (the player still listens for its own little bars: that is `listen`, not `active`)
   if (!active && MX.rest) return;
   mxDom(); if (!MX.cvs) return;
   const now = Date.now(), g = Math.max(.15, Math.min(3, (M.gain || 60) / 100)), live = active && MX.got;
@@ -410,7 +410,7 @@ function mxFrame(ts) {
   MX.glowS += (glow - MX.glowS) * (shp ? 0.5 : 0.18);   // Part 6: smoothed glow for panels — pleasanter, less twitchy
   const edgeOn = active && M.edge !== false, anyEdge = mxEdgeUpdate(edgeOn && live, g, dt), anyBar = anyBar0 || anyEdge;
   const rgb = mxMainRgb(now), quiet = !anyBar && glow < .004 && !MX.sparks.length;
-  if (!(quiet && MX.blank)) { mxDraw(now, active && M.bars !== false, dt); mxEdgeDraw(now, edgeOn); if (now - MX.fxAt > 70 || quiet) { MX.fxAt = now; mxFx(active ? MX.glowS : 0, rgb, now); } }   // 3.71: the glow of panels / clocks / edges is updated ~14 times a second
+  if (!(quiet && MX.blank)) { mxDraw(now, active && M.bars !== false, dt); mxEdgeDraw(now, edgeOn); if (now - MX.fxAt > (window.ydPf ? ydPf.fxMs(70) : 70) || quiet) { MX.fxAt = now; mxFx(active ? MX.glowS : 0, rgb, now); } }   // 3.71: the glow of panels / clocks / edges is updated ~14 times a second
   MX.blank = quiet;
   if (!active && quiet) { MX.rest = true; mxFx(0, rgb, now); mxDraw(now, false, dt); mxEdgeDraw(now, false); MX.ecv.style.display = 'none'; MX.sig = {}; MX.glowS = 0; MX.cvs.style.display = 'none'; return; }
   MX.rest = false; MX.cvs.style.display = ''; MX.ecv.style.display = '';

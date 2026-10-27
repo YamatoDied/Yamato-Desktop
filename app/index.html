@@ -9,12 +9,17 @@ var YD_MON = parseInt((location.search.match(/[?&]mon=(\d+)/) || [0, 0])[1], 10)
 document.title = "Yamato Desktop YD Release [YD" + YD_MON + "]";</script>
 <meta http-equiv="Content-Security-Policy" content="form-action 'none'; base-uri 'self'">
 <script src="guard.js"></script>
+<script src="diag.js"></script>
 <script src="mega.js"></script>
+<script src="perf.js"></script>
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="spinner-look.css">
 <link rel="stylesheet" href="ui2.css">
 <link rel="stylesheet" href="ui3.css">
 <link rel="stylesheet" href="ui4.css">
+<link rel="stylesheet" href="perf.css">
+<link rel="stylesheet" href="chaos.css">
+<link rel="stylesheet" href="wood.css">
 </head>
 <body>
 <div id="wallpaper" class="wallpaper">
@@ -25,16 +30,6 @@ document.title = "Yamato Desktop YD Release [YD" + YD_MON + "]";</script>
       <div id="heroCopy" class="hero-copy moveable" data-key="heroGroup">
         <div id="clock" class="clock"><span id="ch">18</span><i>:</i><span id="cm">14</span><i>:</i><span id="cs">32</span></div>
         <div id="date" class="date">MONDAY · 05 OCTOBER 2026</div>
-        <div id="codeCard" class="code-card">
-          <div>const currentTime = {</div>
-          <div class="indent">year: <span id="year">2026</span>,</div>
-          <div class="indent">month: <span id="month">10</span>,</div>
-          <div class="indent">day: <span id="day">05</span>,</div>
-          <div class="indent">hour: <span id="hour">18</span>,</div>
-          <div class="indent">minute: <span id="minute">14</span>,</div>
-          <div class="indent">second: <span id="second">32</span></div>
-          <div>};</div>
-        </div>
       </div>
 
       <div id="analogWrap" class="clock-wrap moveable" data-key="analog">
@@ -134,6 +129,8 @@ document.title = "Yamato Desktop YD Release [YD" + YD_MON + "]";</script>
 
   <div id="pctWidget" class="pct-widget moveable" data-key="pct"></div>
 
+  <div id="chaosWidget" class="chaos-widget moveable" data-key="chaos"></div>   <!-- Release 1.2 part 3e: CHAOS (built by chaos.js) -->
+
   <article id="aiPanel" class="pct-widget ai-widget moveable" data-key="aiPanel">
     <div class="pw-head panel-head"><span>// AI</span><span id="aiStatus" class="panel-code">AI</span></div>
     <div id="aiQ" class="ai-q" style="display:none"></div>
@@ -174,6 +171,7 @@ document.title = "Yamato Desktop YD Release [YD" + YD_MON + "]";</script>
 <button class="editor-tab" data-tab="style" data-i18n="tabStyle">СТИЛЬ</button>
         <button class="editor-tab" data-tab="presets" data-i18n="tabPresets">ПРЕСЕТИ</button>
         <button class="editor-tab" data-tab="auto" data-i18n="tabAuto">АВТО</button>
+        <button class="editor-tab" data-tab="perf" id="perfTab">ОПТИМІЗАЦІЯ</button>
         <button class="editor-tab host-tab" data-tab="system" data-i18n="tabSystem">СИСТЕМА</button>
 <button class="editor-tab host-tab" data-tab="chat" data-i18n="tabChat">ЧАТ</button>
         <button class="editor-tab host-tab" data-tab="ai" data-i18n="tabAi">ШІ</button>
@@ -248,6 +246,19 @@ document.title = "Yamato Desktop YD Release [YD" + YD_MON + "]";</script>
             <div id="calcEditBox" class="calc-editbox">
               <div class="size-row calc-size-row"><span class="size-row-name" data-i18n="calcSizeLabel">Розмір калькулятора</span><div class="size-controls"><button id="calcSizeDown" type="button" aria-label="Smaller">&minus;</button><span id="calcSizeVal" class="size-value">M</span><button id="calcSizeUp" type="button" aria-label="Larger">+</button></div></div>
             </div>
+          </div><div class="layout-card move-card chaos-card" data-wkey="chaos">
+            <div class="card-title" data-i18n="chaosTitle">// ХАОС</div>
+            <p data-i18n="chaosAddSub"></p>
+            <p class="ex-hint chaos-warn" data-i18n="chaosWarn"></p>
+            <div class="inst-bar">
+              <span id="chaosStatus" class="inst-status">НЕ ВСТАНОВЛЕНО</span>
+              <button id="chaosInstallBtn" class="wide-btn primary inst-btn" type="button" data-i18n="chaosInstallBtn">ВСТАНОВИТИ ХАОС</button>
+              <button id="chaosUninstallBtn" class="wide-btn inst-btn uninst" type="button" data-i18n="chaosUninstallBtn" style="display:none">ДЕІНСТАЛЮВАТИ ВІДЖЕТ</button>
+            </div>
+            <div id="chaosEditBox" class="calc-editbox">
+              <p class="ex-hint" data-i18n="chaosHint"></p>
+              <button id="chaosResetPts" class="wide-btn" type="button" data-i18n="chaosResetPts"></button>
+            </div>
           </div><div class="layout-card move-card daily-card">
             <div class="card-title" data-i18n="dyTitle"></div>
             <p data-i18n="dyText"></p>
@@ -317,6 +328,9 @@ document.title = "Yamato Desktop YD Release [YD" + YD_MON + "]";</script>
 <section class="editor-page" data-page="desk"><div class="page-heading"><div><h2 id="dkH">СТІЛ І МИША</h2><p id="dkP"></p></div></div>
 <div id="dkRoot"></div>
 </section>
+<section class="editor-page" data-page="perf"><div class="page-heading"><div><h2 id="pfH">ОПТИМІЗАЦІЯ</h2><p id="pfP"></p></div></div>
+<div id="pfRoot"></div>
+</section>
 <section class="editor-page" data-page="system"><div class="page-heading"><div><h2 data-i18n="tabSystem"></h2><p data-i18n="systemSub"></p></div></div>
 <div class="layout-card move-card host-only sys-card">
             <div class="card-title" data-i18n="sysTitle">СИСТЕМА</div>
@@ -368,6 +382,18 @@ document.title = "Yamato Desktop YD Release [YD" + YD_MON + "]";</script>
                 <div class="switch-text"><b data-i18n="hkAssistLabel"></b><small data-i18n="hkAssistSub"></small></div>
                 <button id="hkAssistBtn" class="hk-key" type="button"></button>
               </div>
+              <div class="switch-row hk-row">
+                <div class="switch-text"><b data-i18n="hkMediaLabel"></b><small data-i18n="hkMediaSub"></small></div>
+                <button id="hkMediaBtn" class="hk-key" type="button"></button>
+              </div>
+              <div class="switch-row hk-row">
+                <div class="switch-text"><b data-i18n="hkDeskLabel"></b><small data-i18n="hkDeskSub"></small></div>
+                <button id="hkDeskBtn" class="hk-key" type="button"></button>
+              </div>
+              <div class="switch-row hk-row">
+                <div class="switch-text"><b data-i18n="hkRandomLabel"></b><small data-i18n="hkRandomSub"></small></div>
+                <button id="hkRandomBtn" class="hk-key" type="button"></button>
+              </div>
               <div id="hkStatus" class="ex-status"></div>
               <button id="hkReset" class="wide-btn" type="button" data-i18n="hkReset"></button>
             </div>
@@ -397,13 +423,14 @@ document.title = "Yamato Desktop YD Release [YD" + YD_MON + "]";</script>
 </section>
 
         <section class="editor-page" data-page="style">
+          <button id="styleRandomBtn" class="wide-btn style-random-btn" type="button" data-i18n="btnRandomLook">🎲 ВИПАДКОВИЙ ВИГЛЯД</button>
           <div class="subtabs">
             <button class="subtab active" data-sub="tpl" type="button" data-i18n="subTpl">ШАБЛОНИ</button>
             <button class="subtab" data-sub="col" type="button" data-i18n="subCol">ПАЛІТРИ</button>
             <button class="subtab" data-sub="scenes" type="button" data-i18n="subScenes">ШПАЛЕРИ (140+)</button>
                       </div>
           <div class="subpage active" data-subpage="tpl">
-            <div class="toggle-grid"><button id="analogToggle" class="wide-btn tog" type="button"></button><button id="clockToggle" class="wide-btn tog" type="button"></button><button id="dateToggle" class="wide-btn tog" type="button"></button><button id="codeToggle" class="wide-btn tog" type="button"></button></div>
+            <div class="toggle-grid"><button id="analogToggle" class="wide-btn tog" type="button"></button><button id="clockToggle" class="wide-btn tog" type="button"></button><button id="dateToggle" class="wide-btn tog" type="button"></button></div>
             <div id="tplGrid" class="tpl-grid"></div>
           </div>
           <div class="subpage" data-subpage="col">
@@ -605,11 +632,9 @@ document.title = "Yamato Desktop YD Release [YD" + YD_MON + "]";</script>
 <script src="presets2.js"></script>
 <script src="timer.js"></script>
 <script src="calc.js"></script>
+<script src="chaos.js"></script>
 <script src="daily.js"></script>
-<script src="data/cache/legacy/spinner-shared.js"></script>
-<script src="data/cache/legacy/challenge.js"></script>
-<script src="data/cache/legacy/stage2.js"></script>
-<script src="data/cache/legacy/spinner.js"></script>
+<script>window.YD_NOLEGACY = 1;/* Release 1.2: old spinner removed – scripts (≈420 KB) no longer loaded */</script>
 <script src="update.js"></script>
 <script src="music.js"></script>
 <script src="widgets2.js"></script>

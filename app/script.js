@@ -19,7 +19,7 @@ const TPL_COUNT = 16;   // 3.01: +3 clock styles (Gradient, Flip, Frame)
 const SCALES = [.7, .85, 1, 1.15, 1.3, 1.5];          // editor menu zoom steps
 /* default visibility per template: [analog clock, code text] */
 const TPL_DEF = [[1,0],[0,0],[1,0],[0,0],[0,0],[1,0],[0,0],[1,0],[0,0],[1,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0]];   // 4.0: the code text is off everywhere by default, the Glass template (8) is a plain text clock
-const tplDef = i => ({analog: !!TPL_DEF[i][0], clock: true, date: true, code: !!TPL_DEF[i][1]});
+const tplDef = i => ({analog: !!TPL_DEF[i][0], clock: true, date: true, code: false});
 
 const weekdays = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
 const months = ['JANUARY','FEBRUARY','MARCH','APRIL','MAY','JUNE','JULY','AUGUST','SEPTEMBER','OCTOBER','NOVEMBER','DECEMBER'];
@@ -86,8 +86,8 @@ const i18n = {
   }
 };
 
-Object.assign(i18n.EN,{restart:'↻ RESTART',restartFull:'RESTART WALLPAPER',lockScreen:'🔒 SET LOCK SCREEN',lockScreenSuccess:'Wallpaper applied to Lock Screen!',subScenes:'WALLPAPERS (140+)',subDtheme:'SPECIAL THEMES',hostHint: 'Ctrl+Alt+E · EDIT',sysTitle:'SYSTEM',sysText:'Ctrl+Alt+E turns edit mode on and off (or double-click the tray icon). Settings are saved automatically to a file and survive restarts.',autoLabel:'Start with Windows',autoSub:'Launch the wallpaper automatically when you sign in',toDesktop:'RETURN WALLPAPER TO DESKTOP',quit:'⏻ EXIT',quitFull:'EXIT PROGRAM',quitConfirm:'CLICK AGAIN TO EXIT',clockOn:'DIGITAL CLOCK: ON',clockOff:'DIGITAL CLOCK: OFF',dateOn:'DATE: ON',dateOff:'DATE: OFF',codeOn:'CODE TEXT: ON',codeOff:'CODE TEXT: OFF',subTpl:'TEMPLATES',subCol:'PALETTES',analogOn:'ANALOG CLOCK: ON',analogOff:'ANALOG CLOCK: OFF',tabLayout:'LAYOUT',tabStyle:'STYLE',moveText:'Drag elements on the desktop. On every tag: ✎ edits the text, − / + changes panel size, HIDE hides it.',templates:'CLOCK TEMPLATES',colors:'COLOR PALETTES',customColors:'CUSTOM COLORS',customPal:'Custom',cBg:'BACKGROUND',cText:'TEXT',cAccent:'ACCENT',cWarm:'DETAIL',notePlaceholder:'…',layoutSub:'Everything is edited right on the desktop.',tgChannel:'Telegram channel',editing:'EDITING',enter:'ENTER',ok:'OK'});
-Object.assign(i18n.UA,{restart:'↻ ПЕРЕЗАПУСК',restartFull:'ПЕРЕЗАПУСТИТИ ШПАЛЕРУ',lockScreen:'🔒 НА ЕКРАН БЛОКУВАННЯ',lockScreenSuccess:'Шпалеру встановлено на екран блокування!',subScenes:'ШПАЛЕРИ (140+)',subDtheme:'ОСОБЛИВІ ТЕМИ',hostHint: 'Ctrl+Alt+E · EDIT',sysTitle:'СИСТЕМА',sysText:'Ctrl+Alt+E вмикає й вимикає режим редагування (або подвійний клік по іконці в треї). Налаштування зберігаються автоматично у файл і не губляться після перезапуску.',autoLabel:'Запускати разом із Windows',autoSub:'Шпалера стартує сама, коли ти входиш у систему',toDesktop:'ПОВЕРНУТИ ШПАЛЕРУ НА РОБОЧИЙ СТІЛ',quit:'⏻ ВИЙТИ',quitFull:'ВИЙТИ З ПРОГРАМИ',quitConfirm:'НАТИСНИ ЩЕ РАЗ, ЩОБ ВИЙТИ',clockOn:'ЦИФРОВИЙ ГОДИННИК: УВІМК',clockOff:'ЦИФРОВИЙ ГОДИННИК: ВИМК',dateOn:'ДАТА: УВІМК',dateOff:'ДАТА: ВИМК',codeOn:'ТЕКСТ-КОД: УВІМК',codeOff:'ТЕКСТ-КОД: ВИМК',subTpl:'ШАБЛОНИ',subCol:'ПАЛІТРИ',analogOn:'СТРІЛКОВИЙ ГОДИННИК: УВІМК',analogOff:'СТРІЛКОВИЙ ГОДИННИК: ВИМК',tabLayout:'РОЗКЛАДКА',tabStyle:'СТИЛЬ',moveText:'Тягни елементи на робочому столі. На кожній мітці: ✎ — змінити текст, − / + — розмір панелі, СХОВАТИ — сховати.',templates:'ШАБЛОНИ ГОДИННИКА',colors:'КОЛЬОРОВІ ПАЛІТРИ',customColors:'ВЛАСНІ КОЛЬОРИ',customPal:'Власна',cBg:'ФОН',cText:'ТЕКСТ',cAccent:'АКЦЕНТ',cWarm:'ДЕТАЛІ',notePlaceholder:'…',layoutSub:'Усе редагується прямо на робочому столі.',tgChannel:'Telegram-канал',editing:'РЕДАГУЄМО',enter:'ENTER',ok:'ОК'});
+Object.assign(i18n.EN,{restart:'↻ RESTART',restartFull:'RESTART WALLPAPER',lockScreen:'🔒 SET LOCK SCREEN',lockScreenSuccess:'Wallpaper applied to Lock Screen!',subScenes:'WALLPAPERS (140+)',subDtheme:'SPECIAL THEMES',hostHint: 'Ctrl+Alt+E · FULLSCREEN',sysTitle:'SYSTEM',sysText:'Ctrl+Alt+E toggles fullscreen mode (or double-click the tray icon). Settings are saved automatically to a file and survive restarts.',autoLabel:'Start with Windows',autoSub:'Launch the wallpaper automatically when you sign in',toDesktop:'RETURN WALLPAPER TO DESKTOP',quit:'⏻ EXIT',quitFull:'EXIT PROGRAM',quitConfirm:'CLICK AGAIN TO EXIT',clockOn:'DIGITAL CLOCK: ON',clockOff:'DIGITAL CLOCK: OFF',dateOn:'DATE: ON',dateOff:'DATE: OFF',codeOn:'CODE TEXT: ON',codeOff:'CODE TEXT: OFF',subTpl:'TEMPLATES',subCol:'PALETTES',analogOn:'ANALOG CLOCK: ON',analogOff:'ANALOG CLOCK: OFF',tabLayout:'LAYOUT',tabStyle:'STYLE',moveText:'Drag elements on the desktop. On every tag: ✎ edits the text, − / + changes panel size, HIDE hides it.',templates:'CLOCK TEMPLATES',colors:'COLOR PALETTES',customColors:'CUSTOM COLORS',customPal:'Custom',cBg:'BACKGROUND',cText:'TEXT',cAccent:'ACCENT',cWarm:'DETAIL',notePlaceholder:'…',layoutSub:'Everything is edited right on the desktop.',tgChannel:'Telegram channel',editing:'EDITING',enter:'ENTER',ok:'OK'});
+Object.assign(i18n.UA,{restart:'↻ ПЕРЕЗАПУСК',restartFull:'ПЕРЕЗАПУСТИТИ ШПАЛЕРУ',lockScreen:'🔒 НА ЕКРАН БЛОКУВАННЯ',lockScreenSuccess:'Шпалеру встановлено на екран блокування!',subScenes:'ШПАЛЕРИ (140+)',subDtheme:'ОСОБЛИВІ ТЕМИ',hostHint: 'Ctrl+Alt+E · ПОВНИЙ ЕКРАН',sysTitle:'СИСТЕМА',sysText:'Ctrl+Alt+E вмикає й вимикає повноекранний режим (або подвійний клік по іконці в треї). Налаштування зберігаються автоматично у файл і не губляться після перезапуску.',autoLabel:'Запускати разом із Windows',autoSub:'Шпалера стартує сама, коли ти входиш у систему',toDesktop:'ПОВЕРНУТИ ШПАЛЕРУ НА РОБОЧИЙ СТІЛ',quit:'⏻ ВИЙТИ',quitFull:'ВИЙТИ З ПРОГРАМИ',quitConfirm:'НАТИСНИ ЩЕ РАЗ, ЩОБ ВИЙТИ',clockOn:'ЦИФРОВИЙ ГОДИННИК: УВІМК',clockOff:'ЦИФРОВИЙ ГОДИННИК: ВИМК',dateOn:'ДАТА: УВІМК',dateOff:'ДАТА: ВИМК',codeOn:'ТЕКСТ-КОД: УВІМК',codeOff:'ТЕКСТ-КОД: ВИМК',subTpl:'ШАБЛОНИ',subCol:'ПАЛІТРИ',analogOn:'СТРІЛКОВИЙ ГОДИННИК: УВІМК',analogOff:'СТРІЛКОВИЙ ГОДИННИК: ВИМК',tabLayout:'РОЗКЛАДКА',tabStyle:'СТИЛЬ',moveText:'Тягни елементи на робочому столі. На кожній мітці: ✎ — змінити текст, − / + — розмір панелі, СХОВАТИ — сховати.',templates:'ШАБЛОНИ ГОДИННИКА',colors:'КОЛЬОРОВІ ПАЛІТРИ',customColors:'ВЛАСНІ КОЛЬОРИ',customPal:'Власна',cBg:'ФОН',cText:'ТЕКСТ',cAccent:'АКЦЕНТ',cWarm:'ДЕТАЛІ',notePlaceholder:'…',layoutSub:'Усе редагується прямо на робочому столі.',tgChannel:'Telegram-канал',editing:'РЕДАГУЄМО',enter:'ENTER',ok:'ОК'});
 Object.assign(i18n.EN,{gpuLabel:'Use graphics card (GPU)',gpuSub:'Drawing, animations and video decoding run on the graphics card instead of the processor. Changing it restarts the wallpaper.'});
 Object.assign(i18n.UA,{gpuLabel:'Відеокарта замість процесора (GPU)',gpuSub:'Малювання, анімації та декодування відео виконує відеокарта, а не процесор. Після зміни шпалери перезапускаються.'});
 Object.assign(i18n.EN,{megaLabel:'MEGA optimization',megaSub:'While a maximized or fullscreen window covers the screen (game, video, browser), the picture sleeps: nothing is drawn and nothing is polled. It wakes up by itself.'});
@@ -97,17 +97,17 @@ Object.assign(i18n.UA,{dskFxLabel:'Шпалери бачать весь стіл
 /* 3.8: special desktop themes (rewards of achievements, see SP_DT in spinner-shared.js) */
 Object.assign(i18n.EN,{dtHead:'SPECIAL DESKTOP THEMES',dtSub:'Rewards for achievements. A theme changes the colours and adds a living background. Tap a finished one to turn it on, tap it again to turn it off. Choosing an ordinary palette below also turns it off.',dtLocked:'Locked: finish the achievement (ACHIEVEMENTS tab)'});
 Object.assign(i18n.UA,{dtHead:'ОСОБЛИВІ ТЕМИ СТОЛУ',dtSub:'Нагороди за досягнення. Тема змінює кольори й додає живий фон. Торкнись виконаної, щоб увімкнути, ще раз - щоб вимкнути. Вибір звичайної палітри нижче теж вимикає її.',dtLocked:'Закрито: виконай досягнення (вкладка ДОСЯГНЕННЯ)'});
-Object.assign(i18n.EN,{hkTitle:'HOTKEYS',hkText:'Click a button, then press the combination you want: two of Ctrl, Alt, Shift (or Win) plus a key. Esc cancels. It is saved at once and works without a restart.',hkEditLabel:'Edit mode',hkEditSub:'Opens and closes the editor',hkAssistLabel:'AI chat / voice',hkAssistSub:'Opens and closes the chat with the microphone',hkPress:'Press keys…',hkPressSub:'Press the new combination (Esc to cancel)…',hkSaved:'Saved: ',hkBusy:'This combination is already used by another program. Try a different one.',hkSame:'This combination is already used for the other action.',hkInvalid:'Use two of Ctrl, Alt, Shift (or Win) together with a key. A single modifier would break normal shortcuts like Ctrl+C.',hkNoKey:'This key cannot be used as a hotkey.',hkErr:'Could not change the hotkey.',hkReset:'RESET HOTKEYS TO DEFAULT',hkResetDone:'Default hotkeys restored.',hkBadStart:'Taken by another program, does not work: '});
-Object.assign(i18n.UA,{hkTitle:'ГАРЯЧІ КЛАВІШІ',hkText:'Натисни кнопку, потім потрібну комбінацію: два з Ctrl, Alt, Shift (або Win) плюс клавіша. Esc — скасувати. Зберігається одразу, перезапуск не потрібен.',hkEditLabel:'Режим редагування',hkEditSub:'Відкриває й закриває редактор',hkAssistLabel:'ШІ-чат / голос',hkAssistSub:'Відкриває й закриває чат із мікрофоном',hkPress:'Натисни клавіші…',hkPressSub:'Натисни нову комбінацію (Esc — скасувати)…',hkSaved:'Збережено: ',hkBusy:'Ця комбінація вже зайнята іншою програмою. Спробуй іншу.',hkSame:'Ця комбінація вже призначена для іншої дії.',hkInvalid:'Потрібні два з Ctrl, Alt, Shift (або Win) плюс клавіша. Один модифікатор зламає звичайні скорочення на кшталт Ctrl+C.',hkNoKey:'Цю клавішу не можна використати як гарячу.',hkErr:'Не вдалося змінити гарячу клавішу.',hkReset:'СКИНУТИ ГАРЯЧІ КЛАВІШІ',hkResetDone:'Стандартні гарячі клавіші повернуто.',hkBadStart:'Зайнято іншою програмою, не працює: '});
+Object.assign(i18n.EN,{hkTitle:'HOTKEYS',hkText:'Click a button, then press the combination you want: two of Ctrl, Alt, Shift (or Win) plus a key. Esc cancels. It is saved at once and works without a restart.',hkEditLabel:'Fullscreen mode',hkEditSub:'Expands wallpaper to fullscreen (Full)',hkAssistLabel:'AI chat / voice',hkAssistSub:'Opens and closes the chat with the microphone',hkMediaLabel:'Media play / pause',hkMediaSub:'Ctrl+Alt+M by default — sends Play/Pause to the system',hkDeskLabel:'Boss key (hide / show)',hkDeskSub:'Ctrl+Alt+D by default — collapses the wallpaper to the background',hkRandomLabel:'Random style',hkRandomSub:'Ctrl+Alt+R by default — randomises wallpaper, palette and template',hkPress:'Press keys…',hkPressSub:'Press the new combination (Esc to cancel)…',hkSaved:'Saved: ',hkBusy:'This combination is already used by another program. Try a different one.',hkSame:'This combination is already used for the other action.',hkInvalid:'Use two of Ctrl, Alt, Shift (or Win) together with a key. A single modifier would break normal shortcuts like Ctrl+C.',hkNoKey:'This key cannot be used as a hotkey.',hkErr:'Could not change the hotkey.',hkReset:'RESET HOTKEYS TO DEFAULT',hkResetDone:'Default hotkeys restored.',hkBadStart:'Taken by another program, does not work: ',btnRandomLook:'🎲 RANDOM STYLE'});
+Object.assign(i18n.UA,{hkTitle:'ГАРЯЧІ КЛАВІШІ',hkText:'Натисни кнопку, потім потрібну комбінацію: два з Ctrl, Alt, Shift (або Win) плюс клавіша. Esc — скасувати. Зберігається одразу, перезапуск не потрібен.',hkEditLabel:'Повноекранний режим',hkEditSub:'Розгортає шпалери на весь екран (Full)',hkAssistLabel:'ШІ-чат / голос',hkAssistSub:'Відкриває й закриває чат із мікрофоном',hkMediaLabel:'Медіа відтворення / пауза',hkMediaSub:'Ctrl+Alt+M за замовчуванням — надсилає Play/Pause у систему',hkDeskLabel:'Клавіша боса (сховати / показати)',hkDeskSub:'Ctrl+Alt+D за замовчуванням — згортає шпалеру у фон',hkRandomLabel:'Випадковий стиль',hkRandomSub:'Ctrl+Alt+R за замовчуванням — рандомізує шпалеру, палітру, шаблон',hkPress:'Натисни клавіші…',hkPressSub:'Натисни нову комбінацію (Esc — скасувати)…',hkSaved:'Збережено: ',hkBusy:'Ця комбінація вже зайнята іншою програмою. Спробуй іншу.',hkSame:'Ця комбінація вже призначена для іншої дії.',hkInvalid:'Потрібні два з Ctrl, Alt, Shift (або Win) плюс клавіша. Один модифікатор зламає звичайні скорочення на кшталт Ctrl+C.',hkNoKey:'Цю клавішу не можна використати як гарячу.',hkErr:'Не вдалося змінити гарячу клавішу.',hkReset:'СКИНУТИ ГАРЯЧІ КЛАВІШІ',hkResetDone:'Стандартні гарячі клавіші повернуто.',hkBadStart:'Зайнято іншою програмою, не працює: ',btnRandomLook:'🎲 ВИПАДКОВИЙ ВИГЛЯД'});
 
 /* ---------- elements & defaults ---------- */
-const editKeyList = ['brand','heroGroup','analog','bottomGrid','notesPanel','aiPanel','progressPanel','sysPanel','mediaPanel','timer','daily','spinner','calc','pct','musicw','custom1','custom2','custom3'];
-const elementIds  = {brand:'brandText',heroGroup:'heroCopy',analog:'analogWrap',bottomGrid:'bottomGrid',notesPanel:'notesPanel',aiPanel:'aiPanel',progressPanel:'progressPanel',sysPanel:'sysPanel',mediaPanel:'mediaPanel',timer:'timerWidget',daily:'dailyWidget',spinner:'spinnerWidget',calc:'calcWidget',pct:'pctWidget',musicw:'mwWidget',spin2:'sp2Widget',custom1:'customText1',custom2:'customText2',custom3:'customText3'};
-const chipNames   = {brand:'elBrand',heroGroup:'elHero',analog:'elAnalog',bottomGrid:'elGrid',notesPanel:'elNotes',aiPanel:'elAi',progressPanel:'elProgress',sysPanel:'elSys',mediaPanel:'elPlayer',timer:'elTimer',daily:'elDaily',spinner:'elSpinner',calc:'elCalc',pct:'elPct',musicw:'elMusicW',spin2:'elSpin2',custom1:'elCustom1',custom2:'elCustom2',custom3:'elCustom3'};
+const editKeyList = ['brand','heroGroup','analog','bottomGrid','notesPanel','aiPanel','progressPanel','sysPanel','mediaPanel','timer','daily','spinner','calc','pct','musicw','chaos','custom1','custom2','custom3'];
+const elementIds  = {brand:'brandText',heroGroup:'heroCopy',analog:'analogWrap',bottomGrid:'bottomGrid',notesPanel:'notesPanel',aiPanel:'aiPanel',progressPanel:'progressPanel',sysPanel:'sysPanel',mediaPanel:'mediaPanel',timer:'timerWidget',daily:'dailyWidget',spinner:'spinnerWidget',calc:'calcWidget',pct:'pctWidget',musicw:'mwWidget',chaos:'chaosWidget',spin2:'sp2Widget',custom1:'customText1',custom2:'customText2',custom3:'customText3'};
+const chipNames   = {brand:'elBrand',heroGroup:'elHero',analog:'elAnalog',bottomGrid:'elGrid',notesPanel:'elNotes',aiPanel:'elAi',progressPanel:'elProgress',sysPanel:'elSys',mediaPanel:'elPlayer',timer:'elTimer',daily:'elDaily',spinner:'elSpinner',calc:'elCalc',pct:'elPct',musicw:'elMusicW',chaos:'elChaos',spin2:'elSpin2',custom1:'elCustom1',custom2:'elCustom2',custom3:'elCustom3'};
 const textKeys    = ['brand','custom1','custom2','custom3'];
 const panelKeys   = ['notesPanel','progressPanel','sysPanel','mediaPanel'];
 Object.assign(i18n.UA, {elSpin2: 'СПІНЕР (віджет)'}); Object.assign(i18n.EN, {elSpin2: 'SPINNER (widget)'});
-const defaultOffsets = {brand:[0,0],heroGroup:[0,0],analog:[0,0],bottomGrid:[0,0],notesPanel:[0,0],aiPanel:[0,0],progressPanel:[0,0],sysPanel:[0,0],mediaPanel:[0,0],timer:[0,0],daily:[0,0],spinner:[0,0],calc:[0,0],pct:[0,0],musicw:[0,0],spin2:[0,0],custom1:[0,0],custom2:[0,0],custom3:[0,0]};
+const defaultOffsets = {brand:[0,0],heroGroup:[0,0],analog:[0,0],bottomGrid:[0,0],notesPanel:[0,0],aiPanel:[0,0],progressPanel:[0,0],sysPanel:[0,0],mediaPanel:[0,0],timer:[0,0],daily:[0,0],spinner:[0,0],calc:[0,0],pct:[0,0],musicw:[0,0],chaos:[0,0],spin2:[0,0],custom1:[0,0],custom2:[0,0],custom3:[0,0]};
 /* the player only exists in Wallpaper Engine (Media Integration); the standalone host has no media API, so it is hidden there */
 /* the AI panel needs the standalone host (local bridge to Ollama), so Wallpaper Engine / Lively keep the player instead */
 const chipKeys = (HOST ? editKeyList.filter(k => k !== 'mediaPanel') : editKeyList.filter(k => k !== 'aiPanel' && k !== 'sysPanel')).filter(k => k !== 'spinner');   // Release 1.1: the AI widget is back (standalone program only; it is installed in the WIDGETS tab)   // 2.9: the system panel reads CPU/RAM/GPU from the host, so it is host-only too
@@ -147,13 +147,15 @@ function sanitizeW2(s) {
     for (const k in s.show) if (s.show[k]) s.show[k].code = false;
     s.show[8] = {analog: false, clock: true, date: true, code: false};
   }
+  { const r = (s.rnd && typeof s.rnd === 'object') ? s.rnd : {}, o = {}; ['sc','th','pal','tpl','fx'].forEach(k => o[k] = r[k] === undefined ? ((k === 'sc' || k === 'th') ? 1 : 0) : (r[k] ? 1 : 0)); if (!o.sc && !o.th && !o.pal && !o.tpl && !o.fx) o.sc = 1; s.rnd = o; }   // 1.2: what the RANDOM button may change
+  for (const k in (s.show || {})) if (s.show[k]) s.show[k].code = false;   // 1.2: the code-text clock was removed for good
   if (!s.ydm) { s.ydm = 1; if (s.hidden) s.hidden.aiPanel = true; }   // one time: the AI panel is off by default (it can be installed in the WIDGETS tab)
   if (!s.yd41m) { s.yd41m = 1; if (s.music && Number.isFinite(s.music.gain) && s.music.gain >= 100) s.music.gain = 60; }   // 4.1, one time: the sound visualisation was too sensitive and jerky -> lower sensitivity (can be raised again in the music settings)
   s.mw = {size: nm(m.size, 0, 4, 2), eq: bo(m.eq, 1), art: bo(m.art, 1), lvl: bo(m.lvl, 1), st: nm(m.st, 0, 2, 0), ctl: bo(m.ctl, 1), web: bo(m.web, 1)};
   const eu = (s.eu && typeof s.eu === 'object') ? s.eu : {}; s.eu = {x: Number.isFinite(eu.x) ? Math.min(98, Math.max(-1, eu.x)) : -1, y: Number.isFinite(eu.y) ? Math.min(98, Math.max(-1, eu.y)) : -1};
   s.fm = {on: bo(f.on, 1), shift: bo(f.shift, 1), cell: [24, 32, 48, 64].includes(f.cell) ? f.cell : 48};
   const ed = (s.ed && typeof s.ed === 'object') ? s.ed : {}; s.ed = {a: nm(ed.a, 30, 100, 100), dim: nm(ed.dim, 0, 90, 64), bl: nm(ed.bl, 0, 40, 8), w: nm(ed.w, 70, 150, 100), h: nm(ed.h, 70, 130, 100), r: nm(ed.r, 0, 32, 18), th: nm(ed.th, 0, 4, 0)};   // editor window look (ui2.js)
-  const WD_N = 29, WD_KEYS = ['notesPanel', 'progressPanel', 'sysPanel', 'mediaPanel', 'timer', 'daily', 'calc', 'pct', 'musicw', 'aiPanel'], wpd = {};
+  const WD_N = 33, WD_KEYS = ['notesPanel', 'progressPanel', 'sysPanel', 'mediaPanel', 'timer', 'daily', 'calc', 'pct', 'musicw', 'aiPanel'], wpd = {};
   if (w.pd && typeof w.pd === 'object' && !Array.isArray(w.pd)) WD_KEYS.forEach(k => { if (Number.isFinite(w.pd[k])) wpd[k] = Math.min(WD_N, Math.max(0, Math.round(w.pd[k]))); });
   s.wl = {r: nm(w.r, 0, 28, 0), bl: nm(w.bl, 0, 30, 0), bg: nm(w.bg, 0, 90, 0), bd: bo(w.bd, 1), sz: nm(w.sz, 60, 150, 100), ds: nm(w.ds, 0, WD_N, 0), pd: wpd, nfs: nm(w.nfs, 10, 44, 16)};
   const z = (s.wz && typeof s.wz === 'object') ? s.wz : {}, zs = {};   // 4.1: own widget sizes
@@ -173,7 +175,8 @@ const defaults = {
   texts:{brand:'YAMATO / DESKTOP',custom1:'',custom2:'',custom3:''},
   note:'', palette:8, dtheme:0, scene:0, scrot:0, swin:SWIN_DEF, wfx:WFX_DEF, scfav:[], tpl:8, show:{}, uiScale:2, custom:{bg:'#2c4154',text:'#e7edf2',accent:'#73a8d4',warm:'#d99074'}, uiLang:'UA', keyLang:'UA', snap:'free', dsk:{click:true, embed:true, all:true, fx:true, tmode:'fwd'}, ver:STATE_VER,
   offsets:defaultOffsets,
-  hidden:{...Object.fromEntries(editKeyList.map(k => [k,false])), aiPanel:true, timer:true, daily:true, spinner:true, calc:true, pct:true, musicw:false, spin2:true},   // 3.0: widgets hidden by default until installed
+  chaos:{pts:0},   // Release 1.2 part 3e: chaos points of the CHAOS widget (chaos.js)
+  hidden:{...Object.fromEntries(editKeyList.map(k => [k,false])), aiPanel:true, timer:true, daily:true, spinner:true, calc:true, pct:true, musicw:false, chaos:true, spin2:true},   // 3.0: widgets hidden by default until installed
   timer:{mode:'idle', total:300, left:300, endAt:0, sound:true, size:2, bar:true, ring:true, vol:70, beeps:4, quick:[1,5,10,15,25,45]},   // 3.1: size 0-4, progress bar, pulse, volume, signal length, quick buttons
   daily:{tasks:[], day:'', size:2, hour:6, bar:true},   // 3.02: daily tasks widget (tasks keep their names; the done-marks reset every day at `hour`)
   spinner:{size:2, best:0, coins:0, upMax:0, upCoast:0, upKick:0, upCoin:0, upCrit:0, upBonus:0, upMotor:0, upReson:0, upRes:0, upResT:0, upResR:0, upDisc:0, gAuto:0, gPow:0, gEcho:0, gGen:0, gTurbo:0, gJack:0, gRain:0, tot:0, lbIdA:0, lbIdB:0, lbNickA:0, lbNickB:0, lbOff:1, mouse:0, type:0, turns:0, skins:1, skin:0, pres:0, pt:0, hy:0, px:0, nx:0, mn:0, mi:0, ac:0, sd:0, sdl:0, su:0, sdt:0, sdm:0, cm:0, sde:0, sdx:0, sgA:0, sgB:0, sgC:0, sgD:0, sgT:0, sgp:0, sv:91, hze:0, hzs:0, hzt:0, chA:0, chD:0, cpa:0, cpb:0, cpc:0, cpd:0, cpe:0, cpf:0, cpg:0, cph:0, cqa:0, cqb:0, cqc:0, cqd:0, cqe:0, wl:0, s2:0, t2a:0, t2b:0, t2c:0, chS:0, zcoins:0, zbest:0, zupMax:0, zupCoast:0, zupKick:0, zupCoin:0, zupCrit:0, zupBonus:0, zupMotor:0, zupReson:0, zupRes:0, zupResT:0, zupResR:0, zupDisc:0, zgAuto:0, zgPow:0, zgEcho:0, zgGen:0, zgTurbo:0, zgJack:0, zgRain:0, ztot:0, ztype:0, zturns:0, zskins:0, zskin:0, zpres:0, zpt:0, zhy:0, zpx:0, znx:0, zmn:0, zmi:0, zac:0, zsd:0, zsdl:0, zsu:0, zsdt:0, zsdm:0, zcm:0, zsde:0, zsdx:0, zsgA:0, zsgB:0, zsgC:0, zsgD:0, zsgT:0, zsgp:0, zhze:0, zhzs:0, zhzt:0, zsx:0, ztxa:0, ztxb:0, ztxc:0},   // 3.97: challenges, stage II   // 3.79: ac = achievements (bit mask)   // 3.66: nx = the four newest upgrades / gadgets in one number // 3.37: g* = levels of the five gadgets (autoclicker, its power, double click, coin generator, turbo charge); 10 skins // 3.3: spinner widget; best = record in RPM, coins = earned by spinning, up* = upgrade levels (3.35: nine upgrades), type = 0-4 (2-6 legs), skins = bit mask of the owned skins (bit 0 = classic), skin = the chosen one; 3.36: pres = number of prestiges (the spinner type may not be higher than pres)
@@ -244,7 +247,7 @@ function sanitizeExtra(s) {
     while (seen[id]) id += 'x'; seen[id] = 1;
     return {id, slot: (Number.isInteger(p.slot) && p.slot >= 1 && p.slot <= 6 && !seenSlot[p.slot] && (seenSlot[p.slot] = 1)) ? p.slot : 0, name: p.name.trim().slice(0, 24) || 'Look',
       look: {tpl, palette: pal, custom: {bg: hex(c.bg, defaults.custom.bg), text: hex(c.text, defaults.custom.text), accent: hex(c.accent, defaults.custom.accent), warm: hex(c.warm, defaults.custom.warm)},
-        show: {analog: typeof sh.analog === 'boolean' ? sh.analog : d.analog, clock: typeof sh.clock === 'boolean' ? sh.clock : d.clock, date: typeof sh.date === 'boolean' ? sh.date : d.date, code: typeof sh.code === 'boolean' ? sh.code : d.code}}, desk: ydKeepDesk(p.desk)};
+        show: {analog: typeof sh.analog === 'boolean' ? sh.analog : d.analog, clock: typeof sh.clock === 'boolean' ? sh.clock : d.clock, date: typeof sh.date === 'boolean' ? sh.date : d.date, code: false}}, desk: ydKeepDesk(p.desk)};
   });
   const D = defaults.auto, a = (s.auto && typeof s.auto === 'object') ? s.auto : {};
   const th = (a.theme && typeof a.theme === 'object') ? a.theme : {}, sc = (a.sched && typeof a.sched === 'object') ? a.sched : {}, tt = (th.t && typeof th.t === 'object') ? th.t : {};
@@ -480,7 +483,7 @@ function hostMega(method, on) {
 if (HOST) { const hb = () => fetch('/__hb?mon=' + MON, {headers: {'X-YD': '1'}, cache: 'no-store'}).catch(() => {}); hb(); (window.ydEvery || ((ms, f) => setInterval(f, ms)))(10000, hb); }   // 3.82: the heartbeat comes from the ticker the browser cannot throttle (mega.js): a page covered by a game is not "frozen"
 function hostCall(path) { return fetch(path, {method: 'POST', headers: {'X-YD': '1'}, body: '{}'}).catch(() => {}); }
 /* 3.3: the hotkeys can be changed (Edit -> Layout -> System); every hint that mentions the default combos shows the current ones */
-var HK = {edit: 'Ctrl+Alt+E', assist: 'Ctrl+Alt+A'}, hkOk = {edit: true, assist: true}, hkCapturing = null;
+var HK = {edit: 'Ctrl+Alt+E', assist: 'Ctrl+Alt+A', media: 'Ctrl+Alt+M', desk: 'Ctrl+Alt+D', random: 'Ctrl+Alt+R'}, hkOk = {edit: true, assist: true, media: true, desk: true, random: true}, hkCapturing = null;
 function t(k) {
   const v = (i18n[state.uiLang] || i18n.EN)[k] || i18n.EN[k] || k;
   return typeof v === 'string' ? v.replace(/Ctrl\+Alt\+([EA])/g, (m, c) => c === 'E' ? HK.edit : HK.assist) : v;
@@ -579,7 +582,7 @@ function lockLayout() {
 }
 
 /* ---------- clock (rAF; text refreshed once per second) ---------- */
-const clockEls = Object.fromEntries(['clock','ch','cm','cs','date','year','month','day','hour','minute','second','dayPct','weekPct','monthPct','yearPct','dayBar','weekBar','monthBar','yearBar','dayCounter','secondHand','minuteHand','hourHand'].map(id => [id, $(id)]));
+const clockEls = Object.fromEntries(['clock','ch','cm','cs','date','dayPct','weekPct','monthPct','yearPct','dayBar','weekBar','monthBar','yearBar','dayCounter','secondHand','minuteHand','hourHand'].map(id => [id, $(id)]));
 function setText(el, v) { if (el._v !== v) { el._v = v; el.textContent = v; } }
 const pad2 = n => String(n).padStart(2, '0');
 let lastStamp = -1;
@@ -600,14 +603,18 @@ function renderTime(now) {
   const day = Math.round((today - first) / 86400000) + 1, total = Math.round((nextY - first) / 86400000);
   setText(clockEls.ch, pad2(clkHour(h))); setText(clockEls.cm, pad2(mi)); setText(clockEls.cs, pad2(s));
   setText(clockEls.date, fmtDate(now));
-  setText(clockEls.year, String(y)); setText(clockEls.month, String(m + 1)); setText(clockEls.day, pad2(d));
-  setText(clockEls.hour, pad2(h)); setText(clockEls.minute, pad2(mi)); setText(clockEls.second, pad2(s));
   [['dayPct','dayBar',dp],['weekPct','weekBar',wp],['monthPct','monthBar',mp],['yearPct','yearBar',yp]].forEach(([a, b, v]) => {
     setText(clockEls[a], v.toFixed(2) + '%');
     clockEls[b].style.width = Math.max(0, Math.min(100, v)) + '%';
   });
   setText(clockEls.dayCounter, `DAY ${day} / ${total}`);
 }
+window.forceClockUpdate = function() {
+  lastStamp = -1;
+  Object.values(clockEls).forEach(el => { if (el) el._v = null; });
+  renderTime(new Date());
+  try { if (typeof applyVisual === 'function') applyVisual(); } catch (_) {}
+};
 /* 3.1 optimisation: the analog hands are drawn at 30 fps (not 60), and when the analog clock is off the page wakes up only once a second instead of every frame */
 let lastFrame = 0;
 const analogShown = () => !document.body.classList.contains('no-analog') && !state.hidden.analog;
@@ -744,7 +751,7 @@ function renderTemplates() {
     b.onclick = () => setTpl(i); g.appendChild(b);
   });
   const sh = show();
-  [['analogToggle','analog','analogOn','analogOff'],['clockToggle','clock','clockOn','clockOff'],['dateToggle','date','dateOn','dateOff'],['codeToggle','code','codeOn','codeOff']].forEach(([id, k, on, off]) => {
+  [['analogToggle','analog','analogOn','analogOff'],['clockToggle','clock','clockOn','clockOff'],['dateToggle','date','dateOn','dateOff']].forEach(([id, k, on, off]) => {
     const b = $(id); b.textContent = t(sh[k] ? on : off); b.classList.toggle('primary', !!sh[k]);
   });
 }
@@ -1072,7 +1079,6 @@ document.querySelectorAll('.subtab').forEach(b => b.onclick = () => {
 $('analogToggle').onclick = () => setShow('analog', !show().analog);
 $('clockToggle').onclick = () => setShow('clock', !show().clock);
 $('dateToggle').onclick = () => setShow('date', !show().date);
-$('codeToggle').onclick = () => setShow('code', !show().code);
 $('autoToggle').onclick = () => hostAuto('POST', !autoOn);
 $('megaToggle').onclick = () => hostMega('POST', !megaOn);
 $('gpuToggle').onclick = () => hostGpu('POST', !gpuOn).then(() => hostFlush().then(() => hostCall('/__restart')));
@@ -1092,15 +1098,21 @@ const HK_CODES = (() => {
 function hkRule(m) { const n = (m & 1 ? 1 : 0) + (m & 2 ? 1 : 0) + (m & 4 ? 1 : 0); return n >= 2 || (m & 8) !== 0; }
 function hkMsg(text, bad) { const e = $('hkStatus'); e.textContent = text || ''; e.classList.toggle('bad', !!bad); }
 function renderHotkeys() {
-  [['edit', 'hkEditBtn'], ['assist', 'hkAssistBtn']].forEach(([w, id]) => {
-    const b = $(id); b.textContent = hkCapturing === w ? t('hkPress') : HK[w];
+  [['edit', 'hkEditBtn'], ['assist', 'hkAssistBtn'], ['media', 'hkMediaBtn'], ['desk', 'hkDeskBtn'], ['random', 'hkRandomBtn']].forEach(([w, id]) => {
+    const b = $(id); if (!b) return;
+    b.textContent = hkCapturing === w ? t('hkPress') : (HK[w] || '—');
     b.classList.toggle('capturing', hkCapturing === w); b.classList.toggle('bad', !hkOk[w] && hkCapturing !== w);
   });
 }
 function hkApply(j) {
   if (!j || !j.edit || !j.assist) return;
-  const changed = HK.edit !== j.edit.label || HK.assist !== j.assist.label;
-  HK.edit = j.edit.label; HK.assist = j.assist.label; hkOk = {edit: !!j.edit.ok, assist: !!j.assist.ok};
+  const changed = HK.edit !== j.edit.label || HK.assist !== j.assist.label
+    || HK.media !== (j.media && j.media.label) || HK.desk !== (j.desk && j.desk.label) || HK.random !== (j.random && j.random.label);
+  HK.edit = j.edit.label; HK.assist = j.assist.label;
+  if (j.media) { HK.media = j.media.label; hkOk.media = !!j.media.ok; }
+  if (j.desk)  { HK.desk  = j.desk.label;  hkOk.desk  = !!j.desk.ok; }
+  if (j.random){ HK.random = j.random.label; hkOk.random = !!j.random.ok; }
+  hkOk = {edit: !!j.edit.ok, assist: !!j.assist.ok, media: hkOk.media, desk: hkOk.desk, random: hkOk.random};
   if (changed) applyTranslations(); else renderHotkeys();
 }
 function hostHk(body) {
@@ -1111,6 +1123,9 @@ function hkLoad() {
   return hostHk().then(j => {
     if (!j) return;
     const bad = []; if (!j.edit.ok) bad.push(j.edit.label); if (!j.assist.ok) bad.push(j.assist.label);
+    if (j.media && !j.media.ok) bad.push(j.media.label);
+    if (j.desk  && !j.desk.ok)  bad.push(j.desk.label);
+    if (j.random && !j.random.ok) bad.push(j.random.label);
     if (bad.length) hkMsg(t('hkBadStart') + bad.join(', '), true);
   });
 }
@@ -1142,7 +1157,16 @@ $('hkEditBtn').onclick = () => hkStart('edit');
 $('hkAssistBtn').onclick = () => hkStart('assist');
 $('hkEditBtn').onblur = () => { if (hkCapturing === 'edit') hkStop(); };
 $('hkAssistBtn').onblur = () => { if (hkCapturing === 'assist') hkStop(); };
+/* 1.2: media / desk / random hotkeys */
+const hkExtra = [['hkMediaBtn','media'],['hkDeskBtn','desk'],['hkRandomBtn','random']];
+hkExtra.forEach(([id, w]) => {
+  const b = $(id); if (!b) return;
+  b.onclick = () => hkStart(w);
+  b.onblur  = () => { if (hkCapturing === w) hkStop(); };
+});
 $('hkReset').onclick = () => hostHk({action: 'reset'}).then(j => { if (!j) hkMsg(t('hkErr'), true); else if (j.status === 'ok') hkMsg(t('hkResetDone')); else hkMsg(t('hkBusy'), true); });
+/* 1.2: Random style button */
+{ const rb = $('styleRandomBtn'); if (rb) rb.onclick = () => { if (typeof ydRandomLook === 'function') ydRandomLook(); }; }
 $('quitBtn').onclick = onQuit;
 /* restart the wallpaper windows (host only): save first, the host closes and reopens the browser windows */
 function restartWallpaper() { hostFlush().then(() => hostCall('/__restart')); }
@@ -1232,7 +1256,7 @@ window.addEventListener('pointermove', e => { if (pageDrag) pageDrag.p.scrollTop
 if (SECONDARY) {
   /* 3.32: a request that hangs (the host was busy, the browser slept the window) is abandoned after 5 s, so the mirror can never get stuck "waiting" for ever */
   let pending = null, seq = 0, doneSeq = 0, startedAt = 0;
-  const noTimer = s => { try { const o = JSON.parse(s); delete o.timer; delete o.daily; delete o.spinner; delete o.calc; if (o.hidden) { delete o.hidden.timer; delete o.hidden.daily; delete o.hidden.spinner; delete o.hidden.calc; } return JSON.stringify(o); } catch (_) { return s; } };   // 3.02: daily tasks, calc, spinner live
+  const noTimer = s => { try { const o = JSON.parse(s); delete o.timer; delete o.daily; delete o.spinner; delete o.calc; delete o.chaos; if (o.hidden) { delete o.hidden.timer; delete o.hidden.daily; delete o.hidden.spinner; delete o.hidden.calc; delete o.hidden.chaos; } return JSON.stringify(o); } catch (_) { return s; } };   // 3.02: daily tasks, calc, spinner live
   const handle = txt => {
     if (!txt || txt === stateRaw) { pending = null; return; }
     // 3.1: only timer/calc/tasks/spinner changed -> apply live, no reload
@@ -1248,7 +1272,7 @@ if (SECONDARY) {
       clearTimeout(to); if (my !== seq) return; doneSeq = my; handle(txt);
     }).catch(() => { clearTimeout(to); if (my === seq) doneSeq = my; });
   };
-  setInterval(poll, 1000);
+  setInterval(poll, window.ydPf ? ydPf.statePollMs(1000) : 1000);   // Release 1.2: the OPTIMIZATION tab can make it 2.5 s
   document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
   window.addEventListener('focus', poll); window.addEventListener('online', poll);
 }
@@ -1259,7 +1283,7 @@ applyVisual(); applyTranslations(); renderTemplates(); renderPickers();
 if (HOST) { if (hostKnown) hostSave(); hostAuto('GET'); hostGpu('GET'); hostMega('GET'); hkLoad(); }
 if (HOST && !SECONDARY) {
   if (!hostKnown) hostRecover();
-  setInterval(() => { if (hostKnown && !hostBusy && !hostTimer && !dragging && hostDirty()) hostSave(); }, 700);   // 3.32 safety net (see "reliable saving")
+  setInterval(() => { if (hostKnown && !hostBusy && !hostTimer && !dragging && (!window.ydPf || ydPf.dirtyOk()) && hostDirty()) hostSave(); }, 700);   // 3.32 safety net (see "reliable saving")
 }
 setDragMode(state.snap); setMediaState('stopped');
 requestAnimationFrame(tick);

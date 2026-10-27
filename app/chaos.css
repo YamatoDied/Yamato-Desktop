@@ -1,0 +1,53 @@
+/* Yamato Desktop 1.2 part 3e - CHAOS widget (chaos.js) + the "leave fullscreen" pill (deskclick.js) */
+
+/* ---- the small widget: 3 tool slots, points, RESTORE ---- */
+body:not(.swin) .chaos-widget{position:absolute;left:calc(4.2% + (var(--wg-w,300px) + 16px)*var(--wgs,1));top:calc(110px + (var(--wg-h,336px) + 16px)*var(--wgs,1));
+  width:292px;box-sizing:border-box;padding:14px 16px;display:flex;flex-direction:column;gap:11px;z-index:95;user-select:none;-webkit-user-select:none;
+  border:1px solid rgba(var(--t),.10);background:rgba(var(--p),.22);box-shadow:inset 0 0 40px rgba(var(--t),.012),0 14px 36px rgba(0,0,0,.08)}
+.chaos-widget .ch-head{display:flex;justify-content:space-between;align-items:baseline;font-size:12px;letter-spacing:.19em;color:var(--accent);padding-bottom:10px;border-bottom:1px solid rgba(var(--t),.07)}
+.chaos-widget .ch-pts{font-size:17px;letter-spacing:.06em;color:rgb(var(--t));font-variant-numeric:tabular-nums;display:inline-block;transform-origin:100% 60%}
+.chaos-widget .ch-pts.pop{animation:chPop .28s ease-out}
+@keyframes chPop{0%{transform:scale(1.35);color:var(--accent)}100%{transform:scale(1)}}
+.chaos-widget .ch-tools{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.chaos-widget .ch-tool{display:flex;flex-direction:column;align-items:center;gap:5px;padding:9px 2px 7px;border:1px solid rgba(var(--t),.14);background:rgba(var(--t),.04);
+  color:rgb(var(--t));cursor:pointer;font:inherit;font-size:10px;letter-spacing:.1em;text-transform:uppercase;transition:border-color .15s,background .15s,box-shadow .15s}
+.chaos-widget .ch-tool svg{width:42px;height:42px;display:block;pointer-events:none}
+.chaos-widget .ch-tool:hover{border-color:rgba(var(--a),.65)}
+.chaos-widget .ch-tool.on{border-color:var(--accent);background:rgba(var(--a),.2);box-shadow:0 0 16px rgba(var(--a),.4);color:var(--accent)}
+.chaos-widget .ch-foot{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:10px;letter-spacing:.12em;color:rgba(var(--t),.6)}
+.chaos-widget .ch-restore{font:inherit;font-size:10px;letter-spacing:.14em;padding:7px 10px;border:1px solid rgba(var(--t),.2);background:rgba(var(--t),.05);color:rgb(var(--t));cursor:pointer;white-space:nowrap}
+.chaos-widget .ch-restore:hover{border-color:var(--accent);color:var(--accent)}
+body.chaos-on .chaos-widget{cursor:default}
+
+/* ---- tool in hand: catches the mouse over the whole screen, draws the tool instead of the cursor ---- */
+#chaosCatch{position:fixed;inset:0;z-index:90;display:none;cursor:none;touch-action:none;-webkit-user-select:none;user-select:none}
+body.chaos-on #chaosCatch{display:block}
+#chaosFx{position:fixed;inset:0;width:100%;height:100%;z-index:92;pointer-events:none}
+#chaosTool{position:fixed;left:0;top:0;width:0;height:0;z-index:93;pointer-events:none;display:none;will-change:transform}
+body.chaos-on #chaosTool{display:block}
+#chaosTool svg{position:absolute;overflow:visible;transform-origin:var(--ox,100px) var(--oy,100px);will-change:transform}
+#chaosTool .ch-chain{animation:chChain .11s linear infinite;animation-play-state:paused}
+#chaosTool.run .ch-chain{animation-play-state:running}
+@keyframes chChain{to{stroke-dashoffset:-9}}
+.ch-bomb{position:fixed;width:0;height:0;z-index:91;pointer-events:none;animation:chDrop .32s cubic-bezier(.3,0,.7,1)}
+@keyframes chDrop{0%{transform:translateY(-160px)}65%{transform:translateY(0)}80%{transform:translateY(-16px)}100%{transform:translateY(0)}}
+.ch-bomb.hot svg{animation-duration:.06s!important}
+.ch-bomb svg{position:absolute;left:-50px;top:-70px;width:100px;height:120px;overflow:visible;animation:chBomb .16s ease-in-out infinite alternate}
+@keyframes chBomb{from{transform:scale(1);filter:none}to{transform:scale(1.12);filter:drop-shadow(0 0 10px #ff3b1f) brightness(1.5)}}
+.ch-spark{animation:chSpark .09s linear infinite alternate;transform-origin:22px -52px}
+@keyframes chSpark{from{transform:scale(.6)}to{transform:scale(1.5)}}
+
+/* ---- the broken parts ---- */
+.chaos-gone{visibility:hidden!important}
+.chaos-piece,.chaos-piece *{pointer-events:none!important;animation:none!important;transition:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+
+/* ---- fullscreen without the Edit window (Ctrl+Alt+E) ---- */
+.fs-exit{display:none;position:fixed;top:-60px;left:50%;transform:translateX(-50%);z-index:300;padding:8px 18px;border-radius:8px;border:1px solid rgba(var(--a),.55);background:rgba(var(--p),.92);color:rgb(var(--t));
+  font:inherit;font-size:11px;letter-spacing:.14em;cursor:pointer;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);opacity:0;pointer-events:none;transition:top .25s cubic-bezier(.2,.8,.2,1),opacity .2s ease}
+.fs-exit:hover{border-color:var(--accent);box-shadow:0 0 16px rgba(var(--a),.45)}
+body.yd-fs .fs-exit{display:block}
+body.yd-fs .fs-exit.fs-visible{top:12px;opacity:1;pointer-events:auto}
+body.chaos-on .fs-exit{opacity:.0;pointer-events:none}
+
+/* Release 1.2 part 8.5: the note "hard to optimize" in the settings card */
+.chaos-warn{color:#ffcf8a;background:rgba(255,170,60,.10);border:1px solid rgba(255,170,60,.32);border-radius:8px;padding:7px 10px}

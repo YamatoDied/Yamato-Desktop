@@ -418,7 +418,7 @@ function hwPoll() {
   }).catch(() => { if (++hwTries < 8) setTimeout(hwPoll, 4000); });
 }
 function sysPoll() {
-  if (!HOST || state.hidden.sysPanel || document.hidden) return;
+  if (!HOST || state.hidden.sysPanel || document.hidden) return; if (window.ydPf && ydPf.sysSkip()) return;   // Release 1.2: the extra monitor asks 3 times less often
   fetch('/__sysinfo', {headers: {'X-YD': '1'}, cache: 'no-store'}).then(r => r.ok ? r.json() : null).then(j => { if (j) sysRender(j); }).catch(() => {});
 }
 

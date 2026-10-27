@@ -200,6 +200,9 @@ body[data-tpl="9"] .panel{border-color:rgba(var(--a),.4);box-shadow:0 0 22px rgb
 
 /* ---- v2.2.1 ---- */
 .tpl-grid{margin-top:12px}
+/* 1.2: Random style button at top of style tab */
+.style-random-btn{margin-bottom:12px;background:linear-gradient(135deg,rgba(79,168,226,.18) 0%,rgba(115,80,200,.15) 100%);border-color:rgba(115,168,212,.35);color:#c0dff5;letter-spacing:.1em;font-size:12px}
+.style-random-btn:hover{background:linear-gradient(135deg,rgba(79,168,226,.32) 0%,rgba(115,80,200,.28) 100%);border-color:rgba(115,168,212,.6)}
 .subtabs{display:flex;gap:8px;margin-bottom:14px}
 .subtab{flex:1;height:38px;border:1px solid rgba(255,255,255,.09);background:rgba(255,255,255,.025);color:rgba(231,238,243,.55);font:11px var(--font);letter-spacing:.14em;cursor:pointer;border-radius:8px;transition:background .25s,color .25s,border-color .25s}
 .subtab.active{color:#b5d6ea;border-color:rgba(115,168,212,.45);background:rgba(115,168,212,.1)}
@@ -2144,10 +2147,10 @@ body.swin #spAdmBox {
 .w2-card:not(.w2-on) .w2-box{display:none}.w2-box{display:flex;flex-direction:column;gap:10px;margin-top:12px}
 .w2-card .ex-field{margin-top:12px}.w2-card .wide-btn{margin-top:12px}.w2-card .switch-row+.switch-row{margin-top:8px}
 /* look of all widgets */
-body.w2-r :is(.panel,.timer-widget,.daily-widget,.spinner-widget,.calculator-widget,.pct-widget,.mw-widget){border-radius:var(--w2r)!important}
-body.w2-bl :is(.panel,.timer-widget,.daily-widget,.spinner-widget,.calculator-widget,.pct-widget,.mw-widget){-webkit-backdrop-filter:blur(var(--w2bl));backdrop-filter:blur(var(--w2bl))}
-body.w2-bg :is(.panel,.timer-widget,.daily-widget,.spinner-widget,.calculator-widget,.pct-widget,.mw-widget){background:rgba(var(--p),var(--w2ba))!important}
-body.w2-nobd :is(.panel,.timer-widget,.daily-widget,.spinner-widget,.calculator-widget,.pct-widget,.mw-widget){border-color:transparent!important}
+body.w2-r :is(.panel,.timer-widget,.daily-widget,.spinner-widget,.calculator-widget,.pct-widget,.mw-widget,.chaos-widget){border-radius:var(--w2r)!important}
+body.w2-bl :is(.panel,.timer-widget,.daily-widget,.spinner-widget,.calculator-widget,.pct-widget,.mw-widget,.chaos-widget){-webkit-backdrop-filter:blur(var(--w2bl));backdrop-filter:blur(var(--w2bl))}
+body.w2-bg :is(.panel,.timer-widget,.daily-widget,.spinner-widget,.calculator-widget,.pct-widget,.mw-widget,.chaos-widget):not([data-wd="30"],[data-wd="31"],[data-wd="32"],[data-wd="33"]){background:rgba(var(--p),var(--w2ba))!important}   /* part 6: the wood designs keep their planks */
+body.w2-nobd :is(.panel,.timer-widget,.daily-widget,.spinner-widget,.calculator-widget,.pct-widget,.mw-widget,.chaos-widget){border-color:transparent!important}
 /* clocks and date */
 body.clk-nosec #cs,body.clk-nosec #cm+i{display:none}
 body.clk-nodate .date{display:none}
@@ -2703,3 +2706,5 @@ html body :is(.note-display,#sheetEditor,.note-preview,.ai-log,.ai-greeting)::-w
 html body :is(.note-display,#sheetEditor,.note-preview,.ai-log,.ai-greeting)::-webkit-scrollbar-corner{background:transparent}
 html body #notesPanel>.note-display{padding-right:4px}
 html body .note-preview{padding-right:8px}
+
+.toggle-grid .wide-btn:last-child:nth-child(odd){grid-column:1/-1}

@@ -93,3 +93,9 @@ html .tw-range:hover::-webkit-slider-thumb{transform:scale(1.12)}
 html .tw-range:active::-webkit-slider-thumb{transform:scale(1.2);box-shadow:0 0 0 5px color-mix(in srgb,var(--ed-acc,#73a8d4) 22%,transparent),0 0 14px var(--ed-acc,#73a8d4)}
 html .tw-range:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 4px color-mix(in srgb,var(--ed-acc,#73a8d4) 35%,transparent)}
 html .tw-range:disabled{opacity:.4;cursor:default}
+
+/* Release 1.2 part 8.5: the ON / OFF pill is a button (click = switch the widget) */
+.acc-pill{cursor:pointer;transition:filter .12s,border-color .12s}
+.acc-pill:hover{filter:brightness(1.35);border-color:rgba(255,255,255,.35)}
+.acc-pill.on:hover{border-color:rgba(88,214,141,.8)}
+.acc-pill:active{transform:scale(.96)}

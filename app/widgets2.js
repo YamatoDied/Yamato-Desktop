@@ -53,7 +53,7 @@ Object.assign(W2L, {
   wdT: ['// ДИЗАЙН ВІДЖЕТІВ', '// WIDGET DESIGN'],
   wdSub: ['Обери вигляд для всіх віджетів і панелей. Нижче можна дати окремому віджету свій дизайн. Кути, розмиття й фон з блоку «ВИГЛЯД УСІХ ВІДЖЕТІВ» діють поверх дизайну.', 'Pick a look for all widgets and panels. Below you can give a single widget its own design. Corners, blur and background from \u201cLOOK OF ALL WIDGETS\u201d work on top of the design.'],
   wdPerT: ['ДИЗАЙН ОКРЕМОГО ВІДЖЕТА', 'DESIGN OF A SINGLE WIDGET'], wdSame: ['Як для всіх', 'Same as all'], wdReset: ['СКИНУТИ ДИЗАЙН (ВСІ ВІДЖЕТИ)', 'RESET DESIGN (ALL WIDGETS)'],
-  wdNames: ['Стандарт', 'Default', 'Скло', 'Glass', 'Матове', 'Solid', 'Контур', 'Outline', 'Неон', 'Neon', 'Мінімал', 'Minimal', 'М\u2019яке', 'Soft', 'Градієнт', 'Gradient', 'Кути', 'Corners', 'Термінал', 'Terminal', 'Папір', 'Paper', 'Ретро', 'Retro', 'Сяйво', 'Aurora', 'Лінія', 'Line', 'Кіберпанк', 'Cyberpunk', 'Комікс', 'Comic', 'Класика 95', 'Classic 95', 'Блюпринт', 'Blueprint', 'Капсула', 'Pill', 'Дим', 'Smoke', 'Золото', 'Gold', 'Крига', 'Frost', 'Сканер', 'Scanner', 'Арт-деко', 'Deco', 'Квиток', 'Ticket', 'Магма', 'Magma', 'Океан', 'Ocean', 'Пікселі', 'Pixel', 'Матриця', 'Matrix', 'Цукерка', 'Candy'],
+  wdNames: ['Стандарт', 'Default', 'Скло', 'Glass', 'Матове', 'Solid', 'Контур', 'Outline', 'Неон', 'Neon', 'Мінімал', 'Minimal', 'М\u2019яке', 'Soft', 'Градієнт', 'Gradient', 'Кути', 'Corners', 'Термінал', 'Terminal', 'Папір', 'Paper', 'Ретро', 'Retro', 'Сяйво', 'Aurora', 'Лінія', 'Line', 'Кіберпанк', 'Cyberpunk', 'Комікс', 'Comic', 'Класика 95', 'Classic 95', 'Блюпринт', 'Blueprint', 'Капсула', 'Pill', 'Дим', 'Smoke', 'Золото', 'Gold', 'Крига', 'Frost', 'Сканер', 'Scanner', 'Арт-деко', 'Deco', 'Квиток', 'Ticket', 'Магма', 'Magma', 'Океан', 'Ocean', 'Пікселі', 'Pixel', 'Матриця', 'Matrix', 'Цукерка', 'Candy', '\u0414\u0435\u0440\u0435\u0432\u043e \u00b7 \u0434\u0443\u0431', 'Wood \u00b7 oak', '\u0414\u0435\u0440\u0435\u0432\u043e \u00b7 \u0433\u043e\u0440\u0456\u0445', 'Wood \u00b7 walnut', '\u0414\u0435\u0440\u0435\u0432\u043e \u00b7 \u0441\u043e\u0441\u043d\u0430', 'Wood \u00b7 pine', '\u0414\u0435\u0440\u0435\u0432\u043e \u00b7 \u0447\u043e\u0440\u043d\u0435', 'Wood \u00b7 ebony'],
   wzSubW: ['Наведи мишу на віджет і тягни його правий край, нижній край або кут. Ширина й висота ставляться окремо, розмір прилипає до опорних точок і до розмірів інших віджетів. Alt = без прилипання, подвійний клік по ручці = розмір за замовчуванням, Esc = скасувати. Розміри годинників тепер у вкладці ГОДИННИК.', 'Hover a widget and drag its right edge, bottom edge or corner. Width and height are set separately and snap to guide lines and to the sizes of other widgets. Alt = no snapping, double-click a handle = default size, Esc = cancel. The clock sizes are now in the CLOCK tab.'],
   wzResetW: ['СКИНУТИ РОЗМІРИ ВІДЖЕТІВ', 'RESET WIDGET SIZES'],
   ckSizeT: ['РОЗМІР ГОДИННИКІВ', 'SIZE OF THE CLOCKS'], ckSizeSub: ['Наведи мишу на годинник на шпалері й тягни куточок у правому нижньому куті, або впиши число. ↺ = автоматичний розмір.', 'Hover a clock on the wallpaper and drag the corner at its bottom right, or type a number. \u21ba = automatic size.'],
@@ -164,23 +164,23 @@ function mwBuild() {
   const sk = $('mwSeek'), vr = $('mwVolR');
   sk.addEventListener('input', () => { MD.drag = true; mwFill(sk, sk.value / 10); $('mwPos').textContent = mwFmt(sk.value / 1000 * MD.len); });
   sk.addEventListener('change', () => { const sec = Math.round(sk.value / 1000 * MD.len); MD.pos0 = sec; MD.at = performance.now(); MD.seekHold = MD.at + 2500; mwCmd('seek', sec); setTimeout(() => { MD.drag = false; setTimeout(mdPoll, 100); }, 300); });
-  vr.addEventListener('input', () => {
-    if (MD.vol < 0) {   // part 24: the program could not read the Windows volume: the slider still works, by the volume keys (one key press = 2%)
-      const nv = +vr.value; mwFill(vr, nv); $('mwVolT').textContent = nv + '%'; MD.vv = nv; MD.volHold = performance.now() + 2500;
-      if (!mwVolTimer) mwVolTimer = setTimeout(() => { mwVolTimer = 0; const d = Math.round((MD.vv - MD.vsent) / 2); if (!d) return; MD.vsent += d * 2; for (let q = 0; q < Math.min(50, Math.abs(d)); q++) setTimeout(() => mwPost('/__mediakey?k=' + (d > 0 ? 'volup' : 'voldown')), q * 25); }, 110);
-      return;
-    }
-    MD.vol = +vr.value; MD.mute = 0; MD.volHold = performance.now() + 2500; mwFill(vr, MD.vol); $('mwVolT').textContent = MD.vol + '%';
-    if (!mwVolTimer) mwVolTimer = setTimeout(() => { mwVolTimer = 0; mwCmd('vol', MD.vol); }, 110);   // many small steps while dragging, but not more than ~9 a second
+  vr.addEventListener('input', () => {   // Release 1.2 part 2: only the volume of the playing program (YouTube / YT Music / Spotify...), never the Windows master volume
+    MD.vol = +vr.value; MD.vv = MD.vol; MD.mute = 0; MD.volHold = performance.now() + 2500; mwFill(vr, MD.vol); $('mwVolT').textContent = MD.vol + '%';
+    if (!mwVolTimer) mwVolTimer = setTimeout(() => { mwVolTimer = 0; mwCmd('vol', MD.vv); if (window.ydLogLocal) ydLogLocal('volume slider -> ' + MD.vv); }, 110);   // many small steps while dragging, but not more than ~9 a second
   });
-  $('mwMute').onclick = e => { e.stopPropagation(); MD.mute = MD.mute ? 0 : 1; MD.volHold = performance.now() + 2500; if (MD.vol < 0) mwPost('/__mediakey?k=mute'); else mwCmd('mute', 2); };
+  vr.addEventListener('change', () => { clearTimeout(mwVolTimer); mwVolTimer = 0; MD.vv = +vr.value; MD.volHold = performance.now() + 2500; mwCmd('vol', MD.vv); if (window.ydLog) ydLog('volume slider released at ' + MD.vv); });   // the final value always goes out
+  $('mwMute').onclick = e => { e.stopPropagation(); MD.mute = MD.mute ? 0 : 1; MD.volHold = performance.now() + 2500; mwCmd('mute', MD.mute); };   // explicit 0 / 1 (not a toggle), only the program
   w2Zoom();
 }
 function mdPoll() {   // now playing + volume from the Windows media session (any player: Spotify, browser, ...)
-  if (!HOST || state.hidden.musicw) return; if (MD.busy) { MD.pend = 1; return; } MD.busy = true; MD.pend = 0; const t0 = performance.now();
+  if (!HOST || state.hidden.musicw) return;
+  if (window.ydPf && ydPf.mdSkip(MD)) return;   // Release 1.2: slower while nothing plays / on the extra monitor
+  if (MD.busy) { MD.pend = 1; return; } MD.busy = true; MD.pend = 0; const t0 = performance.now();
   fetch('/__media', {headers: {'X-YD': '1'}, cache: 'no-store'}).then(r => r.ok ? r.json() : Promise.reject(new Error('old exe'))).then(j => {
     MD.hostOk = true;
-    if (typeof j.vol === 'number' && performance.now() > MD.volHold) { MD.vol = j.vol; MD.mute = j.mute ? 1 : 0; }
+    MD.vp = j.vp || ''; MD.dg = j.dg || '';
+    if (j.sc !== MD._sc) { MD._sc = j.sc; if (window.ydLog) ydLog('player volume source: ' + j.sc + (j.vp ? ' (' + j.vp + ')' : '') + (j.dg ? ' | ' + j.dg : '')); }
+    if (performance.now() > MD.volHold) { if (j.sc === 'app' && typeof j.vol === 'number') { MD.vol = MD.vv = j.vol; MD.mute = j.mute ? 1 : 0; } else { MD.vol = -1; MD.mute = 0; } }   // part 2: no own audio session -> the slider keeps its value and waits (the host applies it as soon as the program has a session)
     MD.ok = !!j.ok; if (!j.ok) { MD.t = MD.a = MD.app = ''; MD.st = 0; MD.pos = MD.pos0 = MD.len = 0; if (MD.art) MD.art = ''; MD.an = -2; return; }
     const nt = j.t || '', nst = j.st | 0, nlen = j.len | 0, changed = nt !== MD.t || nst !== MD.st || nlen !== MD.len;
     MD.t = nt; MD.a = j.a || j.al || ''; if (changed) setTimeout(mwText, 0); MD.app = (j.app || '').replace(/\.exe$/i, '').replace(/^.*!/, ''); MD.st = nst; MD.len = nlen;
@@ -225,12 +225,55 @@ function mwWebArt() {   // part 24c: no cover from the player -> look for one by
   };
   run(0);
 }
+/* Release 1.2 part 3b: Windows often hands over a rectangular cover already padded into a SQUARE with black (or plain) bars. The bars are cut off here,
+   so a 16:9 picture is shown 16:9 and a really square one stays square. Only data: pictures (the player's own); anything unreadable is left as it is. */
+function mwTrim(src) {
+  if (!/^data:image\//.test(src)) return src;
+  const k = src.length + ':' + src.slice(-48), T = MD._tr;
+  if (T && T.k === k) return T.v || src;
+  MD._tr = {k, v: ''};
+  const fin = v => { if (MD._tr && MD._tr.k === k) { MD._tr.v = v; mwText(); } };
+  const im = new Image();
+  im.onerror = () => fin(src);
+  im.onload = () => {
+    try {
+      const W = im.naturalWidth, H = im.naturalHeight; if (W < 24 || H < 24) return fin(src);
+      const sc = Math.min(1, 200 / Math.max(W, H)), w = Math.max(1, Math.round(W * sc)), h = Math.max(1, Math.round(H * sc));
+      const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const g = cv.getContext('2d'); g.drawImage(im, 0, 0, w, h);
+      const d = g.getImageData(0, 0, w, h).data, P = (x, y) => (y * w + x) * 4;
+      const near = (a, b, t) => Math.abs(d[a] - d[b]) <= t && Math.abs(d[a + 1] - d[b + 1]) <= t && Math.abs(d[a + 2] - d[b + 2]) <= t;
+      const dark = a => { const v = (d[a] + d[a + 1] + d[a + 2]) / 3; return v < 48 || v > 238; };   // only black / white bars
+      const row = (y, ref) => { const f = P(0, y); if (!dark(ref) || !near(f, ref, 10)) return false; for (let x = 1; x < w; x++) if (!near(P(x, y), f, 16)) return false; return true; };
+      const col = (x, ref) => { const f = P(x, 0); if (!dark(ref) || !near(f, ref, 10)) return false; for (let y = 1; y < h; y++) if (!near(P(x, y), f, 16)) return false; return true; };
+      let t = 0, b = h - 1, l = 0, r = w - 1;
+      while (t < h - 2 && row(t, P(0, 0))) t++;
+      while (b > t + 1 && row(b, P(0, h - 1))) b--;
+      while (l < w - 2 && col(l, P(0, 0))) l++;
+      while (r > l + 1 && col(r, P(w - 1, 0))) r--;
+      if (t + (h - 1 - b) < h * .08) { t = 0; b = h - 1; }   // thin edges are part of the picture
+      if (l + (w - 1 - r) < w * .08) { l = 0; r = w - 1; }
+      const cw = r - l + 1, ch = b - t + 1;
+      if ((cw > w * .96 && ch > h * .96) || cw < w * .25 || ch < h * .25) return fin(src);
+      const ox = Math.round(l / sc), oy = Math.round(t / sc), ow = Math.min(W - ox, Math.round(cw / sc)), oh = Math.min(H - oy, Math.round(ch / sc)), k2 = Math.min(1, 700 / Math.max(ow, oh));
+      const o = document.createElement('canvas'); o.width = Math.round(ow * k2); o.height = Math.round(oh * k2); o.getContext('2d').drawImage(im, ox, oy, ow, oh, 0, 0, o.width, o.height);
+      if (window.ydLog) ydLog('cover bars cut: ' + W + 'x' + H + ' -> ' + ow + 'x' + oh);
+      fin(o.toDataURL('image/jpeg', .92));
+    } catch (e) { fin(src); }
+  };
+  im.src = src; return src;
+}
 function mwFrame(img) {   // part 24c: the cover frame takes the shape of the picture: a square cover -> a square frame, a wide one -> a wide frame
+  /* Release 1.2 part 3: before, a picture that was already "complete" but not yet decoded (naturalWidth 0) was never measured, so a rectangular cover stayed in the square frame.
+     Now: measure on load AND by a short timer, and the whole picture is always shown (object-fit: contain over a blurred copy, see ui4.css). */
   const wd = $('mwWidget'); if (!wd) return;
-  const set = r => { r = Math.max(.7, Math.min(2, r)); if (Math.abs(r - 1) < .12) r = 1; wd.style.setProperty('--mwa-r', r.toFixed(3)); };
+  const set = r => {
+    r = Math.max(.6, Math.min(2.2, r)); if (Math.abs(r - 1) < .08) r = 1; const v = r.toFixed(3);
+    if (wd.style.getPropertyValue('--mwa-r') !== v) { wd.style.setProperty('--mwa-r', v); if (window.ydLog) ydLog('cover frame ratio ' + v + (img ? ' (picture ' + img.naturalWidth + 'x' + img.naturalHeight + ')' : '')); }
+  };
   if (!img) { set(1); return; }
-  const go = () => { if (img.naturalWidth > 0 && img.naturalHeight > 0) set(img.naturalWidth / img.naturalHeight); };
-  if (img.complete) go(); else { img.addEventListener('load', go, {once: true}); img.addEventListener('error', () => set(1), {once: true}); }
+  const go = () => { if (img.naturalWidth > 0 && img.naturalHeight > 0) { set(img.naturalWidth / img.naturalHeight); return true; } return false; };
+  img.addEventListener('load', go); img.addEventListener('error', () => { set(1); if (window.ydLog) ydLog('cover picture failed to load: ' + String(img.src).slice(0, 80)); MD.badPic = img.src; });
+  if (!go()) { let n = 0; const iv = setInterval(() => { if (go() || ++n > 25 || !img.isConnected) clearInterval(iv); }, 160); }
 }
 function mwArt() {   // part 24
   MD.artAt = performance.now(); MD.artTries++;
@@ -263,7 +306,7 @@ function mwText() {
   const al = $('mwAlbum'); al.style.display = state.mw.art ? '' : 'none';
   if (state.mw.art) {
     if (HOST) { if (MD.ok && !MD.art && state.mw.web && MD.artTries >= 2) mwWebArt();
-      const pic = MD.art || (state.mw.web && MD.ok ? MD.web : ''), h = pic ? `<img class="bg" alt="" src="${pic}"><img class="fg" alt="" src="${pic}">` : '&#9835;'; if (al._h !== h) { al._h = h; al.innerHTML = h; mwFrame(pic ? al.querySelector('img.fg') : null); }
+      const pic0 = MD.art ? mwTrim(MD.art) : (state.mw.web && MD.ok ? MD.web : ''), pic = pic0 && pic0 !== MD.badPic ? pic0 : '', h = pic ? `<img class="bg" alt="" referrerpolicy="no-referrer" src="${pic}"><img class="fg" alt="" referrerpolicy="no-referrer" src="${pic}">` : '&#9835;'; if (al._h !== h) { al._h = h; al.innerHTML = h; mwFrame(pic ? al.querySelector('img.fg') : null); }
       al.classList.toggle('noart', !pic); }
     else if ($('album')) { const h = $('album').innerHTML; if (al._h !== h) { al._h = h; al.innerHTML = h; } }
   }
@@ -276,6 +319,7 @@ function mwText() {
   mwTimeline();
   const vb = $('mwVol'), showV = live; vb.style.display = showV ? '' : 'none';   // part 24: always shown (if Windows does not give the level, the slider works by the volume keys)
   if (showV) {
+    const vbox = $('mwVol'); if (vbox) { const nv = MD.vol < 0, tt = nv ? 'Немає окремої гучності програми — системну гучність Windows не чіпаю' + (MD.dg ? '\n' + MD.dg : '') : 'Гучність програми: ' + (MD.vp || MD.app); if (vbox._nv !== nv) { vbox._nv = nv; vbox.style.opacity = nv ? '.55' : ''; } if (vbox.title !== tt) vbox.title = tt; }
     const lv0 = MD.vol >= 0 ? MD.vol : MD.vv, vr = $('mwVolR'); if (document.activeElement !== vr) { vr.value = lv0; mwFill(vr, lv0); }
     const t2 = MD.mute ? '0%' : lv0 + '%'; if ($('mwVolT')._v !== t2) { $('mwVolT')._v = t2; $('mwVolT').textContent = t2; }
     const ic = MD.mute ? 'mute' : 'vol', mb = $('mwMute'); if (mb._i !== ic) { mb._i = ic; mb.innerHTML = MW_ICO[ic]; }
@@ -334,7 +378,7 @@ function w2Apply() {
   const cksig = C.cpx + '|' + C.apx + '|' + C.cs + '|' + C.as; if (w2CkSig && cksig !== w2CkSig && typeof lockLayout === 'function') lockLayout(); w2CkSig = cksig;   // Release 1: the clocks changed size -> re-measure the reserved hero block
   let ap = $('clkAp'); if (!ap && $('cs')) { ap = w2El('span', 'clk-ap'); ap.id = 'clkAp'; $('cs').after(ap); }
   if (ap) { ap.style.display = C.h12 ? '' : 'none'; if (C.h12) ap.textContent = new Date().getHours() < 12 ? 'AM' : 'PM'; }
-  lastStamp = -1;   // redraw the time with the new format
+  try { if (typeof window.forceClockUpdate === 'function') window.forceClockUpdate(); } catch (_) {}
   r.setProperty('--note-fs', (state.wl.nfs || 16) + 'px');   // Part 6: notes font size
   ['pct', 'musicw'].forEach(k => setOffsetStyle(k)); w2Zoom(); pctSig = ''; pctTick(); mwText();
   if (window.wzApply) window.wzApply();
@@ -379,7 +423,7 @@ function w2Inst(card, key) {
    state.wl.ds = design of all widgets (0 = standard), state.wl.pd = {key: design} for single widgets. The design is only a data-wd="N" attribute on the widget, the looks are in style.css (body [data-wd="N"]).
    The sliders (corners / blur / background / frame) still work on top of any design. */
 const WD_EL = {notesPanel: '#notesPanel', progressPanel: '#progressPanel', sysPanel: '#sysPanel', mediaPanel: '#mediaPanel', timer: '#timerWidget', daily: '#dailyWidget', calc: '#calcWidget', pct: '#pctWidget', musicw: '#mwWidget', aiPanel: '#aiPanel'};
-const WD_N = 29;
+const WD_N = 33;
 function wdApply() {
   const L = state.wl || {}, pd = L.pd || {}, g = L.ds | 0;
   for (const k in WD_EL) {
