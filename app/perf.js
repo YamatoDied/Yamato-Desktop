@@ -13,10 +13,10 @@
   const $ = id => document.getElementById(id);
 
   /* ---------- settings ---------- */
-  const OLD = {fpsD: 0, edgeRes: 100, dpr: 1.25, fps: 30, fps2: 30, fx: 70, sceneQ: 1.4, sceneFps: 30, noBd: 0, noAnim: 0, still: 0, lite2: 0, poll2: 0, audio: 60, dirty: 0, mdIdle: 0, noLegacy: 0, adapt: 0, chaos: 1, hud: 0};   // what the code did before this tab existed
-  const BAL = {fpsD: 0, edgeRes: 50, dpr: 1, fps: 30, fps2: 20, fx: 110, sceneQ: 1, sceneFps: 30, noBd: 0, noAnim: 0, still: 0, lite2: 1, poll2: 1, audio: 80, dirty: 1, mdIdle: 1, noLegacy: 1, adapt: 1, chaos: .8, hud: 0};   // default
-  const MAX = {fpsD: 0, edgeRes: 25, dpr: 1, fps: 20, fps2: 15, fx: 200, sceneQ: .7, sceneFps: 20, noBd: 1, noAnim: 1, still: 0, lite2: 1, poll2: 1, audio: 100, dirty: 1, mdIdle: 1, noLegacy: 1, adapt: 1, chaos: .6, hud: 0};
-  const LIGHT = {fpsD: 0, edgeRes: 50, dpr: 1, fps: 30, fps2: 20, fx: 70, sceneQ: 1.2, sceneFps: 25, noBd: 0, noAnim: 0, still: 0, lite2: 1, poll2: 1, audio: 60, dirty: 1, mdIdle: 1, noLegacy: 1, adapt: 1, chaos: .9, hud: 0};   // LIGHT: changes you cannot see, scenes only a little slower
+  const OLD = {fpsD: 0, edgeRes: 100, dpr: 1.25, fps: 30, fps2: 30, fx: 70, sceneQ: 1.4, sceneFps: 30, noBd: 0, noAnim: 0, still: 0, lite2: 0, poll2: 0, audio: 60, dirty: 0, mdIdle: 0, adapt: 0, chaos: 1, hud: 0};   // what the code did before this tab existed
+  const BAL = {fpsD: 0, edgeRes: 50, dpr: 1, fps: 30, fps2: 20, fx: 110, sceneQ: 1, sceneFps: 30, noBd: 0, noAnim: 0, still: 0, lite2: 1, poll2: 1, audio: 80, dirty: 1, mdIdle: 1, adapt: 1, chaos: .8, hud: 0};   // default
+  const MAX = {fpsD: 0, edgeRes: 25, dpr: 1, fps: 20, fps2: 15, fx: 200, sceneQ: .7, sceneFps: 20, noBd: 1, noAnim: 1, still: 0, lite2: 1, poll2: 1, audio: 100, dirty: 1, mdIdle: 1, adapt: 1, chaos: .6, hud: 0};
+  const LIGHT = {fpsD: 0, edgeRes: 50, dpr: 1, fps: 30, fps2: 20, fx: 70, sceneQ: 1.2, sceneFps: 25, noBd: 0, noAnim: 0, still: 0, lite2: 1, poll2: 1, audio: 60, dirty: 1, mdIdle: 1, adapt: 1, chaos: .9, hud: 0};   // LIGHT: changes you cannot see, scenes only a little slower
   const P = () => (typeof state !== 'undefined' && state && state.perf && typeof state.perf === 'object') ? state.perf : null;
   const isOn = () => { const p = P(); return !p || p.on !== 0; };
   function v(k) { const p = P(); if (p && p.on === 0) return OLD[k]; return (p && p[k] !== undefined && p[k] !== null) ? p[k] : BAL[k]; }
@@ -126,12 +126,13 @@
     return {fps: m(s => s.fps), worst: Math.max.apply(null, h.map(s => s.worst)), js: m(s => s.js), heap: last.heap || 0, nodes: last.nodes || 0, iv: last.iv, ivHz: last.ivHz, net: m(s => s.netTotal), cv: last.cv ? last.cv.mb : 0, anim: last.anim, mon: MONP, t: Date.now()};
   }
 
+  const U_EN = () => typeof state !== 'undefined' && !!state && state.uiLang === 'EN';   // part 48
   /* ---------- HUD on the wallpaper ---------- */
   function paintHud(s) {
     let h = $('pfHud');
     if (!s || !(v('hud') && isOn())) { if (h) h.remove(); return; }
     if (!h) { h = document.createElement('div'); h.id = 'pfHud'; (document.body || document.documentElement).appendChild(h); }
-    const t = 'M' + MONP + ' · ' + s.fps.toFixed(0) + ' FPS (min ' + (s.worst > 0 ? Math.round(1000 / s.worst) : '-') + ') · JS ' + s.js.toFixed(1) + ' мс/с · ' + (s.heap ? s.heap.toFixed(0) + ' МБ · ' : '') + s.iv + ' таймерів · ' + s.netTotal.toFixed(0) + ' запитів/с' + (s.paused ? ' · СПИТЬ' : '');
+    const t = 'M' + MONP + ' · ' + s.fps.toFixed(0) + ' FPS (min ' + (s.worst > 0 ? Math.round(1000 / s.worst) : '-') + ') · JS ' + s.js.toFixed(1) + (U_EN() ? ' ms/s · ' : ' мс/с · ') + (s.heap ? s.heap.toFixed(0) + (U_EN() ? ' MB · ' : ' МБ · ') : '') + s.iv + (U_EN() ? ' timers · ' : ' таймерів · ') + s.netTotal.toFixed(0) + (U_EN() ? ' requests/s' : ' запитів/с') + (s.paused ? (U_EN() ? ' · ASLEEP' : ' · СПИТЬ') : '');
     if (h.textContent !== t) h.textContent = t;
   }
 
@@ -155,13 +156,16 @@
     adLevel: () => AD.lv,
     chaosK: () => isOn() ? (v('chaos') || 1) * (AD.lv >= 2 ? .8 : 1) : 1,
     on: isOn, v: v, snap: avg,
-    fpsMs: def => { if (!isOn()) return def; let f = lite() ? v('fps2') : v('fps'); const d = deskF(); if (d) f = lite() ? Math.min(d, f) : d; return f >= 60 ? 1 : Math.max(8, 1000 / f - 3); },
+    mine: false,   // set by mining.js: mining runs and "mining first" is on -> the wallpaper draws at most 20 FPS and leaves the rest to the miner
+    dead: false, wake: false,   // part 32 'dead wallpaper' (set by mining.js): the picture is frozen while the miner runs; it wakes for 3 s every minute
+    afk: false,   // set by mega.js: nobody at the PC -> the wallpaper is NOT frozen, it just redraws once per second
+    fpsMs: def => { if (PF.dead && !PF.wake) return 4000; if (PF.afk) return 1000; if (!isOn()) return PF.mine ? Math.max(def, 47) : def; let f = lite() ? v('fps2') : v('fps'); const d = deskF(); if (d) f = lite() ? Math.min(d, f) : d; if (PF.mine) f = Math.min(f, 20); return f >= 60 ? 1 : Math.max(8, 1000 / f - 3); },
     edgeScale: () => (v('edgeRes') || 100) / 100,
     dprCap: def => isOn() ? v('dpr') : def,
     fxMs: def => isOn() ? v('fx') : def,
     audioMs: def => !isOn() ? def : (lite() ? Math.max(v('audio'), 120) : v('audio')),
     sceneQ: def => isOn() ? v('sceneQ') : def,
-    sceneFps: def => { if (!isOn()) return def; const cap = AD.lv >= 2 ? 15 : AD.lv >= 1 ? 20 : 99, d = deskF(); if (d) return Math.min(lite() ? Math.min(d, v('fps2')) : d, cap); return Math.min(def, lite() ? Math.min(v('sceneFps'), v('fps2')) : v('sceneFps'), cap); },
+    sceneFps: def => { if (PF.dead && !PF.wake) return 0.2; if (PF.afk) return 1; if (!isOn()) return PF.mine ? Math.min(def, 20) : def; const cap = Math.min(AD.lv >= 2 ? 15 : AD.lv >= 1 ? 20 : 99, PF.mine ? 20 : 99), d = deskF(); if (d) return Math.min(lite() ? Math.min(d, v('fps2')) : d, cap); return Math.min(def, lite() ? Math.min(v('sceneFps'), v('fps2')) : v('sceneFps'), cap); },
     still: () => isOn() && !!v('still'),
     statePollMs: def => (isOn() && v('poll2')) ? Math.max(def, 2500) : def,
     sysSkip: () => { if (!(isOn() && lite())) return false; PF._sy = (PF._sy || 0) + 1; return PF._sy % 3 !== 0; },
@@ -175,7 +179,6 @@
       let gap = 0; if (lite()) gap = 2500; else if (v('mdIdle') && !MD.ok) gap = 3000;
       if (gap && now - (PF._md || 0) < gap) return true; PF._md = now; return false;
     },
-    noLegacy: () => { try { return isOn() && !!v('noLegacy') && !(typeof state !== 'undefined' && (state.dtheme | 0) > 0); } catch (_) { return false; } },
     _act: 0
   };
   ['pointerdown', 'keydown', 'input', 'change', 'wheel', 'touchstart'].forEach(e => window.addEventListener(e, () => { PF._act = performance.now(); }, {capture: true, passive: true}));
@@ -223,7 +226,6 @@
       {k: 'dirty', sw: 1, t: ['Розумна перевірка збереження', 'Smart save check'], d: ['Раніше кожні 0,7 с увесь стан перетворювався на текст (JSON), щоб побачити зміни. Тепер так лише поки ти працюєш, а в спокої раз на ~6 с. Саме збереження не змінюється.', 'Before, the whole state was turned into text (JSON) every 0.7 s to look for changes. Now only while you work, otherwise about every 6 s. Saving itself is unchanged.']}
     ]},
     {id: 'mem', t: ['ПАМ’ЯТЬ', 'MEMORY'], p: ['Що тримається в пам’яті без потреби.', 'What is kept in memory without need.'], rows: [
-      {k: 'noLegacy', sw: 1, t: ['Не завантажувати старий спінер (потрібне перезавантаження)', 'Do not load the old spinner (needs a reload)'], d: ['Старий спінер вимкнений, але його скрипти (≈420 КБ) завантажуються й щосекунди кілька разів питають програму. Новий спінер у своєму вікні від цього не залежить.', 'The old spinner is switched off, but its scripts (about 420 KB) are loaded and ask the program several times a second. The new spinner in its own window does not depend on it.']}
     ]}
   ];
   const S = {
@@ -375,32 +377,33 @@
   function paintLive(s) {
     if (!s) { $('pfLive').textContent = t('noProf'); return; }
     const ef = $('pfEFps'); if (ef && isFinite(s.fps)) { const f = Math.round(s.fps), k = f >= 50 ? 'eGood' : f >= 30 ? 'eOk' : 'eBad'; const x = t('eFps') + ': FPS ' + f + ' · ' + t(k); ef._h = 1; if (ef.textContent !== x) ef.textContent = x; ef.dataset.q = k; }
+    const E = lang();
     const L2 = [
-      ['FPS', f1(s.fps) + (s.worst ? '  (мін ' + Math.round(1000 / s.worst) + ', найдовший кадр ' + Math.round(s.worst) + ' мс)' : '')],
-      ['JS у колбеках', f1(s.js) + ' мс/с (≈ ' + f1(s.js / 10) + '% одного ядра)'],
-      ['Довгі задачі', (s.lt || 0) + ' (' + Math.round(s.ltMs || 0) + ' мс всього)'],
-      ['Пам’ять JS', s.heap ? f1(s.heap) + ' МБ (виділено ' + f1(s.heapTot) + ')' : t('noMem')],
-      ['Елементів DOM', s.nodes],
-      ['CSS-анімацій біжить', s.anim],
-      ['Таймерів / запитів за с', s.iv + ' / ' + f1(s.netTotal)],
-      ['Стан', (s.paused ? 'ШПАЛЕРИ СПЛЯТЬ (закриті вікном)' : 'малюються') + ' · монітор ' + MONP]
+      ['FPS', f1(s.fps) + (s.worst ? (E ? '  (min ' + Math.round(1000 / s.worst) + ', longest frame ' + Math.round(s.worst) + ' ms)' : '  (мін ' + Math.round(1000 / s.worst) + ', найдовший кадр ' + Math.round(s.worst) + ' мс)') : '')],
+      [E ? 'JS in callbacks' : 'JS у колбеках', f1(s.js) + (E ? ' ms/s (≈ ' + f1(s.js / 10) + '% of one core)' : ' мс/с (≈ ' + f1(s.js / 10) + '% одного ядра)')],
+      [E ? 'Long tasks' : 'Довгі задачі', (s.lt || 0) + (E ? ' (' + Math.round(s.ltMs || 0) + ' ms in total)' : ' (' + Math.round(s.ltMs || 0) + ' мс всього)')],
+      [E ? 'JS memory' : 'Пам’ять JS', s.heap ? f1(s.heap) + (E ? ' MB (allocated ' : ' МБ (виділено ') + f1(s.heapTot) + ')' : t('noMem')],
+      [E ? 'DOM elements' : 'Елементів DOM', s.nodes],
+      [E ? 'CSS animations running' : 'CSS-анімацій біжить', s.anim],
+      [E ? 'Timers / requests per s' : 'Таймерів / запитів за с', s.iv + ' / ' + f1(s.netTotal)],
+      [E ? 'State' : 'Стан', (s.paused ? (E ? 'WALLPAPER ASLEEP (covered by a window)' : 'ШПАЛЕРИ СПЛЯТЬ (закриті вікном)') : (E ? 'drawing' : 'малюються')) + (E ? ' · monitor ' : ' · монітор ') + MONP]
     ];
     $('pfLive').innerHTML = rowsHtml(L2);
-    $('pfTop').innerHTML = s.top.length ? s.top.map(r => '<div class="pf-r"><span>' + esc(r.k) + '</span><b>' + f1(r.ms) + ' мс/с · ' + f1(r.n) + '/с · ' + f1(r.max) + ' мс</b></div>').join('') : '<div class="pf-r"><span>-</span></div>';
-    $('pfNet').innerHTML = s.net.length ? s.net.slice(0, 8).map(r => '<div class="pf-r"><span>' + esc(r.k) + '</span><b>' + f1(r.n) + '/с</b></div>').join('') : '<div class="pf-r"><span>-</span></div>';
+    $('pfTop').innerHTML = s.top.length ? s.top.map(r => '<div class="pf-r"><span>' + esc(r.k) + '</span><b>' + f1(r.ms) + (E ? ' ms/s · ' : ' мс/с · ') + f1(r.n) + (E ? '/s · ' : '/с · ') + f1(r.max) + (E ? ' ms' : ' мс') + '</b></div>').join('') : '<div class="pf-r"><span>-</span></div>';
+    $('pfNet').innerHTML = s.net.length ? s.net.slice(0, 8).map(r => '<div class="pf-r"><span>' + esc(r.k) + '</span><b>' + f1(r.n) + (E ? '/s' : '/с') + '</b></div>').join('') : '<div class="pf-r"><span>-</span></div>';
     const g = {}; IV.forEach(i => { const k = i.src + ' @' + i.ms; g[k] = (g[k] || 0) + 1; }); WK.forEach(i => { const k = i.src + ' @' + i.ms + ' (worker)'; g[k] = (g[k] || 0) + 1; });
     const ge = Object.keys(g).map(k => [k, g[k], +((k.match(/@(\d+)/) || [0, 0])[1])]).sort((a, b) => (b[2] ? 1000 / b[2] : 0) * b[1] - (a[2] ? 1000 / a[2] : 0) * a[1]);
     $('pfIv').innerHTML = '<div class="pf-r"><span>' + (lang() ? 'total / calls per second if all fire' : 'усього / викликів за секунду, якщо всі спрацьовують') + '</span><b>' + s.iv + ' / ' + f1(s.ivHz) + '</b></div>' + ge.slice(0, 14).map(r => '<div class="pf-r"><span>' + esc(r[0]) + '</span><b>' + (r[1] > 1 ? '×' + r[1] : '') + '</b></div>').join('');
-    $('pfCv').innerHTML = s.cv && s.cv.list.length ? '<div class="pf-r"><span>' + (lang() ? 'total memory' : 'усього пам’яті') + '</span><b>' + f1(s.cv.mb) + ' МБ</b></div>' + s.cv.list.slice(0, 8).map(c => '<div class="pf-r"><span>' + esc(String(c.n).slice(0, 40)) + (c.vis ? '' : ' (прихований)') + '</span><b>' + c.w + '×' + c.h + ' · ' + f1(c.mb) + ' МБ</b></div>').join('') : '';
-    const me = $('pfMem'); if (me) me.innerHTML = rowsHtml([[lang() ? 'JS memory' : 'Пам’ять JS', s.heap ? f1(s.heap) + ' МБ' : t('noMem')], [lang() ? 'DOM elements' : 'Елементів DOM', s.nodes], [lang() ? 'Canvases' : 'Полотна', s.cv ? f1(s.cv.mb) + ' МБ' : '-']]);
+    $('pfCv').innerHTML = s.cv && s.cv.list.length ? '<div class="pf-r"><span>' + (lang() ? 'total memory' : 'усього пам’яті') + '</span><b>' + f1(s.cv.mb) + (E ? ' MB' : ' МБ') + '</b></div>' + s.cv.list.slice(0, 8).map(c => '<div class="pf-r"><span>' + esc(String(c.n).slice(0, 40)) + (c.vis ? '' : ' (прихований)') + '</span><b>' + c.w + '×' + c.h + ' · ' + f1(c.mb) + ' МБ</b></div>').join('') : '';
+    const me = $('pfMem'); if (me) me.innerHTML = rowsHtml([[lang() ? 'JS memory' : 'Пам’ять JS', s.heap ? f1(s.heap) + (E ? ' MB' : ' МБ') : t('noMem')], [lang() ? 'DOM elements' : 'Елементів DOM', s.nodes], [lang() ? 'Canvases' : 'Полотна', s.cv ? f1(s.cv.mb) + (E ? ' MB' : ' МБ') : '-']]);
   }
   /* before / after */
   function snaps() { try { return JSON.parse(localStorage.getItem('ydPerfSnap' + MONP) || '{}'); } catch (_) { return {}; } }
   function snapSave(w) { const a = avg(); if (!a) return; const o = snaps(); o[w] = a; try { localStorage.setItem('ydPerfSnap' + MONP, JSON.stringify(o)); } catch (_) {} renderCmp(); }
   function renderCmp() {
     const el = $('pfCmp'); if (!el) return; const o = snaps(), A = o.A, B = o.B;
-    const rows = [['FPS', 'fps', 0], ['JS мс/с', 'js', 1], ['найдовший кадр, мс', 'worst', 1], ['пам’ять JS, МБ', 'heap', 1], ['таймерів', 'iv', 1], ['запитів/с', 'net', 1], ['полотна, МБ', 'cv', 1]];
-    el.innerHTML = '<div class="pf-r pf-h"><span></span><b>ДО / BEFORE · ПІСЛЯ / AFTER · Δ</b></div>' + rows.map(r => {
+    const E = lang(), rows = [['FPS', 'fps', 0], [E ? 'JS ms/s' : 'JS мс/с', 'js', 1], [E ? 'longest frame, ms' : 'найдовший кадр, мс', 'worst', 1], [E ? 'JS memory, MB' : 'пам’ять JS, МБ', 'heap', 1], [E ? 'timers' : 'таймерів', 'iv', 1], [E ? 'requests/s' : 'запитів/с', 'net', 1], [E ? 'canvases, MB' : 'полотна, МБ', 'cv', 1]];
+    el.innerHTML = '<div class="pf-r pf-h"><span></span><b>' + (E ? 'BEFORE / AFTER · Δ' : 'ДО / ПІСЛЯ · Δ') + '</b></div>' + rows.map(r => {
       const a = A ? A[r[1]] : null, b = B ? B[r[1]] : null; let d = '';
       if (a != null && b != null) { const x = b - a, good = r[2] ? x < 0 : x > 0; d = ' · <i class="' + (Math.abs(x) < 1e-9 ? '' : good ? 'pf-good' : 'pf-bad') + '">' + (x > 0 ? '+' : '') + f1(x) + '</i>'; }
       return '<div class="pf-r"><span>' + r[0] + '</span><b>' + f1(a) + ' / ' + f1(b) + d + '</b></div>';
@@ -473,8 +476,8 @@
     if (!sysInfo) return;
     const ui = lang();
     const rows = [
-      [ui ? 'System RAM' : 'Оперативна пам’ять (RAM)', (ui ? 'Used ' : 'Зайнято ') + sysInfo.ramUsed + ' / ' + sysInfo.ramTot + ' ГБ (' + sysInfo.ramPct + '%) · ' + (ui ? 'App: ' : 'Програма: ') + sysInfo.procMb + ' МБ'],
-      [ui ? ('Disk SSD (' + sysInfo.diskName + ')') : ('Диск SSD (' + sysInfo.diskName + ')'), (ui ? 'Used ' : 'Зайнято ') + sysInfo.diskUsed + ' / ' + sysInfo.diskTot + ' ГБ (' + sysInfo.diskPct + '%) · ' + (ui ? 'Free: ' : 'Вільно: ') + sysInfo.diskFree + ' ГБ'],
+      [ui ? 'System RAM' : 'Оперативна пам’ять (RAM)', (ui ? 'Used ' : 'Зайнято ') + sysInfo.ramUsed + ' / ' + sysInfo.ramTot + (ui ? ' GB (' : ' ГБ (') + sysInfo.ramPct + '%) · ' + (ui ? 'App: ' : 'Програма: ') + sysInfo.procMb + (ui ? ' MB' : ' МБ')],
+      [ui ? ('Disk SSD (' + sysInfo.diskName + ')') : ('Диск SSD (' + sysInfo.diskName + ')'), (ui ? 'Used ' : 'Зайнято ') + sysInfo.diskUsed + ' / ' + sysInfo.diskTot + (ui ? ' GB (' : ' ГБ (') + sysInfo.diskPct + '%) · ' + (ui ? 'Free: ' : 'Вільно: ') + sysInfo.diskFree + (ui ? ' GB' : ' ГБ')],
       [ui ? 'CPU' : 'Процесор (CPU)', sysInfo.cpus + (ui ? ' logical cores' : ' логічних ядер')]
     ];
     const h = rowsHtml(rows);

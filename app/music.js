@@ -6,7 +6,7 @@ const MX_LEVEL = 3;   // 3.47 = 1 (bars, rounded, LED), 3.48 = 2 (+ wave, line, 
      /__audio with the loudness, bass / mid / high and 16 frequency bars (0..100). Nothing is recorded; it is not the microphone.
    - This file asks for the numbers ~20 times a second while the effects are on, smooths them and drives the effects:
        BARS    a row of bars along the bottom edge        EDGE   the screen edges glow
-       PANELS  panels, timer and daily widgets glow       CLOCK  the analog clock and the digital clock glow       SPIN   the spinner widget glows
+       PANELS  panels, timer and daily widgets glow       CLOCK  the analog clock and the digital clock glow
    - Every effect and the colour (theme / rainbow) and the sensitivity are set in Edit -> LAYOUT -> MUSIC (state.music, see sanitizeMusic in script.js).
    - When everything is off the program is not asked at all and it stops listening by itself after ~20 s. Needs the new exe (run Build.bat once). */
 
@@ -17,7 +17,7 @@ Object.assign(i18n.EN, {
   mxEdgeLabel: 'Glowing screen edges', mxEdgeSub: 'The edges of the screen pulse with the beat.',
   mxPanelsLabel: 'Panels and widgets', mxPanelsSub: 'Notes, AI, progress, system, timer and daily tasks glow.',
   mxClockLabel: 'Clocks', mxClockSub: 'The analog clock and the digital clock glow.',
-  mxSpinLabel: 'Spinner', mxSpinSub: 'The spinner widget glows.',
+ 
   mxColorLabel: 'COLOUR', mxColTheme: 'THEME', mxColRainbow: 'RAINBOW', mxSensLabel: 'SENSITIVITY',
   mxLookTitle: 'LOOK OF THE SPECTRUM', mxStyleLabel: 'STYLE', mxStBars: 'BARS', mxStRound: 'ROUND', mxStLed: 'LED', mxStWave: 'WAVE', mxStLine: 'LINE', mxStRing: 'RING',
   mxColCustom: 'CUSTOM', mxColGrad: 'GRADIENT', mxHueLabel: 'HUE', mxCountLabel: 'BAR COUNT', mxHeightLabel: 'HEIGHT', mxPosLabel: 'POSITION', mxPosBottom: 'BOTTOM', mxPosTop: 'TOP', mxPosMid: 'MIDDLE',
@@ -38,7 +38,7 @@ Object.assign(i18n.UA, {
   mxEdgeLabel: 'Світіння країв екрана', mxEdgeSub: 'Краї екрана пульсують у такт.',
   mxPanelsLabel: 'Панелі й віджети', mxPanelsSub: 'Нотатки, ШІ, прогрес, система, таймер і щоденні задачі світяться.',
   mxClockLabel: 'Годинники', mxClockSub: 'Аналоговий і цифровий годинники світяться.',
-  mxSpinLabel: 'Спінер', mxSpinSub: 'Віджет спінера світиться.',
+ 
   mxColorLabel: 'КОЛІР', mxColTheme: 'ТЕМА', mxColRainbow: 'ВЕСЕЛКА', mxSensLabel: 'ЧУТЛИВІСТЬ',
   mxLookTitle: 'ВИГЛЯД СПЕКТРА', mxStyleLabel: 'СТИЛЬ', mxStBars: 'СТОВПЧИКИ', mxStRound: 'ЗАКРУГЛЕНІ', mxStLed: 'LED', mxStWave: 'ХВИЛЯ', mxStLine: 'ЛІНІЯ', mxStRing: 'КІЛЬЦЕ',
   mxColCustom: 'СВІЙ', mxColGrad: 'ГРАДІЄНТ', mxHueLabel: 'ВІДТІНОК', mxCountLabel: 'КІЛЬКІСТЬ СМУЖОК', mxHeightLabel: 'ВИСОТА', mxPosLabel: 'ПОЛОЖЕННЯ', mxPosBottom: 'УНИЗУ', mxPosTop: 'ВГОРІ', mxPosMid: 'ПО ЦЕНТРУ',
@@ -53,7 +53,7 @@ Object.assign(i18n.UA, {
   mxHint: 'Береться звук, який іде на твої колонки / навушники за замовчуванням. Якщо змінити пристрій виводу, програма підхопить його за кілька секунд.'
 });
 
-const MX_FX = [['mxBarsT', 'bars'], ['mxEdgeT', 'edge'], ['mxPanelsT', 'panels'], ['mxClockT', 'clock'], ['mxSpinT', 'spin']];
+const MX_FX = [['mxBarsT', 'bars'], ['mxEdgeT', 'edge'], ['mxPanelsT', 'panels'], ['mxClockT', 'clock']];
 const MX_N = 16, MX_FPS_MS = 33,   // 3.71: ~30 frames a second (was 50)
   MX_POLL_MS = 60, MX_MAXSTYLE = [2, 4, 5][MX_LEVEL - 1];
 const MX = {lv: 0, b: 0, m: 0, h: 0, pulse: 0, beat: false, avgB: 0, prevB: 0, tb: new Array(MX_N).fill(0), tl: 0, tbass: 0, tmid: 0, thigh: 0,
@@ -383,15 +383,14 @@ function mxFx(glow, rgb, now) {
     if (on && q >= 4) mxSet(k + (el.id || el.className), key + s, () => { el.style.boxShadow = `0 0 ${Math.round(6 + q * s * 0.8)}px rgba(${rgb},${(q / 24 * .5).toFixed(2)}), inset 0 0 ${Math.round(q * s * 0.25)}px rgba(${rgb},${(q / 24 * .14).toFixed(2)})`; el.style.borderColor = `rgba(${rgb},${(.10 + q / 24 * .5).toFixed(2)})`; });
     else mxSet(k + (el.id || el.className), 'off', () => { el.style.boxShadow = ''; el.style.borderColor = ''; });
   };
-  if (now - MX.panAt > 2000 || !MX.pan) { MX.panAt = now; MX.pan = Array.from(document.querySelectorAll('.panel, .timer-widget, .daily-widget, .calculator-widget, .pct-widget, .mw-widget')).filter(el => !el.closest('.editor-overlay')); }   // 3.71: the list is looked up every 2 s, not every frame; Part 6: exclude editor panels
+  if (now - MX.panAt > 2000 || !MX.pan) { MX.panAt = now; MX.pan = Array.from(document.querySelectorAll('.panel, .timer-widget, .daily-widget, .calculator-widget, .pct-widget, .mw-widget, .weather-widget')).filter(el => !el.closest('.editor-overlay')); }   // 3.71: the list is looked up every 2 s, not every frame; Part 6: exclude editor panels
   MX.pan.forEach((el, i) => box(el, 'p' + i, 1.1, M.panels !== false));
-  box($('spinnerWidget'), 'sp', 1.3, M.spin !== false);
   const ring = document.querySelector('.analog-clock'), ck = $('clock');
   if (ring) { if (M.clock !== false && q > 0) mxSet('ring', key, () => { ring.style.boxShadow = `0 0 ${Math.round(34 + q * 2.2)}px rgba(${rgb},${(.18 + q / 24 * .6).toFixed(2)}), inset 0 0 45px rgba(0,0,0,.1)`; ring.style.borderColor = `rgba(${rgb},${(.55 + q / 24 * .4).toFixed(2)})`; }); else mxSet('ring', 'off', () => { ring.style.boxShadow = ''; ring.style.borderColor = ''; }); }
   if (ck) { if (M.clock !== false && q > 0) mxSet('ck', key, () => { ck.style.textShadow = `0 0 ${Math.round(q * 1.3)}px rgba(${rgb},${(q / 24 * .9).toFixed(2)})`; }); else mxSet('ck', 'off', () => { ck.style.textShadow = ''; }); }
 }
 function mxFrame(ts) {
-  requestAnimationFrame(mxFrame);
+  if (MX.rest) setTimeout(() => requestAnimationFrame(mxFrame), 200); else requestAnimationFrame(mxFrame);   // part 39: resting = 5 wake-ups a second, not 60
   if (ts - MX.last < (window.ydPf ? ydPf.fpsMs(MX_FPS_MS) : MX_FPS_MS)) return;   // Release 1.2: FPS cap from the OPTIMIZATION tab (lower on the extra monitor)
   const dt = Math.min(100, MX.last ? ts - MX.last : 32); MX.last = ts;
   const M = mxCfg(), listen = mxActive(), active = listen && !!M.on;   // Release 1.2 part 3: the master switch really turns every effect off (the player still listens for its own little bars: that is `listen`, not `active`)
@@ -446,7 +445,7 @@ const MX_PRESETS = [
 Object.assign(i18n.UA, {
   mxEp1: 'СПОКІЙНО', mxEp2: 'УДАР', mxEp3: 'ШАЛЕНО', mxEp4: 'ВОГОНЬ', mxEp5: 'ЛІД', mxEp6: 'НЕОН-КЛУБ', mxEp7: 'КОМЕТИ', mxEp8: 'КОСМОС', mxEp9: 'ПУЛЬС', mxEp10: 'ЛАЗЕР', mxEp11: 'ГОРИ', mxEp12: 'МОРОЗ',
   mxEcolLabel: 'КОЛІР', mxEc0: 'ТЕМА', mxEc1: 'ВЕСЕЛКА', mxEc2: 'ВОГОНЬ', mxEc3: 'ЛІД', mxEc4: 'НЕОН', mxEc5: 'СВІЙ', mxEopLabel: 'ПРОЗОРІСТЬ', mxEblLabel: 'М’яке гало (bloom)', mxEblSub: 'Додаткове розмите сяйво навколо світла. Вимкни, якщо ПК гальмує.',
-  mxEdgeTitle: 'КРАЇ ЕКРАНА', mxEpreLabel: 'ПРЕСЕТИ', mxEpreCalm: 'СПОКІЙНО', mxEprePunch: 'УДАР', mxEpreWild: 'ШАЛЕНО',
+  mxBotTitle: 'СПЕКТР УНИЗУ', mxBotCardSub: 'Ряд смужок уздовж нижнього краю екрана: вигляд, колір, висота. Окремо від світіння країв.', mxEdgeTitle: 'КРАЇ ЕКРАНА', mxEpreLabel: 'ПРЕСЕТИ', mxEpreCalm: 'СПОКІЙНО', mxEprePunch: 'УДАР', mxEpreWild: 'ШАЛЕНО',
   mxEstLabel: 'ВИГЛЯД', mxEsStrips: 'ПРОМЕНІ', mxEsGlow: 'СВІТІННЯ', mxVmLabel: 'РЕЖИМ ВІЗУАЛІЗАЦІЇ', mxVm0: 'ПЛАВНЕ', mxVm1: 'РІЗКЕ', mxEsAurora: 'СЯЙВО', mxEsBreath: 'ДИХАННЯ', mxEsSpec: 'СПЕКТР', mxEsRipple: 'КІЛЬЦЯ', mxEsCorner: 'КУТИ', mxEsComet: 'КОМЕТИ',
   mxEintLabel: 'ЯСКРАВІСТЬ', mxEbasLabel: 'БАС ↔ ВЕСЬ СПЕКТР', mxEfadeLabel: 'ШВИДКІСТЬ ЗГАСАННЯ', mxEdepLabel: 'ГЛИБИНА СВІТІННЯ',
   mxEp13: 'ДУЖЕ РІЗКО', mxEhgtLabel: 'ВИСОТА СМУЖОК', mxEhgtSub: 'Наскільки високо підлітають смужки світла. Більше = майже на весь екран.', mxEshpLabel: 'РІЗКІСТЬ ПІДЛЬОТУ', mxEshpSub: 'Праворуч: смужка вистрілює миттєво, вузька й висока. Ліворуч: м’яко й повільно.', mxEthrLabel: 'ЧУТЛИВІСТЬ ДО УДАРУ', mxEthrSub: 'Праворуч: смужки стрибають навіть на слабкий удар. Ліворуч: тільки на дуже сильний.', mxEintSub: 'Яскравість світла.', mxEadv: 'ДОДАТКОВО (для тонкого налаштування)', mxEreset: 'СКИНУТИ КРАЇ ДО СТАНДАРТУ', mxEdgeCardSub: 'Світло по краях екрана танцює під музику. Спершу обери пресет, далі підкрути ВИСОТУ, РІЗКІСТЬ і ЧУТЛИВІСТЬ.',
@@ -455,7 +454,7 @@ Object.assign(i18n.UA, {
 Object.assign(i18n.EN, {
   mxEp1: 'CALM', mxEp2: 'PUNCH', mxEp3: 'WILD', mxEp4: 'FIRE', mxEp5: 'ICE', mxEp6: 'NEON CLUB', mxEp7: 'COMETS', mxEp8: 'COSMOS', mxEp9: 'PULSE', mxEp10: 'LASER', mxEp11: 'MOUNTAINS', mxEp12: 'FROST',
   mxEcolLabel: 'COLOUR', mxEc0: 'THEME', mxEc1: 'RAINBOW', mxEc2: 'FIRE', mxEc3: 'ICE', mxEc4: 'NEON', mxEc5: 'OWN', mxEopLabel: 'OPACITY', mxEblLabel: 'Soft halo (bloom)', mxEblSub: 'An extra blurred glow around the light. Turn off if the PC struggles.',
-  mxEdgeTitle: 'SCREEN EDGES', mxEpreLabel: 'QUICK', mxEpreCalm: 'CALM', mxEprePunch: 'PUNCH', mxEpreWild: 'WILD',
+  mxBotTitle: 'SPECTRUM AT THE BOTTOM', mxBotCardSub: 'A row of bars along the lower edge of the screen: look, colour, height. Separate from the glowing edges.', mxEdgeTitle: 'SCREEN EDGES', mxEpreLabel: 'QUICK', mxEpreCalm: 'CALM', mxEprePunch: 'PUNCH', mxEpreWild: 'WILD',
   mxEstLabel: 'LOOK', mxEsStrips: 'BEAMS', mxEsGlow: 'GLOW', mxVmLabel: 'VISUALIZATION MODE', mxVm0: 'SMOOTH', mxVm1: 'SHARP', mxEsAurora: 'AURORA', mxEsBreath: 'BREATH', mxEsSpec: 'SPECTRUM', mxEsRipple: 'RINGS', mxEsCorner: 'CORNERS', mxEsComet: 'COMETS',
   mxEintLabel: 'BRIGHTNESS', mxEbasLabel: 'BASS ↔ FULL SPECTRUM', mxEfadeLabel: 'FADE SPEED', mxEdepLabel: 'GLOW DEPTH',
   mxEp13: 'VERY SHARP', mxEhgtLabel: 'STRIP HEIGHT', mxEhgtSub: 'How high the light strips shoot. More = almost the whole screen.', mxEshpLabel: 'LAUNCH SHARPNESS', mxEshpSub: 'Right: a strip fires instantly, narrow and tall. Left: soft and slow.', mxEthrLabel: 'HIT SENSITIVITY', mxEthrSub: 'Right: strips jump even on a weak beat. Left: only on a very strong one.', mxEintSub: 'How bright the light is.', mxEadv: 'MORE (fine tuning)', mxEreset: 'RESET EDGES TO DEFAULT', mxEdgeCardSub: 'Light along the screen edges dances to the music. Pick a preset first, then adjust HEIGHT, SHARPNESS and SENSITIVITY.',
@@ -557,6 +556,6 @@ function mxWire() {
   applyTranslations = function () { orig(); mxRenderEditor(); };   // eslint-disable-line no-global-assign
   applyTranslations();
   setInterval(() => { if ($('editorOverlay').classList.contains('open')) mxRenderEditor(); }, 1000);   // the status line follows what the program hears
-  setInterval(mxPvFrame, 40);
+  (function mxPvLoop() { setTimeout(mxPvLoop, $('editorOverlay').classList.contains('open') ? 40 : 400); mxPvFrame(); })();   // part 39: 40 ms only while the editor is open
   if (HOST) { mxPollLoop(); requestAnimationFrame(mxFrame); }
 })();

@@ -16,13 +16,13 @@
     search: ['Пошук налаштувань...  (Ctrl+F)', 'Search settings...  (Ctrl+F)'],
     openAll: ['РОЗГОРНУТИ ВСЕ', 'EXPAND ALL'], closeAll: ['ЗГОРНУТИ ВСЕ', 'COLLAPSE ALL'],
     on: ['УВІМК.', 'ON'], off: ['ВИМК.', 'OFF'],
-    gW: ['ВІДЖЕТИ', 'WIDGETS'], gL: ['ВИГЛЯД І НАЛАШТУВАННЯ', 'LOOK & SETTINGS'],
+    gW: ['СТАНДАРТНІ ВІДЖЕТИ', 'STANDARD WIDGETS'], gX: ['ЩОДЕННІ ВІДЖЕТИ', 'DAILY WIDGETS'], gY: ['ОНЛАЙН І ОСОБЛИВІ', 'ONLINE & SPECIAL'], gL: ['ВИГЛЯД І НАЛАШТУВАННЯ', 'LOOK & SETTINGS'],
     tab: ['РЕДАКТОР', 'EDITOR'],
     head: ['Вікно редактора', 'Editor window'],
     headSub: ['Міняй вигляд самого вікна Edit: повзунки діють одразу, це вікно змінюється на очах.', 'Change how the Edit window itself looks: the sliders work at once, this window changes in front of you.'],
     thT: ['// ДИЗАЙН ВІКНА', '// WINDOW DESIGN'],
     thSub: ['Дизайн ставить кольори, а також підходящі прозорість і розмиття (їх можна підправити нижче).', 'A design sets the colours and a fitting opacity and blur (you can fine-tune them below).'],
-    th: [['Класика', 'Скло', 'Графіт', 'Неон', 'Теплий'], ['Classic', 'Glass', 'Graphite', 'Neon', 'Warm']],
+    th: [['Класика', 'Скло', 'Графіт', 'Неон', 'Теплий', 'Індиго', 'Ліс', 'Рожевий', 'Золото', 'Океан', 'Аврора', 'Мінімал', 'Термінал'], ['Classic', 'Glass', 'Graphite', 'Neon', 'Warm', 'Indigo', 'Forest', 'Rose', 'Gold', 'Ocean', 'Aurora', 'Minimal', 'Terminal']],
     trT: ['// ПРОЗОРІСТЬ І РОЗМИТТЯ', '// OPACITY & BLUR'],
     trSub: ['Прозорість фону вікна, затемнення й розмиття шпалер, що видно за ним, поки редактор відкритий.', 'Opacity of the window background, and the darkening and blur of the wallpaper behind it while the editor is open.'],
     a: ['Прозорість фону вікна', 'Window background opacity'], bl: ['Розмиття шпалер за вікном', 'Blur of the wallpaper behind'], dim: ['Затемнення шпалер за вікном', 'Darkening of the wallpaper behind'],
@@ -73,7 +73,7 @@
         card.dataset.accKey = pk + '|' + (wk || (title.textContent || '').trim().slice(0, 48));
         card.classList.add('acc');
         const st = U.acc[card.dataset.accKey];
-        card.classList.toggle('open', st === undefined ? pk !== 'widgets' : !!st);   // the widget list starts folded, other tabs start unfolded
+        card.classList.toggle('open', st === undefined ? (card.dataset.accDef === 'closed' ? false : pk !== 'widgets') : !!st);   // the widget list starts folded, other tabs start unfolded
       }
       if (title.getAttribute('role') !== 'button') { title.setAttribute('role', 'button'); title.tabIndex = 0; }
       if (!title.querySelector(':scope > .acc-sp')) title.append(el('span', 'acc-sp'));
@@ -89,6 +89,10 @@
       let g1 = root.querySelector(':scope > .ed-g1'), g2 = root.querySelector(':scope > .ed-g2');
       if (!g1) { g1 = el('div', 'ed-group ed-g1'); root.append(g1); }
       if (!g2) { g2 = el('div', 'ed-group ed-g2'); root.append(g2); }
+      let gx = root.querySelector(':scope > .ed-gx'); if (!gx) { gx = el('div', 'ed-group ed-gx'); root.append(gx); }   // 1.3: the standard widgets (bottom row) are a group of their own, the other widgets are below it
+      if (gx.textContent !== L('gX')) gx.textContent = L('gX');
+      let gy = root.querySelector(':scope > .ed-gy'); if (!gy) { gy = el('div', 'ed-group ed-gy'); root.append(gy); }   // 1.3 part 46: the extra widgets are two groups: daily (timer, tasks, calculator, battery) and online / special (weather, AI, mining, chaos)
+      if (gy.textContent !== L('gY')) gy.textContent = L('gY');
       if (g1.textContent !== L('gW')) g1.textContent = L('gW');
       if (g2.textContent !== L('gL')) g2.textContent = L('gL');
     }
@@ -213,7 +217,15 @@
     {sw: 'linear-gradient(135deg,rgba(143,208,255,.6),rgba(28,40,56,.75))', p: {a: 92, dim: 68, bl: 16}},
     {sw: 'linear-gradient(135deg,#2c2c30,#161619)', p: {a: 100, dim: 64, bl: 8}},
     {sw: 'linear-gradient(135deg,#0a0e1a,#07111d 55%,#19e3ff)', p: {a: 94, dim: 70, bl: 10}},
-    {sw: 'linear-gradient(135deg,#261b1a,#44302a)', p: {a: 100, dim: 64, bl: 8}}
+    {sw: 'linear-gradient(135deg,#261b1a,#44302a)', p: {a: 100, dim: 64, bl: 8}},
+    {sw: 'linear-gradient(135deg,#1b193a,#27193a 60%,#a9b6ff)', p: {a: 96, dim: 68, bl: 12}},
+    {sw: 'linear-gradient(135deg,#0a1713,#11241e 60%,#7fe3ab)', p: {a: 100, dim: 66, bl: 8}},
+    {sw: 'linear-gradient(135deg,#1b0e18,#2b1825 60%,#ffa6c6)', p: {a: 96, dim: 66, bl: 12}},
+    {sw: 'linear-gradient(135deg,#0b0a07,#17150e 60%,#f2c45e)', p: {a: 100, dim: 72, bl: 8}},
+    {sw: 'linear-gradient(135deg,#061921,#0b2731 60%,#66d9ec)', p: {a: 96, dim: 66, bl: 12}},
+    {sw: 'linear-gradient(135deg,#7a5cff,#181638 55%,#35c8ff)', p: {a: 94, dim: 66, bl: 14, r: 24}},
+    {sw: 'linear-gradient(135deg,#1b1b1e,#111113 70%,#e9e9ee)', p: {a: 100, dim: 70, bl: 6, r: 10}},
+    {sw: 'repeating-linear-gradient(0deg,#0a1612 0 2px,#07100d 2px 4px),#07100d', p: {a: 100, dim: 72, bl: 6, r: 2}}
   ];
   const ed = () => (state.ed && typeof state.ed === 'object') ? state.ed : (state.ed = Object.assign({}, ED_DEF));
   let appliedSig = '';
@@ -251,7 +263,8 @@
     const grid = el('div', 'ed-themes'), btns = [];
     THEMES.forEach((t, i) => {
       const b = el('button', 'ed-th', '<i style="background:' + t.sw + '"></i><span>' + TX.th[lang()][i] + '</span>'); b.type = 'button';
-      b.onclick = () => { Object.assign(ed(), {th: i}, t.p); applyEd(); save(); syncAll(); };
+      b.onclick = () => { Object.assign(ed(), {th: i, r: 18}, t.p); applyEd(); save(); syncAll(); };
+      if (i >= 10) b.style.order = i - 20;   // part 52: the three full designs stand first in the grid
       grid.append(b); btns.push(b);
     });
     c.append(grid); SYNC.push(() => btns.forEach((b, i) => b.classList.toggle('active', (ed().th | 0) === i)));

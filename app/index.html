@@ -13,13 +13,22 @@ document.title = "Yamato Desktop YD Release [YD" + YD_MON + "]";</script>
 <script src="mega.js"></script>
 <script src="perf.js"></script>
 <link rel="stylesheet" href="style.css">
-<link rel="stylesheet" href="spinner-look.css">
 <link rel="stylesheet" href="ui2.css">
 <link rel="stylesheet" href="ui3.css">
 <link rel="stylesheet" href="ui4.css">
 <link rel="stylesheet" href="perf.css">
+<link rel="stylesheet" href="mining.css">
+<link rel="stylesheet" href="ui5.css">
+<link rel="stylesheet" href="ui6.css">
 <link rel="stylesheet" href="chaos.css">
+<link rel="stylesheet" href="weather.css">
 <link rel="stylesheet" href="wood.css">
+<link rel="stylesheet" href="wfast.css">
+<link rel="stylesheet" href="wopt.css">
+<link rel="stylesheet" href="hkwin.css">
+<link rel="stylesheet" href="lost.css">
+  <link rel="stylesheet" href="ui7.css">
+  <link rel="stylesheet" href="clocks.css">
 </head>
 <body>
 <div id="wallpaper" class="wallpaper">
@@ -98,25 +107,6 @@ document.title = "Yamato Desktop YD Release [YD" + YD_MON + "]";</script>
     <div id="dwFoot" class="dw-foot"></div>
   </div>
 
-  <div id="spinnerWidget" class="spinner-widget moveable" data-key="spinner">
-    <div class="sp-head"><span id="spTitle" data-i18n="spTitleW">// SPINNER</span><span class="sp-head-r"><span id="spRpm" class="panel-code">0 RPM</span></span></div>
-    <div id="spStage" class="sp-stage">
-      <div class="sp-ring" aria-hidden="true"></div>
-      <div class="sp-swirl" aria-hidden="true"></div>
-      <div class="sp-rod sp-trail t3" aria-hidden="true"></div><div class="sp-rod sp-trail t2" aria-hidden="true"></div><div class="sp-rod sp-trail t1" aria-hidden="true"></div>
-      <div id="spRod" class="sp-rod" aria-hidden="true"></div>
-      <button id="spHub" class="sp-hub" type="button" aria-label="Spin"><span></span></button>
-    </div>
-    <div id="spMinis" class="sp-minis" aria-hidden="true" style="display:none"></div>   <!-- 3.68: MINIS (built by spinner-shared.js) -->
-    <div class="bar sp-meter"><i id="spMeter"></i></div>
-    <div class="sp-foot"><span id="spCoins">0</span><span id="spTurns" class="sp-turns">0</span><span id="spRates" class="sp-rates-line"></span><span id="spTip" class="sp-tip"></span></div>
-    <div class="sp-btns">
-    <button id="spCog" class="sp-cog" type="button" aria-haspopup="dialog" aria-expanded="false" aria-label="Spinner upgrades and settings"><svg class="sp-cog-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l8 9.2h-5v5.1H9v-5.1H4z"/><path d="M8.2 19.3h7.6v2.2H8.2z"/></svg><span id="spCogLabel" data-i18n="spCogLabel">UPGRADES</span><i class="sp-cog-dot" aria-hidden="true"></i></button>
-    <button id="spWinBtn" class="sp-winbtn" type="button" aria-label="Open in a window"><svg class="sp-cog-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5h16v13H4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M4 9.2h16M13.5 12.5H17v3.5h-3.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span id="spWinBtnL">IN A WINDOW</span></button>
-    </div>
-  </div>
-
-  <div id="spPopup" class="sp-popup" role="dialog" aria-hidden="true" aria-labelledby="spPopTitle"></div>   <!-- 3.35: content is built by spinner-shared.js (stats, tabs UPGRADES / GADGETS / SKINS / PRESTIGE / SETTINGS) -->
 
   <div id="calcWidget" class="calculator-widget moveable" data-key="calc">
     <div class="cl-head"><span id="clTitle" data-i18n="calcTitle">// CALCULATOR</span></div>
@@ -127,9 +117,70 @@ document.title = "Yamato Desktop YD Release [YD" + YD_MON + "]";</script>
     <div id="calcKeys" class="cl-keys"></div>
   </div>
 
-  <div id="pctWidget" class="pct-widget moveable" data-key="pct"></div>
+  <div id="pctWidget" class="pct-widget moveable battery-widget" data-key="pct" aria-label="Battery Widget"></div>
+
+  <div id="weatherWidget" class="weather-widget moveable" data-key="weather" aria-label="Weather Widget"></div>
+  <!-- (mixer widget removed in part 50) -->   <!-- Release 1.3: WEATHER (built by weather.js) -->
 
   <div id="chaosWidget" class="chaos-widget moveable" data-key="chaos"></div>   <!-- Release 1.2 part 3e: CHAOS (built by chaos.js) -->
+
+  <div id="miningWidget" class="mining-widget moveable" data-key="mining">
+    <div class="tw-head mw-head">
+      <span id="mwTitle">MINING</span>
+      <span id="mwState" class="panel-code">OFF</span>
+    </div>
+    <div class="mw-content">
+      <div class="mw-stat-line" data-mwel="hash">
+        <div class="mw-hash-col"><small class="mw-lbl" data-i18n="mwHash">ХЕШРЕЙТ</small><div class="mw-hash-wrap"><span id="mwHash" class="mw-hash">0.0</span><span class="mw-unit">H/s</span></div></div>
+        <span id="mwCpu" class="mw-cpu" data-mwel="cpu">CPU 0%</span>
+      </div>
+      <div class="bar tw-bar mw-bar" data-mwel="bar"><i id="mwBar" class="bar-fill" style="width:0%"></i></div>
+      <div class="mw-split" data-mwel="split"><span class="mw-chip"><i>CPU</i><b id="mwCpuH">0.0</b></span><span class="mw-chip"><i>GPU</i><b id="mwGpuH">0.0</b></span></div>
+      <div class="mw-chart-wrap" data-mwel="chart"><svg class="mw-chart" viewBox="0 0 100 26" preserveAspectRatio="none"><polyline id="mwChartH" class="mw-line-h" points=""/><polyline id="mwChartT" class="mw-line-t" points=""/></svg></div>
+      <div class="mw-sub-info mw-cards" data-mwel="sub">
+        <div class="mw-card mw-card-sh" data-mwel="shares">
+          <span class="mw-ico"><svg viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7"/></svg></span>
+          <span class="mw-card-body"><small class="mw-lbl" data-i18n="mwShares">ШАРИ</small><span class="mw-shares-box"><span id="mwShares">0</span><span id="mwSharesBad" class="mw-sh-bad mw-hidden"></span></span></span>
+        </div>
+        <div class="mw-card mw-card-up" data-mwel="uptime"><small class="mw-lbl" data-i18n="mwUp">ПРАЦЮЄ</small><span id="mwTime">—</span></div>
+      </div>
+      <div class="mw-pstats mw-hidden" data-mwel="pstats">
+        <div class="mw-ps-top"><span class="mw-lbl">SupportXMR</span><span id="mwPsNote" class="mw-ps-note"></span></div>
+        <div class="mw-ps-grid">
+          <div class="mw-ps-cell mw-ps-main"><small class="mw-lbl" id="mwPsLDue">ОЧІКУЄТЬСЯ</small><span><b id="mwPsDue">—</b><i>XMR</i></span><small id="mwPsFiat" class="mw-ps-fiat"></small></div>
+          <div class="mw-ps-cell"><small class="mw-lbl" id="mwPsLPaid">ВИПЛАЧЕНО</small><b id="mwPsPaid">—</b></div>
+          <div class="mw-ps-cell"><small class="mw-lbl" id="mwPsLHashes">ХЕШІ</small><b id="mwPsHashes">—</b></div>
+          <div class="mw-ps-cell"><small class="mw-lbl" id="mwPsLShares">ШАРИ</small><span><b id="mwPsShares">—</b><em id="mwPsBad" class="mw-sh-bad"></em></span></div>
+        </div>
+      </div>
+      <div class="mw-console" data-mwel="console"><div class="mw-con-head"><i></i><span>XMRig</span><b>LIVE</b></div><div class="mw-con-body" id="mwConsole"></div></div>
+      <div class="mw-extra-row" data-mwel="hashAvg">
+        <span data-i18n="mwAvg">Сер. 15хв:</span><span id="mwHashAvg" class="mw-el">0.0 H/s</span>
+      </div>
+      <div class="mw-extra-row" data-mwel="temp">
+        <span data-i18n="mwTempL">Температура:</span><span id="mwTemp" class="mw-el">-- °C</span>
+      </div>
+      <div class="mw-extra-row" data-mwel="gpuTemp"><span data-i18n="mwGpuTL">GPU темп.:</span><span id="mwGpuT" class="mw-el">-- °C</span></div>
+      <div class="mw-extra-row" data-mwel="gpuUtil"><span data-i18n="mwGpuUL">GPU навант.:</span><span id="mwGpuU" class="mw-el">-- %</span></div>
+      <div class="mw-extra-row" data-mwel="gpuPower"><span data-i18n="mwGpuPL">GPU потужн.:</span><span id="mwGpuP" class="mw-el">-- W</span></div>
+      <div class="mw-extra-row" data-mwel="ping">
+        <span data-i18n="mwPingL">Пінг пулу:</span><span id="mwPing" class="mw-el">-- ms</span>
+      </div>
+      <div class="mw-extra-row" data-mwel="pool">
+        <span data-i18n="mwPoolL">Пул:</span><span id="mwPool" class="mw-el" style="max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">--</span>
+      </div>
+      <div class="mw-presets-bar" data-mwel="presets">
+        <button id="mwPreQuiet" class="mw-pre-btn" type="button" title="Тихо (25%)">25%</button>
+        <button id="mwPreBal" class="mw-pre-btn" type="button" title="Баланс (50%)">50%</button>
+        <button id="mwPreHigh" class="mw-pre-btn" type="button" title="Сильно (75%)">75%</button>
+        <button id="mwPreMax" class="mw-pre-btn" type="button" title="Максимум (100%)">100%</button>
+      </div>
+      <div class="tw-row mw-btns">
+        <button id="mwBtnToggle" class="tw-btn tw-main mw-btn-start" type="button">▶</button>
+        <button id="mwBtnEdit" class="tw-btn mw-btn-cfg" type="button" title="Налаштування">⚙</button>
+      </div>
+    </div>
+  </div>
 
   <article id="aiPanel" class="pct-widget ai-widget moveable" data-key="aiPanel">
     <div class="pw-head panel-head"><span>// AI</span><span id="aiStatus" class="panel-code">AI</span></div>
@@ -164,14 +215,17 @@ document.title = "Yamato Desktop YD Release [YD" + YD_MON + "]";</script>
       <div class="editor-tabs">
         <button class="editor-tab active" data-tab="layout" data-i18n="tabLayout">РОЗКЛАДКА</button>
         <button class="editor-tab host-tab" data-tab="desk" id="deskTab">СТІЛ І МИША</button>
+        <button class="editor-tab host-tab" data-tab="hotkeys" id="hkTab" data-i18n="tabHotkeys">ГАРЯЧІ КЛАВІШІ</button>
         <button class="editor-tab" data-tab="widgets" data-i18n="tabWidgets">ВІДЖЕТИ</button>
         <button class="editor-tab" data-tab="clock" data-i18n="tabClock">ГОДИННИК</button>
         <button class="editor-tab host-tab" data-tab="sound" data-i18n="tabSound">ЗВУК</button>
+        <button class="editor-tab host-tab" data-tab="edges" data-i18n="tabEdges">КРАЇ ЕКРАНА</button>
 <button class="editor-tab" data-tab="effects" data-i18n="tabFx">ЕФЕКТИ</button>
 <button class="editor-tab" data-tab="style" data-i18n="tabStyle">СТИЛЬ</button>
         <button class="editor-tab" data-tab="presets" data-i18n="tabPresets">ПРЕСЕТИ</button>
         <button class="editor-tab" data-tab="auto" data-i18n="tabAuto">АВТО</button>
         <button class="editor-tab" data-tab="perf" id="perfTab">ОПТИМІЗАЦІЯ</button>
+        <button class="editor-tab host-tab" data-tab="mining" id="miningTab">МАЙНІНГ</button>
         <button class="editor-tab host-tab" data-tab="system" data-i18n="tabSystem">СИСТЕМА</button>
 <button class="editor-tab host-tab" data-tab="chat" data-i18n="tabChat">ЧАТ</button>
         <button class="editor-tab host-tab" data-tab="ai" data-i18n="tabAi">ШІ</button>
@@ -187,6 +241,7 @@ document.title = "Yamato Desktop YD Release [YD" + YD_MON + "]";</script>
             <p data-i18n="moveText"></p>
             <button id="startMove" class="wide-btn primary" type="button" data-i18n="moveDesktop">ПЕРЕСУВАТИ</button>
             <button id="resetOffsets" class="wide-btn" type="button" data-i18n="resetOffsets">СКИНУТИ ЗСУВИ</button>
+            <button id="resetAll" class="wide-btn" type="button" data-i18n="resetAll">СКИНУТИ ВСІ ОСОБИСТІ ДАНІ</button>
           </div>
           
           
@@ -259,6 +314,87 @@ document.title = "Yamato Desktop YD Release [YD" + YD_MON + "]";</script>
               <p class="ex-hint" data-i18n="chaosHint"></p>
               <button id="chaosResetPts" class="wide-btn" type="button" data-i18n="chaosResetPts"></button>
             </div>
+          </div><div class="layout-card move-card mining-w2-card" data-wkey="mining">
+            <div class="card-title" data-i18n="mnW2T">// МАЙНІНГ (ВІДЖЕТ)</div>
+            <p data-i18n="mnW2D">Компактний віджет видобутку Monero на робочому столі з живим хешрейтом та детальним налаштуванням</p>
+            <div class="inst-bar">
+              <span id="mnW2Status" class="inst-status">НЕ ВСТАНОВЛЕНО</span>
+              <button id="mnW2InstallBtn" class="wide-btn primary inst-btn" type="button" data-i18n="mnW2Inst">ВСТАНОВИТИ ВІДЖЕТ</button>
+              <button id="mnW2UninstallBtn" class="wide-btn inst-btn uninst" type="button" style="display:none" data-i18n="mnW2Unin">ДЕІНСТАЛЮВАТИ ВІДЖЕТ</button>
+            </div>
+            <div id="mnW2EditBox" class="mn-w2-editbox">
+              <div class="size-row">
+                <span class="size-row-name" data-i18n="mnW2Size">Розмір віджета</span>
+                <div class="size-controls">
+                  <button id="mnW2SzDn" type="button" aria-label="Smaller">&minus;</button>
+                  <span id="mnW2SzVal" class="size-value">M</span>
+                  <button id="mnW2SzUp" type="button" aria-label="Larger">+</button>
+                </div>
+              </div>
+              <div class="mw2-section-title" data-i18n="mnW2SecEl">ВІДОБРАЖЕННЯ ЕЛЕМЕНТІВ</div>
+              <div class="mw-toggle-grid">
+                <div class="mw-tgl-row"><span data-i18n="mnW2Hash">Хешрейт</span><button id="mnW2TglHash" class="switch" type="button" role="switch"><i></i></button></div>
+                <div class="mw-tgl-row"><span data-i18n="mnW2HashAvg">Сер. хеш</span><button id="mnW2TglHashAvg" class="switch" type="button" role="switch"><i></i></button></div>
+                <div class="mw-tgl-row"><span>CPU %</span><button id="mnW2TglCpu" class="switch" type="button" role="switch"><i></i></button></div>
+                <div class="mw-tgl-row"><span data-i18n="mnW2Temp">Темп-ра</span><button id="mnW2TglTemp" class="switch" type="button" role="switch"><i></i></button></div>
+                <div class="mw-tgl-row"><span data-i18n="mnW2Shares">Шари</span><button id="mnW2TglShares" class="switch" type="button" role="switch"><i></i></button></div>
+                <div class="mw-tgl-row"><span data-i18n="mnW2Time">Час</span><button id="mnW2TglUptime" class="switch" type="button" role="switch"><i></i></button></div>
+                <div class="mw-tgl-row"><span data-i18n="mnW2Ping">Пінг пулу</span><button id="mnW2TglPing" class="switch" type="button" role="switch"><i></i></button></div>
+                <div class="mw-tgl-row"><span data-i18n="mnW2Pool">Назва пулу</span><button id="mnW2TglPool" class="switch" type="button" role="switch"><i></i></button></div>
+              </div>
+              <div class="mw-full-row">
+                <span data-i18n="mnW2Bar">Смужка прогресу</span>
+                <button id="mnW2TglBar" class="switch" type="button" role="switch"><i></i></button>
+              </div>
+              <div class="mw-full-row">
+                <span data-i18n="mnW2Pre">Гарячі кнопки 25 / 50 / 75 / 100 %</span>
+                <button id="mnW2TglPresets" class="switch" type="button" role="switch"><i></i></button>
+              </div>
+              <div class="mw-full-row">
+                <span data-i18n="mnW2AutoH">Авто-висота (вимк. = стара з прокруткою)</span>
+                <button id="mnW2TglAutoH" class="switch" type="button" role="switch"><i></i></button>
+              </div>
+              <div class="mw-full-row">
+                <span data-i18n="mnW2Compact">Компактний режим</span>
+                <button id="mnW2TglCompact" class="switch" type="button" role="switch"><i></i></button>
+              </div>
+              <div class="mw2-section-title" data-i18n="mnW2SecGpu">GPU ТА ГРАФІК</div>
+              <div class="mw-toggle-grid">
+                <div class="mw-tgl-row"><span data-i18n="mnW2Split">CPU / GPU окремо</span><button id="mnW2TglSplit" class="switch" type="button" role="switch"><i></i></button></div>
+                <div class="mw-tgl-row"><span data-i18n="mnW2Chart">Графік</span><button id="mnW2TglChart" class="switch" type="button" role="switch"><i></i></button></div>
+                <div class="mw-tgl-row"><span data-i18n="mnW2GpuT">GPU темп-ра</span><button id="mnW2TglGpuTemp" class="switch" type="button" role="switch"><i></i></button></div>
+                <div class="mw-tgl-row"><span data-i18n="mnW2GpuU">GPU навант.</span><button id="mnW2TglGpuUtil" class="switch" type="button" role="switch"><i></i></button></div>
+                <div class="mw-tgl-row"><span data-i18n="mnW2GpuP">GPU потужн.</span><button id="mnW2TglGpuPower" class="switch" type="button" role="switch"><i></i></button></div>
+                <div class="mw-tgl-row"><span data-i18n="mnW2StCol">Колір за станом</span><button id="mnW2TglStateCol" class="switch" type="button" role="switch"><i></i></button></div>
+                <div class="mw-tgl-row"><span data-i18n="mnW2Con">Консоль у віджеті</span><button id="mnW2TglConsole" class="switch" type="button" role="switch"><i></i></button></div>
+              </div>
+              <div class="mw2-section-title" data-i18n="mnW2SecStyle">СТИЛЬ</div>
+              <div class="size-row">
+                <span class="size-row-name" data-i18n="mnW2Theme">Тема</span>
+                <div class="seg tw-seg" id="mnW2ThemeSeg"><button class="mini-btn" type="button" data-th="auto" data-i18n="thAuto">Авто</button><button class="mini-btn" type="button" data-th="glass" data-i18n="thGlass">Скло</button><button class="mini-btn" type="button" data-th="neon" data-i18n="thNeon">Неон</button><button class="mini-btn" type="button" data-th="amber" data-i18n="thAmber">Бурштин</button><button class="mini-btn" type="button" data-th="ice" data-i18n="thIce">Лід</button><button class="mini-btn" type="button" data-th="mono" data-i18n="thMono">Моно</button></div>
+              </div>
+              <div class="size-row">
+                <span class="size-row-name" data-i18n="mnW2Acc">Акцент</span>
+                <div class="mw-swatches"><button type="button" class="mw-sw mw-sw-auto" data-acc="" title="Авто">A</button><span id="mnW2AccSeg" class="mw-swatches"><button type="button" class="mw-sw" data-acc="#3ecfff" style="background:#3ecfff" title="#3ecfff"></button><button type="button" class="mw-sw" data-acc="#b58cff" style="background:#b58cff" title="#b58cff"></button><button type="button" class="mw-sw" data-acc="#ff9b3c" style="background:#ff9b3c" title="#ff9b3c"></button><button type="button" class="mw-sw" data-acc="#5ee08a" style="background:#5ee08a" title="#5ee08a"></button><button type="button" class="mw-sw" data-acc="#ff6b8b" style="background:#ff6b8b" title="#ff6b8b"></button><button type="button" class="mw-sw" data-acc="#f2f2f2" style="background:#f2f2f2" title="#f2f2f2"></button></span><input id="mnW2AccCustom" class="mw-colorin" type="color" value="#3ecfff" title="Свій колір"></div>
+              </div>
+              <div class="mw-opacity-row">
+                <span><span data-i18n="mnW2ConL">Рядків консолі:</span> <b id="mnW2ConVal">5</b></span>
+                <input id="mnW2ConRange" type="range" min="2" max="12" step="1" value="5">
+              </div>
+              <div class="mw-opacity-row">
+                <span><span data-i18n="mnW2BlurL">Розмиття:</span> <b id="mnW2BlurVal">0px</b></span>
+                <input id="mnW2BlurRange" type="range" min="0" max="30" step="1" value="0">
+              </div>
+              <div class="mw-opacity-row">
+                <span><span data-i18n="mnW2RadL">Заокруглення:</span> <b id="mnW2RadiusVal">0px</b></span>
+                <input id="mnW2RadiusRange" type="range" min="0" max="28" step="1" value="0">
+              </div>
+              <div class="mw-opacity-row">
+                <span><span data-i18n="mnW2OpL">Прозорість фону:</span> <b id="mnW2OpacityVal">28%</b></span>
+                <input id="mnW2OpacityRange" type="range" min="10" max="95" step="1" value="28">
+              </div>
+              <button id="mnW2ResetBtn" class="wide-btn mw-reset-btn" type="button" data-i18n="mnW2Reset">Скинути вигляд віджета</button>
+            </div>
           </div><div class="layout-card move-card daily-card">
             <div class="card-title" data-i18n="dyTitle"></div>
             <p data-i18n="dyText"></p>
@@ -269,10 +405,11 @@ document.title = "Yamato Desktop YD Release [YD" + YD_MON + "]";</script>
             <div id="dyEditBox" class="dy-editbox">
               <div class="card-title sp dy-tasks-title" data-i18n="dyTasksTitle"></div>
               <div id="dyList" class="dy-list"></div>
-              <div class="ex-row dy-addrow"><input id="dyNew" class="ex-input" type="text" maxlength="40" autocomplete="off" spellcheck="false"><button id="dyAddBtn" class="wide-btn primary ex-inline" type="button" data-i18n="dyAddBtn"></button></div>
+              <div class="ex-row dy-addrow"><input id="dyNew" class="ex-input" type="text" maxlength="40" autocomplete="off" spellcheck="false"><select id="dyNewRep" class="ex-input dy-rep-sel" aria-label="Repeat"></select><button id="dyAddBtn" class="wide-btn primary ex-inline" type="button" data-i18n="dyAddBtn"></button></div>
               <div id="dyStatus" class="ex-status"></div>
               <label class="ex-field"><span data-i18n="dyHourLabel"></span><input id="dyHour" class="ex-input" type="number" min="0" max="23" step="1"></label>
               <p class="ex-hint" data-i18n="dyHourHint"></p>
+              <label class="ex-field dy-ts-field"><span><span data-i18n="dyTsLabel"></span> · <span id="dyTsVal"></span></span><input id="dyTs" class="tw-range" type="range" min="50" max="130" step="5"></label>
               <div class="size-row dy-size-row"><span class="size-row-name" data-i18n="dySizeLabel"></span><div class="size-controls"><button id="dySizeDown" type="button" aria-label="Smaller">&minus;</button><span id="dySizeVal" class="size-value">M</span><button id="dySizeUp" type="button" aria-label="Larger">+</button></div></div>
               <div class="switch-row dy-bar-row">
                 <div class="switch-text"><b data-i18n="dyBarLabel"></b><small data-i18n="dyBarSub"></small></div>
@@ -292,10 +429,6 @@ document.title = "Yamato Desktop YD Release [YD" + YD_MON + "]";</script>
               <button id="mxOnT" class="switch" type="button" role="switch" aria-checked="true"><i></i></button>
             </div>
             <div class="switch-row">
-              <div class="switch-text"><b data-i18n="mxBarsLabel"></b><small data-i18n="mxBarsSub"></small></div>
-              <button id="mxBarsT" class="switch" type="button" role="switch" aria-checked="true"><i></i></button>
-            </div>
-            <div class="switch-row">
               <div class="switch-text"><b data-i18n="mxPanelsLabel"></b><small data-i18n="mxPanelsSub"></small></div>
               <button id="mxPanelsT" class="switch" type="button" role="switch" aria-checked="true"><i></i></button>
             </div>
@@ -307,11 +440,21 @@ document.title = "Yamato Desktop YD Release [YD" + YD_MON + "]";</script>
               <div class="switch-text"><b data-i18n="mxSpinLabel"></b><small data-i18n="mxSpinSub"></small></div>
               <button id="mxSpinT" class="switch" type="button" role="switch" aria-checked="true"><i></i></button>
             </div>
-            <div id="mxCustom" class="mx-custom"></div>
             <label class="ex-field"><span><span data-i18n="mxSensLabel"></span> &middot; <span id="mxSensVal">100%</span></span><input id="mxSens" class="tw-range" type="range" min="20" max="250" step="5"></label>
             <div id="mxStatus" class="ex-status"></div>
             <p class="ex-hint" data-i18n="mxHint"></p>
           </div>
+<div class="layout-card move-card host-only music-card bars-card" id="mxBarsCard">
+            <div class="card-title" data-i18n="mxBotTitle">СПЕКТР УНИЗУ</div>
+            <p data-i18n="mxBotCardSub"></p>
+            <div class="switch-row">
+              <div class="switch-text"><b data-i18n="mxBarsLabel"></b><small data-i18n="mxBarsSub"></small></div>
+              <button id="mxBarsT" class="switch" type="button" role="switch" aria-checked="true"><i></i></button>
+            </div>
+            <div id="mxCustom" class="mx-custom"></div>
+          </div>
+</section>
+<section class="editor-page" data-page="edges"><div class="page-heading"><div><h2 data-i18n="tabEdges"></h2><p data-i18n="edgesSub"></p></div></div>
 <div class="layout-card move-card host-only music-card edge-card" id="mxEdgeCard">
             <div class="card-title" data-i18n="mxEdgeTitle">КРАЇ ЕКРАНА</div>
             <p data-i18n="mxEdgeCardSub"></p>
@@ -328,8 +471,41 @@ document.title = "Yamato Desktop YD Release [YD" + YD_MON + "]";</script>
 <section class="editor-page" data-page="desk"><div class="page-heading"><div><h2 id="dkH">СТІЛ І МИША</h2><p id="dkP"></p></div></div>
 <div id="dkRoot"></div>
 </section>
+<section class="editor-page" data-page="hotkeys"><div class="page-heading"><div><h2 data-i18n="tabHotkeys"></h2><p data-i18n="hotkeysSub"></p></div></div>
+<div class="layout-card move-card host-only hk-sec">
+    <div class="card-title sp" data-i18n="hkTitle"></div>
+    <p class="ex-hint" data-i18n="hkText"></p>
+    <div class="switch-row hk-row">
+      <div class="switch-text"><b data-i18n="hkEditLabel"></b><small data-i18n="hkEditSub"></small></div>
+      <button id="hkEditBtn" class="hk-key" type="button"></button>
+    </div>
+    <div class="switch-row hk-row">
+      <div class="switch-text"><b data-i18n="hkAssistLabel"></b><small data-i18n="hkAssistSub"></small></div>
+      <button id="hkAssistBtn" class="hk-key" type="button"></button>
+    </div>
+    <div class="switch-row hk-row">
+      <div class="switch-text"><b data-i18n="hkMediaLabel"></b><small data-i18n="hkMediaSub"></small></div>
+      <button id="hkMediaBtn" class="hk-key" type="button"></button>
+    </div>
+    <div class="switch-row hk-row">
+      <div class="switch-text"><b data-i18n="hkDeskLabel"></b><small data-i18n="hkDeskSub"></small></div>
+      <button id="hkDeskBtn" class="hk-key" type="button"></button>
+    </div>
+    <div class="switch-row hk-row">
+      <div class="switch-text"><b data-i18n="hkRandomLabel"></b><small data-i18n="hkRandomSub"></small></div>
+      <button id="hkRandomBtn" class="hk-key" type="button"></button>
+    </div>
+    <div id="hkStatus" class="ex-status"></div>
+    <button id="hkReset" class="wide-btn" type="button" data-i18n="hkReset"></button>
+</div>
+<div class="layout-card move-card hk-sec"><div class="card-title" data-i18n="hkFmTitle"></div><p class="ex-hint" data-i18n="hkFmText"></p><div id="hkFmBox" class="hk-fm"></div></div>
+<div class="layout-card move-card hk-sec"><div class="card-title" data-i18n="hkRefTitle"></div><p class="ex-hint" data-i18n="hkRefText"></p><div id="hkRef" class="hk-ref"></div></div>
+</section>
 <section class="editor-page" data-page="perf"><div class="page-heading"><div><h2 id="pfH">ОПТИМІЗАЦІЯ</h2><p id="pfP"></p></div></div>
 <div id="pfRoot"></div>
+</section>
+<section class="editor-page" data-page="mining"><div class="page-heading"><div><h2 id="mnH">МАЙНІНГ</h2><p id="mnP"></p></div></div>
+<div id="mnRoot"></div>
 </section>
 <section class="editor-page" data-page="system"><div class="page-heading"><div><h2 data-i18n="tabSystem"></h2><p data-i18n="systemSub"></p></div></div>
 <div class="layout-card move-card host-only sys-card">
@@ -346,6 +522,11 @@ document.title = "Yamato Desktop YD Release [YD" + YD_MON + "]";</script>
             <div class="switch-row">
               <div class="switch-text"><b data-i18n="megaLabel"></b><small data-i18n="megaSub"></small></div>
               <button id="megaToggle" class="switch" type="button" role="switch" aria-checked="true"><i></i></button>
+            </div>
+            <div class="qs-block">
+              <div class="card-title sp" data-i18n="qsSysTitle"></div>
+              <p class="ex-hint" data-i18n="qsSysText"></p>
+              <button id="qsRerun" class="wide-btn" type="button" data-i18n="qsSysBtn"></button>
             </div>
             <div class="dsk-block">
               <div class="card-title sp" data-i18n="dskTitle"></div>
@@ -371,32 +552,11 @@ document.title = "Yamato Desktop YD Release [YD" + YD_MON + "]";</script>
               <div class="seg"><button id="dskT0" class="mini-btn" type="button" data-i18n="dskT0"></button><button id="dskT1" class="mini-btn" type="button" data-i18n="dskT1"></button><button id="dskT2" class="mini-btn" type="button" data-i18n="dskT2"></button></div>
             </div>
             </div>
-            <div class="hk-block">
-              <div class="card-title sp" data-i18n="hkTitle"></div>
-              <p class="ex-hint" data-i18n="hkText"></p>
-              <div class="switch-row hk-row">
-                <div class="switch-text"><b data-i18n="hkEditLabel"></b><small data-i18n="hkEditSub"></small></div>
-                <button id="hkEditBtn" class="hk-key" type="button"></button>
-              </div>
-              <div class="switch-row hk-row">
-                <div class="switch-text"><b data-i18n="hkAssistLabel"></b><small data-i18n="hkAssistSub"></small></div>
-                <button id="hkAssistBtn" class="hk-key" type="button"></button>
-              </div>
-              <div class="switch-row hk-row">
-                <div class="switch-text"><b data-i18n="hkMediaLabel"></b><small data-i18n="hkMediaSub"></small></div>
-                <button id="hkMediaBtn" class="hk-key" type="button"></button>
-              </div>
-              <div class="switch-row hk-row">
-                <div class="switch-text"><b data-i18n="hkDeskLabel"></b><small data-i18n="hkDeskSub"></small></div>
-                <button id="hkDeskBtn" class="hk-key" type="button"></button>
-              </div>
-              <div class="switch-row hk-row">
-                <div class="switch-text"><b data-i18n="hkRandomLabel"></b><small data-i18n="hkRandomSub"></small></div>
-                <button id="hkRandomBtn" class="hk-key" type="button"></button>
-              </div>
-              <div id="hkStatus" class="ex-status"></div>
-              <button id="hkReset" class="wide-btn" type="button" data-i18n="hkReset"></button>
+            <div class="switch-row eu-row">
+              <div class="switch-text"><b data-i18n="euAutoL"></b><small data-i18n="euAutoS"></small></div>
+              <button id="euAuto" class="switch" type="button" role="switch" aria-checked="false"><i></i></button>
             </div>
+            <button id="hkOpen" class="wide-btn primary" type="button" data-i18n="hkOpenBtn"></button>
             <button id="deskBtn" class="wide-btn" type="button" data-i18n="toDesktop"></button>
             <button id="restartSys" class="wide-btn" type="button" data-i18n="restartFull"></button>
             <button id="quitSys" class="wide-btn quit-sys" type="button"></button>
@@ -427,10 +587,9 @@ document.title = "Yamato Desktop YD Release [YD" + YD_MON + "]";</script>
           <div class="subtabs">
             <button class="subtab active" data-sub="tpl" type="button" data-i18n="subTpl">ШАБЛОНИ</button>
             <button class="subtab" data-sub="col" type="button" data-i18n="subCol">ПАЛІТРИ</button>
-            <button class="subtab" data-sub="scenes" type="button" data-i18n="subScenes">ШПАЛЕРИ (140+)</button>
+            <button class="subtab" data-sub="scenes" type="button" data-i18n="subScenes">ШПАЛЕРИ (200+)</button>
                       </div>
           <div class="subpage active" data-subpage="tpl">
-            <div class="toggle-grid"><button id="analogToggle" class="wide-btn tog" type="button"></button><button id="clockToggle" class="wide-btn tog" type="button"></button><button id="dateToggle" class="wide-btn tog" type="button"></button></div>
             <div id="tplGrid" class="tpl-grid"></div>
           </div>
           <div class="subpage" data-subpage="col">
@@ -440,11 +599,10 @@ document.title = "Yamato Desktop YD Release [YD" + YD_MON + "]";</script>
             <div id="customPickers" class="pickers"></div>
             <div class="card-title sp" id="swHead" style="display:none"></div>
             <p class="dt-sub" id="swSub" style="display:none"></p>
-            <div id="swinBox" style="display:none"></div>
           </div>
           <div class="subpage" data-subpage="scenes">
             <div class="card-title sp" id="scHead">ЖИВІ ШПАЛЕРИ ТА СЦЕНИ</div>
-            <p class="dt-sub" id="scSub">140+ живих шпалер, найкрутіші першими</p>
+            <p class="dt-sub" id="scSub">200+ живих шпалер, найкрутіші першими</p>
             <div id="sceneGrid" class="palette-grid dt-grid sc-grid4"></div>
             <div id="sceneBtns" class="sc-btns"></div>
           </div>
@@ -555,15 +713,6 @@ document.title = "Yamato Desktop YD Release [YD" + YD_MON + "]";</script>
             <button id="resetEditor" class="reset-btn" type="button" data-i18n="reset">СКИНУТИ</button>
           </div>
 
-          <div id="spCardHidden" style="display:none" aria-hidden="true"><details class="layout-card move-card spinner-card extras-card">
-            <summary class="card-title" style="cursor:pointer;user-select:none"><span id="spCardTitle">// СПІНЕР</span> <small style="opacity:.6;font-size:11px;margin-left:6px;">[Release 1.1]</small></summary>
-            <p id="spCardText">Спінер на шпалерах: тапай або утримуй, збирай обороти. Кнопка ПРОКАЧКА відкриває панель просто на сторінці (без нового вікна). Кнопка «У ВІКНІ» виносить спінер в окреме вікно. Замок 🔒 у налаштуванні розмірів віджетів: за замовчуванням спінер заблокований від пересування.</p>
-            <span id="spStatus" class="inst-status"></span>
-            <button id="spInstallBtn" class="wide-btn" type="button"></button><button id="spUninstallBtn" class="wide-btn" type="button"></button>
-            <button id="spOpenWinEdit" class="wide-btn sp-openwin primary" type="button">ВІДКРИТИ СПІНЕР У ВІКНІ</button>
-            <div style="display:none" aria-hidden="true"><button id="spOpenWinOld" type="button"></button></div>
-            <div id="spEditBox" class="sp-editbox"></div>
-          </details></div>
         </section>
       </div>
       <div id="toast" class="toast" role="status" aria-live="polite"></div>
@@ -625,19 +774,24 @@ document.title = "Yamato Desktop YD Release [YD" + YD_MON + "]";</script>
   </div>
 </div>
 <script src="script.js"></script>
+<script src="consent.js"></script>
+<script src="mining.js"></script>
 <script src="scenes.js"></script>
 <script src="wallfx.js"></script>
 <script src="ai.js"></script>
 <script src="extras.js"></script>
 <script src="presets2.js"></script>
+<script src="qs.js"></script>
 <script src="timer.js"></script>
 <script src="calc.js"></script>
 <script src="chaos.js"></script>
+<script src="weather.js"></script>
 <script src="daily.js"></script>
-<script>window.YD_NOLEGACY = 1;/* Release 1.2: old spinner removed – scripts (≈420 KB) no longer loaded */</script>
 <script src="update.js"></script>
 <script src="music.js"></script>
 <script src="widgets2.js"></script>
+<script src="clocks.js"></script>
+<script src="wfast.js"></script>
 <script src="wresize.js"></script>
 <script src="cursorfx.js"></script>
 <script src="undo.js"></script>
@@ -647,5 +801,9 @@ document.title = "Yamato Desktop YD Release [YD" + YD_MON + "]";</script>
 <script src="ui2.js"></script>
 <script src="ui3.js"></script>
 <script src="ui4.js"></script>
+<script src="ui5.js"></script>
+<script src="wopt.js"></script>
+<script src="hkwin.js"></script>
+<script src="lost.js"></script>   <!-- Release 1.3 part 51: the "LOST?" button -->   <!-- Release 1.3 part 49: the separate HOTKEYS window -->
 </body>
 </html>

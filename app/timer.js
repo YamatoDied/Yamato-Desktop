@@ -153,13 +153,19 @@ function twAdd(d) {   // +/- seconds, works in every mode
   twCommit();
 }
 /* called every 250 ms: finishes a timer whose time ran out */
+let twTickSig = '';
 function twTick() {
   const T = state.timer;
   if (T.subMode !== 'sw' && T.mode === 'run' && Date.now() >= T.endAt) {
     T.mode = 'done'; T.left = 0;
     if (TW_PRIMARY) { save(); if (T.sound !== false) twAlarm(); twRenderEditor(); }
   }
-  if (!state.hidden.timer || editorOpen) twRender();
+  if (!state.hidden.timer || editorOpen) {
+    if (!editorOpen && (document.hidden || document.documentElement.classList.contains('yd-paused'))) return;   // part 25: covered picture = no redraw
+    const sig = T.mode + '|' + T.subMode + '|' + twFmt(twLeft()) + '|' + (T.mode === 'done' && Date.now() < T.endAt + 30000 ? 1 : 0) + '|' + (T.ring !== false ? 1 : 0);
+    if (!editorOpen && sig === twTickSig) return;   // part 25: nothing changed = no DOM writes (was 4 times a second)
+    twTickSig = sig; twRender();
+  }
 }
 
 /* ---------- widget view ---------- */

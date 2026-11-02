@@ -1,0 +1,20 @@
+/* wfast.css - part 38: widget rendering layer: the 5 widget blurs above 14px are capped; user-set --w2bl values are NOT touched */
+.panel{-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+.calculator-widget{-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+body:not(.swin) :is(.panel,.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.weather-widget,.chaos-widget,.mining-widget)[data-wd][data-wd="1"]{-webkit-backdrop-filter:blur(14px) saturate(1.3);backdrop-filter:blur(14px) saturate(1.3)}
+body:not(.swin) :is(.panel,.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.weather-widget,.chaos-widget,.mining-widget)[data-wd][data-wd="19"]{-webkit-backdrop-filter:blur(14px) saturate(1.2);backdrop-filter:blur(14px) saturate(1.2)}
+body:not(.swin) :is(.panel,.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.weather-widget,.chaos-widget,.mining-widget)[data-wd][data-wd="21"]{-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+
+/* opt-in (localStorage yd.aglass=1, see wfast.js): while the wallpaper animates, widget glass uses a lighter 8px blur; wood designs keep theirs */
+html.yd-aglass :is(.panel,.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.chaos-widget,.mining-widget,.weather-widget):not([data-wd="30"],[data-wd="31"],[data-wd="32"],[data-wd="33"]){-webkit-backdrop-filter:blur(8px)!important;backdrop-filter:blur(8px)!important}
+
+/* part 41: the editor pages and tool bar fade in from opacity 0; if that animation is ever paused / throttled they stay invisible (but clickable). No animation = always visible */
+html .editor-page.active,html .ed-tools{animation:none!important}
+
+/* part 42: power badge on wallpaper cards (ECO = almost free, LOW = light, MID = a little heavier) */
+.sc-card{position:relative}
+.sc-pw{position:absolute;left:8px;top:8px;font:700 9px/1 var(--font,sans-serif);font-style:normal;letter-spacing:.1em;padding:3px 5px;border-radius:4px;background:rgba(0,0,0,.55);pointer-events:none}
+.sc-pw0{color:#7be0a6}.sc-pw1{color:#d9e27a}.sc-pw2{color:#ffc27a}
+
+/* part 44 (bot "Ghost"): a covered wallpaper pauses animations, and that must never touch the editor: its cards fade in from opacity 0 and froze invisible (tab STYLE, 19 elements) */
+html.yd-paused .editor-overlay,html.yd-paused .editor-overlay *,html.yd-paused .editor-overlay *::before,html.yd-paused .editor-overlay *::after{animation-play-state:running!important}

@@ -67,7 +67,7 @@ function applyLook(l) {
   state.tpl = l.tpl;
   state.dtheme = 0; state.scene = 0;   // 3.8: a saved look is a normal palette: the special theme goes off
   if (l.palette === -1) { state.custom = clone(l.custom); state.palette = -1; } else state.palette = l.palette;
-  state.show[l.tpl] = {...l.show};
+  ydSetShow(l.show);
 }
 /* a saved look by name, tolerant to Ukrainian endings ("нічний" / "нічного") */
 function findPresetByName(v) {

@@ -35,7 +35,8 @@ html.pf-nobd *,html.pf-nobd *::before,html.pf-nobd *::after{-webkit-backdrop-fil
 /* endless animations of the interface run once (not the wallpaper, not the colon of the clock, not the Edit window) */
 html.pf-noanim body *:not(.wallpaper):not(.wallpaper *):not(.clock i):not(.editor-overlay *):not(.editor-overlay){animation-iteration-count:1!important}
 /* frozen wallpaper: CSS animations on pause (canvas scenes are skipped by scenes.js) */
-html.pf-still .wallpaper,html.pf-still .wallpaper *,html.pf-still .wallpaper::before,html.pf-still .wallpaper::after,html.pf-still .wallpaper *::before,html.pf-still .wallpaper *::after{animation-play-state:paused!important}
+/* part 42: NOT paused (a paused fade-in froze at opacity 0 = invisible editor / widgets). Every animation jumps to its end state at once, so nothing can stay half-shown and nothing keeps running */
+html.pf-still .wallpaper,html.pf-still .wallpaper *,html.pf-still .wallpaper::before,html.pf-still .wallpaper::after,html.pf-still .wallpaper *::before,html.pf-still .wallpaper *::after{animation-duration:.001s!important;animation-delay:0s!important;animation-iteration-count:1!important;animation-fill-mode:both!important}
 
 /* Release 1.2 part 8.5: the set / switch that is ON is lit with a soft, even glow (static box-shadow: no repaint cost) */
 .pf-btns .wide-btn.active{color:#fff;border-color:var(--ed-acc,#73a8d4);background:linear-gradient(180deg,color-mix(in srgb,var(--ed-acc,#73a8d4) 28%,transparent),color-mix(in srgb,var(--ed-acc,#73a8d4) 12%,transparent));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ed-acc,#73a8d4) 55%,transparent),0 0 12px color-mix(in srgb,var(--ed-acc,#73a8d4) 32%,transparent)}

@@ -1,6 +1,6 @@
 /* YD 3.96: WALLPAPER EFFECTS AND SMALL TOUCHES (main page only; scenes.js builds the wallpapers, this file adds what lives around them).
    Every touch has its own switch in Edit -> STYLE -> COLOURS (the block under the auto-change). The switches are saved in state.wfx (script.js: WFX_DEF / sanitizeWfx).
-   - par: the wallpaper moves a little with the mouse          - rea: the wallpaper glows brighter the faster the spinner turns
+   - par: the wallpaper moves a little with the mouse
    - rip: ripples where you click on an empty place             - trl: a star trail behind the mouse (off by default)
    - star: a lucky star flies over the desktop now and then, click it for coins   - grt: a greeting when the program starts
    - cnf: confetti when an achievement is done                   - egg: a secret key code
@@ -18,7 +18,6 @@ const editorIsOpen = () => { const e = document.getElementById('editorOverlay');
 /* ---------- css ---------- */
 const css = `
 html.wfx-par .wallpaper>.yd-sc{transform:translate3d(var(--wpx,0px),var(--wpy,0px),0) scale(1.05);transition:transform .35s ease-out}
-html.wfx-rea .wallpaper>.yd-sc::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 55%,rgba(var(--a),.34),transparent 64%);opacity:calc(var(--spw,0)*.95);transition:opacity .25s linear}
 .wfx-rip{position:fixed;z-index:40;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;border:2px solid var(--accent);pointer-events:none;animation:wfxRip .75s ease-out forwards}
 @keyframes wfxRip{from{transform:scale(.4);opacity:.9}to{transform:scale(7);opacity:0}}
 .wfx-sp{position:fixed;z-index:40;width:7px;height:7px;margin:-3px 0 0 -3px;pointer-events:none;background:var(--warm);clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%);animation:wfxSp .8s ease-out forwards}
@@ -60,7 +59,7 @@ document.addEventListener('pointermove', e => {
 /* ---------- click ripples ---------- */
 document.addEventListener('pointerdown', e => {
   if (!W('rip') || editorIsOpen() || R.classList.contains('yd-photo')) return;
-  const t = e.target; if (!t || !t.closest || t.closest('.moveable,.spinner-widget,.sp-popup,button,input,textarea,select,a,#toast,.wfx-star,.editor,#editorOverlay')) return;
+  const t = e.target; if (!t || !t.closest || t.closest('.moveable,button,input,textarea,select,a,#toast,.wfx-star,.editor,#editorOverlay')) return;
   const r = document.createElement('div'); r.className = 'wfx-rip'; r.style.left = e.clientX + 'px'; r.style.top = e.clientY + 'px'; document.body.appendChild(r); setTimeout(() => r.remove(), 800);
 }, true);
 

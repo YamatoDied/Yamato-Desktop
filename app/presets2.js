@@ -2,10 +2,9 @@
 /* YD Release 1.1 - FULL DESKTOP presets + export / import by a text code.
    Loaded after extras.js (it uses state, save, merge, sanitize, sanitizeExtra, clone, toast, copyText, flat, applyLook, refreshLook, replay, PRESET_MAX).
    A full preset = the look (clock style, colours) + the visual parts of the desktop: scene, theme, widget switches, positions, sizes,
-   wallpaper effects, cursor effects, clock details, music reaction. It NEVER contains notes, timer, tasks, spinner progress, AI keys or settings of the program itself. */
+   wallpaper effects, cursor effects, clock details, music reaction. It NEVER contains notes, timer, tasks, AI keys or settings of the program itself. */
 
 const YD_DESK_KEYS = ['tpl', 'palette', 'custom', 'show', 'dtheme', 'scene', 'scrot', 'wfx', 'offsets', 'panelSizes', 'hidden', 'wz', 'wl', 'fm', 'eu', 'mw', 'pct', 'cx', 'clk', 'music', 'snap'];
-const YD_SKIP_KEYS = ['spinner', 'spin2'];   // the spinner is switched off in this release: presets never touch it
 
 Object.assign(i18n.EN, {
   slotsT: 'QUICK SLOTS', slotsSub: 'Six cells for your favourite desktops: save the current desktop into a slot and bring it back with one click. Slots are normal presets with a number.',
@@ -35,15 +34,9 @@ Object.assign(i18n.UA, {
 });
 
 /* ---------- the desktop part of a preset ---------- */
-function ydDeskStrip(o) {   // removes everything about the spinner from a (partial) snapshot
-  if (o.hidden && typeof o.hidden === 'object') YD_SKIP_KEYS.forEach(k => delete o.hidden[k]);
-  if (o.offsets && typeof o.offsets === 'object') YD_SKIP_KEYS.forEach(k => delete o.offsets[k]);
-  if (o.wz && typeof o.wz === 'object') for (const part of ['s', 'lk']) if (o.wz[part] && typeof o.wz[part] === 'object') YD_SKIP_KEYS.forEach(k => delete o.wz[part][k]);
-}
 function ydDeskSnap() {
   const o = {};
   YD_DESK_KEYS.forEach(k => { if (state[k] !== undefined) o[k] = clone(state[k]); });
-  ydDeskStrip(o);
   o.brand = String((state.texts && state.texts.brand) || '').slice(0, 60);
   return o;
 }
@@ -52,12 +45,10 @@ function ydDeskClean(raw) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
   const pick = {};
   YD_DESK_KEYS.forEach(k => { if (raw[k] !== undefined && raw[k] !== null) pick[k] = clone(raw[k]); });
-  ydDeskStrip(pick);
   let cand;
   try { cand = merge(clone(state), pick); cand.presets = []; sanitize(cand); } catch (_) { return null; }
   const out = {};
   Object.keys(pick).forEach(k => { out[k] = clone(cand[k]); });
-  ydDeskStrip(out);   // the merge above filled the object from the local settings: the spinner parts must not come back
   if (typeof raw.brand === 'string') out.brand = raw.brand.replace(/[\u0000-\u001f]/g, '').slice(0, 60);
   return Object.keys(out).length ? out : null;
 }

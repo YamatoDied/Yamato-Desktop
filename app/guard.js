@@ -36,7 +36,7 @@
   /* 7. the page itself must not be navigated by script (location.assign / href = ...) - if something still leaves, come back */
   window.addEventListener('pageshow', () => {
     try {
-      const ok = location.protocol === 'file:' || (location.hostname === '127.0.0.1' && /\/(index|spinner-window)\.html$|\/$/.test(location.pathname));
+      const ok = location.protocol === 'file:' || (location.hostname === '127.0.0.1' && /\/index\.html$|\/$/.test(location.pathname));
       if (!ok) location.replace('index.html' + (window.YD_MON ? '?mon=' + window.YD_MON : ''));
     } catch (_) {}
   });

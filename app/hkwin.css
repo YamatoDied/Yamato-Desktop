@@ -1,0 +1,12 @@
+/* hkwin.css - Release 1.3 part 50: the HOTKEYS tab (hkwin.js). Part 49 had a floating window; the cards now use the normal editor look, only the key list is special. */
+.editor-page[data-page="hotkeys"] .hk-row{margin-top:8px}
+.hk-fm .w2-card{margin:0;padding:0;border:0;background:none;box-shadow:none}
+.hk-fm .w2-card>.card-title,.hk-fm .w2-card>.w2-sub,.hk-fm .w2-card>p:first-of-type{display:none}
+.hk-fm .switch-row+.switch-row{margin-top:8px}
+.hk-fm .ex-field{margin-top:10px}
+.hk-ref{display:flex;flex-direction:column;gap:6px}
+.hk-rr{display:grid;grid-template-columns:minmax(120px,176px) 1fr;gap:12px;align-items:start;padding:8px 10px;border:1px solid rgba(255,255,255,.07);background:rgba(255,255,255,.02);border-radius:8px}
+.hk-rk{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.hk-rk kbd{font:11px var(--font);letter-spacing:.04em;padding:3px 7px;border:1px solid rgba(115,168,212,.35);background:rgba(115,168,212,.08);color:#b5d6ea;border-radius:5px;white-space:nowrap}
+.hk-rd{font-size:12px;line-height:1.5;color:rgba(231,238,243,.72)}
+@media(max-width:520px){.hk-rr{grid-template-columns:1fr}}

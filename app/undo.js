@@ -1,7 +1,7 @@
 'use strict';
 /* YD Release 1.1 - undo.js: Ctrl+Z / Ctrl+Y for the desktop (editor, move mode and plain desktop with free dragging).
    Remembers the last 60 steps of everything that is "look and layout": moving and resizing widgets, colours, template, scene, switches, sizes, clock and widget settings, texts, presets.
-   It does NOT touch the note (the note editor has its own Ctrl+Z), timers, tasks, spinner progress, AI keys or the program settings.
+   It does NOT touch the note (the note editor has its own Ctrl+Z), timers, tasks, AI keys or the program settings.
    Loaded after the other scripts; it listens to save() so no other file had to change. */
 (function () {
   if (typeof state === 'undefined' || typeof SECONDARY === 'undefined' || SECONDARY) return;

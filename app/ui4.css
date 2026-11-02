@@ -32,7 +32,7 @@ html .editor-overlay *,html .editor-overlay .editor-shell>.editor-tabs,html .edi
 /* player: the cover is a rectangle that grows with the widget (the whole cover is shown on a blurred copy of itself), buttons and volume are in one row */
 #mwWidget{--mwa-h:72px;--mwa-r:1;--mwa-w:calc(var(--mwa-h)*var(--mwa-r))}
 #mwWidget.mw-docked:not(.wg-custom){--mwa-h:50px}
-#mwWidget.wg-custom{--mwa-h:clamp(54px,calc(var(--wg-w,300px)*.2),112px)}
+#mwWidget.wg-custom{--mwa-h:clamp(54px,calc(var(--wg-w,336px)*.2),112px)}
 #mwWidget .mw-body{grid-template-columns:var(--mwa-w) minmax(0,1fr)!important;gap:12px!important}
 #mwWidget .mw-album{position:relative;width:var(--mwa-w)!important;height:var(--mwa-h)!important;border-radius:6px;overflow:hidden}
 #mwWidget .mw-album img{position:absolute;inset:0;width:100%;height:100%;display:block}
@@ -61,3 +61,15 @@ html .editor-overlay *,html .editor-overlay .editor-shell>.editor-tabs,html .edi
 details.mx-adv{margin:12px 0 4px;border-top:1px solid rgba(var(--t),.1);padding-top:8px}
 details.mx-adv>summary{cursor:pointer;font-size:11.5px;letter-spacing:.08em;opacity:.7;padding:4px 0;user-select:none}
 details.mx-adv[open]>summary{opacity:1}
+
+/* ---------- Release 1.3 part 32: own layout of the player widget (state.mw.lay, widgets2.js mwLayApply) ---------- */
+#mwWidget #mwInner.mw-cus{display:flex!important;flex-direction:column}
+#mwWidget #mwInner.mw-cus .mw-row{display:contents}
+#mwWidget #mwInner.mw-cus>*,#mwWidget #mwInner.mw-cus .mw-row>*{margin:8px 0 0!important;flex:0 0 auto}
+#mwWidget #mwInner.mw-cus>.pw-head{margin-top:0!important}
+#mwWidget #mwInner.mw-cus .mw-vol{width:100%;box-sizing:border-box}
+#mwWidget #mwInner.mw-cus .mw-eq{height:44px!important;min-height:0;width:100%}
+#mwWidget #mwInner.mw-cus .mw-now{align-self:flex-start}
+#mwWidget #mwInner .mw-lhide{display:none!important}
+.mw-lay-row .mini-btn{min-width:30px;margin-right:4px}
+.mw-lay-row .mini-btn:disabled{opacity:.3;pointer-events:none}

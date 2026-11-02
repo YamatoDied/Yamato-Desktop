@@ -1,0 +1,188 @@
+/* ===========================================================================================================================================
+   clocks.js - Release 1.4: the CLOCK tab = two INDEPENDENT widgets.
+
+   DIGITAL clock (with its date)   state.clk: don, dateon, ds, dfmt, h12, sec, lz, blink, font, dcol / dhex, cpx / cs
+   ANALOG clock                    state.clk: aon, ast, anum, ticks, hand, smooth, adate, acol, apx / as
+
+   - Each clock has its own switch, its own designs and its own settings. The hero block of the page is a 3-column grid (style.css): digital = middle
+     column, analog = right column, so switching one clock never moves the other. Each one can be dragged anywhere on its own (data-key heroGroup / analog).
+   - The date is a part of the digital clock: it goes away together with it (style.css: body.no-clock #date).
+   - ds / ast = -1 means "like the template" (the old behaviour: the template of the STYLE tab decides the look of the clocks).
+   - Design numbers: digital 0-15 = the old templates (their CSS is style.css, selector body[data-dstyle]), 16-26 = new (clocks.css);
+     analog 0-3 = the old looks (classic / large / glass / neon), 4-11 = new (clocks.css, selector body[data-astyle]).
+   - Number of designs: YD_DS_N / YD_AS_N in script.js (must match the lists below).
+   =========================================================================================================================================== */
+(function () {
+  'use strict';
+  const L = (u, e) => state.uiLang === 'UA' ? u : e;
+  const fnt = '"Segoe UI",sans-serif';
+
+  /* ---------- digital designs: [name UA, name EN, preview css, optional preview text] (0-15 are taken from the templates list `tpls`) ---------- */
+  const DS_NEW = [
+    ['Жирний', 'Heavy', 'font:900 24px "Segoe UI Black","Segoe UI",sans-serif'],
+    ['Крапки', 'Dots', 'font:900 26px Consolas,monospace;color:transparent;background:radial-gradient(circle,var(--text) 0 1.2px,transparent 1.5px) 0 0/4px 4px;-webkit-background-clip:text;background-clip:text'],
+    ['Дуотон', 'Duotone', 'font:200 26px ' + fnt + ';color:var(--accent)'],
+    ['Неон-контур', 'Neon outline', 'font:700 24px ' + fnt + ';color:transparent;-webkit-text-stroke:1px var(--accent);text-shadow:0 0 10px var(--accent)'],
+    ['Капсули', 'Capsules', 'font:500 17px ' + fnt + ';background:rgba(var(--t),.1);border:1px solid rgba(var(--t),.25);border-radius:999px;padding:2px 14px'],
+    ['Підкреслення', 'Underline', 'font:200 26px ' + fnt + ';border-bottom:3px solid var(--accent);padding:0 6px'],
+    ['Об’ємний', '3D', 'font:900 24px "Segoe UI Black","Segoe UI",sans-serif;text-shadow:1px 1px 0 var(--accent),2px 2px 0 var(--accent),3px 3px 0 var(--accent)'],
+    ['Дужки', 'Brackets', 'font:200 22px Consolas,monospace', '[ 12:34 ]'],
+    ['Елегантний', 'Elegant', 'font:italic 300 26px Georgia,"Times New Roman",serif'],
+    ['Хром', 'Chrome', 'font:800 26px ' + fnt + ';color:transparent;background:linear-gradient(180deg,var(--text),var(--accent));-webkit-background-clip:text;background-clip:text'],
+    ['Піксель', 'Pixel', 'font:800 22px "Courier New",monospace;text-shadow:3px 3px 0 rgba(var(--a),.7);letter-spacing:.08em']
+  ];
+  const dsName = i => i < 16 ? (typeof tpls !== 'undefined' && tpls[i] ? tpls[i][0] : 'Style ' + (i + 1)) : L(DS_NEW[i - 16][0], DS_NEW[i - 16][1]);
+  const dsPrev = i => { const d = document.createElement('span'); d.textContent = (i >= 16 && DS_NEW[i - 16][3]) || '12:34'; d.style.cssText = i < 16 ? 'font:' + tpls[i][1] : DS_NEW[i - 16][2]; return d; };
+
+  /* ---------- analog designs: [name UA, name EN, preview params] ---------- */
+  const AS = [
+    ['Класичний', 'Classic', {ring: 2}],
+    ['Великий', 'Large', {ring: 3.4}],
+    ['Скло', 'Glass', {ring: 1.6, fill: 1}],
+    ['Неон', 'Neon', {ring: 2, accent: 1, glow: 1}],
+    ['Мінімал', 'Minimal', {ring: 1, thin: 1, ticks: 'm'}],
+    ['Диск', 'Disc', {ring: 0, fill: 2, accent: 1}],
+    ['Кільце', 'Ring', {ring: 6, accent: 1, ticks: 'n'}],
+    ['Квадрат', 'Squircle', {ring: 2, sq: 1}],
+    ['Товсті стрілки', 'Bold hands', {ring: 2, bold: 1, accent: 1}],
+    ['Сегменти', 'Segments', {ring: 1, ticks: 'seg'}],
+    ['Градієнт', 'Gradient', {ring: 5, grad: 1, fill: 1}],
+    ['Подвійне коло', 'Double ring', {ring: 2, dbl: 1}]
+  ];
+  function asSvg(p) {
+    const ln = (a, r1, r2, w, cls) => { const x = Math.sin(a * Math.PI / 180), y = -Math.cos(a * Math.PI / 180); return `<line x1="${(50 + r1 * x).toFixed(1)}" y1="${(50 + r1 * y).toFixed(1)}" x2="${(50 + r2 * x).toFixed(1)}" y2="${(50 + r2 * y).toFixed(1)}" stroke-width="${w}" class="${cls}" stroke-linecap="round"/>`; };
+    let s = '<svg viewBox="0 0 100 100" aria-hidden="true">';
+    const ringCls = p.grad ? 'g' : p.accent ? 'a' : 't', fill = p.fill === 2 ? 'fp' : p.fill ? 'ft' : 'fn';
+    if (p.sq) s += `<rect x="5" y="5" width="90" height="90" rx="22" class="${fill} ${ringCls}" stroke-width="${p.ring * 1.6}"/>`;
+    else s += `<circle cx="50" cy="50" r="${p.ring > 4 ? 44 : 46}" class="${fill} ${ringCls}" stroke-width="${p.ring * 1.6}"/>`;
+    if (p.dbl) s += '<circle cx="50" cy="50" r="38" class="fn t" stroke-width="1" opacity=".5"/>';
+    if (p.ticks === 'seg') for (let a = 0; a < 360; a += 30) s += ln(a, 38, 43, 3.4, 't');
+    else if (p.ticks !== 'n') [0, 90, 180, 270].forEach(a => { s += ln(a, 36, p.ticks === 'm' ? 40 : 41, 2, 't o'); });
+    const hw = p.thin ? 2 : p.bold ? 6 : 3.6, hc = p.accent ? 'a' : 't';
+    s += ln(300, 0, 22, hw, hc) + ln(60, 0, 32, p.bold ? 4.4 : hw * .8, hc) + ln(150, -6, 34, p.thin ? 1 : 1.6, 'w');
+    s += `<circle cx="50" cy="50" r="${p.bold ? 5.4 : 3}" class="${hc}f"/></svg>`;
+    return s;
+  }
+
+  /* ---------- the tab ---------- */
+  const seg = (card, label, pairs, get, set) => {   // like w2Seg, but the value of a button may differ from its place
+    const f = w2El('div', 'ex-field'); f.append(w2El('span', '', label)); const sg = w2El('div', 'seg tw-seg'), bs = [];
+    pairs.forEach(([v, n]) => { const b = w2El('button', 'mini-btn', n); b.type = 'button'; b.onclick = () => { set(v); w2Commit(); }; sg.append(b); bs.push([b, v]); });
+    f.append(sg); card.append(f); W2S.push(() => bs.forEach(([b, v]) => b.classList.toggle('active', get() === v)));
+  };
+  let followRefs = null;   // the two "like the template" cards: their preview changes with the template (ckApply)
+  function grid(card, label, items, get, set) {
+    const f = w2El('div', 'ex-field'); if (label) f.append(w2El('span', '', label));
+    const g = w2El('div', 'tpl-grid ck-grid'), cs = [];
+    items.forEach(it => {
+      const b = w2El('button', 'tpl-card'); b.type = 'button'; const pv = w2El('div', 'tpl-prev'), nm = w2El('strong', '', it.name);
+      pv.append(it.prev); b.append(pv, nm); b.onclick = () => { set(it.v); w2Commit(); }; g.append(b); cs.push([b, it.v]);
+      if (it.follow) followRefs[it.follow] = {pv, nm};
+    });
+    f.append(g); card.append(f); W2S.push(() => cs.forEach(([b, v]) => b.classList.toggle('selected', get() === v)));
+  }
+  const svgNode = p => { const d = document.createElement('div'); d.className = 'an-prev'; d.innerHTML = asSvg(p); return d; };
+
+  window.ckBuildTab = function (root) {
+    const K = new Proxy({}, {get: (_, k) => state.clk[k], set: (_, k, v) => { state.clk[k] = v; return true; }});   // always the CURRENT state.clk (sanitize() may replace the object)
+    followRefs = {};
+    const fl = L('ЯК У ШАБЛОНІ', 'LIKE THE TEMPLATE');
+    /* ===== DIGITAL ===== */
+    let c = w2Card(L('ЦИФРОВИЙ ГОДИННИК', 'DIGITAL CLOCK'), L('Окремий віджет разом з датою. Вимкнеш його, зникне й дата. Стрілковий годинник від цього не рухається.', 'A widget of its own, together with the date. Switch it off and the date goes too. The analog clock does not move.'));
+    c.classList.add('ck-card');
+    w2Sw(c, L('Цифровий годинник', 'Digital clock'), L('Показувати на робочому столі', 'Show it on the desktop'), () => K.don, v => K.don = v);
+    root.append(c);
+    c = w2Card(L('ЦИФРОВИЙ: ДИЗАЙН', 'DIGITAL: DESIGN'));
+    const dItems = [{v: -1, name: fl, prev: dsPrev(Math.min(state.tpl, 15)), follow: 'd'}];
+    for (let i = 0; i < YD_DS_N; i++) dItems.push({v: i, name: String(i + 1).padStart(2, '0') + ' · ' + dsName(i), prev: dsPrev(i)});
+    grid(c, '', dItems, () => K.ds, v => K.ds = v);
+    root.append(c);
+    c = w2Card(L('ЦИФРОВИЙ: ЩО ПОКАЗУВАТИ', 'DIGITAL: WHAT TO SHOW'));
+    w2Sw(c, L('Секунди', 'Seconds'), '', () => K.sec, v => K.sec = v);
+    w2Sw(c, L('12-годинний формат (AM/PM)', '12-hour format (AM/PM)'), '', () => K.h12, v => K.h12 = v);
+    w2Sw(c, L('Нуль перед годинами (09:05)', 'Zero before the hour (09:05)'), '', () => K.lz, v => K.lz = v);
+    w2Sw(c, L('Двокрапки блимають', 'Blinking colons'), '', () => K.blink, v => K.blink = v);
+    w2Sw(c, L('Дата під годинником', 'Date under the clock'), L('Дата належить цьому годиннику', 'The date belongs to this clock'), () => K.dateon, v => K.dateon = v);
+    seg(c, L('Формат дати', 'Date format'), [[0, L('ПОВНИЙ', 'LONG')], [1, L('КОРОТКИЙ', 'SHORT')], [6, L('ДЕНЬ І МІСЯЦЬ', 'DAY + MONTH')], [2, L('ЦИФРАМИ', 'NUMERIC')], [4, 'ISO'], [5, L('ЛИШЕ ДЕНЬ ТИЖНЯ', 'WEEKDAY ONLY')]], () => K.dfmt, v => K.dfmt = v);
+    root.append(c);
+    c = w2Card(L('ЦИФРОВИЙ: ВИГЛЯД', 'DIGITAL: LOOK'));
+    seg(c, L('Шрифт цифр', 'Digits font'), [0, 1, 2, 3, 4].map(i => [i, w2i('fonts', i)]), () => K.font, v => K.font = v);
+    seg(c, L('Колір', 'Colour'), [[0, L('ЗА ТЕМОЮ', 'THEME')], [1, L('АКЦЕНТ', 'ACCENT')], [2, L('ДЕТАЛІ', 'DETAIL')], [3, L('СВІЙ', 'CUSTOM')]], () => K.dcol, v => K.dcol = v);
+    const cf = w2El('label', 'ex-field'); cf.append(w2El('span', '', L('Свій колір', 'Custom colour'))); const ci = w2El('input'); ci.type = 'color';
+    ci.oninput = () => { K.dhex = ci.value; K.dcol = 3; w2Commit(); }; cf.append(ci); c.append(cf); W2S.push(() => { if (document.activeElement !== ci) ci.value = K.dhex; });
+    root.append(c);
+    c = w2Card(L('ЦИФРОВИЙ: РОЗМІР', 'DIGITAL: SIZE'));
+    if (window.wzEditor) window.wzEditor(c, w2Commit, 'clk');
+    const rd = w2El('button', 'wide-btn', L('СКИНУТИ НАЛАШТУВАННЯ ЦИФРОВОГО', 'RESET THE DIGITAL CLOCK')); rd.type = 'button';
+    rd.onclick = () => { Object.assign(K, {ds: -1, dfmt: 0, h12: 0, sec: 1, lz: 1, blink: 0, font: 0, dcol: 0, dateon: 1, cpx: 0, cs: 100}); w2Commit(); w2Build(); };
+    c.append(rd); root.append(c);
+
+    /* ===== ANALOG ===== */
+    c = w2Card(L('СТРІЛКОВИЙ ГОДИННИК', 'ANALOG CLOCK'), L('Окремий віджет. Тягни його по робочому столу незалежно від цифрового.', 'A widget of its own. Drag it around the desktop independently of the digital one.'));
+    c.classList.add('ck-card');
+    w2Sw(c, L('Стрілковий годинник', 'Analog clock'), L('Показувати на робочому столі', 'Show it on the desktop'), () => K.aon, v => K.aon = v);
+    root.append(c);
+    c = w2Card(L('СТРІЛКОВИЙ: ДИЗАЙН', 'ANALOG: DESIGN'));
+    const aItems = [{v: -1, name: fl, prev: svgNode(AS[AS_FOLLOW[state.tpl] || 0][2]), follow: 'a'}];
+    AS.forEach((a, i) => aItems.push({v: i, name: String(i + 1).padStart(2, '0') + ' · ' + L(a[0], a[1]), prev: svgNode(a[2])}));
+    grid(c, '', aItems, () => K.ast, v => K.ast = v);
+    root.append(c);
+    c = w2Card(L('СТРІЛКОВИЙ: ЩО ПОКАЗУВАТИ', 'ANALOG: WHAT TO SHOW'));
+    w2Sw(c, L('Секундна стрілка', 'Second hand'), '', () => K.hand, v => K.hand = v);
+    w2Sw(c, L('Плавний хід секундної', 'Smooth second hand'), '', () => K.smooth, v => K.smooth = v);
+    w2Sw(c, L('Число й день тижня на циферблаті', 'Date on the dial'), '', () => K.adate, v => K.adate = v);
+    seg(c, L('Цифри на циферблаті', 'Numerals'), [[0, L('БЕЗ ЦИФР', 'NONE')], [1, '12 · 3 · 6 · 9'], [2, '1 – 12'], [3, 'I – XII']], () => K.anum, v => K.anum = v);
+    seg(c, L('Поділки', 'Marks'), [[0, L('4 ЗА ЗВИЧАЄМ', '4 DEFAULT')], [1, L('12 ПОДІЛОК', '12 MARKS')], [3, L('60 ПОДІЛОК', '60 MARKS')], [2, L('БЕЗ ПОДІЛОК', 'NONE')]], () => K.ticks, v => K.ticks = v);
+    root.append(c);
+    c = w2Card(L('СТРІЛКОВИЙ: ВИГЛЯД', 'ANALOG: LOOK'));
+    seg(c, L('Колір циферблата', 'Dial colour'), [[0, L('ЗА ТЕМОЮ', 'THEME')], [1, L('АКЦЕНТ', 'ACCENT')], [2, L('ДЕТАЛІ', 'DETAIL')]], () => K.acol, v => K.acol = v);
+    root.append(c);
+    c = w2Card(L('СТРІЛКОВИЙ: РОЗМІР', 'ANALOG: SIZE'));
+    if (window.wzEditor) window.wzEditor(c, w2Commit, 'ana');
+    const ra = w2El('button', 'wide-btn', L('СКИНУТИ НАЛАШТУВАННЯ СТРІЛКОВОГО', 'RESET THE ANALOG CLOCK')); ra.type = 'button';
+    ra.onclick = () => { Object.assign(K, {ast: -1, hand: 1, smooth: 1, ticks: 0, anum: 0, adate: 0, acol: 0, apx: 0, as: 100}); w2Commit(); w2Build(); };
+    c.append(ra); root.append(c);
+  };
+
+  /* ---------- applying (called from applyVisual and w2Apply, cheap) ---------- */
+  const ROM = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
+  let numMode = -1;
+  function dial() {
+    const an = document.querySelector('.analog-clock'); if (!an) return null;
+    if (!an.querySelector('.an-num')) {
+      const fr = document.createDocumentFragment();
+      for (let i = 1; i <= 12; i++) { const e = document.createElement('span'); e.className = 'an-num' + (i % 3 === 0 ? ' q' : ''); const a = i * Math.PI / 6; e.style.left = (50 + 35 * Math.sin(a)).toFixed(2) + '%'; e.style.top = (50 - 35 * Math.cos(a)).toFixed(2) + '%'; fr.append(e); }
+      const d = document.createElement('div'); d.className = 'an-date'; d.id = 'anDate'; fr.append(d); an.prepend(fr); numMode = -1;
+    }
+    return an;
+  }
+  window.ckApply = function () {
+    try {
+      const B = document.body, K = state.clk, R = document.documentElement.style, sh = show(); if (!K) return;
+      B.classList.toggle('no-analog', !sh.analog); B.classList.toggle('no-clock', !sh.clock); B.classList.toggle('no-date', !sh.date);
+      B.dataset.dstyle = effDS(); B.dataset.astyle = effAS();
+      B.classList.toggle('clk-blink', !!K.blink); B.classList.toggle('clk-t3', K.ticks === 3);
+      B.classList.toggle('dc-a', K.dcol === 1); B.classList.toggle('dc-w', K.dcol === 2); B.classList.toggle('dc-c', K.dcol === 3);
+      B.classList.toggle('ac-a', K.acol === 1); B.classList.toggle('ac-w', K.acol === 2);
+      if (K.dcol === 3) { const h = hex2rgb(K.dhex); R.setProperty('--dcx', K.dhex); R.setProperty('--dcxt', h.join(',')); }
+      for (let i = 1; i <= 3; i++) B.classList.toggle('an-n' + i, K.anum === i);
+      B.classList.toggle('an-date-on', !!K.adate);
+      if (dial() && numMode !== K.anum) {
+        numMode = K.anum;
+        document.querySelectorAll('.an-num').forEach((e, i) => { e.textContent = K.anum === 3 ? ROM[i] : String(i + 1); });
+      }
+      if (K.adate) ckTime(new Date());
+      if (followRefs) {
+        if (followRefs.d && followRefs.d.pv.isConnected) { followRefs.d.pv.replaceChildren(dsPrev(Math.min(state.tpl, 15))); }
+        if (followRefs.a && followRefs.a.pv.isConnected) { followRefs.a.pv.replaceChildren(svgNode(AS[AS_FOLLOW[state.tpl] || 0][2])); }
+      }
+    } catch (e) { if (typeof ydNote === 'function') ydNote('ckApply: ' + (e && e.message)); }
+  };
+  window.ckTime = function (now) {
+    const K = state.clk, e = document.getElementById('anDate'); if (!K || !K.adate || !e) return;
+    const v = weekdays[now.getDay()].slice(0, 3).toUpperCase() + ' ' + String(now.getDate()).padStart(2, '0');
+    if (e._v !== v) { e._v = v; e.textContent = v; }
+  };
+  ckApply();
+  if (typeof w2Build === 'function') try { w2Build(); } catch (_) {}
+})();

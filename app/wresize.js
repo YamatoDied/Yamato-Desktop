@@ -5,21 +5,33 @@
    Alt = no snapping, double-click on a handle = default size, Esc = cancel. The top-left corner of the widget stays where it is. */
 (function () {
   if (typeof state === 'undefined' || typeof SECONDARY === 'undefined') return;
-  const SEL = {timer: '#timerWidget', daily: '#dailyWidget', calc: '#calcWidget', pct: '#pctWidget', musicw: '#mwWidget', aiPanel: '#aiPanel'};
+  const SEL = {timer: '#timerWidget', daily: '#dailyWidget', calc: '#calcWidget', pct: '#pctWidget', musicw: '#mwWidget', aiPanel: '#aiPanel', weather: '#weatherWidget', notesPanel: '#notesPanel', progressPanel: '#progressPanel', sysPanel: '#sysPanel', mediaPanel: '#mediaPanel', chaos: '#chaosWidget', mining: '#miningWidget'};
   const KEYS = Object.keys(SEL), ALL = KEYS.map(k => SEL[k]).join(',');
-  const DEF = [300, 336], MIN = [180, 170], MAX = [900, 1000], STEP = 60, SNAP_PX = 18, NEAR = 130;
+  const DEF = [400, 240], DEFH = {calc: 262, timer: 208, daily: 216, pct: 200, weather: 224}, DEFC = {calc: 9, timer: 9, daily: 9, pct: 9, weather: 9}, PANELS = ['notesPanel', 'progressPanel', 'sysPanel', 'mediaPanel'], MIN = [180, 170], MAX = [900, 1000], STEP = 60, SNAP_PX = 18, NEAR = 130;
   const el = k => document.querySelector(SEL[k]);
   const wgsNow = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--wgs')) || 1;
   const sizeOf = k => {
     const z = state.wz && state.wz.s && state.wz.s[k]; if (z) return z;
+    if (PANELS.includes(k)) { const e = document.querySelector(SEL[k]); if (e && e.offsetWidth) return [Math.round(e.offsetWidth), Math.round(e.offsetHeight)]; }   // the bottom panels: their size now = the default
     if (k === 'musicw') { const e = document.querySelector(SEL.musicw); if (e && e.offsetWidth) { const g = wgsNow(); return [Math.round(e.offsetWidth / g), Math.round(e.offsetHeight / g)]; } }   // Release 1: the player sits in the bottom row, its default size = size of the panels
-    return DEF;
+    return defOf(k);
   };
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  
+  const defUpd = () => { DEF[0] = Math.round(innerWidth / 48 * 10 / wgsNow()); DEF[1] = 240; };   // 10 cells wide (the same as --wg-dw in style.css)
+  const natH = k => {   // 1.3: the mining tile has no fixed default height: it is exactly as tall as its content (where the scroll bar disappears)
+    const e = el(k); if (!e || !e.offsetWidth) return DEF[1];
+    const o = e.style.getPropertyValue('height'), pr = e.style.getPropertyPriority('height');
+    e.style.setProperty('height', 'auto', 'important'); const h = Math.ceil(e.offsetHeight / wgsNow());
+    if (o) e.style.setProperty('height', o, pr); else e.style.removeProperty('height'); return Math.max(MIN[1], h);
+  };
+  const defOf = k => [DEFC[k] ? Math.round(DEF[0] * DEFC[k] / 10) : DEF[0], k === 'mining' ? natH(k) : (DEFH[k] || DEF[1])];   // same numbers as --wg-w / --wg-h in style.css
+  defUpd();
   let hov = null, hideT = 0, RZ = null;
 
   /* ---------- apply the saved sizes ---------- */
   function apply() {
+    defUpd();
     for (const k of KEYS) {
       const e = el(k); if (!e) continue; const z = state.wz.s[k]; e.classList.toggle('wg-custom', !!z);
       if (z) { e.style.setProperty('--wg-w', z[0] + 'px'); e.style.setProperty('--wg-h', z[1] + 'px'); }
@@ -30,7 +42,7 @@
   window.wzApply = apply;
   /* 4.2: lock - a locked widget cannot be moved (mouse or arrow keys) and its resize handles are off; sizes can still be typed in */
   const lang = () => state.uiLang === 'EN' ? 1 : 0;
-  const NAMES = {timer: ['Таймер', 'Timer'], daily: ['Задачі', 'Daily'], calc: ['Калькулятор', 'Calculator'], pct: ['Відсотки / заряд', 'Percent / battery'], musicw: ['Музика', 'Music'], aiPanel: ['ШІ-помічник', 'AI assistant']};
+  const NAMES = {timer: ['Таймер', 'Timer'], daily: ['Задачі', 'Daily'], calc: ['Калькулятор', 'Calculator'], pct: ['Відсотки / заряд', 'Percent / battery'], musicw: ['Музика', 'Music'], aiPanel: ['ШІ-помічник', 'AI assistant'], weather: ['Погода', 'Weather'], notesPanel: ['Нотатки', 'Notes'], progressPanel: ['Прогрес', 'Progress'], sysPanel: ['Система', 'System'], mediaPanel: ['Плеєр (панель)', 'Player (panel)'], chaos: ['Хаос', 'Chaos'], mining: ['Майнінг', 'Mining']};
   const T = {lock: ['Заблокувати віджет (не посунеш випадково)', 'Lock widget (cannot be moved by accident)'], unlock: ['Розблокувати віджет', 'Unlock widget'], same: ['= як у…', '= same as…'],
     locked: ['Заблоковано', 'Locked'], lockS: ['Заблокувати', 'Lock'], w: ['Ширина', 'Width'], h: ['Висота', 'Height'], def: ['Розмір за замовчуванням', 'Default size']};
   const tt = k => T[k][lang()], nm = k => NAMES[k][lang()];
@@ -42,7 +54,7 @@
   function setSize(k, w, h) {
     const e = el(k); if (!e) return; const r = e.getBoundingClientRect(), R = {k, left0: r.left, top0: r.top}, cur = sizeOf(k);
     w = clamp(Math.round(+w || cur[0]), MIN[0], MAX[0]); h = clamp(Math.round(+h || cur[1]), MIN[1], MAX[1]);
-    if (k !== 'musicw' && w === DEF[0] && h === DEF[1]) delete state.wz.s[k]; else state.wz.s[k] = [w, h];
+    if (k !== 'musicw' && !PANELS.includes(k) && w === defOf(k)[0] && h === defOf(k)[1]) delete state.wz.s[k]; else state.wz.s[k] = [w, h];
     apply(); if (window.keepCornerExt) keepCornerExt(R, e); save();
   }
   window.wzSetSize = setSize;
@@ -68,7 +80,7 @@
   function cands(k, ax) {
     const m = new Map();   // value -> kind (0 = grid, 1 = default, 2 = size of another widget)
     for (let v = 180; v <= MAX[ax]; v += STEP) if (v >= MIN[ax]) m.set(v, 0);
-    m.set(DEF[ax], 1); m.set(sizeOf(k)[1 - ax], 2);   // 4.2: also snaps to its own other side (a square)
+    m.set(defOf(k)[ax], 1); m.set(sizeOf(k)[1 - ax], 2);   // 4.2: also snaps to its own other side (a square)
     for (const o of KEYS) { if (o === k) continue; const e = el(o); if (!e || state.hidden[o] || !e.offsetWidth) continue; m.set(sizeOf(o)[ax], 2); }
     return [...m.entries()].sort((a, b) => a[0] - b[0]);
   }
@@ -125,7 +137,7 @@
   function reset(h) {
     const k = hov, w = k && el(k); if (!k || !w) return; const r = w.getBoundingClientRect(), R = {k, left0: r.left, top0: r.top};
     if (h.dataset.m === 'xy') delete state.wz.s[k];
-    else { const s = sizeOf(k).slice(); s[h.dataset.m === 'x' ? 0 : 1] = DEF[h.dataset.m === 'x' ? 0 : 1]; if (s[0] === DEF[0] && s[1] === DEF[1]) delete state.wz.s[k]; else state.wz.s[k] = s; }
+    else { const s = sizeOf(k).slice(); s[h.dataset.m === 'x' ? 0 : 1] = defOf(k)[h.dataset.m === 'x' ? 0 : 1]; if (s[0] === defOf(k)[0] && s[1] === defOf(k)[1]) delete state.wz.s[k]; else state.wz.s[k] = s; }
     apply(); keepCorner(R, w); place(); save();
   }
 
@@ -151,6 +163,9 @@
     clk: {sel: '#clock', key: 'cpx', zk: 'cs', lo: 40, hi: 320, name: ['Цифровий годинник, px', 'Digital clock, px'], dflt: 100},
     ana: {sel: '.analog-clock', key: 'apx', zk: 'as', lo: 120, hi: 800, name: ['Стрілковий годинник, px', 'Analog clock, px'], dflt: 340}
   };
+  /* Release 1.3 part 23: ready sizes the clocks snap to while dragging the corner (free size stays: Alt = no snapping, or type a number) */
+  const CK_SNAP = {clk: [48, 64, 80, 96, 112, 128, 160, 192, 224, 256, 288, 320], ana: [160, 200, 240, 280, 340, 400, 480, 560, 640, 720, 800]};
+  const ckSnap = (k, v, off) => { if (off) return v; let best = v, bd = 1e9; for (const p of CK_SNAP[k]) { const d = Math.abs(p - v); if (d < bd) { bd = d; best = p; } } return bd <= Math.max(5, v * 0.045) ? best : v; };
   const ckEl = k => document.querySelector(CKS[k].sel);
   function ckStyle(k) {
     const c = CKS[k], e = ckEl(k); if (!e) return; const v = state.clk[c.key];
@@ -176,9 +191,9 @@
   });
   function ckMove(e) {
     const R = CZ, c = CKS[R.k]; if (!ckEl(R.k)) return;
-    const v = Math.round(clamp(R.v0 * (R.w0 + 2 * (e.clientX - R.sx)) / R.w0, c.lo, c.hi));   // the clock is centred, so the corner moves by half of the growth: 2 x the mouse shift keeps the corner under the mouse
+    const raw = Math.round(clamp(R.v0 * (R.w0 + 2 * (e.clientX - R.sx)) / R.w0, c.lo, c.hi)), v = ckSnap(R.k, raw, e.altKey);   // the clock is centred, so the corner moves by half of the growth: 2 x the mouse shift keeps the corner under the mouse
     state.clk[c.key] = v; state.clk[c.zk] = 100; ckStyle(R.k); ckPlace();
-    ctip.textContent = v + ' px'; ctip.style.left = clamp(e.clientX + 18, 4, innerWidth - 100) + 'px'; ctip.style.top = clamp(e.clientY + 18, 4, innerHeight - 34) + 'px'; ctip.classList.add('show');
+    ctip.textContent = v + ' px' + (CK_SNAP[R.k].includes(v) ? '  \u2713' : ''); ctip.style.left = clamp(e.clientX + 18, 4, innerWidth - 100) + 'px'; ctip.style.top = clamp(e.clientY + 18, 4, innerHeight - 34) + 'px'; ctip.classList.add('show');
   }
   function ckEnd(cancel) {
     const R = CZ; if (!R) return; CZ = null; ctip.classList.remove('show'); document.body.classList.remove('wgrz-busy');
@@ -201,24 +216,27 @@
   /* ---------- 4.2: settings block: every widget has its own row (lock, width, height, 'same as') ---------- */
   window.wzEditor = function (card, commit, which) {   // which: 'w' = only the widgets, 'c' = only the two clocks, nothing = both
     const wrap = document.createElement('div'); wrap.className = 'wz-rows';
-    if (which !== 'c') KEYS.forEach(k => {
+    if (which !== 'c' && !CKS[which]) KEYS.forEach(k => {
       const row = document.createElement('div'); row.className = 'wz-row';
       const lb = document.createElement('span'); lb.className = 'wz-name'; lb.textContent = nm(k);
       const mk = ax => { const i = document.createElement('input'); i.type = 'number'; i.className = 'wz-in'; i.min = MIN[ax]; i.max = MAX[ax]; i.step = 10; i.value = sizeOf(k)[ax]; i.title = ax ? tt('h') : tt('w');
         i.onchange = () => { const c = sizeOf(k); setSize(k, ax ? c[0] : i.value, ax ? i.value : c[1]); commit(); }; return i; };
       const x = document.createElement('span'); x.textContent = '\u00d7'; x.className = 'wz-x';
-      const df = document.createElement('button'); df.type = 'button'; df.className = 'wz-df'; df.textContent = '\u21ba'; df.title = tt('def'); df.onclick = () => { if (k === 'musicw') { const e = el(k), r = e && e.getBoundingClientRect(); delete state.wz.s[k]; apply(); if (r && window.keepCornerExt) keepCornerExt({k, left0: r.left, top0: r.top}, e); save(); } else setSize(k, DEF[0], DEF[1]); commit(); };
+      const df = document.createElement('button'); df.type = 'button'; df.className = 'wz-df'; df.textContent = '\u21ba'; df.title = tt('def'); df.onclick = () => { if (k === 'musicw' || PANELS.includes(k)) { const e = el(k), r = e && e.getBoundingClientRect(); delete state.wz.s[k]; apply(); if (r && window.keepCornerExt) keepCornerExt({k, left0: r.left, top0: r.top}, e); save(); } else setSize(k, defOf(k)[0], defOf(k)[1]); commit(); };
       const lk = document.createElement('button'); lk.type = 'button'; lk.className = 'wz-lk' + (isLocked(k) ? ' on' : ''); lk.textContent = isLocked(k) ? '\uD83D\uDD12 ' + tt('locked') : '\uD83D\uDD13 ' + tt('lockS');
       lk.onclick = () => { setLock(k, !isLocked(k)); commit(); };
       row.append(lb, mk(0), x, mk(1), df, lk); wrap.append(row);
     });
-    if (which !== 'w') Object.keys(CKS).forEach(k => {   // Release 1: the clocks: one number (px) + reset
+    if (which !== 'w') Object.keys(CKS).filter(k => !CKS[which] || which === k).forEach(k => {   // Release 1: the clocks: one number (px) + reset
       const c = CKS[k], row = document.createElement('div'); row.className = 'wz-row';
       const lb = document.createElement('span'); lb.className = 'wz-name'; lb.textContent = c.name[lang()];
       const i = document.createElement('input'); i.type = 'number'; i.className = 'wz-in'; i.min = c.lo; i.max = c.hi; i.step = 5; i.value = ckCur(k); i.title = c.name[lang()];
       i.onchange = () => { ckSet(k, i.value); commit(); i.value = ckCur(k); };
       const df = document.createElement('button'); df.type = 'button'; df.className = 'wz-df'; df.textContent = '\u21ba'; df.title = tt('def'); df.onclick = () => { ckReset(k); commit(); i.value = ckCur(k); };
       row.append(lb, i, df); wrap.append(row);
+      const chips = document.createElement('div'); chips.className = 'wz-chips';   // part 23: ready sizes, one tap
+      CK_SNAP[k].forEach(p => { const b = document.createElement('button'); b.type = 'button'; b.className = 'wz-chip' + (ckCur(k) === p ? ' on' : ''); b.textContent = p; b.onclick = () => { ckSet(k, p); commit(); i.value = ckCur(k); chips.querySelectorAll('.wz-chip').forEach(x => x.classList.toggle('on', +x.textContent === ckCur(k))); }; chips.append(b); });
+      wrap.append(chips);
     });
     card.append(wrap);
   };

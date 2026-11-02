@@ -249,3 +249,15 @@
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();
+
+/* Release 1.3 part 48: the texts of the notes window (toolbar, hints) follow the language. Before, they were written into index.html in Ukrainian only. */
+Object.assign(i18n.EN, {nfDrag: 'Drag by this bar', nfFs: 'Text size in the widget', nfFont: 'Font', nfSmall: 'small', nfBig: 'big', nfHuge: 'heading', nfColor: 'Colour', nfClear: 'Clear formatting'});
+Object.assign(i18n.UA, {nfDrag: 'Перетягни за цю смугу', nfFs: 'Розмір тексту у віджеті', nfFont: 'Шрифт', nfSmall: 'малий', nfBig: 'великий', nfHuge: 'заголовок', nfColor: 'Колір', nfClear: 'Прибрати форматування'});
+window.ydNoteFmtLang = function () {
+  const L = k => { const v = i18n[state.uiLang === 'UA' ? 'UA' : 'EN'][k]; return v === undefined ? i18n.EN[k] : v; };
+  const T = (sel, a, k) => { const e = document.querySelector(sel); if (e) { if (a === 'text') e.textContent = L(k); else e.setAttribute(a, L(k)); } };
+  T('#sheetHead', 'title', 'nfDrag'); T('#kbSheet .sheet-fs', 'title', 'nfFs'); T('#fmtFont option[value=""]', 'text', 'nfFont');
+  T('#fmtTools .fmt-small', 'text', 'nfSmall'); T('#fmtTools .fmt-big', 'text', 'nfBig'); T('#fmtTools .fmt-huge', 'text', 'nfHuge');
+  T('#fmtTools .fmt-color', 'title', 'nfColor'); T('#fmtTools [data-fmt="clear"]', 'title', 'nfClear');
+};
+try { window.ydNoteFmtLang(); } catch (_) {}

@@ -1,2 +1,0 @@
-/* Release 1.2: the spinner is switched OFF (its code stays in data/cache/legacy because other files use it) */
-#spinnerWidget,#spPopup,.spinner-widget,.sp-popup,.sp-winbtn,.spinner-card,#spOpenWinEdit{display:none!important}

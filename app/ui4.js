@@ -101,7 +101,7 @@
     '</div>';
 
   /* the four old switches + the typing choice of Edit -> System live here now (same ids, deskclick.js keeps driving them) */
-  const blk = document.querySelector('.dsk-block'), mv = $('dkMoved');
+  const blk = (document.getElementById('dskClick') || document).closest('.dsk-block') || document.querySelector('.dsk-block'), mv = $('dkMoved');   // 1.3.36: by the switch inside it, not "the first .dsk-block" (the Quick start block used to be moved here by mistake)
   if (blk && mv) mv.appendChild(blk);
 
   const D = () => window.ydDesk;

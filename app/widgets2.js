@@ -4,8 +4,8 @@
    2) WIDGETS tab: look of all widgets (corners, blur, background), clock and date settings (12/24 h, seconds, size, font, date format, analog dial)
    3) free dragging of widgets on the desktop WITHOUT the edit mode; hold Shift while dragging = grid (snap) */
 
-Object.assign(i18n.EN, {tabSound: 'SOUND', tabFx: 'EFFECTS', tabSystem: 'SYSTEM', soundSub: 'Music visualization: bars, glowing screen edges (bass reacts strongest), colours and sensitivity.', fxSub: 'Effects of the mouse cursor and clicks.', systemSub: 'System panel, updates and the program itself.', secMove: 'POSITION', secWidgets: 'WIDGETS', tabWidgets: 'WIDGETS', elPct: 'Laptop battery', elMusicW: 'Music widget', noteFontLabel: 'Note font size', noteFontHint: 'Tip: use **bold** or *italic* in the note text.'});
-Object.assign(i18n.UA, {tabSound: 'ЗВУК', tabFx: 'ЕФЕКТИ', tabSystem: 'СИСТЕМА', soundSub: 'Візуалізація музики: смужки, світіння країв екрана (баси реагують найсильніше), кольори й чутливість.', fxSub: 'Ефекти курсора миші та натискань.', systemSub: 'Панель системи, оновлення та сама програма.', secMove: 'ПОЛОЖЕННЯ', secWidgets: 'ВІДЖЕТИ', tabWidgets: 'ВІДЖЕТИ', elPct: 'Заряд ноутбука', elMusicW: 'Віджет музики', noteFontLabel: 'Розмір шрифту нотаток', noteFontHint: 'Підказка: **жирний** або *курсив* у тексті нотатки.'});
+Object.assign(i18n.EN, {tabSound: 'SOUND', tabEdges: 'SCREEN EDGES', edgesSub: 'Music glow along the edges of the screen: look (rings by default), height, colour and a live preview.', tabFx: 'EFFECTS', tabSystem: 'SYSTEM', soundSub: 'Music visualization: the spectrum at the bottom, colours and sensitivity. The glow of the screen edges has its own tab.', fxSub: 'Effects of the mouse cursor and clicks.', systemSub: 'System panel, updates and the program itself.', secMove: 'POSITION', secWidgets: 'WIDGETS', tabWidgets: 'WIDGETS', elPct: 'Laptop battery', elMusicW: 'Music widget', noteFontLabel: 'Note font size', noteFontHint: 'Tip: use **bold** or *italic* in the note text.'});
+Object.assign(i18n.UA, {tabSound: 'ЗВУК', tabEdges: 'КРАЇ ЕКРАНА', edgesSub: 'Світіння музики по краях екрана: вигляд (за замовчуванням кільця), висота, колір і живий перегляд.', tabFx: 'ЕФЕКТИ', tabSystem: 'СИСТЕМА', soundSub: 'Візуалізація музики: спектр унизу, кольори й чутливість. Світіння країв екрана тепер у власній вкладці.', fxSub: 'Ефекти курсора миші та натискань.', systemSub: 'Панель системи, оновлення та сама програма.', secMove: 'ПОЛОЖЕННЯ', secWidgets: 'ВІДЖЕТИ', tabWidgets: 'ВІДЖЕТИ', elPct: 'Заряд ноутбука', elMusicW: 'Віджет музики', noteFontLabel: 'Розмір шрифту нотаток', noteFontHint: 'Підказка: **жирний** або *курсив* у тексті нотатки.'});
 Object.assign(i18n.EN, {tabClock: 'CLOCK', clockSub: 'Everything about the clocks and the date: format, seconds, font, the dial and the size of both clocks.'});
 Object.assign(i18n.UA, {tabClock: 'ГОДИННИК', clockSub: 'Усе про годинники й дату: формат, секунди, шрифт, циферблат і розмір обох годинників.'});
 const W2L = {
@@ -35,7 +35,7 @@ const W2L = {
   dfmt: ['Формат дати', 'Date format'], dfmts: ['ПОВНИЙ', 'LONG', 'КОРОТКИЙ', 'SHORT', 'ЦИФРАМИ', 'NUMERIC', 'СХОВАТИ', 'HIDE'],
   as: ['Розмір стрілкового годинника', 'Analog clock size'], hand: ['Секундна стрілка', 'Second hand'], smooth: ['Плавний хід секундної', 'Smooth second hand'], ticks: ['Поділки циферблата', 'Dial marks'], tickN: ['4 ЗА ЗВИЧАЄМ', '4 DEFAULT', '12 ПОДІЛОК', '12 MARKS', 'БЕЗ ПОДІЛОК', 'NONE'],
   reset: ['СКИНУТИ ЦІ НАЛАШТУВАННЯ', 'RESET THESE SETTINGS'], track: ['СИСТЕМНИЙ ЗВУК', 'SYSTEM AUDIO'], wait: ['Очікування звуку…', 'Waiting for sound…'], play: ['Звук грає', 'Sound is playing'], quiet: ['Тиша', 'Silence'], load: ['Гучність', 'Loudness'],
-  bLap: ['Заряд ноутбука', 'Laptop battery'], bLapS: ['Показується, якщо в пристрої є батарея.', 'Shown when the device has a battery.'], bDev: ['Заряд миші, навушників…', 'Mouse, headphones… battery'], bDevS2: ['Усі пристрої, які бачить ноутбук і які повідомляють рівень заряду (миша, навушники, клавіатура, геймпад, телефон…). Телефон видно по Bluetooth, по USB або по Wi-Fi: для точного заряду з USB / Wi-Fi потрібен Android з увімкненим налагодженням (adb, див. README). Список оновлюється раз на хвилину; вимкни зайві нижче. Потрібен оновлений YamatoDesktop.exe (Build.bat).', 'All gadgets the laptop sees that report a battery level (mouse, headphones, keyboard, gamepad, phone…). A phone is found over Bluetooth, USB or Wi-Fi: for an exact level over USB / Wi-Fi you need an Android phone with debugging on (adb, see the README). The list refreshes once a minute; switch off the ones you do not need below. Needs the rebuilt YamatoDesktop.exe (Build.bat).'], bDevS: ['Bluetooth-пристрої, які повідомляють рівень заряду (потрібен оновлений YamatoDesktop.exe: запусти Build.bat).', 'Bluetooth devices that report a battery level (needs the rebuilt YamatoDesktop.exe: run Build.bat).'], bLapN: ['Ноутбук', 'Laptop'],
+  bLap: ['Заряд ноутбука', 'Laptop battery'], bLapS: ['Показується, якщо в пристрої є батарея.', 'Shown when the device has a battery.'], bDev: ['Заряд миші, навушників…', 'Mouse, headphones… battery'], bDevS2: ['Миша, навушники, клавіатура, геймпад, телефон: усе, що повідомляє рівень заряду.', 'Mouse, headphones, keyboard, gamepad, phone: everything that reports a battery level.'], bDevHelp: ['Телефон по USB: увімкни «Налагодження USB» і підтверди запит на екрані телефона (adb програма завантажить сама). Навушники й миші з радіо-донглом (Logitech G435, Lenovo Legion) Windows не показує, їхній заряд бачить лише фірмова програма. Список оновлюється раз на хвилину.', 'Phone over USB: turn on USB debugging and confirm the prompt on the phone (the program fetches adb by itself). Headphones and mice with a radio dongle (Logitech G435, Lenovo Legion) are not shown by Windows, only the maker\'s own app sees their battery. The list refreshes once a minute.'], bDevS: ['Bluetooth-пристрої, які повідомляють рівень заряду (потрібен оновлений YamatoDesktop.exe: запусти Build.bat).', 'Bluetooth devices that report a battery level (needs the rebuilt YamatoDesktop.exe: run Build.bat).'], bLapN: ['Ноутбук', 'Laptop'],
   batCh: ['Заряджається', 'Charging'], batFull: ['Повністю заряджено', 'Fully charged'], batDis: ['Від батареї', 'On battery'], batLeft: ['залишилось', 'left'], hh: ['г', 'h'], mm: ['хв', 'min'],
   seek: ['Перемотування', 'Seek'], volT: ['Гучність', 'Volume'], mute: ['Без звуку', 'Mute'],
   oldT: ['ІНШІ ВІДЖЕТИ (СТАРІ ПАНЕЛІ)', 'OTHER WIDGETS (OLD PANELS)'], oldSub: ['Старі панелі внизу: встановлюй, прибирай і міняй розмір так само, як нові.', 'The old bottom panels: install, remove and resize them the same way as the new ones.'],
@@ -44,9 +44,9 @@ const W2L = {
   hNoHost: ['Заряд ноутбука й гаджетів показує окрема програма YamatoDesktop.exe (у Wallpaper Engine цього немає).', 'Laptop and gadget battery is shown by the standalone YamatoDesktop.exe (Wallpaper Engine cannot do it).'],
   hOld: ['Потрібен оновлений YamatoDesktop.exe: запусти Build.bat.', 'Needs the rebuilt YamatoDesktop.exe: run Build.bat.'],
   hNoLap: ['У цьому пристрої немає батареї (це стаціонарний ПК?).', 'This device has no battery (a desktop PC?).'], hScan: ['Шукаю гаджети й телефон…', 'Looking for gadgets and phones…'],
-  bNoLvl: ['підключено, але не передає заряд', 'connected, but sends no battery level'], bOffl: ['не підключено зараз', 'not connected now'], bRef: ['ОНОВИТИ СПИСОК', 'REFRESH LIST'], bRefing: ['Шукаю пристрої…', 'Searching devices…'],
+  bNoLvl: ['підключено, але заряд не віддає', 'connected, but gives no battery level'], bOffl: ['зараз не підключено', 'not connected now'], bRef: ['ОНОВИТИ СПИСОК', 'REFRESH LIST'], bRefing: ['Шукаю пристрої…', 'Searching devices…'],
   hNoDev: ['Гаджетів із рівнем заряду не знайдено. Підключи мишу, навушники або телефон (Bluetooth, USB чи Wi-Fi).', 'No gadget with a battery level found. Connect your mouse, headphones or phone (Bluetooth, USB or Wi-Fi).'],
-  mOld: ['Потрібен оновлений YamatoDesktop.exe (Build.bat)', 'Needs the rebuilt YamatoDesktop.exe (Build.bat)'], mNone: ['Нічого не грає', 'Nothing is playing'], mPaused: ['ПАУЗА', 'PAUSED'], mPlaying: ['ГРАЄ', 'PLAYING'],
+  mOld: ['Потрібен оновлений YamatoDesktop.exe (Build.bat)', 'Needs the rebuilt YamatoDesktop.exe (Build.bat)'], mNone: ['Нічого не грає', 'Nothing is playing'], mPaused: ['ПАУЗА', 'PAUSED'], mPlaying: ['ГРАЄ', 'PLAYING'], mSrc: ['ДЖЕРЕЛО', 'SOURCE'],
   noHost: ['Спектр працює в окремій програмі (YamatoDesktop.exe) або в Wallpaper Engine.', 'The spectrum works in the standalone program (YamatoDesktop.exe) or in Wallpaper Engine.']
 };
 Object.assign(W2L, {
@@ -56,8 +56,12 @@ Object.assign(W2L, {
   wdNames: ['Стандарт', 'Default', 'Скло', 'Glass', 'Матове', 'Solid', 'Контур', 'Outline', 'Неон', 'Neon', 'Мінімал', 'Minimal', 'М\u2019яке', 'Soft', 'Градієнт', 'Gradient', 'Кути', 'Corners', 'Термінал', 'Terminal', 'Папір', 'Paper', 'Ретро', 'Retro', 'Сяйво', 'Aurora', 'Лінія', 'Line', 'Кіберпанк', 'Cyberpunk', 'Комікс', 'Comic', 'Класика 95', 'Classic 95', 'Блюпринт', 'Blueprint', 'Капсула', 'Pill', 'Дим', 'Smoke', 'Золото', 'Gold', 'Крига', 'Frost', 'Сканер', 'Scanner', 'Арт-деко', 'Deco', 'Квиток', 'Ticket', 'Магма', 'Magma', 'Океан', 'Ocean', 'Пікселі', 'Pixel', 'Матриця', 'Matrix', 'Цукерка', 'Candy', '\u0414\u0435\u0440\u0435\u0432\u043e \u00b7 \u0434\u0443\u0431', 'Wood \u00b7 oak', '\u0414\u0435\u0440\u0435\u0432\u043e \u00b7 \u0433\u043e\u0440\u0456\u0445', 'Wood \u00b7 walnut', '\u0414\u0435\u0440\u0435\u0432\u043e \u00b7 \u0441\u043e\u0441\u043d\u0430', 'Wood \u00b7 pine', '\u0414\u0435\u0440\u0435\u0432\u043e \u00b7 \u0447\u043e\u0440\u043d\u0435', 'Wood \u00b7 ebony'],
   wzSubW: ['Наведи мишу на віджет і тягни його правий край, нижній край або кут. Ширина й висота ставляться окремо, розмір прилипає до опорних точок і до розмірів інших віджетів. Alt = без прилипання, подвійний клік по ручці = розмір за замовчуванням, Esc = скасувати. Розміри годинників тепер у вкладці ГОДИННИК.', 'Hover a widget and drag its right edge, bottom edge or corner. Width and height are set separately and snap to guide lines and to the sizes of other widgets. Alt = no snapping, double-click a handle = default size, Esc = cancel. The clock sizes are now in the CLOCK tab.'],
   wzResetW: ['СКИНУТИ РОЗМІРИ ВІДЖЕТІВ', 'RESET WIDGET SIZES'],
-  ckSizeT: ['РОЗМІР ГОДИННИКІВ', 'SIZE OF THE CLOCKS'], ckSizeSub: ['Наведи мишу на годинник на шпалері й тягни куточок у правому нижньому куті, або впиши число. ↺ = автоматичний розмір.', 'Hover a clock on the wallpaper and drag the corner at its bottom right, or type a number. \u21ba = automatic size.'],
-  ckReset: ['СКИНУТИ РОЗМІРИ ГОДИННИКІВ', 'RESET CLOCK SIZES']
+  ckSizeT: ['РОЗМІР ГОДИННИКІВ', 'SIZE OF THE CLOCKS'], ckSizeSub: ['Тягни куточок годинника на шпалері: розмір сам прилипає до готових (Alt = вільно). Або тицьни готовий розмір чи впиши число. ↺ = авто.', 'Drag the corner of a clock on the wallpaper: the size snaps to ready values (Alt = free). Or tap a ready size or type a number. \u21ba = auto.'],
+  ckReset: ['СКИНУТИ РОЗМІРИ ГОДИННИКІВ', 'RESET CLOCK SIZES'],
+  mwLayT: ['Розташування компонентів', 'Layout of the components'], mwLayS: ['Стрілками змінюй порядок, перемикачем показуй чи ховай. Поки нічого не змінено, вигляд стандартний.', 'Use the arrows to reorder and the switch to show or hide. Until you change something the look is the standard one.'],
+  mwLayReset: ['СКИНУТИ РОЗТАШУВАННЯ ПЛЕЄРА', 'RESET PLAYER LAYOUT'],
+  mwP_head: ['Заголовок', 'Header'], mwP_cover: ['Обкладинка й назва', 'Cover and title'], mwP_tl: ['Смуга часу', 'Timeline'], mwP_ctl: ['Кнопки', 'Buttons'],
+  mwP_vol: ['Гучність', 'Volume'], mwP_now: ['Смужки звуку', 'Sound bars'], mwP_eq: ['Спектр', 'Spectrum'], mwP_lv: ['Рівень', 'Level']
 });
 const w2 = k => { const a = W2L[k]; return state.uiLang === 'UA' ? a[0] : a[1]; };
 const w2i = (k, i) => W2L[k][i * 2 + (state.uiLang === 'UA' ? 0 : 1)];
@@ -99,7 +103,7 @@ function pctBuild() {
   let hint = pctHint(); if (!has && P.dev && !P.lap && HOST && PB.hostOk && PB.got) hint = PB.scan ? w2('hNoDev') : w2('hScan');
   const sig = [P.st, state.uiLang, hint, items.map(i => i.k + i.n).join('~')].join('|');
   if (sig === pctSig && el.firstChild) return; pctSig = sig;
-  let h = `<div class="w2-inner" id="pwInner"><div class="pw-head panel-head"><span>// BATTERY</span><span class="panel-code">LIVE</span></div>`;
+  let h = `<div class="w2-inner" id="pwInner"><div class="pw-head panel-head"><span>${state.uiLang === 'UA' ? '// БАТАРЕЯ' : '// BATTERY'}</span><span class="panel-code">LIVE</span></div>`;
   if (has) {
     const one = i => P.st === 1 ? `<div class="pw-ring" data-k="${i.k}"><svg viewBox="0 0 64 64"><circle class="pw-bgc" cx="32" cy="32" r="27" pathLength="100"/><circle class="pw-fgc" cx="32" cy="32" r="27" pathLength="100" stroke-dasharray="0 100"/></svg><b>0%</b><span>${w2Esc(i.n)}</span></div>`
       : P.st === 2 ? `<div class="pw-big" data-k="${i.k}"><b>0%</b><span>${w2Esc(i.n)}</span></div>`
@@ -290,12 +294,24 @@ if (!HOST && typeof window.wallpaperRegisterAudioListener === 'function') {   //
     W2A.lv = sum / 16;
   });
 }
+/* part 47: the source of the sound ("SOURCE · Spotify"). The host gives the Windows app id (Chrome, MSEdge, SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify, ...): turn it into a name a person knows. */
+const MW_SRC = [[/^spotify/i, 'Spotify'], [/^(chrome|google\s*chrome)/i, 'Chrome'], [/^(msedge|microsoft\.?edge|edge)/i, 'Edge'], [/^firefox|^mozilla/i, 'Firefox'], [/^opera/i, 'Opera'], [/^brave/i, 'Brave'], [/^vivaldi/i, 'Vivaldi'], [/^vlc/i, 'VLC'],
+  [/^(zunemusic|microsoft\.zunemusic|groove)/i, 'Groove'], [/^(microsoft\.media\.player|zunevideo|microsoft\.zunevideo)/i, 'Media Player'], [/^itunes|^applemusic/i, 'Apple Music'], [/^youtube.?music|^ytmusic/i, 'YouTube Music'], [/^yandex/i, 'Yandex'],
+  [/^(aimp)/i, 'AIMP'], [/^(foobar2000)/i, 'foobar2000'], [/^(winamp)/i, 'Winamp'], [/^(potplayer)/i, 'PotPlayer'], [/^(mpc-?hc|mpc-?be)/i, 'MPC'], [/^mpv/i, 'mpv'], [/^discord/i, 'Discord'], [/^telegram/i, 'Telegram'], [/^tidal/i, 'TIDAL'], [/^deezer/i, 'Deezer'], [/^soundcloud/i, 'SoundCloud']];
+function mwSrcName(raw) {
+  let a = String(raw || '').trim(); if (!a) return '';
+  a = a.replace(/\.exe$/i, '').replace(/^.*!/, '');                       // "Pkg_hash!App" -> "App"
+  for (const [re, nm] of MW_SRC) if (re.test(a) || re.test(String(raw))) return nm;
+  a = a.replace(/_[a-z0-9]{10,}$/i, '').replace(/^[A-Za-z0-9]+\.(?=[A-Za-z])/, '').replace(/[._-]+/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2').trim();   // "SomeVendor.CoolPlayer_abc123xyz0" -> "Cool Player"
+  return a.length > 28 ? a.slice(0, 27) + '…' : a;
+}
+window.mwSrcName = mwSrcName;
 function mwText() {
   const T = $('mwTrack'), A = $('mwArtist'), S = $('mwSt'), P = $('mwApp'); if (!T) return;
   const lvl = (typeof MX !== 'undefined' && MX.got) ? (MX.play ? w2i('play', 0) : w2i('quiet', 0)) : w2i('wait', 0);
   let tr, ar, st, app = '';
   if (HOST) {
-    if (MD.ok && (MD.t || MD.a)) { tr = MD.t || MD.app; ar = MD.a; app = MD.app; st = MD.st === 4 ? w2('mPlaying') : MD.st === 5 ? w2('mPaused') : 'AUDIO'; }
+    if (MD.ok && (MD.t || MD.a)) { tr = MD.t || mwSrcName(MD.app); ar = MD.a; app = mwSrcName(MD.app) ? w2('mSrc') + ' · ' + mwSrcName(MD.app) : ''; st = MD.st === 4 ? w2('mPlaying') : MD.st === 5 ? w2('mPaused') : 'AUDIO'; }
     else if (MD.hostOk === false) { tr = w2('mOld'); ar = lvl; st = 'AUDIO'; }
     else { tr = w2('mNone'); ar = lvl; st = 'IDLE'; }
   } else { const t0 = $('track'), a0 = $('artist'); tr = t0 ? t0.textContent : w2i('track', 0); ar = a0 ? a0.textContent : ''; st = $('mediaStatus') ? $('mediaStatus').textContent : 'AUDIO'; }
@@ -319,7 +335,7 @@ function mwText() {
   mwTimeline();
   const vb = $('mwVol'), showV = live; vb.style.display = showV ? '' : 'none';   // part 24: always shown (if Windows does not give the level, the slider works by the volume keys)
   if (showV) {
-    const vbox = $('mwVol'); if (vbox) { const nv = MD.vol < 0, tt = nv ? 'Немає окремої гучності програми — системну гучність Windows не чіпаю' + (MD.dg ? '\n' + MD.dg : '') : 'Гучність програми: ' + (MD.vp || MD.app); if (vbox._nv !== nv) { vbox._nv = nv; vbox.style.opacity = nv ? '.55' : ''; } if (vbox.title !== tt) vbox.title = tt; }
+    const vbox = $('mwVol'); if (vbox) { const nv = MD.vol < 0, en = state.uiLang === 'EN', tt = nv ? (en ? 'This program has no volume of its own - the Windows volume is not touched' : 'Немає окремої гучності програми — системну гучність Windows не чіпаю') + (MD.dg ? '\n' + MD.dg : '') : (en ? 'Program volume: ' : 'Гучність програми: ') + (MD.vp || MD.app); if (vbox._nv !== nv) { vbox._nv = nv; vbox.style.opacity = nv ? '.55' : ''; } if (vbox.title !== tt) vbox.title = tt; }
     const lv0 = MD.vol >= 0 ? MD.vol : MD.vv, vr = $('mwVolR'); if (document.activeElement !== vr) { vr.value = lv0; mwFill(vr, lv0); }
     const t2 = MD.mute ? '0%' : lv0 + '%'; if ($('mwVolT')._v !== t2) { $('mwVolT')._v = t2; $('mwVolT').textContent = t2; }
     const ic = MD.mute ? 'mute' : 'vol', mb = $('mwMute'); if (mb._i !== ic) { mb._i = ic; mb.innerHTML = MW_ICO[ic]; }
@@ -359,13 +375,41 @@ function mwDraw() {
 function mwLoop() {
   const on = !state.hidden.musicw && !document.hidden;
   if (on) { mwBuild(); const n = performance.now(); if (n - (mwLoop._d || 0) > 33) { mwLoop._d = n; mwDraw(); } mwTimeline(); }   // the bars ~30 fps, the time and the slider every frame
-  if (on) requestAnimationFrame(mwLoop); else setTimeout(mwLoop, 600);
+  const nw = performance.now(); if (on && (MD.st === 4 || (typeof MX !== 'undefined' && MX.got))) mwLoop._hot = nw + 2000;   // part 39: 60 Hz only while playing / heard (+2 s tail)
+  if (on) { if (nw < (mwLoop._hot || 0)) requestAnimationFrame(mwLoop); else setTimeout(mwLoop, 250); } else setTimeout(mwLoop, 600);
 }
 
 /* ---------- apply everything ---------- */
+/* Release 1.3 part 32: own layout of the player widget. state.mw.lay = null (standard) or {o: [part ids in order], h: [hidden ids]}. Only CSS order + a hide class, nothing is rebuilt. */
+const MW_PARTS = ['head', 'cover', 'tl', 'ctl', 'vol', 'now', 'eq', 'lv'], MW_SEL = {head: '.pw-head', cover: '.mw-body', tl: '#mwTl', ctl: '#mwCtl', vol: '#mwVol', now: '#mwNow', eq: '#mwEq', lv: '#mwLv'};
+function mwLayApply() {
+  const inner = $('mwInner'); if (!inner) return; const L = state.mw.lay;
+  inner.classList.toggle('mw-cus', !!L);
+  MW_PARTS.forEach(k => { const e = inner.querySelector(MW_SEL[k]); if (!e) return; e.style.order = L ? String(L.o.indexOf(k)) : ''; e.classList.toggle('mw-lhide', !!(L && L.h.includes(k))); });
+}
+function mwLayEditor(card) {
+  const box = w2El('div', 'w2-box mw-lay'); box.append(w2El('div', 'card-title sp', w2('mwLayT')), w2El('small', 'w2-devnote keep', w2('mwLayS')));
+  const list = w2El('div', 'mw-lay-list'); box.append(list);
+  const edit = fn => { if (!state.mw.lay) state.mw.lay = {o: MW_PARTS.slice(), h: []}; fn(state.mw.lay); w2Commit(); paint(); };
+  function paint() {
+    list.innerHTML = ''; const L = state.mw.lay || {o: MW_PARTS, h: []};
+    L.o.forEach((k, i) => {
+      const r = w2El('div', 'switch-row mw-lay-row'); r.innerHTML = `<div class="switch-text"><b>${w2('mwP_' + k)}</b></div>`;
+      const up = w2El('button', 'mini-btn', '▲'), dn = w2El('button', 'mini-btn', '▼'), sw = w2El('button', 'switch' + (L.h.includes(k) ? '' : ' on'), '<i></i>');
+      up.type = dn.type = sw.type = 'button'; up.disabled = i === 0; dn.disabled = i === L.o.length - 1; sw.setAttribute('role', 'switch'); sw.setAttribute('aria-checked', String(!L.h.includes(k)));
+      up.onclick = () => edit(l => { l.o.splice(i, 1); l.o.splice(i - 1, 0, k); });
+      dn.onclick = () => edit(l => { l.o.splice(i, 1); l.o.splice(i + 1, 0, k); });
+      sw.onclick = () => edit(l => { const j = l.h.indexOf(k); if (j >= 0) l.h.splice(j, 1); else l.h.push(k); });
+      r.append(up, dn, sw); list.append(r);
+    });
+  }
+  const rs = w2El('button', 'wide-btn', w2('mwLayReset')); rs.type = 'button'; rs.onclick = () => { state.mw.lay = null; w2Commit(); paint(); };
+  box.append(rs); card.append(box); paint();
+}
 function w2Zoom() { const a = $('pwInner'), b = $('mwInner'); if (a) a.style.zoom = w2Ranges.size[state.pct.size]; if (b) b.style.zoom = w2Ranges.size[state.mw.size]; }
 let w2CkSig = '';
 function w2Apply() {
+  try { mwLayApply(); } catch (e) {}
   const B = document.body, r = document.documentElement.style, L = state.wl, C = state.clk, F = state.fm;
   r.setProperty('--wgs', (Math.max(.7, Math.min(1.35, innerWidth / 1920)) * L.sz / 100).toFixed(3)); r.setProperty('--w2r', L.r + 'px'); r.setProperty('--w2bl', L.bl + 'px'); r.setProperty('--w2ba', (L.bg / 100).toFixed(2));
   B.classList.toggle('w2-r', L.r > 0); B.classList.toggle('w2-bl', L.bl > 0); B.classList.toggle('w2-bg', L.bg > 0); B.classList.toggle('w2-nobd', !L.bd);
@@ -373,6 +417,7 @@ function w2Apply() {
   B.classList.toggle('clk-nosec', !C.sec); B.classList.toggle('clk-nodate', C.dfmt === 3); B.classList.toggle('clk-nohand', !C.hand);
   B.classList.toggle('clk-t1', C.ticks === 1); B.classList.toggle('clk-t2', C.ticks === 2);
   for (let i = 1; i <= 4; i++) B.classList.toggle('clk-f' + i, C.font === i);
+  if (window.ckApply) ckApply();
   const ck = $('clock'); if (ck) { ck.style.zoom = C.cpx ? 1 : C.cs / 100; ck.style.fontSize = C.cpx ? C.cpx + 'px' : ''; }
   const an = document.querySelector('.analog-clock'); if (an) { an.style.zoom = C.apx ? 1 : C.as / 100; an.style.width = C.apx ? C.apx + 'px' : ''; }
   const cksig = C.cpx + '|' + C.apx + '|' + C.cs + '|' + C.as; if (w2CkSig && cksig !== w2CkSig && typeof lockLayout === 'function') lockLayout(); w2CkSig = cksig;   // Release 1: the clocks changed size -> re-measure the reserved hero block
@@ -422,7 +467,7 @@ function w2Inst(card, key) {
 /* ---------- Release 1.1: DESIGNS of the widgets ----------
    state.wl.ds = design of all widgets (0 = standard), state.wl.pd = {key: design} for single widgets. The design is only a data-wd="N" attribute on the widget, the looks are in style.css (body [data-wd="N"]).
    The sliders (corners / blur / background / frame) still work on top of any design. */
-const WD_EL = {notesPanel: '#notesPanel', progressPanel: '#progressPanel', sysPanel: '#sysPanel', mediaPanel: '#mediaPanel', timer: '#timerWidget', daily: '#dailyWidget', calc: '#calcWidget', pct: '#pctWidget', musicw: '#mwWidget', aiPanel: '#aiPanel'};
+const WD_EL = {notesPanel: '#notesPanel', progressPanel: '#progressPanel', sysPanel: '#sysPanel', mediaPanel: '#mediaPanel', timer: '#timerWidget', daily: '#dailyWidget', calc: '#calcWidget', pct: '#pctWidget', musicw: '#mwWidget', aiPanel: '#aiPanel', mining: '#miningWidget', weather: '#weatherWidget', chaos: '#chaosWidget'};
 const WD_N = 33;
 function wdApply() {
   const L = state.wl || {}, pd = L.pd || {}, g = L.ds | 0;
@@ -477,6 +522,7 @@ function w2Build() {
   w2Sw(pb, w2('bDev'), w2('bDevS2'), () => state.pct.dev, v => state.pct.dev = v);
   const dl = w2El('div', 'w2-devs'); pb.append(dl);   // 4.9: every Bluetooth device the PC is connected to (with or without a level); switch off the ones you do not want
   const rf = w2El('button', 'w2-devref', ''); rf.type = 'button'; pb.append(rf);
+  pb.append(w2El('small', 'w2-devnote keep', w2('bDevHelp')));
   rf.onclick = () => { PB.busy = true; PB.scan = false; PB.t = 0; dl._s = ''; dRender(); pbPoll(true); setTimeout(() => pbPoll(true), 9000); };
   const dRender = () => {
     const known = PB.dev.map(d => d.n), gone = state.pct.ex.filter(n => !known.includes(n));
@@ -491,7 +537,7 @@ function w2Build() {
       sw.onclick = () => { const x = state.pct.ex, i = x.indexOf(n); if (i >= 0) x.splice(i, 1); else x.push(n); paint(); save(); pctSig = ''; pctTick(); dl._s = ''; };
       r.append(sw); dl.append(r);
     };
-    PB.dev.forEach(d => row(d.n, d.p >= 0 ? d.p + '%' : w2('bNoLvl'), d.p < 0));
+    PB.dev.slice().sort((a, b) => (b.p >= 0) - (a.p >= 0)).forEach(d => row(d.n, d.p >= 0 ? d.p + '%' : w2('bNoLvl'), d.p < 0));
     gone.forEach(n => row(n, w2('bOffl'), true));
   };
   PB.ui = dRender; dRender();
@@ -502,7 +548,99 @@ function w2Build() {
   w2Seg(mb, w2('eqSt'), [w2('eqBars'), w2('eqMir'), w2('eqDots')], () => M.st, v => M.st = v);
   w2Sw(mb, w2('ctl'), w2('ctlS'), () => M.ctl, v => M.ctl = v);
   w2Sw(mb, w2('artWeb'), w2('artWebS'), () => M.web, v => M.web = v); w2Sw(mb, w2('art'), '', () => M.art, v => M.art = v); w2Sw(mb, w2('lvl'), '', () => M.lvl, v => M.lvl = v);
+  mwLayEditor(c);
   root.append(c);
+  // weather widget (Release 1.3)
+  {
+    const T = k => (typeof wt === 'function') ? wt(k) : k, wst = () => state.weather || {};
+    c = w2Card(T('wtTitle'), T('wtAddSub'));
+    w2Inst(c, 'weather');
+    const wb = w2El('div', 'w2-box'); c.append(wb);
+    const fld = 'min-width:0;padding:6px 8px;font-size:12px;background:rgba(var(--t),.07);border:1px solid rgba(var(--t),.16);border-radius:4px;color:inherit';
+    w2Seg(wb, state.uiLang === 'UA' ? 'Одиниці' : 'Units', ['°C', '°F'], () => wst().unit === 'F' ? 1 : 0,
+      v => { state.weather.unit = v ? 'F' : 'C'; if (window.wtRender) wtRender(); });
+    // where: search a city (the guess by IP is often wrong)
+    const nowLine = w2El('p', '', ''); nowLine.style.cssText = 'font-size:12px;margin:10px 0 6px';
+    const paintNow = () => {
+      const w = wst(), place = w.city || (w.lat !== null && w.lat !== undefined ? w.lat.toFixed(3) + ', ' + w.lon.toFixed(3) : '…');
+      nowLine.textContent = T('wtNow') + ' ' + place + ((w.auto && w.lat !== null) ? ' (' + T('wtNowAuto') + ')' : '');
+    };
+    W2S.push(paintNow);
+    const latIn = w2El('input'), lonIn = w2El('input');
+    const fillCoords = () => { const w = wst(); latIn.value = (w.lat !== null && w.lat !== undefined) ? w.lat : ''; lonIn.value = (w.lon !== null && w.lon !== undefined) ? w.lon : ''; };
+    const input = w2El('input'); input.type = 'text'; input.maxLength = 60; input.placeholder = T('wtSearchPh'); input.style.cssText = 'flex:1;' + fld;
+    const findBtn = w2El('button', 'w2-devref', T('wtSearchBtn')); findBtn.type = 'button'; findBtn.style.marginTop = '0';
+    const srow = w2El('div', ''); srow.style.cssText = 'display:flex;gap:6px;align-items:center'; srow.append(input, findBtn);
+    const res = w2El('div', ''); res.style.cssText = 'display:flex;flex-direction:column;gap:4px;margin-top:6px;font-size:12px';
+    let sq = 0;
+    const doSearch = () => {
+      const q = input.value.trim(); if (q.length < 2) return;
+      const my = ++sq; res.textContent = T('wtSearching');
+      (window.wtSearch ? wtSearch(q) : Promise.resolve([])).then(list => {
+        if (my !== sq) return;
+        res.textContent = '';
+        if (!list.length) { res.textContent = T('wtNoResults'); return; }
+        list.forEach(r => {
+          const rb = w2El('button', 'w2-devref', w2Esc(r.name) + (r.region ? ' <small style="opacity:.55">· ' + w2Esc(r.region) + '</small>' : '')); rb.type = 'button';
+          rb.style.cssText = 'text-align:left;margin-top:0';
+          rb.onclick = () => { wtPick(r); res.textContent = ''; input.value = ''; fillCoords(); paintNow(); };
+          res.append(rb);
+        });
+      }).catch(() => { if (my === sq) res.textContent = T('wtSearchErr'); });
+    };
+    findBtn.onclick = doSearch;
+    input.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); doSearch(); } };
+    const hint = w2El('p', '', T('wtCityHint')); hint.style.cssText = 'font-size:11px;opacity:.5;margin:6px 0 0;line-height:1.5';
+    wb.append(nowLine, srow, res, hint);
+    // manual coordinates
+    const coordBox = w2El('div', 'w2-box'); coordBox.style.marginTop = '10px';
+    const coordLbl = w2El('p', '', T('wtLatLon')); coordLbl.style.cssText = 'font-size:11px;opacity:.5;margin:0 0 4px';
+    coordBox.append(coordLbl);
+    const coordRow = w2El('div', ''); coordRow.style.cssText = 'display:flex;gap:6px;align-items:center';
+    latIn.type = 'number'; latIn.step = '0.0001'; latIn.placeholder = T('wtLat'); latIn.style.cssText = 'flex:1;' + fld;
+    lonIn.type = 'number'; lonIn.step = '0.0001'; lonIn.placeholder = T('wtLon'); lonIn.style.cssText = 'flex:1;' + fld;
+    fillCoords();
+    const applyBtn = w2El('button', 'w2-devref', T('wtApply')); applyBtn.type = 'button';
+    applyBtn.onclick = () => {
+      const la = parseFloat(latIn.value), lo = parseFloat(lonIn.value);
+      if (isFinite(la) && isFinite(lo)) { if (window.wtSetLatLon) wtSetLatLon(la, lo); }
+      else { if (window.wtResetAuto) wtResetAuto(); fillCoords(); }
+      paintNow();
+    };
+    const resetBtn = w2El('button', 'w2-devref', T('wtReset')); resetBtn.type = 'button';
+    resetBtn.style.marginLeft = '4px';
+    resetBtn.onclick = () => { if (window.wtResetAuto) wtResetAuto(); latIn.value = ''; lonIn.value = ''; paintNow(); };
+    coordRow.append(latIn, lonIn, applyBtn, resetBtn);
+    coordBox.append(coordRow);
+    c.append(coordBox);
+    // part 32: look of the tile (compact, forecast days, details) + order / visibility of the components + reset
+    const lk = w2El('div', 'w2-box'); lk.style.marginTop = '10px'; lk.append(w2El('div', 'card-title sp', T('wtLookT')));
+    const wrender = () => { if (window.wtRender) wtRender(); };
+    w2Sw(lk, T('wtCompact'), T('wtCompactS'), () => wst().cmp ? 1 : 0, v => { state.weather.cmp = !!v; wrender(); });
+    w2Seg(lk, T('wtDaysN'), ['1', '2', '3', '4', '5'], () => wst().nd - 1, v => { state.weather.nd = v + 1; wrender(); });
+    w2Sw(lk, T('wtShowFeels'), '', () => wst().fl ? 1 : 0, v => { state.weather.fl = !!v; wrender(); });
+    w2Sw(lk, T('wtShowHum'), '', () => wst().hu ? 1 : 0, v => { state.weather.hu = !!v; wrender(); });
+    w2Sw(lk, T('wtShowWind'), '', () => wst().wi ? 1 : 0, v => { state.weather.wi = !!v; wrender(); });
+    lk.append(w2El('div', 'card-title sp', T('wtLayT')), w2El('small', 'w2-devnote keep', T('wtLayS')));
+    const wl = w2El('div', 'mw-lay-list'); lk.append(wl);
+    const wpaint = () => {
+      wl.innerHTML = ''; const S = wst();
+      S.o.forEach((k, i) => {
+        const r = w2El('div', 'switch-row mw-lay-row'); r.innerHTML = `<div class="switch-text"><b>${T('wtP_' + k)}</b></div>`;
+        const up = w2El('button', 'mini-btn', '▲'), dn = w2El('button', 'mini-btn', '▼'), sw = w2El('button', 'switch' + (S.h.includes(k) ? '' : ' on'), '<i></i>');
+        up.type = dn.type = sw.type = 'button'; up.disabled = i === 0; dn.disabled = i === S.o.length - 1; sw.setAttribute('role', 'switch'); sw.setAttribute('aria-checked', String(!S.h.includes(k)));
+        up.onclick = () => { S.o.splice(i, 1); S.o.splice(i - 1, 0, k); w2Commit(); wrender(); wpaint(); };
+        dn.onclick = () => { S.o.splice(i, 1); S.o.splice(i + 1, 0, k); w2Commit(); wrender(); wpaint(); };
+        sw.onclick = () => { const j = S.h.indexOf(k); if (j >= 0) S.h.splice(j, 1); else S.h.push(k); w2Commit(); wrender(); wpaint(); };
+        r.append(up, dn, sw); wl.append(r);
+      });
+    };
+    wpaint();
+    const lr = w2El('button', 'wide-btn', T('wtLookReset')); lr.type = 'button';
+    lr.onclick = () => { Object.assign(state.weather, {cmp: false, nd: 5, fl: true, hu: true, wi: true, o: ['now', 'line', 'det', 'fc'], h: []}); w2Commit(); wrender(); wpaint(); };
+    lk.append(lr); c.append(lk);
+    root.append(c);
+  }
   // old panels (same install / remove / size)
   c = w2Card(w2('oldT'), w2('oldSub')); c.classList.add('w2-oldhdr'); root.append(c);
   [['progressPanel', 'oP'], ['sysPanel', 'oS'], ['notesPanel', 'oN'], ['aiPanel', 'oA'], ['mediaPanel', 'oM']].filter(x => chipKeys.includes(x[0])).forEach(([k, d]) => {
@@ -519,7 +657,7 @@ function w2Build() {
   c = w2Card(w2('fmT'), w2('fmSub')); const F = state.fm;
   w2Sw(c, w2('fmOn'), w2('fmOnS'), () => F.on, v => F.on = v); w2Sw(c, w2('fmSh'), w2('fmShS'), () => F.shift, v => F.shift = v);
   w2Seg(c, w2('fmCell'), [w2i('fmCells', 0), w2i('fmCells', 1), w2i('fmCells', 2), w2i('fmCells', 3)], () => [24, 32, 48, 64].indexOf(F.cell), v => F.cell = [24, 32, 48, 64][v]);
-  lay.append(c);
+  { const hb = $('hkFmBox'); if (hb) { hb.innerHTML = ''; c.classList.add('hk-fmcard'); hb.append(c); } else lay.append(c); }   // 1.3.49: free dragging + Shift = grid live in the separate HOTKEYS window (hkwin.js)
   // 4.1: cursor + click effects (cursorfx.js)
   c = w2Card(w2('cxT'), w2('cxSub'));
   w2Seg(c, w2('cxCur'), [0, 1, 2, 3, 4, 5, 6].map(i => w2i('cxCurs', i)), () => state.cx.cur, v => { state.cx.cur = v; if (window.cfxApply) cfxApply(); });
@@ -537,18 +675,7 @@ function w2Build() {
   c.classList.add('w2-wide'); lay.append(c);
   // clocks
   const CK = $('w2Clk'); if (CK) { CK.innerHTML = ''; CK.append(w2El('div', 'page-heading', `<div><h2>${t('tabClock')}</h2><p>${t('clockSub')}</p></div>`)); }
-  c = w2Card(w2('clkT'), w2('clkSub')); const K = state.clk;
-  w2Sw(c, w2('h12'), '', () => K.h12, v => K.h12 = v); w2Sw(c, w2('sec'), '', () => K.sec, v => K.sec = v);
-  w2Seg(c, w2('font'), [0, 1, 2, 3, 4].map(i => w2i('fonts', i)), () => K.font, v => K.font = v);
-  w2Seg(c, w2('dfmt'), [0, 1, 2, 3].map(i => w2i('dfmts', i)), () => K.dfmt, v => K.dfmt = v);
-  w2Sw(c, w2('hand'), '', () => K.hand, v => K.hand = v); w2Sw(c, w2('smooth'), '', () => K.smooth, v => K.smooth = v);
-  w2Seg(c, w2('ticks'), [0, 1, 2].map(i => w2i('tickN', i)), () => K.ticks, v => K.ticks = v);
-  const cb = w2El('button', 'wide-btn', w2('reset')); cb.type = 'button'; cb.onclick = () => { Object.assign(state.clk, W2_DEF.clk); w2Commit(); }; c.append(cb);
-  (CK || root).append(c);
-  c = w2Card(w2('ckSizeT'), w2('ckSizeSub'));   // Release 1.1: the sizes of the two clocks live here, not between the widgets
-  const kb = w2El('button', 'wide-btn', w2('ckReset')); kb.type = 'button'; kb.onclick = () => { state.clk.cpx = 0; state.clk.apx = 0; state.clk.cs = 100; state.clk.as = 100; w2Commit(); w2Build(); }; c.append(kb);
-  if (window.wzEditor) window.wzEditor(c, w2Commit, 'c');
-  (CK || root).append(c);
+  if (CK && window.ckBuildTab) ckBuildTab(CK);   // 1.4: two independent clock widgets (clocks.js)
   W2S.forEach(f => f());
   if (window.edEnhance) window.edEnhance();   // ui2.js: collapsible cards with ON / OFF in the widget list
 }
@@ -612,7 +739,7 @@ window.ydMods = {shift: false, ctrl: false, alt: false};
 (function w2Init() {
   const prev = window.aiOnTranslate; window.aiOnTranslate = () => { if (prev) prev(); pctSig = ''; w2Build(); pctTick(); };
   mwBuild(); pctBuild(); w2Build(); w2Apply(); mwLoop(); applyTranslations(); mdPoll(); pbPoll();
-  setInterval(() => { pctTick(); mdPoll(); mwText(); const ap = $('clkAp'); if (ap && state.clk.h12) ap.textContent = new Date().getHours() < 12 ? 'AM' : 'PM'; }, 1000);
+  setInterval(() => { if (document.hidden || document.documentElement.classList.contains('yd-paused')) return; pctTick(); mdPoll(); mwText(); const ap = $('clkAp'); if (ap && state.clk.h12) ap.textContent = new Date().getHours() < 12 ? 'AM' : 'PM'; }, 1000);
   window.w2Apply = w2Apply; addEventListener('resize', w2Apply);
 })();
 
@@ -634,7 +761,7 @@ window.ydMods = {shift: false, ctrl: false, alt: false};
     if (!d || e.pointerId !== d.id) return;
     if (!d.on) { if (Math.hypot(e.clientX - d.sx, e.clientY - d.sy) < 6) return; d.on = true; box.classList.add('eu-drag'); }
     const r = box.getBoundingClientRect();
-    state.eu = {x: Math.min(98, Math.max(0, (d.l + e.clientX - d.sx) / innerWidth * 100)), y: Math.min(98, Math.max(0, (d.t + e.clientY - d.sy) / innerHeight * 100))};
+    state.eu = {x: Math.min(98, Math.max(0, (d.l + e.clientX - d.sx) / innerWidth * 100)), y: Math.min(98, Math.max(0, (d.t + e.clientY - d.sy) / innerHeight * 100)), a: state.eu && state.eu.a ? 1 : 0};
     box.classList.add('eu-moved'); place(); e.preventDefault();
   });
   const end = e => {
@@ -643,7 +770,28 @@ window.ydMods = {shift: false, ctrl: false, alt: false};
   };
   document.addEventListener('pointerup', end); document.addEventListener('pointercancel', end);
   box.addEventListener('click', e => { if (swallow) { e.stopPropagation(); e.preventDefault(); } }, true);
-  box.addEventListener('dblclick', e => { if (e.target === box || e.target.closest('.host-hint')) { state.eu = {x: -1, y: -1}; save(); place(); } });   // double-click on the hint = back to the default place
+  box.addEventListener('dblclick', e => { if (e.target === box || e.target.closest('.host-hint')) { state.eu = {x: -1, y: -1, a: state.eu && state.eu.a ? 1 : 0}; save(); place(); } });   // double-click on the hint = back to the default place
   addEventListener('resize', place); place();
   window.euPlace = place;
+  /* 1.3.49: the panel can hide itself (state.eu.a, switch Edit -> System). Hidden = invisible and not clickable until the mouse moves onto its place
+     (deskclick.js keeps that place as a hot zone, so the mouse reaches the page there even behind the icons). It hides again when the mouse leaves or rests 2.6 s. */
+  let hideT = 0;
+  const isAuto = () => !!(state.eu && state.eu.a);
+  const hide = () => { clearTimeout(hideT); box.classList.remove('eu-show'); };
+  const paint = () => {
+    box.classList.toggle('eu-auto', isAuto()); if (!isAuto()) hide();
+    const sw = $('euAuto'); if (sw) { sw.classList.toggle('on', isAuto()); sw.setAttribute('aria-checked', String(isAuto())); }
+    if (window.ydDesk && ydDesk.refresh) ydDesk.refresh();
+  };
+  const awake = e => {
+    if (!isAuto() || moveMode) return;
+    const r = box.getBoundingClientRect(), m = 6;
+    if (e.clientX >= r.left - m && e.clientX <= r.right + m && e.clientY >= r.top - m && e.clientY <= r.bottom + m) {
+      box.classList.add('eu-show'); clearTimeout(hideT); hideT = setTimeout(hide, 2600);
+    } else if (box.classList.contains('eu-show') && !box.classList.contains('eu-drag')) hide();
+  };
+  document.addEventListener('pointermove', awake, true); document.addEventListener('pointerdown', awake, true);
+  { const sw = $('euAuto'); if (sw) sw.onclick = () => { state.eu = Object.assign({}, state.eu, {a: isAuto() ? 0 : 1}); save(); paint(); }; }
+  window.euPaint = paint; setInterval(paint, 3000);   // the state can be replaced from outside (restore, undo)
+  paint();
 })();

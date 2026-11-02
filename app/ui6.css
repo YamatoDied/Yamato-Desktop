@@ -1,0 +1,12 @@
+/* Release 1.3 part 37: no wide soft drop-shadows under glass elements.
+   A 36-60 px shadow at 8-22 % black over a dark, grainy or animated scene is drawn in 8-bit steps: it shows as pale/dark STRIPES around the
+   panels (and the backdrop blur makes the edge of the shadow visible through the glass). The glass keeps a thin inner line instead. */
+body :is(.panel,.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.weather-widget,.chaos-widget,.mining-widget,.ai-panel):not([data-wd]),
+body :is(.panel,.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.weather-widget,.chaos-widget,.mining-widget,.ai-panel)[data-wd="0"]{
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.05)!important}   /* !important: the Glass template (tpl 8) sets a 24px 60px shadow with a higher specificity */
+.analog-clock{box-shadow:0 0 10px rgba(var(--a),.12),inset 0 0 45px rgba(0,0,0,.1)}
+body[data-dstyle="8"] .hero-copy,body[data-dstyle="11"] .hero-copy{box-shadow:inset 0 0 0 1px rgba(255,255,255,.05)}
+/* the brand label: a soft shadow of the text only, no wide halo */
+.static-text{text-shadow:0 1px 3px rgba(0,0,0,.55)}
+#brandText{letter-spacing:.16em;font-weight:600}
+#brandText .dot{box-shadow:0 0 4px rgba(var(--a),.7)}

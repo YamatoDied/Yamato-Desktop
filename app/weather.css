@@ -1,0 +1,83 @@
+/* ============================================================
+   weather.css — YD Release 1.3 Weather Widget
+   The tile itself (size 336x376 x --wgs, padding, frame, background, designs, corners / blur sliders, header .wt-head)
+   comes from the shared widget rules in style.css, like the timer / battery / music tiles; here is only the inside.
+   Colours come from the palette (--t text, --a accent, --p panel), never fixed values.
+   ============================================================ */
+.weather-widget { position: absolute; user-select: none; }
+.weather-widget.hidden-element { display: none !important; }
+
+/* ---------- head: same look as the other tiles (see style.css), only the unit button is ours ---------- */
+.wt-unit-btn {
+  font: inherit;
+  font-size: 10px;
+  letter-spacing: .12em;
+  background: none;
+  border: 1px solid rgba(var(--t), .18);
+  border-radius: 4px;
+  color: rgba(var(--t), .7);
+  padding: 2px 8px;
+  cursor: pointer;
+  transition: color .15s, border-color .15s;
+}
+.wt-unit-btn:hover { color: var(--accent); border-color: rgba(var(--a), .6); }
+
+/* ---------- body fills the tile under the head ---------- */
+body:not(.swin) .weather-widget > .wt-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 10px;
+}
+
+/* ---------- main "now" row: icon + big temperature (like the big time of the timer) ---------- */
+.wt-now { display: flex; align-items: center; gap: 14px; }
+.wt-icon { flex: none; width: 46px; height: 46px; display: flex; align-items: center; justify-content: center; }
+.wt-icon svg {
+  width: 100%; height: 100%;
+  stroke: var(--accent); fill: none; stroke-width: 1.5;
+  stroke-linecap: round; stroke-linejoin: round;
+}
+.wt-temp {
+  font-size: 46px; line-height: 1; font-weight: 300; letter-spacing: .02em;
+  color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.wt-temp sup { font-size: 16px; vertical-align: top; margin-left: 2px; color: rgba(var(--t), .55); letter-spacing: .06em; }
+.wt-line { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; min-width: 0; }
+.wt-desc { font-size: 14px; color: rgba(var(--t), .85); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wt-city { font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: rgba(var(--t), .5); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: none; max-width: 55%; }
+
+/* ---------- details: feels like / humidity / wind ---------- */
+.wt-details { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.wt-detail { border: 1px solid rgba(var(--t), .10); background: rgba(var(--t), .03); padding: 5px 8px 4px; min-width: 0; }
+.wt-detail-lbl { display: block; font-size: 9px; letter-spacing: .04em; text-transform: uppercase; color: rgba(var(--t), .5); margin-bottom: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wt-detail-val { display: block; font-size: 15px; color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.wt-detail-val small { font-size: 10px; color: rgba(var(--t), .5); }
+
+/* ---------- forecast strip ---------- */
+.wt-forecast { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; padding-top: 8px; border-top: 1px solid rgba(var(--t), .07); }
+.wt-day { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; }
+.wt-day-name { font-size: 10px; letter-spacing: .04em; text-transform: uppercase; color: rgba(var(--t), .5); white-space: nowrap; }
+.wt-day-icon svg { width: 22px; height: 22px; stroke: var(--accent); fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.wt-day-hi { font-size: 13px; color: var(--text); font-variant-numeric: tabular-nums; }
+.wt-day-lo { font-size: 11px; color: rgba(var(--t), .45); font-variant-numeric: tabular-nums; }
+
+/* ---------- loading / error states ---------- */
+.wt-msg { flex: 1; display: flex; align-items: center; justify-content: center; text-align: center; font-size: 12px; letter-spacing: .08em; color: rgba(var(--t), .55); }
+.wt-msg.error { color: var(--warm); }
+
+/* ---------- part 32: compact look (state.weather.cmp) ---------- */
+.wt-cmp .wt-icon { width: 32px; height: 32px; }
+.wt-cmp .wt-temp { font-size: 32px; }
+.wt-cmp .wt-temp sup { font-size: 12px; }
+.wt-cmp .wt-now { gap: 10px; }
+.wt-cmp .wt-desc { font-size: 12px; }
+.wt-cmp .wt-city { font-size: 10px; }
+.wt-cmp .wt-detail { padding: 3px 6px 2px; }
+.wt-cmp .wt-detail-val { font-size: 13px; }
+.wt-cmp .wt-day-icon svg { width: 18px; height: 18px; }
+.wt-cmp .wt-day-lo { display: none; }
+body:not(.swin) .weather-widget.wt-cmp > .wt-body { gap: 4px; padding-top: 6px; justify-content: flex-start; }

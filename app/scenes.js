@@ -1,9 +1,7 @@
-/* YD 3.95: SCENES (free animated wallpapers), real COMETS and the own look of the SPINNER WINDOW.
+/* YD 3.95: SCENES (free animated wallpapers) and real COMETS.
    - SC = the list of scenes. ORDER = the number saved in the settings (state.scene = number + 1, 0 = none): only append new ones.
    - Every scene = colours (the whole desktop follows them) + a base gradient + a few animated layers made by the functions in LY.
-     Only transform / opacity are animated, the number of elements is small, html.yd-paused stops everything while the picture sleeps.
-   - ydScSync() is called by applyPalette (script.js); ydWinApply() by the spinner window (spinner-window.js, applyUi).
-   - The main page owns state.swin (the look of the spinner window); it travels to the window inside the "ui" text of /__spwin/ui. */
+     Only transform / opacity are animated, the number of elements is small, html.yd-paused stops everything while the picture sleeps. */
 (function () {
 'use strict';
 const rgbOf = h => { h = String(h || '#fff').replace('#', ''); if (h.length === 3) h = h.split('').map(c => c + c).join(''); const n = parseInt(h, 16) || 0; return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
@@ -133,7 +131,7 @@ const LY = {
     mk('sc-rays', c, `background:repeating-conic-gradient(from 168deg at 50% 0%,rgba(${rgbOf(o.c || '#ffe9a8').join(',')},0) 0 3deg,rgba(${rgbOf(o.c || '#ffe9a8').join(',')},${o.a || .16}) 5deg,rgba(${rgbOf(o.c || '#ffe9a8').join(',')},0) 8deg)`);
   },
   grid(c, o) { mk('sc-grid', c, `background-image:linear-gradient(rgba(${rgbOf(o.c || '#4dc9ff').join(',')},.14) 1px,transparent 1px),linear-gradient(90deg,rgba(${rgbOf(o.c || '#4dc9ff').join(',')},.14) 1px,transparent 1px)`); },
-  scan(c, o) { mk('sc-scan', c, `background:linear-gradient(180deg,transparent,rgba(${rgbOf(o.c || '#2dff7a').join(',')},.14) 80%,rgba(${rgbOf(o.c || '#2dff7a').join(',')},.3) 98%,transparent)`); },
+  scan(c, o) { mk('sc-scan', c, `background:linear-gradient(180deg,transparent,rgba(${rgbOf(o.c || '#2dff7a').join(',')},.07) 80%,rgba(${rgbOf(o.c || '#2dff7a').join(',')},.15) 98%,transparent)`); },
   flash(c, o) { mk('sc-flash', c, `background:rgba(${rgbOf(o.c || '#cfe0ff').join(',')},.5);--dl:${f1(-rs(0, 5))}s`); },
   warp(c, o) {   // 3.96 HYPERJUMP: a canvas starfield that flies at you
     const n = o.n || 150, col = rgbOf(o.c || '#9fd0ff').join(',');
@@ -170,7 +168,7 @@ const LY = {
       S.cols.forEach((cl, i) => {
         cl.y += cl.v * H * .45 * dt; const gy = Math.floor(cl.y / fs) * fs; if (cl.g === gy) return; cl.g = gy;
         if (cl.y > H + fs * 4 && Math.random() > .94) { cl.y = rs(-H * .4, 0); cl.v = rs(.5, 1.3); }
-        x.fillStyle = Math.random() < .12 ? 'rgba(235,255,240,.95)' : 'rgba(' + col + ',.92)'; x.fillText(CH[Math.floor(Math.random() * CH.length)], i * fs, gy);
+        x.fillStyle = Math.random() < .12 ? 'rgba(' + col + ',.62)' : 'rgba(' + col + ',.5)';   // 1.3.36: no near-white heads and a lower peak: a falling column under a blurred glass widget showed as a white stripe every few seconds x.fillText(CH[Math.floor(Math.random() * CH.length)], i * fs, gy);
       });
     }, {fps: 24});
   },
@@ -845,11 +843,11 @@ const SC = [
   ['planet', 'Планета|Planet horizon', ['#050816', '#e9efff', '#6fa8ff', '#ffb36b', '#02040c'], 'linear-gradient(180deg,#02030b,#070d28)', [['stars', {n: 100}], ['body', {x: 50, y: 138, s: 120, c1: '#4a78d8', c2: '#1b2f78', c3: '#0b1540'}], ['comets', {n: 5, c: '#cfe0ff'}]]],
   ['sunsetcity', 'Місто на заході|Sunset city', ['#2a1233', '#fff0e6', '#ff8a5c', '#ffd27a', '#120518'], 'linear-gradient(180deg,#1b0d3a,#5a1f5c 40%,#e0556a 70%,#ffb070)', [['body', {x: 50, y: 66, s: 24, c1: '#fff4c8', c2: '#ffb260', c3: '#ff7a4a'}], ['clouds', {n: 4, y0: 20, y1: 55, c: '#ffb0a0', a: .25}], ['city', {h: 38, c1: '#1a0c26', c2: '#0b0412', lc: '#ffcf80'}]]],
   ['neoncity', 'Неонове місто|Neon city', ['#12081f', '#f3ecff', '#ff2d95', '#37e8ff', '#08030f'], 'linear-gradient(180deg,#0a0418,#241046 70%,#3a1060)', [['stars', {n: 40, h: 50}], ['glow', {g: [[30, 60, 60, '#ff2d95'], [72, 55, 60, '#37e8ff']], a: .3}], ['city', {h: 46, c1: '#150a2c', c2: '#080312', lc: '#37e8ff', hh: 1.1}], ['scan', {c: '#ff2d95'}]]],
-  ['cyberrain', 'Кіберзлива|Cyber rain', ['#050c18', '#dcf4ff', '#2dd4ff', '#ff4f9a', '#02060d'], 'linear-gradient(180deg,#03070f,#0a1830)', [['parts', {k: 'rain', n: 46, cols: ['#7ae6ff']}], ['city', {h: 40, c1: '#0a1426', c2: '#04070f', lc: '#2dd4ff'}], ['scan', {c: '#2dd4ff'}]]],
-  ['rainynight', 'Дощова ніч|Rainy night', ['#0b1220', '#e2ecf7', '#7aa8d8', '#c9dcf0', '#05080f'], 'linear-gradient(180deg,#070c16,#142036)', [['clouds', {n: 5, y0: 0, y1: 40, c: '#8aa4c8', a: .22}], ['parts', {k: 'rain', n: 54, cols: ['#a9c4e6']}], ['vig', {}]]],
-  ['storm', 'Гроза|Thunderstorm', ['#0a0f1a', '#e8eef8', '#9bb8ff', '#ffe27a', '#04070d'], 'linear-gradient(180deg,#05080f,#101a2e)', [['clouds', {n: 6, y0: 0, y1: 45, c: '#6a7fa6', a: .3}], ['flash', {c: '#d8e4ff'}], ['parts', {k: 'rain', n: 60, cols: ['#b9cdee']}], ['vig', {}]]],
-  ['snowfall', 'Снігопад|Snowfall', ['#0d1830', '#f2f8ff', '#9fd0ff', '#ffffff', '#060c18'], 'linear-gradient(180deg,#0a1226,#1c3058)', [['parts', {k: 'snow', n: 70, cols: ['#ffffff', '#dff0ff']}], ['vig', {}]]],
-  ['winternight', 'Зимова ніч|Winter night', ['#0a1428', '#eef6ff', '#8fc8ff', '#ffe9b0', '#040a16'], 'linear-gradient(180deg,#050c1c,#12264a 75%,#1b3868)', [['stars', {n: 70, h: 65}], ['body', {x: 22, y: 20, s: 9, c1: '#ffffff', c2: '#dce8f6', c3: '#bcd0e8'}], ['parts', {k: 'snow', n: 50}], ['ridge', {h: 24, c1: '#cfe3f6', c2: '#8fb0d6', j: 9}]]],
+  ['cyberrain', 'Кіберзлива|Cyber rain', ['#050c18', '#dcf4ff', '#2dd4ff', '#ff4f9a', '#02060d'], 'linear-gradient(180deg,#03070f,#0a1830)', [['parts', {k: 'rain', n: 44, cols: ['#7ae6ff']}], ['city', {h: 40, c1: '#0a1426', c2: '#04070f', lc: '#2dd4ff'}], ['scan', {c: '#2dd4ff'}]]],
+  ['rainynight', 'Дощова ніч|Rainy night', ['#0b1220', '#e2ecf7', '#7aa8d8', '#c9dcf0', '#05080f'], 'linear-gradient(180deg,#070c16,#142036)', [['clouds', {n: 4, y0: 0, y1: 40, c: '#8aa4c8', a: .22}], ['parts', {k: 'rain', n: 42, cols: ['#a9c4e6']}], ['vig', {}]]],
+  ['storm', 'Гроза|Thunderstorm', ['#0a0f1a', '#e8eef8', '#9bb8ff', '#ffe27a', '#04070d'], 'linear-gradient(180deg,#05080f,#101a2e)', [['clouds', {n: 4, y0: 0, y1: 45, c: '#6a7fa6', a: .3}], ['flash', {c: '#d8e4ff'}], ['parts', {k: 'rain', n: 42, cols: ['#b9cdee']}], ['vig', {}]]],
+  ['snowfall', 'Снігопад|Snowfall', ['#0d1830', '#f2f8ff', '#9fd0ff', '#ffffff', '#060c18'], 'linear-gradient(180deg,#0a1226,#1c3058)', [['parts', {k: 'snow', n: 47, cols: ['#ffffff', '#dff0ff']}], ['vig', {}]]],
+  ['winternight', 'Зимова ніч|Winter night', ['#0a1428', '#eef6ff', '#8fc8ff', '#ffe9b0', '#040a16'], 'linear-gradient(180deg,#050c1c,#12264a 75%,#1b3868)', [['stars', {n: 70, h: 65}], ['body', {x: 22, y: 20, s: 9, c1: '#ffffff', c2: '#dce8f6', c3: '#bcd0e8'}], ['parts', {k: 'snow', n: 44}], ['ridge', {h: 24, c1: '#cfe3f6', c2: '#8fb0d6', j: 9}]]],
   ['sakura', 'Сакура|Cherry blossom', ['#2a0f24', '#fff0f6', '#ff7fb5', '#ffd0a0', '#14060f'], 'linear-gradient(180deg,#2a0f2e,#5a1f4a 60%,#8a3a64)', [['glow', {g: [[50, 30, 80, '#ff8fc0']], a: .25}], ['clouds', {n: 3, y0: 10, y1: 50, c: '#ffc0dc', a: .18}], ['parts', {k: 'petal', n: 36, cols: ['#ffb0cf', '#ff8fb8', '#ffd0e2']}]]],
   ['autumn', 'Осінь|Autumn leaves', ['#24120a', '#fff1e0', '#ff9a3c', '#e0452a', '#100803'], 'linear-gradient(180deg,#1c0e08,#4a2410 65%,#7a3a14)', [['rays', {c: '#ffc27a', a: .12}], ['parts', {k: 'petal', n: 34, cols: ['#ff9a3c', '#e0452a', '#ffc233', '#b8501a']}], ['ridge', {h: 18, c1: '#2a1408', c2: '#120804', j: 8}]]],
   ['fireflies', 'Світлячки|Fireflies', ['#06140c', '#e6ffe0', '#9cff5c', '#ffe27a', '#030a06'], 'linear-gradient(180deg,#030a08,#0a2418 80%,#0e3020)', [['stars', {n: 40, h: 40}], ['ridge', {h: 34, c1: '#0a2216', c2: '#040c08', pts: 30}], ['flies', {n: 22}], ['ridge', {h: 16, c1: '#06150c', c2: '#030805', j: 10}]]],
@@ -877,61 +875,18 @@ const SC = [
   ['cosmicgold', 'Космічне золото|Cosmic gold', ['#0d0a1a', '#fff4dc', '#ffc04d', '#ff8a8a', '#06040e'], 'radial-gradient(ellipse at 50% 40%,#2a1a40,#0d0a1a 62%)', [['stars', {n: 80, cols: ['#fff3cf', '#ffd27a', '#ffffff']}], ['glow', {g: [[50, 50, 70, '#ffb04d']], a: .22}], ['comets', {n: 5, c: '#ffd27a'}]]],
   /* 3.96: NEW TYPES: a live sky, canvas scenes (hyperjump, constellations, code rain), mesh gradients, rain on glass */
   ['skyday', 'Небо за часом доби|Sky of the day', ['#0c1a3a', '#eaf2ff', '#7ab4ff', '#ffc27a', '#050c1c'], 'linear-gradient(180deg,#0c1840,#0a1030)', [['sky', {}]]],
-  ['warp', 'Гіперстрибок|Hyperjump', ['#02040e', '#e6f0ff', '#6fb4ff', '#ffffff', '#01030a'], 'radial-gradient(ellipse at 50% 50%,#0b1a40,#02040e 72%)', [['warp', {c: '#9fd0ff'}], ['vig', {}]]],
-  ['warpvio', 'Фіолетовий стрибок|Violet jump', ['#0a0418', '#f4eaff', '#c58bff', '#ff8ad8', '#04010c'], 'radial-gradient(ellipse at 50% 50%,#240a52,#0a0418 72%)', [['warp', {c: '#d4a8ff', v: .4}], ['vig', {}]]],
-  ['warpgold', 'Золотий стрибок|Golden jump', ['#120a02', '#fff4dc', '#ffc04d', '#ff8a3d', '#080401'], 'radial-gradient(ellipse at 50% 50%,#3a2008,#120a02 72%)', [['warp', {c: '#ffd27a', v: .28, n: 190}], ['vig', {}]]],
-  ['constel', 'Сузір\u2019я|Constellations', ['#060b1c', '#e8eeff', '#9db4ff', '#ffd98a', '#03050f'], 'radial-gradient(ellipse at 50% 120%,#13204a,#060b1c 66%)', [['stars', {n: 40}], ['constel', {c: '#9db4ff'}]]],
-  ['neural', 'Нейромережа|Neural net', ['#04120f', '#d8fff2', '#37e8b0', '#9cff5c', '#02090a'], 'radial-gradient(ellipse at 30% 30%,#0a3a30,#04120f 66%)', [['constel', {c: '#37e8b0', n: 72, d: .15}], ['vig', {}]]],
-  ['coderain', 'Код-дощ|Code rain', ['#031008', '#d5ffe4', '#2dff7a', '#a6ff00', '#020a05'], 'linear-gradient(180deg,#020a05,#04180c)', [['coderain', {c: '#2dff7a'}], ['vig', {}]]],
-  ['coderaincy', 'Блакитний код-дощ|Cyan code rain', ['#030c14', '#dcf6ff', '#37e8ff', '#7affd9', '#02060d'], 'linear-gradient(180deg,#02070e,#04182a)', [['coderain', {c: '#37e8ff'}], ['vig', {}]]],
-  ['coderainred', 'Червоний код-дощ|Red code rain', ['#140508', '#ffe6ea', '#ff4d6d', '#ffb347', '#090204'], 'linear-gradient(180deg,#0a0204,#240810)', [['coderain', {c: '#ff4d6d'}], ['vig', {}]]],
   ['meshaur', 'Мереживо сяйва|Aurora mesh', ['#071a22', '#e8fff8', '#27e0c0', '#b78bff', '#030d12'], '#071a22', [['mesh', {cols: ['#27e0c0', '#4d7bff', '#b78bff', '#59f0a0']}], ['vig', {}]]],
   ['meshsun', 'Мереживо заходу|Sunset mesh', ['#2a0f2a', '#fff0e6', '#ff7a5c', '#ffd27a', '#12061a'], '#2a0f2a', [['mesh', {cols: ['#ff4fb0', '#ff8a3d', '#ffd27a', '#8a4dff']}], ['vig', {}]]],
   ['meshsea', 'Мереживо глибини|Deep mesh', ['#041a2c', '#e0f6ff', '#35c8ff', '#7affd9', '#020c15'], '#041a2c', [['mesh', {cols: ['#35c8ff', '#2a5cff', '#27e0c0', '#6a4dff']}], ['vig', {}]]],
   ['glassrain', 'Дощ на склі|Rain on glass', ['#0b1220', '#e2ecf7', '#ffb347', '#7ab4ff', '#05080f'], 'linear-gradient(180deg,#070c16,#16233a)', [['orbs', {n: 14, cols: ['#ffb347', '#ff6a8a', '#7ab4ff', '#ffe27a'], s0: 6, s1: 18, o0: .25, o1: .7}], ['drops', {n: 30}], ['vig', {}]]],
   /* 3.97: LEGENDARY wallpapers: the 6th field = the challenge that opens it (11 = all of them); see challenge.js */
-  ['lgalaxy', 'Спіральна галактика|Spiral galaxy', ['#05030f', '#f2ecff', '#ffb978', '#8fb4ff', '#02010a'], 'radial-gradient(ellipse at 50% 50%,#150f33,#05030f 70%)', [['stars', {n: 90}], ['lgalaxy', {}]], 1],
-  ['lblackhole', 'Чорна діра|Black hole', ['#030206', '#ffeedd', '#ff9a3d', '#ffd9a0', '#010103'], 'radial-gradient(ellipse at 50% 50%,#12070a,#030206 70%)', [['stars', {n: 120}], ['lblackhole', {}]], 2],
-  ['lcrystal', 'Кришталевий палац|Crystal palace', ['#080b1c', '#eef4ff', '#8fe3ff', '#ffb3f0', '#03040e'], 'linear-gradient(135deg,#0a1030,#1a1048 55%,#0a2a48)', [['orbs', {n: 5, cols: ['#7ad8ff', '#ff9af0'], s0: 20, s1: 44, o1: .35}], ['lcrystal', {}]], 3],
-  ['lzen', 'Дзен-сад|Zen garden', ['#0a1018', '#eef3f0', '#8fd8c0', '#ffd3a0', '#04070a'], 'linear-gradient(180deg,#0b1626,#14283a 55%,#0c1c28 55.1%,#06101a)', [['stars', {n: 50, h: 45}], ['body', {x: 70, y: 24, s: 13, c1: '#fffdf0', c2: '#e8e2c8', c3: '#c9c3a8'}], ['ridge', {h: 26, c1: '#0a1626', c2: '#050b14'}], ['parts', {k: 'petal', n: 22, cols: ['#ffb7d0', '#ffd0e0']}], ['lzen', {}]], 4],
-  ['lstorm', 'Грозовий фронт|Storm front', ['#070c16', '#e8eef8', '#9bb8ff', '#ffe27a', '#03060c'], 'linear-gradient(180deg,#04070e,#0d1626 70%,#16223a)', [['clouds', {n: 7, y0: 0, y1: 45, c: '#52627f', a: .34}], ['parts', {k: 'rain', n: 70, cols: ['#b9cdee']}], ['lstorm', {}], ['vig', {}]], 5],
-  ['lgold', 'Золота скарбниця|Golden vault', ['#140d03', '#fff4dc', '#ffc04d', '#ff9d2e', '#080501'], 'radial-gradient(ellipse at 50% 110%,#4a2c06,#140d03 68%)', [['rays', {c: '#ffe08a', a: .1}], ['lgold', {}], ['vig', {}]], 6],
-  ['lnova', 'Наднова|Supernova', ['#04030c', '#f1ecff', '#ff7ac8', '#7aa8ff', '#02010a'], 'radial-gradient(ellipse at 50% 50%,#10082a,#04030c 70%)', [['stars', {n: 100}], ['lnova', {}]], 7],
-  ['lomega', 'Омега|Omega', ['#05050e', '#ffffff', '#b78bff', '#7ae8ff', '#02020a'], 'radial-gradient(ellipse at 50% 50%,#150c38,#05050e 68%)', [['stars', {n: 60}], ['lomega', {}], ['vig', {}]], 8],
   ['lsprint', 'Комета|Comet', ['#03060f', '#eaf6ff', '#7ae8ff', '#ffffff', '#010308'], 'radial-gradient(ellipse at 30% 40%,#0a1a38,#03060f 70%)', [['stars', {n: 110}], ['comets', {n: 8, c: '#7ae8ff'}], ['aurora', {n: 2, cols: ['#7ae8ff', '#6a8bff']}]], 9],
-  ['ltycoon', 'Золота лихоманка|Gold rush', ['#120a02', '#fff1d0', '#ffd24d', '#ffae2e', '#070401'], 'radial-gradient(ellipse at 50% 100%,#5a3508,#120a02 70%)', [['rays', {c: '#ffd86a', a: .13}], ['lgold', {}], ['comets', {n: 4, c: '#ffd24d'}], ['vig', {}]], 10],
-  ['lmaster', 'Серце Ямато|Heart of Yamato', ['#08051a', '#fff6e8', '#ffd27a', '#ff7ac8', '#030210'], 'radial-gradient(ellipse at 50% 60%,#2a0f48,#08051a 68%)', [['stars', {n: 130, cols: ['#fff3cf', '#ffd27a', '#ffffff']}], ['lgalaxy', {n: 1300, y: .56, s: .4}], ['aurora', {n: 3, cols: ['#ffd27a', '#ff7ac8', '#7ae8ff']}], ['comets', {n: 5, c: '#ffd27a'}]], 14],
-  ['lwarp', 'Варп-стрибок|Warp jump', ['#02030c', '#eaf2ff', '#7aa8ff', '#c9a8ff', '#01020a'], 'radial-gradient(ellipse at 50% 50%,#0b1030,#02030c 70%)', [['stars', {n: 70}], ['lwarp', {}], ['vig', {}]], 0],
-  ['laurora', 'Північне сяйво|Northern lights', ['#030a14', '#e8fff6', '#58ffb0', '#9a7aff', '#010509'], 'linear-gradient(180deg,#02060f,#07162a 70%,#0a2030)', [['stars', {n: 110, h: 70}], ['laurora', {}], ['ridge', {h: 16, c1: '#04101a', c2: '#02070d'}]], 0],
-  ['lfire', 'Вогняна буря|Fire storm', ['#0d0402', '#fff0e0', '#ff7a2e', '#ffc04d', '#050101'], 'linear-gradient(180deg,#0a0302,#240a04 70%,#4a1606)', [['lfire', {}], ['vig', {}]], 0],
-  ['mquasar', 'Квазар|Quasar', ['#04030c', '#f4f0ff', '#8aa8ff', '#ff8ae0', '#010109'], 'radial-gradient(ellipse at 50% 50%,#10103a,#04030c 72%)', [['stars', {n: 150}], ['mquasar', {}], ['vig', {}]], 11],
-  ['mmandala', 'Живa мандала|Living mandala', ['#05030f', '#fff5ff', '#c78bff', '#7affea', '#02010a'], 'radial-gradient(ellipse at 50% 50%,#1c0c40,#05030f 70%)', [['stars', {n: 90}], ['mmandala', {}], ['comets', {n: 3, c: '#c78bff'}], ['vig', {}]], 12],
-  ['mtunnel', 'Тунель часу|Time tunnel', ['#02030a', '#eafcff', '#4de3ff', '#ff6ad8', '#010208'], 'radial-gradient(ellipse at 50% 50%,#08143a,#02030a 70%)', [['mtunnel', {}], ['vig', {}]], 13],
   /* 3.98b: ten more wallpapers, all for COINS (see LG) */
-  ['lsnow', 'Хуртовина|Blizzard', ['#0a111c', '#f2f7ff', '#bcd8ff', '#ffffff', '#04070d'], 'linear-gradient(180deg,#0b1422,#1b2c44 70%,#2a405c)', [['clouds', {n: 6, y0: 0, y1: 50, c: '#6b7f9c', a: .3}], ['lsnow', {}], ['vig', {}]], 0],
-  ['lplasma', 'Плазмовий шторм|Plasma storm', ['#10061f', '#fff0ff', '#ff6ad8', '#6af0ff', '#07030f'], '#10061f', [['lplasma', {}], ['vig', {}]], 0],
-  ['lsynth', 'Синтвейв|Synthwave', ['#14062e', '#ffe9ff', '#ff4fd8', '#37e8ff', '#0a0220'], 'linear-gradient(180deg,#14062e,#4a0f6a 60%,#2a0a52)', [['stars', {n: 60, h: 55}], ['lsynth', {}]], 0],
-  ['lnebula', 'Туманність|Nebula', ['#08041a', '#f6eeff', '#c78bff', '#ffd27a', '#03010c'], 'radial-gradient(ellipse at 40% 40%,#1a0c3a,#08041a 70%)', [['stars', {n: 140}], ['lnebula', {}], ['vig', {}]], 0],
-  ['lsaturn', 'Сатурн|Saturn', ['#06060f', '#fff6e4', '#e6cfa0', '#ffb96a', '#02020a'], 'radial-gradient(ellipse at 50% 55%,#14122a,#06060f 70%)', [['stars', {n: 130}], ['lsaturn', {}], ['vig', {}]], 0],
-  ['lsun', 'Корона сонця|Solar corona', ['#080301', '#fff2d8', '#ff9a3d', '#ffd27a', '#030100'], 'radial-gradient(ellipse at 50% 50%,#2a0e04,#080301 72%)', [['lsun', {}], ['vig', {}]], 0],
-  ['mtesseract', 'Тесеракт|Tesseract', ['#03050f', '#eafcff', '#4de3ff', '#c78bff', '#01030a'], 'radial-gradient(ellipse at 50% 50%,#0a1238,#03050f 72%)', [['stars', {n: 80}], ['mtesseract', {}], ['vig', {}]], 0],
-  ['mjulia', 'Множина Жюліа|Julia set', ['#06041a', '#f4efff', '#7a8cff', '#ff7ae0', '#02010c'], '#06041a', [['mjulia', {}], ['vig', {}]], 0],
-  ['mflow', 'Ефірні потоки|Aether flow', ['#02060f', '#e6fbff', '#4db8ff', '#ff7ae0', '#01030a'], 'radial-gradient(ellipse at 50% 50%,#08143a,#02060f 72%)', [['mflow', {}], ['vig', {}]], 0],
-  ['mgenesis', 'Народження всесвіту|Genesis', ['#03030a', '#fff8ee', '#9fd0ff', '#ffb36b', '#010106'], 'radial-gradient(ellipse at 50% 50%,#0c0a2a,#03030a 72%)', [['stars', {n: 50}], ['mgenesis', {}]], 0],
   /* 1.11: 16 NEW ULTRA-AESTHETIC SCENES */
-  ['gargantua', 'Ґарґантюа|Gargantua', ['#030206', '#ffeedd', '#ff9a3d', '#ffd9a0', '#010103'], 'radial-gradient(ellipse at 50% 50%,#1a080c,#030206 72%)', [['stars', {n: 110}], ['gargantua', {}], ['vig', {}]]],
-  ['cybercity', 'Кіберполіс|Cyber metropolis', ['#080414', '#e2f4ff', '#00f0ff', '#ff0077', '#03010a'], 'linear-gradient(180deg,#0a0218,#1b0533 55%,#04010d)', [['stars', {n: 50, h: 40}], ['cybercity', {}], ['vig', {}]]],
-  ['biosea', 'Біолюмінесценція|Bioluminescent abyss', ['#010c14', '#dcffff', '#26ffdf', '#70a5ff', '#00060a'], 'linear-gradient(180deg,#011522,#010912 60%,#000408)', [['rays', {c: '#38e8d8', a: .12}], ['parts', {k: 'bubble', n: 24, cols: ['#5fffe5']}], ['biosea', {}], ['vig', {}]]],
   ['matrixpulse', 'Матриця Код-Хвиля|Matrix wave', ['#020c06', '#d5ffe6', '#00ff66', '#aaff00', '#010603'], 'radial-gradient(ellipse at 50% 80%,#062412,#020c06 70%)', [['matrixpulse', {}], ['vig', {}]]],
   ['cyberhex', 'Кібер-Щит|Hex shield', ['#030a16', '#e0f4ff', '#00d0ff', '#0077ff', '#01050d'], 'radial-gradient(ellipse at 50% 50%,#061e38,#030a16 72%)', [['grid', {c: '#00d0ff'}], ['cyberhex', {}], ['vig', {}]]],
   ['sakurashrine', 'Храм Сакури|Sakura shrine', ['#1a061c', '#fff0f8', '#ff78b8', '#ffdfa0', '#0d020e'], 'linear-gradient(180deg,#18051a,#360c38 50%,#5a164c 75%,#1c051a)', [['body', {x: 50, y: 38, s: 30, c1: '#fff9e8', c2: '#ffd4c0', c3: '#ffa8a0'}], ['sakurashrine', {}], ['parts', {k: 'petal', n: 40, cols: ['#ff99c8', '#ffb3d9', '#ffe6f2']}], ['vig', {}]]],
-  ['pulsarwave', 'Космічний пульсар|Cosmic pulsar', ['#050412', '#f0f0ff', '#8099ff', '#ff55cc', '#02020a'], 'radial-gradient(ellipse at 50% 50%,#15103a,#050412 70%)', [['stars', {n: 120}], ['pulsarwave', {}], ['vig', {}]]],
-  ['retrosunset', 'Неоновий горизонт|Neon horizon', ['#160426', '#ffe8ff', '#ff33aa', '#33eeff', '#0c0116'], 'linear-gradient(180deg,#0d021c 0%,#280840 45%,#6c125a 68%,#120320 68.1%)', [['stars', {n: 60, h: 50}], ['retrosunset', {}], ['vig', {}]]],
-  ['lofiforest', 'Лофай Сутінки|Lo-Fi dusk', ['#140822', '#f6eeff', '#c285ff', '#ffad66', '#090312'], 'linear-gradient(180deg,#140824,#2d1248 50%,#662954 75%,#200c28)', [['stars', {n: 50, h: 50}], ['body', {x: 75, y: 30, s: 12, c1: '#fff2db', c2: '#ffb97a', c3: '#ff8a5c'}], ['lofiforest', {}], ['flies', {n: 14}], ['vig', {}]]],
-  ['solarflare', 'Сонячний спалах|Solar flare', ['#120300', '#fff4e0', '#ff6600', '#ffcc00', '#080100'], 'radial-gradient(ellipse at 50% 120%,#441200,#120300 70%)', [['solarflare', {}], ['parts', {k: 'ember', n: 45, cols: ['#ffcc00', '#ff6600', '#ff3300']}], ['vig', {}]]],
-  ['aurorafjord', 'Сяйво над фіордом|Aurora fjord', ['#020b14', '#e6fff5', '#33ffaa', '#8866ff', '#01050a'], 'linear-gradient(180deg,#02070e,#061a28 50%,#092636 50.1%,#020a12)', [['stars', {n: 90, h: 50}], ['aurora', {n: 3, y: -4}], ['ridge', {h: 26, c1: '#071622', c2: '#02090f', pts: 22}], ['aurorafjord', {}], ['vig', {}]]],
   ['portal', 'Квантовий портал|Quantum portal', ['#040212', '#eafcff', '#00f0ff', '#aa44ff', '#02010a'], 'radial-gradient(ellipse at 50% 50%,#100a36,#040212 72%)', [['stars', {n: 80}], ['portal', {}], ['vig', {}]]],
-  ['rainynightcity', 'Нічний Токіо|Neon rain Tokyo', ['#080a14', '#e8f4ff', '#ff0055', '#00ddff', '#04050a'], 'linear-gradient(180deg,#060810,#101626 65%,#0a0e18)', [['orbs', {n: 16, cols: ['#ff0055', '#00ddff', '#ffbb00'], s0: 10, s1: 30, o0: .3, o1: .7}], ['rainynightcity', {}], ['drops', {n: 32}], ['vig', {}]]],
   ['zenwater', 'Дзен Водоспад|Zen cascade', ['#051210', '#eafff5', '#4de6b0', '#ffc266', '#020a08'], 'linear-gradient(180deg,#041410,#0a2a22 65%,#04120e)', [['rays', {c: '#80ffd0', a: .14}], ['zenwater', {}], ['parts', {k: 'petal', n: 20, cols: ['#ffb7d0', '#ffd0e0']}], ['vig', {}]]],
   ['stargate', 'Зоряна брама|Stargate', ['#030510', '#e6f7ff', '#33bbee', '#88ddff', '#010208'], 'radial-gradient(ellipse at 50% 50%,#081836,#030510 70%)', [['stars', {n: 100}], ['stargate', {}], ['vig', {}]]],
   ['nebulaforge', 'Зоряна кузня|Nebula forge', ['#0a0418', '#fff0ff', '#ff44aa', '#44aaff', '#05020c'], 'radial-gradient(ellipse at 50% 50%,#200a40,#0a0418 72%)', [['stars', {n: 130, cols: ['#ffffff', '#ffb0e0', '#b0e0ff']}], ['nebulaforge', {}], ['vig', {}]]],
@@ -952,28 +907,25 @@ const SC = [
   ['neonpinkgrid', 'Рожева сітка|Pink grid', ['#12031c', '#ffe8f8', '#ff3fd0', '#34e8ff', '#07010d'], 'linear-gradient(180deg,#07010d,#1c0630 70%,#2a0a44)', [['stars',{n:40,h:50}],['grid',{c:'#ff3fd0'}],['scan',{c:'#ff3fd0'}],['vig',{}]]],
   ['bluegrid', 'Синя сітка|Blue grid', ['#020a1c', '#e6f2ff', '#2d8cff', '#35e8ff', '#01040c'], 'linear-gradient(180deg,#010510,#06173a 70%,#0a2250)', [['stars',{n:40,h:50}],['grid',{c:'#2d8cff'}],['scan',{c:'#35e8ff'}],['vig',{}]]],
   ['vaporwave', 'Вейпорвейв|Vaporwave', ['#1a0430', '#ffeefa', '#ff4fd8', '#35e8ff', '#0a0116'], 'linear-gradient(180deg,#14033a,#4a0a6a 55%,#ff5aa8 56%,#2a0848)', [['stars',{n:50,h:50}],['body',{x:50,y:54,s:26,c1:'#fff0a0',c2:'#ff9ad5',c3:'#ff4fb0'}],['grid',{c:'#ff4fd8'}],['vig',{}]]],
-  ['hackerred', 'Червоний хакер|Red hacker', ['#140204', '#ffe8ea', '#ff2d4d', '#ff9aa8', '#080102'], 'linear-gradient(180deg,#0a0102,#1c0408)', [['coderain',{c:'#ff2d4d'}],['scan',{c:'#ff2d4d'}],['vig',{}]]],
-  ['datastream', 'Потік даних|Data stream', ['#021418', '#e6fdff', '#2de8ff', '#8affc8', '#010a0c'], 'linear-gradient(180deg,#010a0e,#04222a)', [['coderain',{c:'#2de8ff'}],['grid',{c:'#2de8ff'}],['vig',{}]]],
   ['nightdrive', 'Нічна траса|Night drive', ['#0a0618', '#fff0ff', '#ff3fa8', '#35d8ff', '#04020c'], 'linear-gradient(180deg,#0a0420,#220a46 60%,#0a0418)', [['stars',{n:50,h:45}],['city',{h:34,c1:'#150a2c',c2:'#080312',lc:'#ff6ad0'}],['grid',{c:'#35d8ff'}],['vig',{}]]],
   ['cyberdawn', 'Кібер-світанок|Cyber dawn', ['#0a0a24', '#fff0f4', '#ff6a8a', '#4de0ff', '#04040f'], 'linear-gradient(180deg,#0a0a30,#3a1060 55%,#ff6a8a)', [['stars',{n:50,h:45}],['city',{h:42,c1:'#12102e',c2:'#07061a',lc:'#4de0ff',hh:1.1}],['glow',{g:[[50,70,70,'#ff6a8a']],a:.3}],['vig',{}]]],
   ['synthgreen', 'Зелений синтвейв|Green synth', ['#03140a', '#e8fff0', '#2dff7a', '#b8ffd0', '#010a05'], 'linear-gradient(180deg,#010a05,#06281a)', [['grid',{c:'#2dff7a'}],['scan',{c:'#2dff7a'}],['vig',{}]]],
   ['cyberpurple', 'Кібер-фіолет|Cyber purple', ['#0c0420', '#f2e8ff', '#a05dff', '#35e8ff', '#05020f'], '#0c0420', [['mesh',{cols:['#a05dff','#35e8ff','#ff4fd8','#4d6bff']}],['scan',{c:'#a05dff'}],['vig',{}]]],
   ['foggymtn', 'Гори в тумані|Foggy mountains', ['#0e1824', '#eaf2fa', '#8ab4d8', '#ffd9a8', '#060c12'], 'linear-gradient(180deg,#1a2a3c,#3a5470 60%,#7a98b0)', [['clouds',{n:5,y0:10,y1:55,c:'#c8d8e8',a:.25}],['ridge',{h:42,c1:'#34506a',c2:'#1a2c3c',pts:14}],['ridge',{h:30,c1:'#243c52',c2:'#10202e',j:8}],['ridge',{h:16,c1:'#14283a',c2:'#08121c',j:12}]]],
   ['goldenhour', 'Золота година|Golden hour', ['#2a1408', '#fff2dc', '#ffb347', '#ff7a4d', '#120802'], 'linear-gradient(180deg,#3a1c2a,#c8602a 55%,#ffcf80)', [['body',{x:50,y:55,s:20,c1:'#fffbe0',c2:'#ffe08a',c3:'#ffb347'}],['rays',{c:'#ffd27a',a:.16}],['clouds',{n:4,y0:15,y1:50,c:'#ffb090',a:.3}],['ridge',{h:26,c1:'#3a1a14',c2:'#1a0a06'}],['vig',{}]]],
-  ['thunder', 'Нічна гроза|Night thunder', ['#060a14', '#e6eeff', '#6a9aff', '#d8e4ff', '#02040a'], 'linear-gradient(180deg,#03060e,#0c1424 70%,#060a14)', [['clouds',{n:6,y0:0,y1:45,c:'#5a6e94',a:.3}],['flash',{c:'#d8e4ff'}],['parts',{k:'rain',n:60,cols:['#a9c4e6']}],['ridge',{h:14,c1:'#070c18',c2:'#020408'}],['vig',{}]]],
-  ['blizzard', 'Заметіль|Blizzard', ['#0c1622', '#f2f8ff', '#9ad0ff', '#ffffff', '#050a10'], 'linear-gradient(180deg,#0a1420,#2a3c52)', [['clouds',{n:5,y0:0,y1:60,c:'#b8c8d8',a:.25}],['parts',{k:'snow',n:90,cols:['#ffffff','#d8ecff']}],['vig',{}]]],
-  ['cherryrain', 'Сакура під дощем|Cherry in rain', ['#1a0c18', '#ffeef6', '#ff8ab8', '#ffd0e4', '#0a040a'], 'linear-gradient(180deg,#1a0c20,#3a1838 70%,#241024)', [['clouds',{n:4,y0:0,y1:40,c:'#8a5a80',a:.25}],['parts',{k:'petal',n:30,cols:['#ffb7d0','#ff8ab8']}],['parts',{k:'rain',n:30,cols:['#d8b0d0']}],['vig',{}]]],
+  ['thunder', 'Нічна гроза|Night thunder', ['#060a14', '#e6eeff', '#6a9aff', '#d8e4ff', '#02040a'], 'linear-gradient(180deg,#03060e,#0c1424 70%,#060a14)', [['clouds',{n: 4,y0:0,y1:45,c:'#5a6e94',a:.3}],['flash',{c:'#d8e4ff'}],['parts',{k:'rain',n: 41,cols:['#a9c4e6']}],['ridge',{h:14,c1:'#070c18',c2:'#020408'}],['vig',{}]]],
+  ['blizzard', 'Заметіль|Blizzard', ['#0c1622', '#f2f8ff', '#9ad0ff', '#ffffff', '#050a10'], 'linear-gradient(180deg,#0a1420,#2a3c52)', [['clouds',{n: 3,y0:0,y1:60,c:'#b8c8d8',a:.25}],['parts',{k:'snow',n: 45,cols:['#ffffff','#d8ecff']}],['vig',{}]]],
+  ['cherryrain', 'Сакура під дощем|Cherry in rain', ['#1a0c18', '#ffeef6', '#ff8ab8', '#ffd0e4', '#0a040a'], 'linear-gradient(180deg,#1a0c20,#3a1838 70%,#241024)', [['clouds',{n: 3,y0:0,y1:40,c:'#8a5a80',a:.25}],['parts',{k:'petal',n: 22,cols:['#ffb7d0','#ff8ab8']}],['parts',{k:'rain',n: 22,cols:['#d8b0d0']}],['vig',{}]]],
   ['seabreeze', 'Морський бриз|Sea breeze', ['#06182a', '#eaf8ff', '#4dc8ff', '#ffe0a8', '#02080f'], 'linear-gradient(180deg,#0a2a4a,#2a7aa8 50%,#0a2a48 50.1%,#04162a)', [['clouds',{n:4,y0:5,y1:40,c:'#e8f4ff',a:.25}],['waves',{y:68,cols:['#2a8ac8','#4dc8ff'],n:4}]]],
   ['tropicsunset', 'Тропічний захід|Tropical sunset', ['#2a0a1a', '#fff0e4', '#ff6a5a', '#ffcf66', '#120408'], 'linear-gradient(180deg,#4a1450,#d8465a 45%,#ffb85a 55%,#2a0a30 55.1%,#14041c)', [['body',{x:50,y:55,s:15,c1:'#fff6c0',c2:'#ffcf66',c3:'#ff8a4d'}],['clouds',{n:4,y0:10,y1:45,c:'#ff8a8a',a:.3}],['waves',{y:70,cols:['#ff8a5a','#c8465a'],n:3}]]],
   ['purplemtn', 'Фіолетові гори|Purple mountains', ['#140a28', '#f2eaff', '#a07aff', '#ffb0d8', '#07030f'], 'linear-gradient(180deg,#1a0c3a,#5a2a7a 60%,#ff8ab0)', [['stars',{n:50,h:40}],['body',{x:70,y:34,s:10,c1:'#fff4e0',c2:'#ffd0b0',c3:'#ffa080'}],['ridge',{h:36,c1:'#3a1a5a',c2:'#1a0a30',pts:12}],['ridge',{h:24,c1:'#2a1048',c2:'#12061e',j:8}],['ridge',{h:12,c1:'#1a0a30',c2:'#080310',j:12}]]],
   ['forestfly', 'Світлячки в лісі|Forest fireflies', ['#04100a', '#eaffe8', '#8aff5a', '#ffe66a', '#020804'], 'linear-gradient(180deg,#02080a,#0a2418 80%,#06140c)', [['stars',{n:40,h:35}],['ridge',{h:30,c1:'#0a2216',c2:'#030a06',pts:20}],['ridge',{h:18,c1:'#06160e',c2:'#020804',j:12}],['flies',{n:34}],['vig',{}]]],
   ['autumnleaves', 'Осіннє листя|Autumn leaves', ['#1a0c04', '#fff0dc', '#ff8a2a', '#ffc24d', '#0a0502'], 'linear-gradient(180deg,#2a1408,#5a2a10 70%,#2a1206)', [['rays',{c:'#ffb050',a:.12}],['parts',{k:'petal',n:36,cols:['#ff8a2a','#d8501a','#ffc24d']}],['vig',{}]]],
-  ['monsoon', 'Мусон|Monsoon', ['#08141a', '#e6f6ff', '#4dc8d8', '#a8e8ff', '#030a0e'], 'linear-gradient(180deg,#06101a,#10303a 80%,#0a1c24)', [['clouds',{n:6,y0:0,y1:50,c:'#4a6a78',a:.32}],['parts',{k:'rain',n:80,cols:['#7ae6ff']}],['drops',{n:30}],['flash',{c:'#c8f0ff'}],['vig',{}]]],
   ['icelandaurora', 'Ісландія|Iceland aurora', ['#030c18', '#e6fff8', '#3dffb8', '#7a9aff', '#01050c'], 'linear-gradient(180deg,#02060e,#06182c 75%,#0a2238)', [['stars',{n:100,h:70}],['aurora',{n:4,cols:['#3dffb8','#7a9aff','#c58bff']}],['ridge',{h:22,c1:'#06121c',c2:'#02080e',pts:18}],['vig',{}]]],
   ['dunes', 'Дюни|Dunes', ['#2a1808', '#fff2dc', '#ffb060', '#ffd89a', '#120a02'], 'linear-gradient(180deg,#5a3418,#e8a050 55%,#ffd89a)', [['body',{x:75,y:30,s:11,c1:'#fffbe8',c2:'#ffe8b0',c3:'#ffcf80'}],['ridge',{h:30,c1:'#c8803a',c2:'#6a3a14',pts:8}],['ridge',{h:18,c1:'#a8602a',c2:'#4a2408',j:6}],['parts',{k:'dust',n:18,cols:['#ffd89a']}]]],
   ['canyon', 'Каньйон|Red canyon', ['#240c06', '#fff0e6', '#ff7a4d', '#ffc08a', '#100402'], 'linear-gradient(180deg,#4a1a10,#c8502a 60%,#ffb070)', [['clouds',{n:3,y0:5,y1:35,c:'#ffb090',a:.25}],['ridge',{h:34,c1:'#8a2a14',c2:'#3a1008',pts:9}],['ridge',{h:20,c1:'#5a1a0c',c2:'#240804',j:8}]]],
-  ['stormsea', 'Штормове море|Stormy sea', ['#06101a', '#e6f0fa', '#5a9ad0', '#d8e8f8', '#02060a'], 'linear-gradient(180deg,#0a141e,#1a2c3c 50%,#08141e 50.1%,#040a12)', [['clouds',{n:6,y0:0,y1:48,c:'#506478',a:.34}],['flash',{c:'#d8e8f8'}],['waves',{y:66,cols:['#3a6a98','#5a9ad0'],n:4}],['parts',{k:'rain',n:40,cols:['#a9c4e6']}]]],
-  ['moonrain', 'Дощ під місяцем|Moon rain', ['#08101e', '#e8f0ff', '#8ab0e8', '#ffeec8', '#03060e'], 'linear-gradient(180deg,#050a18,#12203a)', [['body',{x:68,y:24,s:11,c1:'#fffdf0',c2:'#e6e0c4',c3:'#c8c2a6'}],['clouds',{n:4,y0:10,y1:45,c:'#5a6e94',a:.28}],['parts',{k:'rain',n:50,cols:['#a9c4e6']}],['vig',{}]]],
+  ['stormsea', 'Штормове море|Stormy sea', ['#06101a', '#e6f0fa', '#5a9ad0', '#d8e8f8', '#02060a'], 'linear-gradient(180deg,#0a141e,#1a2c3c 50%,#08141e 50.1%,#040a12)', [['clouds',{n: 6,y0:0,y1:48,c:'#506478',a:.34}],['flash',{c:'#d8e8f8'}],['waves',{y:66,cols:['#3a6a98','#5a9ad0'],n:4}],['parts',{k:'rain',n: 37,cols:['#a9c4e6']}]]],
+  ['moonrain', 'Дощ під місяцем|Moon rain', ['#08101e', '#e8f0ff', '#8ab0e8', '#ffeec8', '#03060e'], 'linear-gradient(180deg,#050a18,#12203a)', [['body',{x:68,y:24,s:11,c1:'#fffdf0',c2:'#e6e0c4',c3:'#c8c2a6'}],['clouds',{n: 3,y0:10,y1:45,c:'#5a6e94',a:.28}],['parts',{k:'rain',n: 42,cols:['#a9c4e6']}],['vig',{}]]],
   ['pastelwaves', 'Пастельні хвилі|Pastel waves', ['#f2eaff', '#2a1f40', '#a88aff', '#ff9ac8', '#e4d8f8'], 'linear-gradient(180deg,#f6eeff,#ffe4f0 60%,#e0e8ff)', [['waves',{y:62,cols:['#c8b0ff','#ffb8e0','#b0d0ff'],n:4}]]],
   ['softblobs', 'М’які плями|Soft blobs', ['#fff4ec', '#3a2a24', '#ff8a6a', '#ffc08a', '#f8e6da'], 'linear-gradient(135deg,#fff4ec,#ffe0d0)', [['orbs',{n:9,cols:['#ff9a7a','#ffc08a','#ffb0c8'],s0:30,s1:70,o0:.3,o1:.6}]]],
   ['goldwaves', 'Золоті хвилі|Golden waves', ['#140e04', '#fff4dc', '#ffc04d', '#ff9a3d', '#080502'], 'linear-gradient(180deg,#0a0602,#241608)', [['waves',{y:60,cols:['#ffc04d','#c88a2a'],n:4}],['parts',{k:'dust',n:20,cols:['#ffd27a']}],['vig',{}]]],
@@ -997,7 +949,108 @@ const SC = [
   ['matteal', 'Глибока бірюза|Deep teal', ['#0a191c', '#e4f3f2', '#4fe0d0', '#ffffff', '#07080b'], 'radial-gradient(ellipse at 50% 0%,#10292e,#0a191c 70%)', [['vig',{}]]],
   ['matindigo', 'Індиго|Indigo', ['#110e25', '#ebe8fb', '#9a8cff', '#ffffff', '#07080b'], 'radial-gradient(ellipse at 50% 0%,#1b1642,#110e25 70%)', [['vig',{}]]],
   ['matolive', 'Олива|Olive', ['#14160d', '#eef1e0', '#c3d96a', '#ffffff', '#07080b'], 'radial-gradient(ellipse at 50% 0%,#1f2414,#14160d 70%)', [['vig',{}]]],
-  ['matrose', 'Пудрова ніч|Dusty rose night', ['#1b1317', '#f6e9ef', '#ff9ec4', '#ffffff', '#07080b'], 'radial-gradient(ellipse at 50% 0%,#2b1c25,#1b1317 70%)', [['vig',{}]]]
+  ['matrose', 'Пудрова ніч|Dusty rose night', ['#1b1317', '#f6e9ef', '#ff9ec4', '#ffffff', '#07080b'], 'radial-gradient(ellipse at 50% 0%,#2b1c25,#1b1317 70%)', [['vig',{}]]],
+  /* ARENA part 42: 100 light wallpapers (CSS only, no canvas): see extras/arena/ARENA-REPORT.md */
+  ['gx1', 'Матова · Нефрит 1|Matte · Jade 1', ['#293e37', '#e7eeea', '#7fb89b', '#d49a79', '#0b1512'], 'linear-gradient(160deg,#293e37,#0b1512)', [['vig', {}]]],
+  ['gb1', 'Сяйво · Нефрит 1|Glow · Jade 1', ['#20352a', '#eaf2ec', '#80be97', '#dba17d', '#09150e'], 'linear-gradient(180deg,#101f17,#09150e 85%)', [['glow', {g: [[28, 36, 70, '#80be97'], [72, 64, 62, '#dba17d']], a: 0.26}], ['vig', {}]]],
+  ['gm1', 'Мереживо · Індиго 1|Mesh · Indigo 1', ['#2b2940', '#eeeaf7', '#9e98ce', '#da9aa4', '#111022'], '#2b2940', [['mesh', {cols: ['#9e98ce', '#da9aa4', '#d147c2'], a: 0.38}], ['vig', {}]]],
+  ['gs1', 'Зоряна · Нефрит 1|Starlit · Jade 1', ['#1b2f3a', '#e8f6f3', '#5fe3c0', '#e59ad8', '#0a161c'], 'linear-gradient(180deg,#0a161c,#1b2f3a 80%)', [['stars', {n: 56, h: 85, cols: ['#ffffff', '#e8f6f3', '#5fe3c0']}], ['glow', {g: [[50, 110, 90, '#5fe3c0']], a: 0.22}]]],
+  ['gh1', 'Гори · Жар 1|Ridge · Ember 1', ['#251c1a', '#f6ebe9', '#de6d4d', '#e67366', '#1a0e0b'], 'linear-gradient(180deg,#1a0e0b,#251c1a 70%,#563229)', [['stars', {n: 40, h: 55, cols: ['#ffffff', '#f6ebe9']}], ['body', {x: 82, y: 28, s: 10, c1: '#f6ebe9', c2: '#de6d4d', c3: '#de6d4d'}], ['ridge', {h: 30, c1: '#291814', c2: '#1a0e0b', pts: 18, j: 12}], ['ridge', {h: 17, c1: '#1b110e', c2: '#1a0e0b', pts: 20, j: 9}], ['vig', {}]]],
+  ['go1', 'Боке · Ціан 1|Bokeh · Cyan 1', ['#302916', '#f5f0ea', '#55cbed', '#d58879', '#0a0907'], 'radial-gradient(ellipse at 50% 40%,#302916,#0a0907 75%)', [['orbs', {n: 6, cols: ['#55cbed', '#d58879'], s0: 20, s1: 46, o0: 0.2, o1: 0.5}], ['vig', {}]]],
+  ['gx2', 'Матова · Синь 2|Matte · Blue 2', ['#edf3e7', '#263716', '#272b89', '#b45322', '#f2f4ee'], 'linear-gradient(160deg,#f2f6ee,#edf3e7)', []],
+  ['gb2', 'Сяйво · Лайм 2|Glow · Lime 2', ['#2b2b1a', '#f5f6e7', '#71e946', '#e2b08c', '#15150f'], 'linear-gradient(180deg,#19190d,#15150f 85%)', [['glow', {g: [[28, 36, 70, '#71e946'], [72, 64, 62, '#e2b08c']], a: 0.26}], ['vig', {}]]],
+  ['gm2', 'Мереживо · Синь 2|Mesh · Blue 2', ['#2c311d', '#f2f6ea', '#8ba5ee', '#e5b882', '#151611'], '#2c311d', [['mesh', {cols: ['#8ba5ee', '#e5b882', '#ad47d1'], a: 0.38}], ['vig', {}]]],
+  ['gs2', 'Зоряна · Маджента 2|Starlit · Magenta 2', ['#25301c', '#f0f5e8', '#ee4de2', '#de9581', '#101909'], 'linear-gradient(180deg,#101909,#25301c 80%)', [['stars', {n: 56, h: 85, cols: ['#ffffff', '#f0f5e8', '#ee4de2']}], ['glow', {g: [[50, 110, 90, '#ee4de2']], a: 0.22}]]],
+  ['gh2', 'Гори · Зелень 2|Ridge · Green 2', ['#182217', '#e7f3e5', '#80d47a', '#d9a97d', '#0c160b'], 'linear-gradient(180deg,#0c160b,#182217 70%,#2d5629)', [['stars', {n: 40, h: 55, cols: ['#ffffff', '#e7f3e5']}], ['body', {x: 82, y: 28, s: 10, c1: '#e7f3e5', c2: '#80d47a', c3: '#80d47a'}], ['ridge', {h: 30, c1: '#162914', c2: '#0c160b', pts: 18, j: 12}], ['ridge', {h: 17, c1: '#0f1b0e', c2: '#0c160b', pts: 20, j: 9}], ['vig', {}]]],
+  ['go2', 'Боке · Фіалка 2|Bokeh · Violet 2', ['#132114', '#f2f8f1', '#b464f0', '#eaac73', '#0b130c'], 'radial-gradient(ellipse at 50% 40%,#132114,#0b130c 75%)', [['orbs', {n: 6, cols: ['#b464f0', '#eaac73'], s0: 20, s1: 46, o0: 0.2, o1: 0.5}], ['vig', {}]]],
+  ['gx3', 'Матова · Зелень 3|Matte · Green 3', ['#264828', '#f0f9ef', '#68df70', '#d99a77', '#0f1b10'], 'linear-gradient(160deg,#264828,#0f1b10)', [['vig', {}]]],
+  ['gb3', 'Сяйво · Олива 3|Glow · Olive 3', ['#eee5f3', '#1d1323', '#6c752f', '#a92c1c', '#f0e8f4'], 'linear-gradient(160deg,#f3eef6,#eee5f3)', [['orbs', {n: 6, cols: ['#6c752f', '#a92c1c'], s0: 30, s1: 66, o0: 0.22, o1: 0.5}]]],
+  ['gm3', 'Мереживо · Лазур 3|Mesh · Azure 3', ['#1c2b28', '#e5f2ef', '#89acdd', '#dfc185', '#0f1c1a'], '#1c2b28', [['mesh', {cols: ['#89acdd', '#dfc185', '#9847d1'], a: 0.38}], ['vig', {}]]],
+  ['gs3', 'Зоряна · Жар 3|Starlit · Ember 3', ['#112a25', '#eff3f2', '#eb926d', '#e98373', '#0c1916'], 'linear-gradient(180deg,#0c1916,#112a25 80%)', [['stars', {n: 56, h: 85, cols: ['#ffffff', '#eff3f2', '#eb926d']}], ['glow', {g: [[50, 110, 90, '#eb926d']], a: 0.22}]]],
+  ['gh3', 'Гори · Олива 3|Ridge · Olive 3', ['#202b43', '#e5e9ed', '#c5d968', '#e78b6e', '#0c0e14'], 'linear-gradient(180deg,#0c0e14,#202b43 70%,#293756)', [['stars', {n: 40, h: 55, cols: ['#ffffff', '#e5e9ed']}], ['body', {x: 82, y: 24, s: 10, c1: '#e5e9ed', c2: '#c5d968', c3: '#c5d968'}], ['ridge', {h: 30, c1: '#141b29', c2: '#0c0e14', pts: 18, j: 12}], ['ridge', {h: 17, c1: '#0e121b', c2: '#0c0e14', pts: 20, j: 9}], ['vig', {}]]],
+  ['go3', 'Боке · Олива 3|Bokeh · Olive 3', ['#151421', '#efeff4', '#e3ef79', '#e2956b', '#07060e'], 'radial-gradient(ellipse at 50% 40%,#151421,#07060e 75%)', [['orbs', {n: 6, cols: ['#e3ef79', '#e2956b'], s0: 20, s1: 46, o0: 0.2, o1: 0.5}], ['vig', {}]]],
+  ['gx4', 'Матова · Лайм 4|Matte · Lime 4', ['#1e1835', '#e1e0ec', '#78e44a', '#e38776', '#110e1b'], 'linear-gradient(160deg,#1e1835,#110e1b)', [['vig', {}]]],
+  ['gb4', 'Сяйво · Фіалка 4|Glow · Violet 4', ['#1b1d2d', '#e4e7f4', '#a65bd6', '#de877a', '#0b0d16'], 'linear-gradient(180deg,#0d0f1a,#0b0d16 85%)', [['glow', {g: [[28, 36, 70, '#a65bd6'], [72, 64, 62, '#de877a']], a: 0.26}], ['vig', {}]]],
+  ['gm4', 'Мереживо · Золото 4|Mesh · Gold 4', ['#efeee0', '#26280f', '#926a1c', '#9d3a29', '#eeede2'], 'linear-gradient(160deg,#f6f6ee,#efeee0)', [['orbs', {n: 6, cols: ['#926a1c', '#9d3a29'], s0: 30, s1: 66, o0: 0.22, o1: 0.5}]]],
+  ['gs4', 'Зоряна · Лайм 4|Starlit · Lime 4', ['#2d1b3b', '#eeeaf0', '#acf275', '#d59e6a', '#0e0a10'], 'linear-gradient(180deg,#0e0a10,#2d1b3b 80%)', [['stars', {n: 56, h: 85, cols: ['#ffffff', '#eeeaf0', '#acf275']}], ['glow', {g: [[50, 110, 90, '#acf275']], a: 0.22}]]],
+  ['gh4', 'Гори · Маджента 4|Ridge · Magenta 4', ['#3c2a5b', '#eae6f3', '#d993d0', '#dbb483', '#110c19'], 'linear-gradient(180deg,#110c19,#3c2a5b 70%,#3a2956)', [['stars', {n: 40, h: 55, cols: ['#ffffff', '#eae6f3']}], ['body', {x: 22, y: 24, s: 10, c1: '#eae6f3', c2: '#d993d0', c3: '#d993d0'}], ['ridge', {h: 30, c1: '#1c1429', c2: '#110c19', pts: 18, j: 12}], ['ridge', {h: 17, c1: '#130e1b', c2: '#110c19', pts: 20, j: 9}], ['vig', {}]]],
+  ['go4', 'Боке · Маджента 4|Bokeh · Magenta 4', ['#271322', '#f3e2ee', '#d069b5', '#d8837d', '#190a15'], 'radial-gradient(ellipse at 50% 40%,#271322,#190a15 75%)', [['orbs', {n: 6, cols: ['#d069b5', '#d8837d'], s0: 20, s1: 46, o0: 0.2, o1: 0.5}], ['vig', {}]]],
+  ['gx5', 'Матова · Зелень 5|Matte · Green 5', ['#433448', '#f6f2f7', '#8ced6f', '#d48371', '#110d13'], 'linear-gradient(160deg,#433448,#110d13)', [['vig', {}]]],
+  ['gb5', 'Сяйво · Зелень 5|Glow · Green 5', ['#27191f', '#f7edf2', '#85db8c', '#e89587', '#140d10'], 'linear-gradient(180deg,#170c11,#140d10 85%)', [['glow', {g: [[28, 36, 70, '#85db8c'], [72, 64, 62, '#e89587']], a: 0.26}], ['vig', {}]]],
+  ['gm5', 'Мереживо · Троянда 5|Mesh · Rose 5', ['#402d37', '#f4ebef', '#f382ba', '#e1b378', '#170f13'], '#402d37', [['mesh', {cols: ['#f382ba', '#e1b378', '#d18d47'], a: 0.38}], ['vig', {}]]],
+  ['gs5', 'Зоряна · Фіалка 5|Starlit · Violet 5', ['#eae9ef', '#171726', '#4c2886', '#bd4b22', '#e9e9f2'], 'linear-gradient(160deg,#f0eef6,#eae9ef)', [['orbs', {n: 6, cols: ['#4c2886', '#bd4b22'], s0: 30, s1: 66, o0: 0.22, o1: 0.5}]]],
+  ['gh5', 'Гори · Червоний 5|Ridge · Red 5', ['#361f21', '#f9f0f2', '#e0565e', '#dbbc80', '#130c0d'], 'linear-gradient(180deg,#130c0d,#361f21 70%,#56292d)', [['stars', {n: 40, h: 55, cols: ['#ffffff', '#f9f0f2']}], ['body', {x: 74, y: 28, s: 10, c1: '#f9f0f2', c2: '#e0565e', c3: '#e0565e'}], ['ridge', {h: 30, c1: '#291416', c2: '#130c0d', pts: 18, j: 12}], ['ridge', {h: 17, c1: '#1b0e0f', c2: '#130c0d', pts: 20, j: 9}], ['vig', {}]]],
+  ['go5', 'Боке · Лазур 5|Bokeh · Azure 5', ['#2c4154', '#e7edf2', '#73a8d4', '#d99074', '#08121c'], 'radial-gradient(ellipse at 50% 40%,#2c4154,#08121c 75%)', [['orbs', {n: 6, cols: ['#73a8d4', '#d99074'], s0: 20, s1: 46, o0: 0.2, o1: 0.5}], ['vig', {}]]],
+  ['gx6', 'Матова · Лазур 6|Matte · Azure 6', ['#17263d', '#e7edf7', '#7da7de', '#d58d73', '#081323'], 'linear-gradient(160deg,#17263d,#081323)', [['vig', {}]]],
+  ['gb6', 'Сяйво · Червоний 6|Glow · Red 6', ['#4c3035', '#f4e8e9', '#df8791', '#e1a279', '#1c0d11'], 'linear-gradient(180deg,#2d181b,#1c0d11 85%)', [['glow', {g: [[28, 36, 70, '#df8791'], [72, 64, 62, '#e1a279']], a: 0.26}], ['vig', {}]]],
+  ['gm6', 'Мереживо · Нефрит 6|Mesh · Jade 6', ['#1f3d3a', '#eafaf5', '#7ee0c3', '#f0b08a', '#08181a'], '#1f3d3a', [['mesh', {cols: ['#7ee0c3', '#f0b08a', '#4770d1'], a: 0.38}], ['vig', {}]]],
+  ['gs6', 'Зоряна · Ціан 6|Starlit · Cyan 6', ['#291c1a', '#f1ebeb', '#5ad4eb', '#e58460', '#0d0a09'], 'linear-gradient(180deg,#0d0a09,#291c1a 80%)', [['stars', {n: 56, h: 85, cols: ['#ffffff', '#f1ebeb', '#5ad4eb']}], ['glow', {g: [[50, 110, 90, '#5ad4eb']], a: 0.22}]]],
+  ['gh6', 'Гори · Лазур 6|Ridge · Azure 6', ['#f1e8e8', '#241514', '#2160b3', '#be2f21', '#f7eeed'], 'linear-gradient(160deg,#f6eeee,#f1e8e8)', [['orbs', {n: 6, cols: ['#2160b3', '#be2f21'], s0: 30, s1: 66, o0: 0.22, o1: 0.5}]]],
+  ['go6', 'Боке · Жар 6|Bokeh · Ember 6', ['#2b2412', '#f1efdf', '#e58a6d', '#d28370', '#1a160c'], 'radial-gradient(ellipse at 50% 40%,#2b2412,#1a160c 75%)', [['orbs', {n: 6, cols: ['#e58a6d', '#d28370'], s0: 20, s1: 46, o0: 0.2, o1: 0.5}], ['vig', {}]]],
+  ['gx7', 'Матова · Золото 7|Matte · Gold 7', ['#583b31', '#f2e5e2', '#e7d28e', '#e16b5e', '#170d0a'], 'linear-gradient(160deg,#583b31,#170d0a)', [['vig', {}]]],
+  ['gb7', 'Сяйво · Золото 7|Glow · Gold 7', ['#2a2516', '#ebe9e4', '#d2bf7f', '#dfae8e', '#100e08'], 'linear-gradient(180deg,#19150b,#100e08 85%)', [['glow', {g: [[28, 36, 70, '#d2bf7f'], [72, 64, 62, '#dfae8e']], a: 0.26}], ['vig', {}]]],
+  ['gm7', 'Мереживо · Лайм 7|Mesh · Lime 7', ['#1c1f17', '#e8f2dc', '#c2da94', '#e38e6d', '#0e110a'], '#1c1f17', [['mesh', {cols: ['#c2da94', '#e38e6d', '#47d177'], a: 0.38}], ['vig', {}]]],
+  ['gs7', 'Зоряна · Золото 7|Starlit · Gold 7', ['#3a4726', '#f2f5ed', '#d6cf9d', '#e39e6e', '#111709'], 'linear-gradient(180deg,#111709,#3a4726 80%)', [['stars', {n: 56, h: 85, cols: ['#ffffff', '#f2f5ed', '#d6cf9d']}], ['glow', {g: [[50, 110, 90, '#d6cf9d']], a: 0.22}]]],
+  ['gh7', 'Гори · Зелень 7|Ridge · Green 7', ['#1c3418', '#e7f5e6', '#9de492', '#ec957f', '#070c07'], 'linear-gradient(180deg,#070c07,#1c3418 70%,#305629)', [['stars', {n: 40, h: 55, cols: ['#ffffff', '#e7f5e6']}], ['body', {x: 82, y: 28, s: 10, c1: '#e7f5e6', c2: '#9de492', c3: '#9de492'}], ['ridge', {h: 30, c1: '#172914', c2: '#070c07', pts: 18, j: 12}], ['ridge', {h: 17, c1: '#101b0e', c2: '#070c07', pts: 20, j: 9}], ['vig', {}]]],
+  ['go7', 'Боке · Індиго 7|Bokeh · Indigo 7', ['#d8e3ee', '#0f1926', '#282093', '#ab482b', '#ecf0f3'], 'linear-gradient(160deg,#eef2f6,#d8e3ee)', [['orbs', {n: 6, cols: ['#282093', '#ab482b'], s0: 30, s1: 66, o0: 0.22, o1: 0.5}]]],
+  ['gx8', 'Матова · Зелень 8|Matte · Green 8', ['#265122', '#e1f2dc', '#71ef63', '#dcbc83', '#0d1c0b'], 'linear-gradient(160deg,#265122,#0d1c0b)', [['vig', {}]]],
+  ['gb8', 'Сяйво · Нефрит 8|Glow · Jade 8', ['#204839', '#e2f1eb', '#41ebaa', '#dda98a', '#06130e'], 'linear-gradient(180deg,#0f2a20,#06130e 85%)', [['glow', {g: [[28, 36, 70, '#41ebaa'], [72, 64, 62, '#dda98a']], a: 0.26}], ['vig', {}]]],
+  ['gm8', 'Мереживо · Троянда 8|Mesh · Rose 8', ['#1b2e34', '#f2f4f5', '#f07b97', '#dab779', '#0a1113'], '#1b2e34', [['mesh', {cols: ['#f07b97', '#dab779', '#d1b047'], a: 0.38}], ['vig', {}]]],
+  ['gs8', 'Зоряна · Ціан 8|Starlit · Cyan 8', ['#1d292e', '#dfeef3', '#84d0f2', '#ddb068', '#0c191e'], 'linear-gradient(180deg,#0c191e,#1d292e 80%)', [['stars', {n: 56, h: 85, cols: ['#ffffff', '#dfeef3', '#84d0f2']}], ['glow', {g: [[50, 110, 90, '#84d0f2']], a: 0.22}]]],
+  ['gh8', 'Гори · Золото 8|Ridge · Gold 8', ['#223947', '#e9f0f4', '#e9d554', '#d78266', '#0e1215'], 'linear-gradient(180deg,#0e1215,#223947 70%,#294556)', [['stars', {n: 40, h: 55, cols: ['#ffffff', '#e9f0f4']}], ['body', {x: 82, y: 20, s: 10, c1: '#e9f0f4', c2: '#e9d554', c3: '#e9d554'}], ['ridge', {h: 30, c1: '#142129', c2: '#0e1215', pts: 18, j: 12}], ['ridge', {h: 17, c1: '#0e161b', c2: '#0e1215', pts: 20, j: 9}], ['vig', {}]]],
+  ['go8', 'Боке · Ціан 8|Bokeh · Cyan 8', ['#1a1f3f', '#eef1f8', '#65b5e3', '#d3b373', '#080a16'], 'radial-gradient(ellipse at 50% 40%,#1a1f3f,#080a16 75%)', [['orbs', {n: 6, cols: ['#65b5e3', '#d3b373'], s0: 20, s1: 46, o0: 0.2, o1: 0.5}], ['vig', {}]]],
+  ['gx9', 'Матова · Червоний 9|Matte · Red 9', ['#eee2e7', '#251018', '#90271d', '#b5472e', '#ede4e8'], 'linear-gradient(160deg,#f6eef2,#eee2e7)', []],
+  ['gb9', 'Сяйво · Бурштин 9|Glow · Amber 9', ['#211f41', '#e8e8f0', '#ebac57', '#e07c63', '#070711'], 'linear-gradient(180deg,#100f26,#070711 85%)', [['glow', {g: [[28, 36, 70, '#ebac57'], [72, 64, 62, '#e07c63']], a: 0.26}], ['vig', {}]]],
+  ['gm9', 'Мереживо · Олива 9|Mesh · Olive 9', ['#2a1a37', '#efe8f4', '#d5da72', '#e1ab8d', '#16111a'], '#2a1a37', [['mesh', {cols: ['#d5da72', '#e1ab8d', '#47d14e'], a: 0.38}], ['vig', {}]]],
+  ['gs9', 'Зоряна · Золото 9|Starlit · Gold 9', ['#291f44', '#edeaf6', '#efd16e', '#e4b16a', '#121018'], 'linear-gradient(180deg,#121018,#291f44 80%)', [['stars', {n: 56, h: 85, cols: ['#ffffff', '#edeaf6', '#efd16e']}], ['glow', {g: [[50, 110, 90, '#efd16e']], a: 0.22}]]],
+  ['gh9', 'Гори · Лайм 9|Ridge · Lime 9', ['#241328', '#e9e4ec', '#c8dd9c', '#e09c83', '#100712'], 'linear-gradient(180deg,#100712,#241328 70%,#4e2956)', [['stars', {n: 40, h: 55, cols: ['#ffffff', '#e9e4ec']}], ['body', {x: 74, y: 28, s: 10, c1: '#e9e4ec', c2: '#c8dd9c', c3: '#c8dd9c'}], ['ridge', {h: 30, c1: '#251429', c2: '#100712', pts: 18, j: 12}], ['ridge', {h: 17, c1: '#180e1b', c2: '#100712', pts: 20, j: 9}], ['vig', {}]]],
+  ['go9', 'Боке · Маджента 9|Bokeh · Magenta 9', ['#3e1c41', '#efe5f0', '#e654d1', '#e3bf83', '#140f15'], 'radial-gradient(ellipse at 50% 40%,#3e1c41,#140f15 75%)', [['orbs', {n: 6, cols: ['#e654d1', '#e3bf83'], s0: 20, s1: 46, o0: 0.2, o1: 0.5}], ['vig', {}]]],
+  ['gx10', 'Матова · Орхідея 10|Matte · Orchid 10', ['#502f59', '#f3eff5', '#e37bdf', '#e8ad61', '#110b12'], 'linear-gradient(160deg,#502f59,#110b12)', [['vig', {}]]],
+  ['gb10', 'Сяйво · Троянда 10|Glow · Rose 10', ['#e4f3e5', '#132516', '#b41e5b', '#b74032', '#edf3ee'], 'linear-gradient(160deg,#eef6ef,#e4f3e5)', [['orbs', {n: 6, cols: ['#b41e5b', '#b74032'], s0: 30, s1: 66, o0: 0.22, o1: 0.5}]]],
+  ['gm10', 'Мереживо · Червоний 10|Mesh · Red 10', ['#4c233f', '#efe9ee', '#f28c85', '#e7ae74', '#120c10'], '#4c233f', [['mesh', {cols: ['#f28c85', '#e7ae74', '#c8d147'], a: 0.38}], ['vig', {}]]],
+  ['gs10', 'Зоряна · Бірюза 10|Starlit · Teal 10', ['#32191c', '#eee3e4', '#93dfd6', '#cf986e', '#181112'], 'linear-gradient(180deg,#181112,#32191c 80%)', [['stars', {n: 56, h: 85, cols: ['#ffffff', '#eee3e4', '#93dfd6']}], ['glow', {g: [[50, 110, 90, '#93dfd6']], a: 0.22}]]],
+  ['gh10', 'Гори · Маджента 10|Ridge · Magenta 10', ['#372528', '#f4efef', '#ec49b4', '#d9967c', '#181112'], 'linear-gradient(180deg,#181112,#372528 70%,#562931)', [['stars', {n: 40, h: 55, cols: ['#ffffff', '#f4efef']}], ['body', {x: 82, y: 24, s: 10, c1: '#f4efef', c2: '#ec49b4', c3: '#ec49b4'}], ['ridge', {h: 30, c1: '#291417', c2: '#181112', pts: 18, j: 12}], ['ridge', {h: 17, c1: '#1b0e10', c2: '#181112', pts: 20, j: 9}], ['vig', {}]]],
+  ['go10', 'Боке · Троянда 10|Bokeh · Rose 10', ['#432f37', '#f1e8eb', '#cf91a5', '#e4aa81', '#190c11'], 'radial-gradient(ellipse at 50% 40%,#432f37,#190c11 75%)', [['orbs', {n: 6, cols: ['#cf91a5', '#e4aa81'], s0: 20, s1: 46, o0: 0.2, o1: 0.5}], ['vig', {}]]],
+  ['gx11', 'Матова · Ціан 11|Matte · Cyan 11', ['#39444c', '#edf2f5', '#8fb8d4', '#d29a80', '#111a20'], 'linear-gradient(160deg,#39444c,#111a20)', [['vig', {}]]],
+  ['gb11', 'Сяйво · Лайм 11|Glow · Lime 11', ['#394239', '#eef1eb', '#9caf89', '#d4a07f', '#101610'], 'linear-gradient(180deg,#1d271d,#101610 85%)', [['glow', {g: [[28, 36, 70, '#9caf89'], [72, 64, 62, '#d4a07f']], a: 0.26}], ['vig', {}]]],
+  ['gm11', 'Мереживо · Маджента 11|Mesh · Magenta 11', ['#f0dded', '#251323', '#8c1f7a', '#a2622c', '#eddfeb'], 'linear-gradient(160deg,#f6eef5,#f0dded)', [['orbs', {n: 6, cols: ['#8c1f7a', '#a2622c'], s0: 30, s1: 66, o0: 0.22, o1: 0.5}]]],
+  ['gs11', 'Зоряна · Троянда 11|Starlit · Rose 11', ['#35201d', '#f2e7e7', '#c97493', '#dcb569', '#100b0a'], 'linear-gradient(180deg,#100b0a,#35201d 80%)', [['stars', {n: 56, h: 85, cols: ['#ffffff', '#f2e7e7', '#c97493']}], ['glow', {g: [[50, 110, 90, '#c97493']], a: 0.22}]]],
+  ['gh11', 'Гори · Ціан 11|Ridge · Cyan 11', ['#201d15', '#f4f1e8', '#90c2d3', '#d59867', '#1c180c'], 'linear-gradient(180deg,#1c180c,#201d15 70%,#564a29)', [['stars', {n: 40, h: 55, cols: ['#ffffff', '#f4f1e8']}], ['body', {x: 22, y: 20, s: 10, c1: '#f4f1e8', c2: '#90c2d3', c3: '#90c2d3'}], ['ridge', {h: 30, c1: '#292314', c2: '#1c180c', pts: 18, j: 12}], ['ridge', {h: 17, c1: '#1b170e', c2: '#1c180c', pts: 20, j: 9}], ['vig', {}]]],
+  ['go11', 'Боке · Бірюза 11|Bokeh · Teal 11', ['#4f3926', '#f4f1ef', '#6ce2de', '#d08971', '#0c0804'], 'radial-gradient(ellipse at 50% 40%,#4f3926,#0c0804 75%)', [['orbs', {n: 6, cols: ['#6ce2de', '#d08971'], s0: 20, s1: 46, o0: 0.2, o1: 0.5}], ['vig', {}]]],
+  ['gx12', 'Матова · Лазур 12|Matte · Azure 12', ['#252414', '#f7f5ed', '#7bbcf4', '#ebbb82', '#12120c'], 'linear-gradient(160deg,#252414,#12120c)', [['vig', {}]]],
+  ['gb12', 'Сяйво · Фіалка 12|Glow · Violet 12', ['#2d2a13', '#f0f0ea', '#a580e2', '#e09e71', '#111007'], 'linear-gradient(180deg,#1a1809,#111007 85%)', [['glow', {g: [[28, 36, 70, '#a580e2'], [72, 64, 62, '#e09e71']], a: 0.26}], ['vig', {}]]],
+  ['gm12', 'Мереживо · Лайм 12|Mesh · Lime 12', ['#39471e', '#edf3e6', '#b4e25e', '#dcc18f', '#090a07'], '#39471e', [['mesh', {cols: ['#b4e25e', '#dcc18f', '#47d177'], a: 0.38}], ['vig', {}]]],
+  ['gs12', 'Зоряна · Лайм 12|Starlit · Lime 12', ['#ebf1e2', '#202612', '#3e8620', '#a93627', '#e9ece4'], 'linear-gradient(160deg,#f3f6ee,#ebf1e2)', [['orbs', {n: 6, cols: ['#3e8620', '#a93627'], s0: 30, s1: 66, o0: 0.22, o1: 0.5}]]],
+  ['gh12', 'Гори · Бірюза 12|Ridge · Teal 12', ['#153317', '#e2ebe4', '#8ad1c2', '#e1b08e', '#080b08'], 'linear-gradient(180deg,#080b08,#153317 70%,#29562c)', [['stars', {n: 40, h: 55, cols: ['#ffffff', '#e2ebe4']}], ['body', {x: 74, y: 24, s: 10, c1: '#e2ebe4', c2: '#8ad1c2', c3: '#8ad1c2'}], ['ridge', {h: 30, c1: '#142915', c2: '#080b08', pts: 18, j: 12}], ['ridge', {h: 17, c1: '#0e1b0f', c2: '#080b08', pts: 20, j: 9}], ['vig', {}]]],
+  ['go12', 'Боке · Індиго 12|Bokeh · Indigo 12', ['#1e3417', '#e7efe6', '#a999d6', '#eab87f', '#0d150a'], 'radial-gradient(ellipse at 50% 40%,#1e3417,#0d150a 75%)', [['orbs', {n: 6, cols: ['#a999d6', '#eab87f'], s0: 20, s1: 46, o0: 0.2, o1: 0.5}], ['vig', {}]]],
+  ['gx13', 'Матова · Бірюза 13|Matte · Teal 13', ['#112316', '#e0f0e2', '#49eae8', '#e79067', '#090e0a'], 'linear-gradient(160deg,#112316,#090e0a)', [['vig', {}]]],
+  ['gb13', 'Сяйво · Синь 13|Glow · Blue 13', ['#132c2c', '#f1f5f4', '#7a99ee', '#e78b82', '#0f1c1b'], 'linear-gradient(180deg,#091a1a,#0f1c1b 85%)', [['glow', {g: [[28, 36, 70, '#7a99ee'], [72, 64, 62, '#e78b82']], a: 0.26}], ['vig', {}]]],
+  ['gm13', 'Мереживо · Бурштин 13|Mesh · Amber 13', ['#1b3233', '#e7f2f1', '#d8c0a0', '#dea067', '#101516'], '#1b3233', [['mesh', {cols: ['#d8c0a0', '#dea067', '#82d147'], a: 0.38}], ['vig', {}]]],
+  ['gs13', 'Зоряна · Лазур 13|Starlit · Azure 13', ['#252b36', '#e4e9ef', '#588def', '#e68c67', '#090c12'], 'linear-gradient(180deg,#090c12,#252b36 80%)', [['stars', {n: 56, h: 85, cols: ['#ffffff', '#e4e9ef', '#588def']}], ['glow', {g: [[50, 110, 90, '#588def']], a: 0.22}]]],
+  ['gh13', 'Гори · Лазур 13|Ridge · Azure 13', ['#d9dce9', '#141e37', '#28517e', '#bb3d26', '#eaecf6'], 'linear-gradient(160deg,#eef0f6,#d9dce9)', [['orbs', {n: 6, cols: ['#28517e', '#bb3d26'], s0: 30, s1: 66, o0: 0.22, o1: 0.5}]]],
+  ['go13', 'Боке · Бурштин 13|Bokeh · Amber 13', ['#161629', '#f1f2f6', '#f4bb85', '#e28981', '#0a0a11'], 'radial-gradient(ellipse at 50% 40%,#161629,#0a0a11 75%)', [['orbs', {n: 6, cols: ['#f4bb85', '#e28981'], s0: 20, s1: 46, o0: 0.2, o1: 0.5}], ['vig', {}]]],
+  ['gx14', 'Матова · Олива 14|Matte · Olive 14', ['#1b1a32', '#e1e0ed', '#e0e750', '#e0bb77', '#121118'], 'linear-gradient(160deg,#1b1a32,#121118)', [['vig', {}]]],
+  ['gb14', 'Сяйво · Зелень 14|Glow · Green 14', ['#221329', '#f2ebf4', '#70e484', '#e49881', '#0c060f'], 'linear-gradient(180deg,#130918,#0c060f 85%)', [['glow', {g: [[28, 36, 70, '#70e484'], [72, 64, 62, '#e49881']], a: 0.26}], ['vig', {}]]],
+  ['gm14', 'Мереживо · Зелень 14|Mesh · Green 14', ['#33213a', '#eeeaf1', '#9dd9a9', '#d59f78', '#0a050c'], '#33213a', [['mesh', {cols: ['#9dd9a9', '#d59f78', '#47b6d1'], a: 0.38}], ['vig', {}]]],
+  ['gs14', 'Зоряна · Орхідея 14|Starlit · Orchid 14', ['#43295d', '#eae4f5', '#ef5bef', '#d4ab78', '#0f0915'], 'linear-gradient(180deg,#0f0915,#43295d 80%)', [['stars', {n: 56, h: 85, cols: ['#ffffff', '#eae4f5', '#ef5bef']}], ['glow', {g: [[50, 110, 90, '#ef5bef']], a: 0.22}]]],
+  ['gh14', 'Гори · Маджента 14|Ridge · Magenta 14', ['#2c1531', '#f3ecf3', '#e648b0', '#dc8277', '#170c19'], 'linear-gradient(180deg,#170c19,#2c1531 70%,#4e2956)', [['stars', {n: 40, h: 55, cols: ['#ffffff', '#f3ecf3']}], ['body', {x: 82, y: 20, s: 10, c1: '#f3ecf3', c2: '#e648b0', c3: '#e648b0'}], ['ridge', {h: 30, c1: '#251429', c2: '#170c19', pts: 18, j: 12}], ['ridge', {h: 17, c1: '#180e1b', c2: '#170c19', pts: 20, j: 9}], ['vig', {}]]],
+  ['go14', 'Боке · Ціан 14|Bokeh · Cyan 14', ['#f3f0e1', '#232114', '#2b617c', '#a03c24', '#f1efe4'], 'linear-gradient(160deg,#f6f5ee,#f3f0e1)', [['orbs', {n: 6, cols: ['#2b617c', '#a03c24'], s0: 30, s1: 66, o0: 0.22, o1: 0.5}]]],
+  ['gx15', 'Матова · Орхідея 15|Matte · Orchid 15', ['#37172a', '#f5f1f3', '#e489ed', '#e38072', '#170f14'], 'linear-gradient(160deg,#37172a,#170f14)', [['vig', {}]]],
+  ['gb15', 'Сяйво · Зелень 15|Glow · Green 15', ['#562840', '#f7ebf1', '#6ef26a', '#e8a363', '#0f080c'], 'linear-gradient(180deg,#321323,#0f080c 85%)', [['glow', {g: [[28, 36, 70, '#6ef26a'], [72, 64, 62, '#e8a363']], a: 0.26}], ['vig', {}]]],
+  ['gm15', 'Мереживо · Бірюза 15|Mesh · Teal 15', ['#221617', '#f4efef', '#67e9de', '#e1a16f', '#0d0506'], '#221617', [['mesh', {cols: ['#67e9de', '#e1a16f', '#4753d1'], a: 0.38}], ['vig', {}]]],
+  ['gs15', 'Зоряна · Маджента 15|Starlit · Magenta 15', ['#3a191b', '#f2e9eb', '#db67a9', '#e6b178', '#181213'], 'linear-gradient(180deg,#181213,#3a191b 80%)', [['stars', {n: 56, h: 85, cols: ['#ffffff', '#f2e9eb', '#db67a9']}], ['glow', {g: [[50, 110, 90, '#db67a9']], a: 0.22}]]],
+  ['gh15', 'Гори · Лазур 15|Ridge · Azure 15', ['#11151a', '#e8edf1', '#8ca4b7', '#c78673', '#070a0d'], 'linear-gradient(180deg,#070a0d,#11151a 70%,#293d56)', [['stars', {n: 40, h: 55, cols: ['#ffffff', '#e8edf1']}], ['body', {x: 22, y: 24, s: 10, c1: '#e8edf1', c2: '#8ca4b7', c3: '#8ca4b7'}], ['ridge', {h: 30, c1: '#141d29', c2: '#070a0d', pts: 18, j: 12}], ['ridge', {h: 17, c1: '#0e141b', c2: '#070a0d', pts: 20, j: 9}], ['vig', {}]]],
+  ['go15', 'Боке · Ціан 15|Bokeh · Cyan 15', ['#222629', '#eceff0', '#a3afb5', '#c98e78', '#0d1012'], 'radial-gradient(ellipse at 50% 40%,#222629,#0d1012 75%)', [['orbs', {n: 6, cols: ['#a3afb5', '#c98e78'], s0: 20, s1: 46, o0: 0.2, o1: 0.5}], ['vig', {}]]],
+  ['gx16', 'Матова · Червоний 16|Matte · Red 16', ['#e0ebf0', '#15212b', '#ac2237', '#c36723', '#eef3f5'], 'linear-gradient(160deg,#eef4f6,#e0ebf0)', []],
+  ['gb16', 'Сяйво · Золото 16|Glow · Gold 16', ['#2f2a1e', '#f7f1de', '#e2b94f', '#d98a6a', '#120f08'], 'linear-gradient(180deg,#1c180f,#120f08 85%)', [['glow', {g: [[28, 36, 70, '#e2b94f'], [72, 64, 62, '#d98a6a']], a: 0.26}], ['vig', {}]]],
+  ['gm16', 'Мереживо · Нефрит 16|Mesh · Jade 16', ['#3f1e1e', '#f8eced', '#50dc94', '#dda887', '#0b0808'], '#3f1e1e', [['mesh', {cols: ['#50dc94', '#dda887', '#478ed1'], a: 0.38}], ['vig', {}]]],
+  ['gs16', 'Зоряна · Лазур 16|Starlit · Azure 16', ['#4c2a25', '#f5f2f2', '#759ad2', '#d4a774', '#1a0e0d'], 'linear-gradient(180deg,#1a0e0d,#4c2a25 80%)', [['stars', {n: 56, h: 85, cols: ['#ffffff', '#f5f2f2', '#759ad2']}], ['glow', {g: [[50, 110, 90, '#759ad2']], a: 0.22}]]],
+  ['gh16', 'Гори · Бірюза 16|Ridge · Teal 16', ['#3e3428', '#f5f2ef', '#87cbcd', '#dc8d67', '#100c08'], 'linear-gradient(180deg,#100c08,#3e3428 70%,#564229)', [['stars', {n: 40, h: 55, cols: ['#ffffff', '#f5f2ef']}], ['body', {x: 82, y: 20, s: 10, c1: '#f5f2ef', c2: '#87cbcd', c3: '#87cbcd'}], ['ridge', {h: 30, c1: '#292014', c2: '#100c08', pts: 18, j: 12}], ['ridge', {h: 17, c1: '#1b150e', c2: '#100c08', pts: 20, j: 9}], ['vig', {}]]],
+  ['go16', 'Боке · Олива 16|Bokeh · Olive 16', ['#232619', '#f3f4f0', '#d0ef52', '#d79b6d', '#141609'], 'radial-gradient(ellipse at 50% 40%,#232619,#141609 75%)', [['orbs', {n: 6, cols: ['#d0ef52', '#d79b6d'], s0: 20, s1: 46, o0: 0.2, o1: 0.5}], ['vig', {}]]],
+  ['gx17', 'Матова · Зелень 17|Matte · Green 17', ['#2e3319', '#eff0e2', '#5ecf59', '#e0aa64', '#191c0d'], 'linear-gradient(160deg,#2e3319,#191c0d)', [['vig', {}]]],
+  ['gb17', 'Сяйво · Індиго 17|Glow · Indigo 17', ['#e9e4f2', '#231c33', '#6a4fb3', '#c2587a', '#efeaf6'], 'linear-gradient(160deg,#f1eef6,#e9e4f2)', [['orbs', {n: 6, cols: ['#6a4fb3', '#c2587a'], s0: 30, s1: 66, o0: 0.22, o1: 0.5}]]],
+  ['gm17', 'Мереживо · Лайм 17|Mesh · Lime 17', ['#385122', '#f1f3ef', '#bbe891', '#e07b69', '#131c0b'], '#385122', [['mesh', {cols: ['#bbe891', '#e07b69', '#47d18f'], a: 0.38}], ['vig', {}]]],
+  ['gs17', 'Зоряна · Орхідея 17|Starlit · Orchid 17', ['#182018', '#ecf6ec', '#d46cd1', '#e26c5b', '#081409'], 'linear-gradient(180deg,#081409,#182018 80%)', [['stars', {n: 56, h: 85, cols: ['#ffffff', '#ecf6ec', '#d46cd1']}], ['glow', {g: [[50, 110, 90, '#d46cd1']], a: 0.22}]]]
 ];
 
 /* old comet themes (3.8 / 3.86): the old thin lines were hardly visible, now they fly as real comets */
@@ -1029,7 +1082,7 @@ const lgOf = i => (SC[i] && LG[SC[i][0]]) || null;
 const wlBit = (P, b) => true;
 const scOwned = i => true; // 1.11: all wallpapers 100% unlocked
 const scLocked = i => false; // 1.11: no locks or coin prices
-const HIDE = new Set(['lsprint', 'ltycoon', 'lmaster']);   // 1.11: spinner-lore scenes are hidden (the indexes stay, so old saves still work)
+const HIDE = new Set(['lsprint', 'ltycoon', 'lmaster']);   // 1.11: these scenes are hidden (the indexes stay, so old saves still work)
 const scFree = () => SC.map((s, i) => i).filter(i => !HIDE.has(SC[i][0]));
 window.YD_SC = SC;
 window.ydScDef = function () {   // the chosen free scene (the colours of the whole desktop), null if none (a special theme wins over a scene)
@@ -1039,7 +1092,7 @@ window.ydScDef = function () {   // the chosen free scene (the colours of the wh
   return {pal: {bg: s[2][0], text: s[2][1], accent: s[2][2], warm: s[2][3], panel: s[2][4]}};
 };
 window.ydScSync = function () {
-  if (typeof state !== 'undefined' && state.dtheme) state.dtheme = 0;   // 1.11: spinner-bound special themes are gone   // called by applyPalette: shows the scene / the comets of an old theme (only when something changed)
+  if (typeof state !== 'undefined' && state.dtheme) state.dtheme = 0;   // 1.11: special themes are gone   // called by applyPalette: shows the scene / the comets of an old theme (only when something changed)
   const host = document.querySelector('.wallpaper'); if (!host || typeof state === 'undefined') return;
   const th = typeof ydDtTheme === 'function' ? ydDtTheme() : null, n = state.scene | 0;
   const key = (!th && n > 0 && SC[n - 1] && !scLocked(n - 1)) ? 's' + (n - 1) : (th && FXC[th.fx]) ? 'f' + th.fx : '';
@@ -1048,30 +1101,8 @@ window.ydScSync = function () {
   if (key[0] === 's') { mount(host, +key.slice(1)); document.body.dataset.scene = SC[+key.slice(1)][0]; } else { delete document.body.dataset.scene; mountFx(host, key.slice(1)); }
 };
 
-/* ---------- the look of the SPINNER WINDOW ---------- */
-const FONTS = ['', "'Segoe UI',system-ui,sans-serif", "'Trebuchet MS',sans-serif", "Georgia,'Times New Roman',serif", "'Courier New',monospace", "'Arial Black',Impact,sans-serif"];
-let winKey = '';
-window.ydWinApply = function (w) {   // w = the "win" object from the ui text (see state.swin in script.js); returns true when the own look is on
-  const R = document.documentElement, B = document.body, VARS = ['--sw-r', '--sw-pa', '--sw-bd', '--sw-gl', '--sw-font'];
-  if (!w || !w.on) { B.classList.remove('cust'); VARS.forEach(k => R.style.removeProperty(k)); const e = document.getElementById('swFx'); if (e) e.remove(); winKey = ''; return false; }
-  const hex = v => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v), n = (v, lo, hi, d) => Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d;
-  if (hex(w.bg) && hex(w.text) && hex(w.accent) && hex(w.warm)) {
-    const bg = rgbOf(w.bg), lum = (.2126 * bg[0] + .7152 * bg[1] + .0722 * bg[2]) / 255, pn = hex(w.panel) ? rgbOf(w.panel) : (lum > .55 ? bg.map(v => Math.min(255, v + 4)) : bg.map(v => Math.round(v * .4)));
-    ['bg', 'text', 'accent', 'warm'].forEach(k => R.style.setProperty('--' + k, w[k]));
-    R.style.setProperty('--t', rgbOf(w.text).join(',')); R.style.setProperty('--a', rgbOf(w.accent).join(',')); R.style.setProperty('--p', pn.join(','));
-  }
-  R.style.setProperty('--sw-r', n(w.r, 0, 40, 20)); R.style.setProperty('--sw-pa', n(w.pa, 20, 100, 92)); R.style.setProperty('--sw-bd', n(w.bd, 0, 4, 1)); R.style.setProperty('--sw-gl', n(w.gl, 0, 100, 30));
-  const f = FONTS[n(w.f, 0, FONTS.length - 1, 0) | 0]; if (f) R.style.setProperty('--sw-font', f); else R.style.removeProperty('--sw-font');
-  B.classList.add('cust');
-  const sc = n(w.sc, 0, SC.length, 0) | 0, key = sc + '|' + n(w.dim, 0, 80, 25) + '|' + (w.an === 0 ? 0 : 1);
-  if (key !== winKey) {
-    winKey = key; let e = document.getElementById('swFx'); if (e) e.remove();
-    if (sc > 0) { e = document.createElement('div'); e.id = 'swFx'; B.insertBefore(e, B.firstChild); const b = mount(e, sc - 1, {dim: n(w.dim, 0, 80, 25)}); if (b) { b.style.position = 'absolute'; if (w.an === 0) b.classList.add('still'); } }
-  }
-  return true;
-};
 
-/* ---------- css (one place for everything: the main page and the spinner window both load this file) ---------- */
+/* ---------- css (one place for everything) ---------- */
 const css = `
 .yd-sc{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:-1}
 .yd-sc-fx{background:none}
@@ -1134,14 +1165,6 @@ html.wfx-nofin .sc-fin{display:none}
 @keyframes scMesh{from{transform:translate(0,0) scale(.85) rotate(0deg)}to{transform:translate(var(--mx),var(--my)) scale(1.25) rotate(40deg)}}
 .sc-drop{border-radius:50% 50% 50% 50%/60% 60% 40% 40%;background:radial-gradient(ellipse at 36% 28%,rgba(255,255,255,.75),rgba(var(--cc),.22) 55%,rgba(var(--cc),.05));box-shadow:inset 0 -2px 3px rgba(0,0,0,.25),0 1px 2px rgba(255,255,255,.18);animation:scDrop var(--d) ease-in var(--dl) infinite}
 @keyframes scDrop{0%{transform:translateY(0);opacity:0}8%{opacity:1}50%{transform:translateY(0)}58%{transform:translateY(calc(var(--sy)*.3))}72%{transform:translateY(calc(var(--sy)*.32))}94%{opacity:1}100%{transform:translateY(var(--sy));opacity:0}}
-/* spinner window: its own look (state.swin) */
-body.swin.cust{font-family:var(--sw-font,var(--font))}
-body.swin.cust #swFx{position:fixed;inset:0;z-index:0;pointer-events:none}
-body.swin.cust #swFx .yd-sc{position:absolute;z-index:0}
-body.swin.cust .sp-popup{z-index:1}
-body.swin.cust .spinner-widget{border:calc(var(--sw-bd)*1px) solid transparent;border-radius:calc(var(--sw-r)*1px*var(--sps,1));background:linear-gradient(180deg,rgba(var(--p),calc(var(--sw-pa)/100)),rgba(var(--p),calc(var(--sw-pa)/145))) padding-box,linear-gradient(155deg,rgba(var(--a),.75),rgba(var(--t),.08) 40%,rgba(var(--a),.3)) border-box;box-shadow:0 0 calc(var(--sw-gl)*.9px) calc(var(--sw-gl)*.1px) rgba(var(--a),calc(var(--sw-gl)/200)),0 18px 50px rgba(0,0,0,.28)}
-body.swin.cust .sp-popup{border:calc(var(--sw-bd)*1px) solid transparent;border-radius:calc(var(--sw-r)*1px);background:linear-gradient(180deg,rgba(var(--p),calc(var(--sw-pa)/100 + .05)),rgba(var(--p),calc(var(--sw-pa)/100))) padding-box,linear-gradient(160deg,rgba(var(--a),.75),rgba(var(--t),.08) 45%,rgba(var(--a),.3)) border-box;box-shadow:0 0 calc(var(--sw-gl)*.9px) calc(var(--sw-gl)*.1px) rgba(var(--a),calc(var(--sw-gl)/200)),0 18px 50px rgba(0,0,0,.3)}
-body.swin.cust .sp-popup,body.swin.cust .spinner-widget button{font-family:inherit}
 /* the editor (Edit -> STYLE -> COLOURS) */
 .sc-grid4{grid-template-columns:repeat(4,1fr)!important;margin-bottom:8px}
 .sc-card strong{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -1219,32 +1242,10 @@ const st = document.createElement('style'); st.textContent = css; (document.head
 
 /* ---------- the editor (main page only) ---------- */
 const TX = {
-  UA: {scLocked: '\uD83D\uDD12 пройди челендж «{n}»', scLockP: '\uD83D\uDD12 {p} монет або челендж «{n}»', scLockC: '\uD83D\uDD12 {p} монет', scBuy: 'КУПИТИ · {p}', scBuySure: 'ТОЧНО? ТИСНИ ЩЕ · {p}', scBought: 'Куплено шпалеру: {n}', scNoCoins: 'Не вистачає монет: треба {p}', scInRun: 'Під час челенджу купувати не можна: заверши його або зупини', scLegH: 'ЛЕГЕНДАРНІ ШПАЛЕРИ', scLegS: 'Живі шпалери рідкості «легендарна». Купуються за монети або дістаються за челенджі.', scMytH: 'МІФІЧНІ ШПАЛЕРИ', scMytS: 'Найвища рідкість, найкращі шпалери гри. За челенджі або за дуже великі гроші.', scLeg: 'ЛЕГЕНДАРНА', scHead: 'ШПАЛЕРИ СТОЛУ', scSub: 'Багато живих шпалер: комети, сяйво, дощ, місто, океан, лава... Усі безкоштовні. Колір усього столу підлаштовується під шпалеру. Натисни ще раз, щоб вимкнути.', scRnd: 'ВИПАДКОВА', scOff: 'БЕЗ ШПАЛЕР',
-    swHead: 'ВІКНО СПІНЕРА: ВЛАСНИЙ ВИГЛЯД', swSub: 'Окремий вигляд лише для вікна спінера (не чіпає стіл): кольори, форма, шрифт і своя жива шпалера всередині вікна.', swOn: 'ВЛАСНИЙ ВИГЛЯД ВМИКНЕНО', swOff: 'ВЛАСНИЙ ВИГЛЯД ВИМКНЕНО (як на столі)',
-    cBg: 'Фон', cText: 'Текст', cAccent: 'Акцент', cWarm: 'Тепл.', cPanel: 'Панель', r: 'Заокруглення', pa: 'Непрозорість панелей', bd: 'Рамка', gl: 'Світіння', dim: 'Затемнення шпалери', font: 'Шрифт', fonts: ['Стандартний', 'Сучасний', 'Закруглений', 'Із засічками', 'Моно', 'Жирний'], bgl: 'Шпалера вікна', none: 'Без шпалери', an: 'Рух шпалери', looks: 'Готові вигляди', rnd: 'ВИПАДКОВИЙ ВИГЛЯД', rst: 'СКИНУТИ'},
-  EN: {scLocked: '\uD83D\uDD12 finish the challenge "{n}"', scLockP: '\uD83D\uDD12 {p} coins or the challenge "{n}"', scLockC: '\uD83D\uDD12 {p} coins', scBuy: 'BUY · {p}', scBuySure: 'SURE? TAP AGAIN · {p}', scBought: 'Wallpaper bought: {n}', scNoCoins: 'Not enough coins: you need {p}', scInRun: 'You cannot buy during a challenge: finish or stop it first', scLegH: 'LEGENDARY WALLPAPERS', scLegS: 'Living wallpapers of the legendary rarity. Bought for coins or got for challenges.', scMytH: 'MYTHIC WALLPAPERS', scMytS: 'The highest rarity, the best wallpapers of the game. For challenges or for a huge pile of coins.', scLeg: 'LEGENDARY', scHead: 'DESKTOP SCENES (FREE)', scSub: 'Many living wallpapers: comets, aurora, rain, city, ocean, lava... All free. The colours of the whole desktop follow the scene. Tap again to turn it off.', scRnd: 'RANDOM', scOff: 'NO SCENE',
-    swHead: 'SPINNER WINDOW: OWN LOOK', swSub: 'A separate look only for the spinner window (the desktop is not touched): colours, shape, font and its own living wallpaper inside the window.', swOn: 'OWN LOOK IS ON', swOff: 'OWN LOOK IS OFF (like the desktop)',
-    cBg: 'Back', cText: 'Text', cAccent: 'Accent', cWarm: 'Warm', cPanel: 'Panel', r: 'Corner radius', pa: 'Panel opacity', bd: 'Border', gl: 'Glow', dim: 'Wallpaper dimming', font: 'Font', fonts: ['Default', 'Modern', 'Rounded', 'Serif', 'Mono', 'Bold'], bgl: 'Window wallpaper', none: 'No wallpaper', an: 'Wallpaper motion', looks: 'Ready looks', rnd: 'RANDOM LOOK', rst: 'RESET'}
+  UA: {scLocked: '\uD83D\uDD12 пройди челендж «{n}»', scLockP: '\uD83D\uDD12 {p} монет або челендж «{n}»', scLockC: '\uD83D\uDD12 {p} монет', scBuy: 'КУПИТИ · {p}', scBuySure: 'ТОЧНО? ТИСНИ ЩЕ · {p}', scBought: 'Куплено шпалеру: {n}', scNoCoins: 'Не вистачає монет: треба {p}', scInRun: 'Під час челенджу купувати не можна: заверши його або зупини', scLegH: 'ЛЕГЕНДАРНІ ШПАЛЕРИ', scLegS: 'Живі шпалери рідкості «легендарна». Купуються за монети або дістаються за челенджі.', scMytH: 'МІФІЧНІ ШПАЛЕРИ', scMytS: 'Найвища рідкість, найкращі шпалери гри. За челенджі або за дуже великі гроші.', scLeg: 'ЛЕГЕНДАРНА', scHead: 'ШПАЛЕРИ СТОЛУ', scSub: 'Багато живих шпалер: комети, сяйво, дощ, місто, океан, лава... Усі безкоштовні. Колір усього столу підлаштовується під шпалеру. Натисни ще раз, щоб вимкнути.', scRnd: 'ВИПАДКОВА', scOff: 'БЕЗ ШПАЛЕР'},
+  EN: {scLocked: '\uD83D\uDD12 finish the challenge "{n}"', scLockP: '\uD83D\uDD12 {p} coins or the challenge "{n}"', scLockC: '\uD83D\uDD12 {p} coins', scBuy: 'BUY · {p}', scBuySure: 'SURE? TAP AGAIN · {p}', scBought: 'Wallpaper bought: {n}', scNoCoins: 'Not enough coins: you need {p}', scInRun: 'You cannot buy during a challenge: finish or stop it first', scLegH: 'LEGENDARY WALLPAPERS', scLegS: 'Living wallpapers of the legendary rarity. Bought for coins or got for challenges.', scMytH: 'MYTHIC WALLPAPERS', scMytS: 'The highest rarity, the best wallpapers of the game. For challenges or for a huge pile of coins.', scLeg: 'LEGENDARY', scHead: 'DESKTOP SCENES (FREE)', scSub: 'Many living wallpapers: comets, aurora, rain, city, ocean, lava... All free. The colours of the whole desktop follow the scene. Tap again to turn it off.', scRnd: 'RANDOM', scOff: 'NO SCENE'}
 };
 const T = () => TX[(typeof state !== 'undefined' && state.uiLang === 'EN') ? 'EN' : 'UA'];
-const fmtP = n => (typeof spFmt === 'function') ? spFmt(n) : String(n);
-const lockText = i => {
-  const g = lgOf(i), t = T(), n = (g && g.ch && typeof ydChName === 'function' ? ydChName(g.ch) : '') || '?';
-  return g && g.p > 0 ? (g.ch ? t.scLockP : t.scLockC).replace('{p}', fmtP(g.p)).replace('{n}', n) : t.scLocked.replace('{n}', n);
-};
-let scBuyKey = -1, scBuyT = 0;
-function scTryBuy(i) {   // two taps: the first asks, the second pays
-  const g = lgOf(i), P = state.spinner; if (!g || !(g.p > 0) || !P) return;
-  const t = T(); if (P.chS) { if (typeof toast === 'function') toast(t.scInRun); return; }
-  if (scBuyKey !== i) { scBuyKey = i; clearTimeout(scBuyT); scBuyT = setTimeout(() => { scBuyKey = -1; scPrevUpdate(); }, 3500); scPrevUpdate(); return; }
-  scBuyKey = -1; clearTimeout(scBuyT);
-  if (!((P.coins || 0) >= g.p)) { if (typeof toast === 'function') toast(t.scNoCoins.replace('{p}', fmtP(g.p))); scPrevUpdate(); return; }
-  P.coins -= g.p; P.wl = (P.wl || 0) + Math.pow(2, g.b);
-  try { spSavedCoins = P.coins; } catch (_) {}
-  try { save(); } catch (_) {} try { if (typeof spRenderCoins === 'function') spRenderCoins(); } catch (_) {}
-  if (typeof toast === 'function') toast(t.scBought.replace('{n}', nm(SC[i])));
-  ydScUi(); ydScSet(i);
-}
 const nm = s => s[1].split('|')[(typeof state !== 'undefined' && state.uiLang === 'EN') ? 1 : 0];
 const $id = id => document.getElementById(id);
 function afterChange() { save(); applyPalette(); if (typeof renderPalettes === 'function') renderPalettes(); if (typeof renderPickers === 'function') renderPickers(); }
@@ -1316,56 +1317,6 @@ function scPrevUpdate() {   // the preview + its name + the button: what is unde
   bt.style.display = sc ? '' : 'none'; bt.textContent = idx === cur ? tx.scUnapply : tx.scApply; bt.classList.toggle('on', idx !== cur); bt.disabled = false; bt.dataset.i = idx;
   document.querySelectorAll('#sceneGrid .sc-card').forEach(b => b.classList.toggle('prev', +b.dataset.i === idx));
 }
-/* ---------- 3.98b: SPECIAL DESKTOP THEMES: rarity + live preview (the real style.css runs inside a small frame, so it looks exactly like on the desktop) ---------- */
-const DT_RAR = {dtDawn: 0, dtStars: 0, dtMatrix: 0, dtAurora: 0, dtSynth: 1, dtMagma: 1, dtDeep: 1, dtCyber: 1, dtRoyal: 2, dtCrystal: 2, dtSgNebula: 2, dtSgGalaxy: 2, dtSgRings: 2, dtSgMeteor: 2, dtSgHole: 3, dtSgNova: 3, dtSgPulsar: 3, dtSgMilky: 3, dtEternal: 4};   // 0 common .. 4 mythic (change here)
-window.ydDtRar = d => (d && DT_RAR[d.k]) | 0;
-let dtPrevO = null, dtWrap = null, dtSel = -1;
-function makeDtPrev() {
-  const st = document.createElement('div'); st.className = 'sc-stage empty sc-main'; const vp = document.createElement('div'); vp.className = 'sc-vp'; st.appendChild(vp);
-  const o = {st, vp, key: null};
-  o.fit = () => { const W = Math.max(640, innerWidth || 1920), H = Math.max(360, innerHeight || 1080), w = st.clientWidth || 300; st.style.aspectRatio = W + ' / ' + H; vp.style.width = W + 'px'; vp.style.height = H + 'px'; vp.style.transform = 'scale(' + (w / W) + ')'; };
-  if (typeof ResizeObserver === 'function') new ResizeObserver(o.fit).observe(st); else window.addEventListener('resize', o.fit);
-  o.show = d => {
-    const key = d ? d.fx : ''; if (key === o.key && vp.firstChild) return; o.key = key; o.fit(); vp.innerHTML = ''; st.setAttribute('data-hint', T().dtPrevHint); st.classList.toggle('empty', !d); if (!d) return;
-    const fr = document.createElement('iframe'); fr.className = 'sc-fr'; fr.tabIndex = -1; fr.setAttribute('aria-hidden', 'true');
-    fr.srcdoc = '<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="style.css"><style>html,body{margin:0;height:100%;overflow:hidden;background:' + d.pal.bg + '}.wallpaper{position:absolute;left:0;top:0;width:100%;height:100%}</style></head><body data-fx="' + d.fx + '"><div class="wallpaper"></div></body></html>';
-    vp.appendChild(fr);
-  };
-  return o;
-}
-function dtPrevUpdate() {
-  if (!dtPrevO || typeof SP_DT === 'undefined') return; const tx = T(), P = state.spinner, d = SP_DT[dtSel], cur = (state.dtheme | 0) - 1;
-  dtPrevO.show(d || null);
-  const nmEl = dtWrap.querySelector('.sc-pv-info strong'), sm = dtWrap.querySelector('.sc-pv-info small'), bt = dtWrap.querySelector('.sc-pv-apply');
-  nmEl.textContent = d ? spx(d.k) : tx.dtPrevHint; sm.textContent = ''; bt.style.display = d ? '' : 'none'; if (!d) return;
-  Object.values(d.pal).slice(0, 4).forEach(c => { const i = document.createElement('i'); i.style.background = c; sm.appendChild(i); });
-  const own = true, t2 = document.createElement('span'); t2.style.marginLeft = '6px'; t2.textContent = dtSel === cur ? tx.scNow : tx.scTry; sm.appendChild(t2);
-  bt.textContent = dtSel === cur ? tx.scUnapply : tx.scApply; bt.disabled = false; bt.classList.toggle('on', dtSel !== cur); bt.dataset.j = dtSel;
-  document.querySelectorAll('#dthemeGrid .dt-card').forEach(b => b.classList.toggle('prev', +b.dataset.j === dtSel));
-}
-window.ydDtUi = function () {
-  const g = $id('dthemeGrid'); if (!g || typeof SP_DT === 'undefined' || typeof spx !== 'function') return false;
-  const tx = T(), cur = state.dtheme | 0; if (dtSel < 0) dtSel = cur > 0 ? cur - 1 : -1;
-  if (!dtPrevO) {
-    dtPrevO = makeDtPrev(); dtWrap = document.createElement('div'); dtWrap.id = 'dtPrev';
-    const bar = document.createElement('div'); bar.className = 'sc-pv-bar'; const info = document.createElement('div'); info.className = 'sc-pv-info'; info.append(document.createElement('strong'), document.createElement('small'));
-    const bt = document.createElement('button'); bt.type = 'button'; bt.className = 'sc-b sc-pv-apply'; bt.onclick = () => { const j = +bt.dataset.j; if (j >= 0) ydSetDeskTheme(j); };
-    bar.append(info, bt); dtWrap.append(dtPrevO.st, bar);
-  }
-  if (!dtWrap.isConnected) { const z = document.createElement('div'); z.id = 'dtZone'; g.parentNode.insertBefore(z, g); z.append(dtWrap, g); }
-  g.innerHTML = ''; let last = -1;
-  SP_DT.forEach((d, j) => {
-    const own = true, b = document.createElement('button'); b.type = 'button'; b.dataset.j = j;
-    b.className = 'palette-card dt-card' + (cur === j + 1 ? ' selected' : '');
-    const pv = document.createElement('div'); pv.className = 'palette-preview'; ['bg', 'accent', 'text', 'warm'].forEach(k => { const sp = document.createElement('span'); sp.style.background = d.pal[k]; pv.appendChild(sp); });
-    const nmE = document.createElement('strong'); nmE.textContent = spx(d.k); const sm = document.createElement('small'); sm.textContent = spAchText(state.spinner, d);
-    b.append(pv, nmE, sm); b.title = spx('an' + d.k);
-    b.onclick = () => { dtSel = j; dtPrevUpdate(); };
-    b.ondblclick = () => ydSetDeskTheme(j);
-    g.appendChild(b);
-  });
-  dtPrevUpdate();
-};
 
 /* 3.96: FAVOURITES (state.scfav = ids): with two or more, RANDOM and the auto-change pick only from them; WALLPAPER OF THE DAY = the same scene for everybody on the same date */
 const favIdx = () => (typeof state !== 'undefined' && Array.isArray(state.scfav)) ? state.scfav.map(scIdx).filter(i => i >= 0) : [];
@@ -1375,12 +1326,11 @@ const RND_KEYS = ['sc', 'th', 'pal', 'tpl', 'fx'];
 function rndOpts() { const r = (typeof state !== 'undefined' && state.rnd && typeof state.rnd === 'object') ? state.rnd : {}, o = {}; RND_KEYS.forEach(k => o[k] = r[k] === undefined ? ((k === 'sc' || k === 'th') ? 1 : 0) : (r[k] ? 1 : 0)); if (!RND_KEYS.some(k => o[k])) o.sc = 1; return o; }
 function ydRandomLook() {
   const o = rndOpts(), rn = n => Math.floor(Math.random() * n), tx = T(), did = [];
-  const own = []; if (o.th && typeof SP_DT !== 'undefined' && typeof spDtOwn === 'function') SP_DT.forEach((d, j) => { if (spDtOwn(state.spinner, j)) own.push(j); });
+  const own = [];
   const bases = []; if (o.sc) bases.push('sc'); if (own.length) bases.push('th'); if (o.pal) bases.push('pal');
   if (!bases.length && !o.tpl && !o.fx) bases.push('sc');
   const base = bases.length ? bases[rn(bases.length)] : '';
   if (base === 'sc') { const i = randScene((state.scene | 0) - 1); scSel = i; scHover = -1; state.scene = i + 1; state.dtheme = 0; did.push(tx.rnd_sc); }
-  else if (base === 'th') { const cur = (state.dtheme | 0) - 1, pool = own.filter(j => j !== cur), j = (pool.length ? pool : own)[rn(pool.length ? pool.length : own.length)]; state.dtheme = j + 1; state.scene = 0; did.push(tx.rnd_th); }
   else if (base === 'pal') { let i, g = 0; do { i = rn(palettes.length); } while (palettes.length > 1 && i === state.palette && ++g < 30); state.palette = i; state.scene = 0; state.dtheme = 0; did.push(tx.rnd_pal); }
   if (o.tpl) { let i, g = 0; do { i = rn(TPL_COUNT); } while (TPL_COUNT > 1 && i === state.tpl && ++g < 30); state.tpl = i; did.push(tx.rnd_tpl); }
   if (o.fx) { state.wfx = Object.assign({}, state.wfx || {}, {fin: rn(2), par: rn(2), rip: rn(2)}); did.push(tx.rnd_fx); }
@@ -1394,8 +1344,8 @@ window.ydRandomLook = ydRandomLook;
 function dayScene() { const d = new Date(), n = d.getFullYear() * 372 + (d.getMonth() + 1) * 31 + d.getDate(); const pool = scFree(); return pool[Math.floor(((n * 2654435761) % 4294967296) / 4294967296 * pool.length)]; }   // 3.97: the wallpaper of the day is never a legendary one
 window.ydScDay = dayScene;
 window.ydScFavToggle = function (id) { if (!Array.isArray(state.scfav)) state.scfav = []; const k = state.scfav.indexOf(id); if (k >= 0) state.scfav.splice(k, 1); else if (state.scfav.length < 80) state.scfav.push(id); save(); };
+window.ydSceneList = SC;   // part 44: read-only handle for the test bots (extras/arena/bots.js)
 window.ydScSet = function (i) {   // i = 0-based index; the same call again turns it off; i < 0 = off
-  if (i >= 0 && scLocked(i)) { const g = lgOf(i); if (g && g.p > 0) scTryBuy(i); else if (typeof toast === 'function') toast(lockText(i)); return; }   // 3.97 (3.98: coins)
   state.scene = (i < 0 || (state.scene | 0) === i + 1) ? 0 : i + 1; state.dtheme = 0; afterChange();
   if (i >= 0 && lgOf(i) && (state.scene | 0) === i + 1 && state.wfx && state.wfx.cnf && typeof ydConfetti === 'function') ydConfetti(40);   // 3.97: a little firework for a legendary one
 };
@@ -1430,6 +1380,9 @@ Object.assign(SC_CAT, {pastelwaves: 'abstract', softblobs: 'abstract', goldwaves
 const SC_RANK = {gargantua: 10, mgenesis: 10, mquasar: 10, lblackhole: 10, lgalaxy: 10, stargate: 10, portal: 10, pulsarwave: 10, mtesseract: 10, mtunnel: 9, mmandala: 9, mflow: 9, mjulia: 9, lnova: 9, lsun: 9, nebulaforge: 9, aurorafjord: 9, rainynightcity: 9, cybercity: 9, retrosunset: 9, zenwater: 9, sakurashrine: 9, solarflare: 9, lsaturn: 9, lnebula: 9, biosea: 9, matrixpulse: 9, lwarp: 9, laurora: 9, lfire: 9, lplasma: 9, lsynth: 9, lstorm: 8, lcrystal: 8, lzen: 8, lsnow: 8, cyberhex: 8, sakura: 8, moonlake: 8, auroramtn: 8, oceanaurora: 8, deepsea: 8, volcano: 8, lava: 8, neoncity: 8, planet: 8, cometstorm: 8, lofiforest: 8, starrynight: 8, warp: 8, retrowave: 8, comets: 7, goldcomets: 7, icecomets: 7, meteors: 7, violetaurora: 7, nebula: 7, galaxydust: 7, warpvio: 7, warpgold: 7, cosmicgold: 7, constel: 7, coral: 7, oceandawn: 7, bluehour: 7, fireflies: 7, winternight: 7, autumn: 7, desert: 7, snowfall: 7, storm: 7, rainynight: 7, cyberrain: 7, coderain: 7, coderaincy: 7, coderainred: 7, neural: 7, glassrain: 7, lgold: 7, meshaur: 7, meshsun: 7, meshsea: 7, sunsetcity: 7, skyday: 6, golddust: 6, sunrays: 6, rosedusk: 6, emerald: 6, midnight: 6, geometry: 6, matrixgrid: 6, mistforest: 6, candy: 5, pastelsky: 5, graphite: 5, minimal: 4, pinkgalaxy: 9, blueplanet: 8, redplanet: 8, eclipse: 9, twinmoons: 8, deepspace: 7, redgiant: 8, bluenebula: 7, greennebula: 7, cosmicdawn: 9, asteroids: 6, milkyway: 9, violetstars: 6, neonpinkgrid: 8, bluegrid: 7, vaporwave: 9, hackerred: 8, datastream: 7, nightdrive: 8, cyberdawn: 8, synthgreen: 6, cyberpurple: 7, foggymtn: 8, goldenhour: 9, thunder: 9, blizzard: 8, cherryrain: 8, seabreeze: 7, tropicsunset: 8, purplemtn: 7, forestfly: 8, autumnleaves: 7, monsoon: 8, icelandaurora: 7, dunes: 6, canyon: 7, stormsea: 7, moonrain: 6, pastelwaves: 7, softblobs: 6, goldwaves: 7, crimsonmesh: 6, lavender: 6, mintfresh: 6, inkblue: 7, neonshapes: 7, bubbles: 6, amoled: 5, peach: 5, oilspill: 7};   // 1.11: coolness 1-10 (the grid is sorted by it, the best first); a scene not listed = 5
 Object.assign(SC_CAT, {matgraphite: 'simple', matmidnight: 'simple', matplum: 'simple', matforest: 'simple', matwine: 'simple', matmocha: 'simple', matslate: 'simple', matnavy: 'simple', matteal: 'simple', matindigo: 'simple', matolive: 'simple', matrose: 'simple'});
 Object.assign(SC_RANK, {matgraphite: 2, matmidnight: 2, matplum: 2, matforest: 2, matwine: 2, matmocha: 2, matslate: 2, matnavy: 2, matteal: 2, matindigo: 2, matolive: 2, matrose: 2});
+Object.assign(SC_CAT, {gx1: 'simple', gb1: 'abstract', gm1: 'abstract', gs1: 'space', gh1: 'nature', go1: 'abstract', gx2: 'simple', gb2: 'abstract', gm2: 'abstract', gs2: 'space', gh2: 'nature', go2: 'abstract', gx3: 'simple', gb3: 'abstract', gm3: 'abstract', gs3: 'space', gh3: 'nature', go3: 'abstract', gx4: 'simple', gb4: 'abstract', gm4: 'abstract', gs4: 'space', gh4: 'nature', go4: 'abstract', gx5: 'simple', gb5: 'abstract', gm5: 'abstract', gs5: 'space', gh5: 'nature', go5: 'abstract', gx6: 'simple', gb6: 'abstract', gm6: 'abstract', gs6: 'space', gh6: 'nature', go6: 'abstract', gx7: 'simple', gb7: 'abstract', gm7: 'abstract', gs7: 'space', gh7: 'nature', go7: 'abstract', gx8: 'simple', gb8: 'abstract', gm8: 'abstract', gs8: 'space', gh8: 'nature', go8: 'abstract', gx9: 'simple', gb9: 'abstract', gm9: 'abstract', gs9: 'space', gh9: 'nature', go9: 'abstract', gx10: 'simple', gb10: 'abstract', gm10: 'abstract', gs10: 'space', gh10: 'nature', go10: 'abstract', gx11: 'simple', gb11: 'abstract', gm11: 'abstract', gs11: 'space', gh11: 'nature', go11: 'abstract', gx12: 'simple', gb12: 'abstract', gm12: 'abstract', gs12: 'space', gh12: 'nature', go12: 'abstract', gx13: 'simple', gb13: 'abstract', gm13: 'abstract', gs13: 'space', gh13: 'nature', go13: 'abstract', gx14: 'simple', gb14: 'abstract', gm14: 'abstract', gs14: 'space', gh14: 'nature', go14: 'abstract', gx15: 'simple', gb15: 'abstract', gm15: 'abstract', gs15: 'space', gh15: 'nature', go15: 'abstract', gx16: 'simple', gb16: 'abstract', gm16: 'abstract', gs16: 'space', gh16: 'nature', go16: 'abstract', gx17: 'simple', gb17: 'abstract', gm17: 'abstract', gs17: 'space'});
+Object.assign(SC_RANK, {gx1: 2, gb1: 5, gm1: 6, gs1: 6, gh1: 6, go1: 5, gx2: 2, gb2: 5, gm2: 6, gs2: 6, gh2: 6, go2: 5, gx3: 2, gb3: 5, gm3: 6, gs3: 6, gh3: 6, go3: 5, gx4: 2, gb4: 5, gm4: 6, gs4: 6, gh4: 6, go4: 5, gx5: 2, gb5: 5, gm5: 6, gs5: 6, gh5: 6, go5: 5, gx6: 2, gb6: 5, gm6: 6, gs6: 6, gh6: 6, go6: 5, gx7: 2, gb7: 5, gm7: 6, gs7: 6, gh7: 6, go7: 5, gx8: 2, gb8: 5, gm8: 6, gs8: 6, gh8: 6, go8: 5, gx9: 2, gb9: 5, gm9: 6, gs9: 6, gh9: 6, go9: 5, gx10: 2, gb10: 5, gm10: 6, gs10: 6, gh10: 6, go10: 5, gx11: 2, gb11: 5, gm11: 6, gs11: 6, gh11: 6, go11: 5, gx12: 2, gb12: 5, gm12: 6, gs12: 6, gh12: 6, go12: 5, gx13: 2, gb13: 5, gm13: 6, gs13: 6, gh13: 6, go13: 5, gx14: 2, gb14: 5, gm14: 6, gs14: 6, gh14: 6, go14: 5, gx15: 2, gb15: 5, gm15: 6, gs15: 6, gh15: 6, go15: 5, gx16: 2, gb16: 5, gm16: 6, gs16: 6, gh16: 6, go16: 5, gx17: 2, gb17: 5, gm17: 6, gs17: 6});   // ARENA part 42
+const SC_COST = {"comets":6.4,"cometstorm":11.6,"goldcomets":9.3,"icecomets":6.6,"meteors":8.9,"starrynight":3.0,"moonlake":3.8,"auroramtn":3.4,"violetaurora":3.2,"nebula":6.7,"galaxydust":4.9,"planet":6.3,"sunsetcity":2.4,"neoncity":4.2,"cyberrain":6.7,"rainynight":8.2,"storm":9.5,"snowfall":8.6,"winternight":8.3,"sakura":6.1,"autumn":5.4,"fireflies":4.4,"deepsea":5.0,"coral":6.3,"oceandawn":2.8,"desert":2.2,"lava":6.7,"volcano":6.0,"golddust":6.7,"pastelsky":2.5,"minimal":2.4,"candy":4.7,"geometry":2.6,"matrixgrid":1.1,"retrowave":2.5,"sunrays":4.8,"mistforest":2.8,"midnight":3.2,"rosedusk":1.9,"emerald":3.9,"graphite":0.7,"oceanaurora":4.4,"bluehour":2.9,"cosmicgold":6.6,"skyday":1.2,"meshaur":4.6,"meshsun":4.6,"meshsea":4.6,"glassrain":11.1,"lsprint":8.7,"matrixpulse":12.7,"cyberhex":12.3,"sakurashrine":14.9,"portal":17.7,"zenwater":16.8,"stargate":18.8,"nebulaforge":14.7,"pinkgalaxy":10.0,"blueplanet":7.1,"redplanet":5.3,"eclipse":4.1,"twinmoons":3.0,"deepspace":5.8,"redgiant":6.3,"bluenebula":6.9,"greennebula":5.7,"cosmicdawn":3.6,"asteroids":7.7,"milkyway":10.1,"violetstars":4.7,"neonpinkgrid":2.3,"bluegrid":2.3,"vaporwave":2.4,"nightdrive":2.8,"cyberdawn":3.2,"synthgreen":1.1,"cyberpurple":5.0,"foggymtn":2.4,"goldenhour":3.1,"thunder":9.8,"blizzard":12.5,"cherryrain":8.6,"seabreeze":2.7,"tropicsunset":3.1,"purplemtn":2.6,"forestfly":6.1,"autumnleaves":5.5,"icelandaurora":3.9,"dunes":3.2,"canyon":1.5,"stormsea":8.4,"moonrain":7.8,"pastelwaves":1.5,"softblobs":3.1,"goldwaves":4.1,"crimsonmesh":4.6,"lavender":2.4,"mintfresh":3.4,"inkblue":4.6,"neonshapes":3.8,"bubbles":5.5,"amoled":1.1,"peach":3.0,"oilspill":6.7,"matgraphite":0.2,"matmidnight":0.2,"matplum":0.2,"matforest":0.2,"matwine":0.2,"matmocha":0.2,"matslate":0.2,"matnavy":0.2,"matteal":0.2,"matindigo":0.2,"matolive":0.2,"matrose":0.2,"gx1":0.2,"gb1":2.0,"gm1":3.5,"gs1":2.3,"gh1":2.4,"go1":2.3,"gx2":0,"gb2":2.0,"gm2":3.5,"gs2":2.3,"gh2":2.4,"go2":2.3,"gx3":0.2,"gb3":2.1,"gm3":3.5,"gs3":2.3,"gh3":2.4,"go3":2.3,"gx4":0.2,"gb4":2.0,"gm4":2.1,"gs4":2.3,"gh4":2.4,"go4":2.3,"gx5":0.2,"gb5":2.0,"gm5":3.5,"gs5":2.1,"gh5":2.4,"go5":2.3,"gx6":0.2,"gb6":2.0,"gm6":3.5,"gs6":2.3,"gh6":2.1,"go6":2.3,"gx7":0.2,"gb7":2.0,"gm7":3.5,"gs7":2.3,"gh7":2.4,"go7":2.1,"gx8":0.2,"gb8":2.0,"gm8":3.5,"gs8":2.3,"gh8":2.4,"go8":2.3,"gx9":0,"gb9":2.0,"gm9":3.5,"gs9":2.3,"gh9":2.4,"go9":2.3,"gx10":0.2,"gb10":2.1,"gm10":3.5,"gs10":2.3,"gh10":2.4,"go10":2.3,"gx11":0.2,"gb11":2.0,"gm11":2.1,"gs11":2.3,"gh11":2.4,"go11":2.3,"gx12":0.2,"gb12":2.0,"gm12":3.5,"gs12":2.1,"gh12":2.4,"go12":2.3,"gx13":0.2,"gb13":2.0,"gm13":3.5,"gs13":2.3,"gh13":2.1,"go13":2.3,"gx14":0.2,"gb14":2.0,"gm14":3.5,"gs14":2.3,"gh14":2.4,"go14":2.1,"gx15":0.2,"gb15":2.0,"gm15":3.5,"gs15":2.3,"gh15":2.4,"go15":2.3,"gx16":0,"gb16":2.0,"gm16":3.5,"gs16":2.3,"gh16":2.4,"go16":2.3,"gx17":0.2,"gb17":2.1,"gm17":3.5,"gs17":2.3};   // ARENA part 42: estimated cost of every wallpaper (lower = lighter on the PC)
 const CAT_LIST = [
   ['all', '🔥 ВСІ · ЗА КРУТІСТЮ|ALL · BY COOLNESS', 'Від найкрутіших до простіших|From the coolest to the simplest'],
   ['epic', '🏆 ТОП|TOP', 'Найефектніші шпалери|The most spectacular wallpapers'],
@@ -1437,9 +1390,15 @@ const CAT_LIST = [
   ['cyber', '⚡ КІБЕРПАНК|CYBERPUNK', 'Синтвейв, матриця, неон|Synthwave, matrix, neon'],
   ['nature', '🌿 ПРИРОДА|NATURE', 'Аврора, дощ, гори, море|Aurora, rain, mountains, sea'],
   ['abstract', '🎨 АБСТРАКЦІЯ|ABSTRACT', 'Мінімал, пастель, хвилі|Minimal, pastel, waves'],
+  ['fav', '★ УЛЮБЛЕНІ|★ FAVOURITES', 'Позначені зірочкою|Marked with a star'],
   ['simple', '🌑 ПРОСТІ МАТОВІ|SIMPLE MATTE', 'Спокійні темні фони без анімацій|Calm dark backgrounds, no animation']
 ];
-let scCurCat = 'all';
+let scCurCat = 'all', scSort = 'cool';
+/* ARENA part 42: sort modes of the wallpaper grid (coolness / lightest on the PC / by colour / A-Z) + a favourites filter + a power badge on every card */
+const SORTS = [['cool', '\u2B50 \u041a\u0420\u0423\u0422\u0406\u0421\u0422\u042c|\u2B50 COOLNESS'], ['light', '\u26A1 \u041d\u0410\u0419\u041b\u0415\u0413\u0428\u0406|\u26A1 LIGHTEST'], ['hue', '\uD83C\uDFA8 \u0417\u0410 \u041a\u041e\u041b\u042c\u041e\u0420\u041e\u041c|\uD83C\uDFA8 BY COLOUR'], ['az', '\uD83D\uDD24 \u0410\u2013\u042f|\uD83D\uDD24 A\u2013Z']];
+const scCost = id => (typeof SC_COST !== 'undefined' && SC_COST[id] !== undefined) ? SC_COST[id] : 10;
+const pwTier = id => { const c = scCost(id); return c <= 4 ? 0 : c <= 9 ? 1 : 2; };   // 0 = ECO, 1 = LOW, 2 = MID
+const hueKey = hx => { const n = parseInt(String(hx).replace('#', ''), 16) || 0, r = (n >> 16 & 255) / 255, g = (n >> 8 & 255) / 255, b = (n & 255) / 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn; if (d < .08) return 400 + mx; let h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h *= 60; if (h < 0) h += 360; return h; };
 
 window.ydScUi = function () {
   const g = $id('sceneGrid'); if (!g) return; const tx = T(), cur = state.scene | 0, lang = state.uiLang === 'EN' ? 1 : 0;
@@ -1472,16 +1431,25 @@ window.ydScUi = function () {
     catBar.appendChild(btn);
   });
 
+  let sortBar = $id('scSortBar');
+  if (!sortBar) { sortBar = document.createElement('div'); sortBar.id = 'scSortBar'; sortBar.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px;align-items:center'; g.parentNode.insertBefore(sortBar, g); }
+  sortBar.innerHTML = ''; { const l = document.createElement('span'); l.className = 'sc-note'; l.textContent = lang ? 'SORT:' : 'СОРТУВАННЯ:'; sortBar.appendChild(l); }
+  SORTS.forEach(([sid, sname]) => { const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'sc-b' + (scSort === sid ? ' on' : ''); btn.textContent = sname.split('|')[lang]; btn.onclick = () => { scSort = sid; ydScUi(); }; sortBar.appendChild(btn); });
+
   g.innerHTML = '';
   
   // 1.11: one flat grid, the coolest first (SC_RANK); the buttons above only filter it
   const rk = i => (SC_RANK[SC[i][0]] || 5);
-  SC.map((s, i) => i).filter(i => !HIDE.has(SC[i][0]) && (scCurCat === 'all' || (SC_CAT[SC[i][0]] || 'abstract') === scCurCat))
-    .sort((x, y) => rk(y) - rk(x) || x - y).forEach(i => {
+  const nmx = i => nm(SC[i]).toLowerCase(), cs = i => scCost(SC[i][0]);
+  const CMP = {cool: (x, y) => rk(y) - rk(x) || cs(x) - cs(y) || x - y, light: (x, y) => cs(x) - cs(y) || rk(y) - rk(x) || x - y,
+    hue: (x, y) => hueKey(SC[x][2][2]) - hueKey(SC[y][2][2]) || rk(y) - rk(x) || x - y, az: (x, y) => nmx(x).localeCompare(nmx(y), lang ? 'en' : 'uk') || x - y};
+  const fvs = new Set(Array.isArray(state.scfav) ? state.scfav : []);
+  SC.map((s, i) => i).filter(i => !HIDE.has(SC[i][0]) && (scCurCat === 'all' || (scCurCat === 'fav' ? fvs.has(SC[i][0]) : (SC_CAT[SC[i][0]] || 'abstract') === scCurCat)))
+    .sort(CMP[scSort] || CMP.cool).forEach(i => {
       const s = SC[i];
       const b = document.createElement('button'); b.type = 'button'; b.className = 'palette-card dt-card sc-card' + (cur === i + 1 && !(typeof ydDtTheme === 'function' && ydDtTheme()) ? ' selected' : '');
       const pv = document.createElement('div'); pv.className = 'palette-preview sc-pv'; pv.style.background = s[3]; pv.style.boxShadow = 'inset 0 -3px 0 ' + s[2][2];
-      const sn = document.createElement('strong'); sn.textContent = nm(s); b.append(pv, sn); b.title = nm(s) + ' \u00b7 ' + rk(i) + '/10';
+      const sn = document.createElement('strong'); sn.textContent = nm(s); const pw = document.createElement('em'); pw.className = 'sc-pw sc-pw' + pwTier(s[0]); pw.textContent = ['ECO', 'LOW', 'MID'][pwTier(s[0])]; b.append(pv, sn, pw); b.title = nm(s) + ' \u00b7 ' + rk(i) + '/10 \u00b7 ' + (lang ? 'power ' : 'споживання ') + scCost(s[0]);
       b.dataset.i = i;
       const fv = document.createElement('span'); fv.className = 'sc-fv' + (state.scfav && state.scfav.indexOf(s[0]) >= 0 ? ' on' : ''); fv.textContent = '\u2605'; fv.title = tx.scFavT;
       fv.onclick = e => { e.stopPropagation(); ydScFavToggle(s[0]); fv.classList.toggle('on'); }; fv.ondblclick = e => e.stopPropagation(); b.appendChild(fv);
@@ -1515,62 +1483,5 @@ setInterval(() => {
   ydRandomLook(true);   // 1.2: the same full random look as the button (a special theme no longer blocks it)
 }, 5000);
 
-/* the look of the spinner window: the controls are built once per language, then only their values are updated */
-const LOOKS = [   // [UA|EN, bg, text, accent, warm, panel, scene id, r, pa, bd, gl, font]
-  ['Неон|Neon', '#070d1a', '#d9e8ff', '#4fd8ff', '#ffb347', '#03060e', 'cyberrain', 18, 88, 1, 55, 1],
-  ['Сакура|Sakura', '#2a0f24', '#fff0f6', '#ff7fb5', '#ffd0a0', '#14060f', 'sakura', 26, 86, 1, 40, 2],
-  ['Космос|Cosmos', '#050a1e', '#eaf2ff', '#7dc8ff', '#ffd98a', '#02050f', 'comets', 14, 84, 1, 45, 1],
-  ['Сяйво|Aurora', '#04101a', '#e6fff6', '#4dffc3', '#b78bff', '#02080f', 'auroramtn', 20, 85, 1, 50, 0],
-  ['Лава|Lava', '#240a07', '#fff0e0', '#ff6a2a', '#ffc233', '#0f0302', 'lava', 8, 90, 2, 60, 5],
-  ['Золото|Gold', '#1c1405', '#fff6dc', '#ffcf40', '#ff9d2e', '#0b0702', 'golddust', 12, 90, 2, 45, 3],
-  ['Лід|Ice', '#eef3fa', '#1a2433', '#2563eb', '#d97706', '#f7f9fc', 'minimal', 22, 94, 1, 20, 1],
-  ['Ліс|Forest', '#06140c', '#e6ffe0', '#9cff5c', '#ffe27a', '#030a06', 'fireflies', 18, 88, 1, 40, 4]
-];
-let winPrev = null;
-function swPrevUpd() { if (!winPrev || !winPrev.st.isConnected) return; const w = state.swin; winPrev.show((w.sc | 0) - 1, {dim: w.dim, still: w.an === 0, mock: 'win', pal: [w.bg, w.text, w.accent, w.warm, w.panel], w}); }
-function swUi() {
-  const box = $id('swinBox'); if (!box) return; const tx = T(), lang = state.uiLang === 'EN' ? 'EN' : 'UA';
-  const h = $id('swHead'), sb = $id('swSub'); if (h) h.textContent = tx.swHead; if (sb) sb.textContent = tx.swSub;
-  { const se0 = $id('swSc'); if (se0) [...se0.options].forEach((o, k) => { if (k > 0) o.disabled = scLocked(k - 1); }); }   // 3.97: the locked legendary scenes
-  if (box.dataset.lang !== lang) {
-    box.dataset.lang = lang; box.innerHTML = ''; box.className = 'sw-box';
-    const tg = document.createElement('button'); tg.type = 'button'; tg.className = 'sc-b'; tg.id = 'swTog'; tg.onclick = () => { state.swin.on = state.swin.on ? 0 : 1; swSave(); }; box.appendChild(tg);
-    const pk = document.createElement('div'); pk.className = 'pickers';
-    [['bg', 'cBg'], ['text', 'cText'], ['accent', 'cAccent'], ['warm', 'cWarm'], ['panel', 'cPanel']].forEach(([k, n]) => {
-      const l = document.createElement('label'); l.className = 'pk'; l.innerHTML = '<input type="color" data-k="' + k + '"><span></span>'; l.lastChild.textContent = tx[n];
-      l.firstChild.oninput = e => { state.swin[k] = e.target.value; state.swin.on = 1; swSave(true); }; pk.appendChild(l);
-    });
-    box.appendChild(pk);
-    [['r', 0, 40, 1, ''], ['pa', 20, 100, 5, '%'], ['bd', 0, 4, 1, 'px'], ['gl', 0, 100, 5, ''], ['dim', 0, 80, 5, '%']].forEach(([k, lo, hi, stp, u]) => {
-      const l = document.createElement('label'); l.className = 'ex-field';
-      l.innerHTML = '<span><span></span> &middot; <span class="swv"></span></span><input class="tw-range" type="range" min="' + lo + '" max="' + hi + '" step="' + stp + '" data-k="' + k + '" data-u="' + u + '">';
-      l.firstChild.firstChild.textContent = tx[k]; l.lastChild.oninput = e => { state.swin[k] = +e.target.value; state.swin.on = 1; swSave(true); }; box.appendChild(l);
-    });
-    const fl = document.createElement('div'); fl.className = 'sc-btns'; const ft = document.createElement('span'); ft.style.cssText = 'align-self:center;font-size:11px;opacity:.7;margin-right:4px'; ft.textContent = tx.font; fl.appendChild(ft);
-    tx.fonts.forEach((n, i) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'sc-b'; b.dataset.f = i; b.textContent = n; if (FONTS[i]) b.style.fontFamily = FONTS[i]; b.onclick = () => { state.swin.f = i; state.swin.on = 1; swSave(); }; fl.appendChild(b); });
-    box.appendChild(fl);
-    const sl = document.createElement('label'); sl.className = 'ex-field'; sl.innerHTML = '<span></span><select id="swSc"></select>'; sl.firstChild.textContent = tx.bgl;
-    const se = sl.lastChild; se.add(new Option(tx.none, 0)); SC.forEach((s, i) => se.add(new Option(nm(s), i + 1)));
-    se.onchange = () => { state.swin.sc = +se.value; state.swin.on = 1; swSave(); }; box.appendChild(sl);
-    winPrev = makePrev('sc-win'); const wp = document.createElement('div'); wp.className = 'sc-prev'; wp.appendChild(winPrev.st); box.appendChild(wp);   // 3.96: preview of the window wallpaper
-    const mt = document.createElement('button'); mt.type = 'button'; mt.className = 'sc-b'; mt.id = 'swAn'; mt.onclick = () => { state.swin.an = state.swin.an === 0 ? 1 : 0; state.swin.on = 1; swSave(); }; box.appendChild(mt);
-    const lk = document.createElement('div'); lk.className = 'sc-btns'; const lt = document.createElement('span'); lt.style.cssText = 'align-self:center;font-size:11px;opacity:.7;margin-right:4px'; lt.textContent = tx.looks; lk.appendChild(lt);
-    LOOKS.forEach(L => { const b = document.createElement('button'); b.type = 'button'; b.className = 'sc-b'; b.textContent = L[0].split('|')[lang === 'EN' ? 1 : 0]; b.style.borderColor = L[3];
-      b.onclick = () => { Object.assign(state.swin, {on: 1, bg: L[1], text: L[2], accent: L[3], warm: L[4], panel: L[5], sc: scIdx(L[6]) + 1, r: L[7], pa: L[8], bd: L[9], gl: L[10], f: L[11]}); swSave(); }; lk.appendChild(b); });
-    const rn = document.createElement('button'); rn.type = 'button'; rn.className = 'sc-b'; rn.textContent = tx.rnd; rn.onclick = () => { const L = pick(LOOKS), s = pick(scFree()), P = SC[s][2];
-      Object.assign(state.swin, {on: 1, bg: P[0], text: P[1], accent: P[2], warm: P[3], panel: P[4], sc: s + 1, r: Math.round(rs(4, 32)), pa: 5 * Math.round(rs(14, 20)), bd: Math.round(rs(0, 3)), gl: 5 * Math.round(rs(2, 16)), f: Math.floor(rs(0, 6))}); swSave(); };
-    const rt = document.createElement('button'); rt.type = 'button'; rt.className = 'sc-b'; rt.textContent = tx.rst; rt.onclick = () => { state.swin = Object.assign({}, SWIN_DEF); swSave(); };
-    lk.append(rn, rt); box.appendChild(lk);
-  }
-  const w = state.swin, tg = $id('swTog'); tg.textContent = w.on ? tx.swOn : tx.swOff; tg.classList.toggle('on', !!w.on);
-  box.querySelectorAll('.pickers input').forEach(i => { i.value = w[i.dataset.k]; });
-  box.querySelectorAll('input[type=range]').forEach(i => { i.value = w[i.dataset.k]; i.previousSibling.querySelector('.swv').textContent = w[i.dataset.k] + i.dataset.u; });
-  box.querySelectorAll('[data-f]').forEach(b => b.classList.toggle('on', +b.dataset.f === (w.f | 0)));
-  const se = $id('swSc'); if (se) se.value = w.sc | 0;
-  swPrevUpd();
-  const an = $id('swAn'); if (an) { an.textContent = tx.an + ': ' + (w.an === 0 ? '||' : '>>'); an.classList.toggle('on', w.an !== 0); }
-}
-function swSave(live) { state.swin = sanitizeSwin(state.swin); save(); if (live) { const w = state.swin; const t = $id('swTog'); if (t) { t.textContent = T().swOn; t.classList.add('on'); } document.querySelectorAll('#swinBox input[type=range]').forEach(i => { i.previousSibling.querySelector('.swv').textContent = w[i.dataset.k] + i.dataset.u; }); swPrevUpd(); } else swUi(); }
-window.ydSwUi = swUi;
 window.addEventListener('load', () => { try { ydScUi(); } catch (_) {} });
 })();

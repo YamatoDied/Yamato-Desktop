@@ -1,0 +1,64 @@
+/* ui5.css - Release 1.3 part 23: calmer, easier Edit window
+   1) less text: every hint is ONE line; the whole text opens on hover / focus, or for everything at once with the "?" button in the head
+   2) cards a bit softer, rows react to the mouse, switches glow in the window colour
+   3) ready clock sizes (chips), 5 power buttons in the MINING tab */
+
+/* ---------- 1) less text ---------- */
+html .editor-page .ex-hint:not(.mn-err):not(.keep),
+html .editor-page .switch-text>small,
+html .editor-page .mx-hint{
+  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:1;line-clamp:1;overflow:hidden;
+}
+html .editor-page .page-heading p,
+html .editor-page .layout-card>p:not(.ex-hint):not(.mn-err):not(.keep){
+  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;
+}
+/* 1.3.36: NO MORE hover-expanding. A hint that grew under the cursor pushed the rows below it, the row under the mouse changed and
+   another hint opened (or the page scrolled under a still mouse) = hints flashed open for one frame and the layout jumped.
+   Now the layout never depends on the mouse: the full text is in the tooltip (title), a click on a hint opens / closes THAT hint,
+   the "?" button in the head opens all of them. */
+html .editor-overlay.ed-hints-on .editor-page .ex-hint,
+html .editor-overlay.ed-hints-on .editor-page .switch-text>small,
+html .editor-overlay.ed-hints-on .editor-page .mx-hint,
+html .editor-overlay.ed-hints-on .editor-page .page-heading p,
+html .editor-overlay.ed-hints-on .editor-page .layout-card>p,
+html .editor-overlay .editor-page .ed-open.ed-open{
+  display:block!important;-webkit-line-clamp:unset!important;line-clamp:unset!important;overflow:visible!important;
+}
+html .editor-page .ed-clamped{cursor:pointer}
+.ed-hbtn{font-size:15px;font-weight:700;line-height:1}
+.editor-overlay.ed-hints-on .ed-hbtn{color:#fff;background:color-mix(in srgb,var(--ed-acc) 25%,transparent);border-color:color-mix(in srgb,var(--ed-acc) 55%,transparent)}
+
+/* ---------- 2) softer, livelier ---------- */
+html .editor-page .layout-card.move-card{border-radius:14px;background:linear-gradient(180deg,rgba(255,255,255,.034),rgba(255,255,255,.012))}
+html .editor-page .layout-card .switch-row{transition:background .15s,border-color .15s}
+html .editor-page .layout-card .switch-row:hover{background:rgba(255,255,255,.05);border-color:color-mix(in srgb,var(--ed-acc) 22%,rgba(255,255,255,.09))}
+html .editor-page .switch-text b{font-weight:600;letter-spacing:.01em}
+html .editor-page .switch.on{box-shadow:0 0 12px color-mix(in srgb,var(--ed-acc) 40%,transparent)}
+html .editor-page .page-heading h2{letter-spacing:.06em}
+html .editor-page .mini-btn.active,html .editor-page .mn-preset-btn.active{border-color:var(--ed-acc);color:var(--ed-acc);background:color-mix(in srgb,var(--ed-acc) 18%,transparent)}
+html .editor-page .wide-btn:hover{border-color:color-mix(in srgb,var(--ed-acc) 45%,transparent)}
+
+/* ---------- 3) clocks: ready sizes ---------- */
+.wz-chips{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 12px}
+.wz-chip{height:26px;min-width:40px;padding:0 9px;border-radius:8px;border:1px solid var(--ed-line);background:rgba(255,255,255,.04);color:rgba(231,238,243,.8);font-size:11px;font-weight:600;cursor:pointer;transition:border-color .12s,color .12s,background .12s}
+.wz-chip:hover{border-color:color-mix(in srgb,var(--ed-acc) 50%,transparent);color:var(--ed-acc)}
+.wz-chip.on{border-color:var(--ed-acc);color:var(--ed-acc);background:color-mix(in srgb,var(--ed-acc) 16%,transparent)}
+
+/* ---------- MINING tab: 5 power buttons (25 / 50 / 75 / 100 / manual) ---------- */
+.mn-presets-grid{grid-template-columns:repeat(auto-fit,minmax(86px,1fr))!important}
+
+/* part 30: the battery help note is always visible (not clamped); no scroll jumps while the hint under the cursor opens */
+html .editor-page .w2-devnote{display:block;font-size:11px;line-height:1.45;opacity:.7;margin:8px 2px 2px}
+html .editor-page{overflow-anchor:none}
+
+/* 1.3.36: air between the blocks (nothing touches the next row / heading any more) */
+html .editor-page .ex-hint:not(.mn-err):not(.keep){margin:8px 0 10px!important}
+html .editor-page .layout-card>.card-title:not(:first-child){margin-top:18px}
+html .editor-page .dsk-block,html .editor-page .qs-block{display:block;margin:20px 0 0;padding-top:2px}
+html .editor-page .layout-card>.dsk-block:first-child,html .editor-page .layout-card>.qs-block:first-child{margin-top:0}
+html .editor-page .dsk-block>.card-title,html .editor-page .qs-block>.card-title{margin-top:0}
+html .editor-page .qs-block .wide-btn{margin-top:2px}
+html .editor-page .layout-card .switch-row+.switch-row,html .editor-page .layout-card .switch-row+.dsk-block,html .editor-page .layout-card .switch-row+.qs-block{margin-top:10px}
+html .editor-page .layout-card .switch-row+.dsk-block,html .editor-page .layout-card .switch-row+.qs-block{margin-top:22px}
+html .editor-page .layout-card .ex-hint+.switch-row,html .editor-page .layout-card p+.switch-row{margin-top:8px}

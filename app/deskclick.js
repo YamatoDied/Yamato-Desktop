@@ -8,9 +8,17 @@
 (function () {
   if (typeof HOST === 'undefined' || !HOST || (typeof SECONDARY !== 'undefined' && SECONDARY)) return;
   const $ = id => document.getElementById(id);
-  const SEL = ['#notesPanel', '#progressPanel', '#sysPanel', '#mediaPanel', '#aiPanel', '#mwWidget', '#timerWidget', '#dailyWidget', '#spinnerWidget', '#sp2Widget', '#calcWidget', '#pctWidget', '#chaosWidget',
+  const SEL = ['#notesPanel', '#progressPanel', '#sysPanel', '#mediaPanel', '#aiPanel', '#mwWidget', '#timerWidget', '#dailyWidget', '#calcWidget', '#pctWidget', '#chaosWidget', '#miningWidget', '#weatherWidget',
     '#openEditor', '#restartBtn', '#quitBtn', '#lockBtn', '#hostHint'];
   const EDIT_SEL = ['.editor-shell', '#moveBar', '#kbSheet.open', '#moveLayer > *', '#aiShell'];
+  /* 1.3.49: the EDIT / RESTART / LOCK / EXIT panel must work even when the widgets are NOT clickable (switch "Widgets can be clicked without Edit" off): before, it had no mouse then */
+  const EDGE_SEL = ['#openEditor', '#restartBtn', '#quitBtn', '#lockBtn', '#hostHint'];
+  /* ... and when it hides itself (state.eu.a) its whole place stays a hot zone, so the mouse reaches the page there and the panel can appear */
+  function edgeZone(out) {
+    const eu = $('edgeUi'); if (!eu || !eu.classList.contains('eu-auto')) return;
+    const c = getComputedStyle(eu); if (c.display === 'none' || c.visibility === 'hidden') return;
+    const r = eu.getBoundingClientRect(); if (r.width >= 4 && r.height >= 4) out.push(box(r));
+  }
   /* part 20: the things that were NOT in SEL (clocks, brand text, free labels): a click on them went to the file under them */
   const SEL_EXTRA = ['#heroCopy', '#analogWrap', '#brandText', '#customText1', '#customText2', '#customText3'];
   let wheelRecv = 0;   // wheel steps that really reached the page (reported to the host, which switches its wheel channel when none arrive)
@@ -53,11 +61,13 @@
     PAD = o.pad;
     if (o.lock && !ed) {   // locked (and not editing): only the lock button takes the mouse
       const b = $('lockBtn'); if (visible(b)) { const r = b.getBoundingClientRect(); if (r.width >= 4 && r.height >= 4) out.push(box(r)); }
+      edgeZone(out);
       return (window.devicePixelRatio || 1).toFixed(3) + '|' + out.join(';');
     }
     if ((embedEdit && o.all) || (window.ydChaosOn && window.ydChaosOn())) out.push([0, 0, Math.round(innerWidth), Math.round(innerHeight), 1].join(','));   // editing (or a CHAOS tool in hand, part 3e): the whole screen belongs to the page
     else {
-      if (o.click || embedEdit) for (const q of (o.shield ? SEL.concat(SEL_EXTRA) : SEL)) {
+      edgeZone(out);
+      for (const q of ((o.click || embedEdit) ? (o.shield ? SEL.concat(SEL_EXTRA) : SEL) : EDGE_SEL)) {
         const e = document.querySelector(q); if (!visible(e)) continue;
         const r = e.getBoundingClientRect(); if (r.width < 4 || r.height < 4) continue;
         out.push(box(r));

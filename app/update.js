@@ -6,7 +6,7 @@
    - Edit -> LAYOUT -> UPDATES: "UPDATE" installs the new version (files are replaced, the exe is rebuilt, the program restarts),
      "DOWNLOAD" just opens the zip in the browser. Nothing is installed without a button press. */
 
-const UPD_VER = 'Release 1.2';                                              // version of these files (the host has the same number inside the exe)
+const UPD_VER = 'Release 1.3';                                              // version of these files (the host has the same number inside the exe)
 const UPD_RELEASES = 'https://github.com/YamatoDied/Yamato-Desktop/releases';
 const UPD_EVERY_MS = 6 * 3600 * 1000;                               // automatic check: at start and then every 6 hours
 
@@ -53,6 +53,7 @@ const UPD = {exeVer: '', warned: false, rel: null, asset: null, err: '', checkin
    - Modern releases: "Release 1.2", "YD Release 1.2", "Release-1.2", "v1.2", "1.2".
    - Supports beta / pre-release suffixes: "Release 1.3-beta1" is older than "Release 1.3".
    - Legacy pre-releases (e.g. old "YD 3.73", "YD 3.78", "3.34") are Epoch 0 and never override modern Release 1.x+ (Epoch 1). */
+const updPreRank = t => t === 'alpha' ? 1 : t === 'rc' ? 3 : 2;   // alpha < beta/pre < rc < final
 function updVer(s) {
   const str = String(s || '').trim();
   if (!str) return null;
@@ -62,7 +63,7 @@ function updVer(s) {
     const nums = mRel[1].split('.').map(Number);
     const preType = mRel[2] ? mRel[2].toLowerCase() : null;
     const preNum = mRel[3] ? Number(mRel[3]) : (preType ? 1 : 0);
-    return { epoch: 1, nums, pre: preType ? preNum : 999 };
+    return { epoch: 1, nums, pre: preType ? updPreRank(preType) * 1000 + Math.min(preNum, 999) : 999999 };
   }
   // 2. Standard SemVer: "v1.2", "1.2", "YD 1.2" (modern era >= 1.0, but NOT legacy 2.x/3.x)
   const mVer = str.match(/(?:^|[^a-z0-9])v?(\d+(?:\.\d+)*)(?:[-._]?(beta|rc|alpha|pre)\.?(\d+)*)?/i);
@@ -74,7 +75,7 @@ function updVer(s) {
     }
     const preType = mVer[2] ? mVer[2].toLowerCase() : null;
     const preNum = mVer[3] ? Number(mVer[3]) : (preType ? 1 : 0);
-    return { epoch: 1, nums, pre: preType ? preNum : 999 };
+    return { epoch: 1, nums, pre: preType ? updPreRank(preType) * 1000 + Math.min(preNum, 999) : 999999 };
   }
   return null;
 }

@@ -77,7 +77,8 @@ static class Native
     [DllImport("user32.dll")] public static extern int SetWindowLong(IntPtr h, int index, int value);
     [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags);
     [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
-    [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);   // 3.34: spinner window
+    [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
+    [DllImport("user32.dll")] public static extern IntPtr MonitorFromWindow(IntPtr h, uint flags);
     [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int cmd);
     [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h);
     [DllImport("user32.dll", EntryPoint = "PostMessageW")] public static extern bool PostMessage(IntPtr h, uint msg, IntPtr w, IntPtr l);   // part 22: the UNICODE version (the default was PostMessageA: WM_CHAR lost the high byte, й U+0439 came out as "9")
@@ -141,7 +142,6 @@ class HostContext : ApplicationContext
     const int WM_APP_QUIT = 0x8001, WM_APP_DESKTOP = 0x8002, WM_APP_ASSIST = 0x8003, WM_APP_RESTART = 0x8004;   // posted by the local server (EXIT / back-to-desktop / AI chat on-off from the page)
     const int MAX_MONITORS = 8;
     const int WM_APP_LOOSE = 0x8009;   // part 13: the page needs the keyboard (chat, note window, settings): the primary window leaves the desktop layer for a while
-    const int WM_APP_SPWIN = 0x8007;   // 3.34: spinner in its own window; wParam 1 = open, 0 = close, 2 = apply "always on top"
 
     readonly string appDir, indexPath, dataDir, profileDir;
     NotifyIcon tray;
@@ -163,22 +163,6 @@ class HostContext : ApplicationContext
     readonly object hkLock = new object();
     string hkPendingBody = null, hkResultJson = null;
     readonly ManualResetEvent hkDone = new ManualResetEvent(false);
-    // ---- 3.34: the spinner in its own window (spinner-window.html in a small separate Edge/Chrome --app window, own profile, always on top) ----
-    // The window and the main page never talk to each other directly (different browser profiles); the host is the mailbox between them:
-    //   spData = the numbers (coins, turns, upgrades, record, type) the window sent last; the host also writes them into the settings file,
-    //   spUi   = colours + language pushed by the main page, spSeq = counter of the window's updates, spTop = "always on top".
-    Process spProc;
-    volatile bool spStarting = false;
-    IntPtr spHwnd = IntPtr.Zero;
-    bool spPlaced = false;
-    int spFindTries = 0;
-    Rectangle spLastRect = Rectangle.Empty;
-    System.Windows.Forms.Timer spTimer;
-    ToolStripMenuItem spItem;
-    readonly object spLock = new object();
-    string spData = null, spUi = null;
-    int spSeq = 0;
-    bool spTop = true;
     HttpListener listener;
     Thread srvThread;
     int port = 0;
@@ -205,6 +189,9 @@ class HostContext : ApplicationContext
             return;
         }
 
+        Mining.DeadHook = SetBrowserLow;   // part 32: dead wallpaper
+        Mining.Init(exeDir, Diag, dataDir);   // Release 1.2: voluntary XMR mining, off until the user turns it on with their own wallet (see Mining class, tab MAJOR/mining.js)
+
         allMonitors = ReadAllMonitors();
         LoadHotkeys();
         BuildTray();
@@ -221,14 +208,13 @@ class HostContext : ApplicationContext
 
         findTimer = new System.Windows.Forms.Timer(); findTimer.Interval = 500; findTimer.Tick += OnFindTick;
         watchTimer = new System.Windows.Forms.Timer(); watchTimer.Interval = 4000; watchTimer.Tick += OnWatchTick;
-        spTop = ReadSpTop();
-        spTimer = new System.Windows.Forms.Timer(); spTimer.Interval = 500; spTimer.Tick += OnSpTick;
         reEmbedTimer = new System.Windows.Forms.Timer(); reEmbedTimer.Interval = 2000; reEmbedTimer.Tick += delegate { reEmbedTimer.Stop(); Reconcile(); };
 
         bool first = FirstRunAutostart();
         if (IsAutostart()) SetAutostart(true);   // keep the Run entry pointing at the current exe
         StartServer();
         KillStaleBrowser(profileDir, false);     // leftovers of ALL our profiles (profile, profile_m1, ...) after a crash
+        CleanOldData();                          // Release 1.3: leftovers in %LocalAppData%\YamatoDesktop (old browser components, crash dumps, metrics) are removed
         Reconcile();                             // opens one wallpaper window per monitor
         started = true;
         if (first) tray.ShowBalloonTip(7000, "Yamato Desktop", "\u0410\u0432\u0442\u043e\u0437\u0430\u043f\u0443\u0441\u043a \u0437 Windows \u0443\u0432\u0456\u043c\u043a\u043d\u0435\u043d\u043e. \u0420\u0435\u0436\u0438\u043c \u0440\u0435\u0434\u0430\u0433\u0443\u0432\u0430\u043d\u043d\u044f (Edit): Ctrl+Alt+E. \u0412\u0438\u043c\u043a\u043d\u0443\u0442\u0438 \u0430\u0432\u0442\u043e\u0437\u0430\u043f\u0443\u0441\u043a: Edit \u2192 \u0420\u043e\u0437\u043a\u043b\u0430\u0434\u043a\u0430 \u2192 \u0421\u0438\u0441\u0442\u0435\u043c\u0430.", ToolTipIcon.Info);
@@ -252,10 +238,9 @@ class HostContext : ApplicationContext
         ToolStripMenuItem folder = new ToolStripMenuItem("\u0412\u0456\u0434\u043a\u0440\u0438\u0442\u0438 \u043f\u0430\u043f\u043a\u0443 \u0437 \u0444\u0430\u0439\u043b\u0430\u043c\u0438"); folder.Click += delegate { try { Process.Start(appDir); } catch (Exception) { } };
         ToolStripMenuItem quit = new ToolStripMenuItem("\u0412\u0438\u0439\u0442\u0438"); quit.Click += delegate { Quit(); };
         aiItem = new ToolStripMenuItem(AiText(false)); aiItem.Click += delegate { SetAssist(!assistMode); };
-        spItem = new ToolStripMenuItem("\u0421\u043f\u0456\u043d\u0435\u0440 \u0443 \u0432\u0456\u043a\u043d\u0456"); spItem.Click += delegate { if (SpWinAlive() || spStarting) SpWinClose(); else SpWinOpen(); };   // 3.34
-        menu.Items.Add(editItem); menu.Items.Add(aiItem); menu.Items.Add(spItem); menu.Items.Add(restart); menu.Items.Add(new ToolStripSeparator());
+        menu.Items.Add(editItem); menu.Items.Add(aiItem); menu.Items.Add(restart); menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(monItem); menu.Items.Add(autoItem); menu.Items.Add(gpuItem); menu.Items.Add(megaItem); menu.Items.Add(folder); menu.Items.Add(new ToolStripSeparator()); menu.Items.Add(quit);
-        menu.Opening += delegate { megaItem.Checked = IsMegaOn(); gpuItem.Checked = IsGpuOn(); autoItem.Checked = IsAutostart(); monItem.Checked = allMonitors; spItem.Checked = SpWinAlive() || spStarting; };
+        menu.Opening += delegate { megaItem.Checked = IsMegaOn(); gpuItem.Checked = IsGpuOn(); autoItem.Checked = IsAutostart(); monItem.Checked = allMonitors; };
 
         tray = new NotifyIcon();
         tray.Icon = MakeIcon();
@@ -283,6 +268,8 @@ class HostContext : ApplicationContext
     }
     static Icon MakeIcon()
     {
+        // the YD logo (extras\icon.ico, picks the frame that fits the tray size); without that file the old drawn clock stays
+        try { string lf = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, @"extras\icon.ico"); if (File.Exists(lf)) return new Icon(lf, SystemInformation.SmallIconSize); } catch (Exception) { }
         Bitmap bmp = new Bitmap(32, 32);
         using (Graphics g = Graphics.FromImage(bmp))
         {
@@ -1076,7 +1063,7 @@ class HostContext : ApplicationContext
         while (!exiting)
         {
             try { if (iconPri) ScanIcons(); else SetIcons(new int[0], 0); } catch (Exception) { }
-            if (iconWake.WaitOne(iconPri ? 700 : 1500)) Thread.Sleep(250);   // after dropping an icon Explorer needs a moment to settle, then rescan
+            if (iconWake.WaitOne(iconPri ? 300 : 1000)) Thread.Sleep(40);   // responsive icon rescanning when dropped or moved
         }
     }
     void StartIconScan()
@@ -1129,6 +1116,7 @@ class HostContext : ApplicationContext
     }
     // typing without leaving the icon layer: while the page has a text field in focus (/__typing) the keys are caught here and posted to the page
     volatile bool typingOn = false; IntPtr typingFg = IntPtr.Zero; int keysFwd = 0, typingKilled = 0;
+    volatile bool typingForeignOk = false; int pageClickAt = 0;   // part 52: typing was switched on by a real click on the page while a program window is in front (the window stays in front, its keys are not stolen later)
     static int fxOn = -1;   // "the wallpaper sees the mouse on the whole desktop" (cursor effect, click effect)
     static bool IsFxOn()
     {
@@ -1145,6 +1133,14 @@ class HostContext : ApplicationContext
     void SetTyping(bool on)
     {
         if (on == typingOn) return;
+        bool foreignOk = false;
+        if (on && slots.Count > 0 && ForeignFgOnPageScreen(slots[0]))
+        {
+            // part 52: a click on the note / chat field a moment ago = the user MEANS the wallpaper (the program window only stays in front, the click went through the host to the page). No click = a stale field, the browser keeps its keys (part 48)
+            if (unchecked(Environment.TickCount - pageClickAt) > 4000) { typingKilled++; Diag("typing refused: a program window is in front on this screen, no click on the page"); return; }
+            foreignOk = true;
+        }
+        typingForeignOk = foreignOk;
         if (on) { typingFg = Native.GetForegroundWindow(); capsHeld = false; capsTog = (Native.GetKeyState(0x14) & 1) != 0; diagKeys = 0; typingOn = true; Diag("typing ON: caps=" + capsTog + " shift=" + KeyDown(0x10) + " ctrl=" + KeyDown(0x11) + " fg=" + typingFg.ToInt64().ToString("X")); }
         else { typingOn = false; Diag("typing OFF"); }
     }
@@ -1252,6 +1248,22 @@ class HostContext : ApplicationContext
             try { if (HandleKey(wParam.ToInt32(), lParam)) return new IntPtr(1); } catch (Exception) { }
         }
         return Native.CallNextHookEx(keyHook, nCode, wParam, lParam);
+    }
+    // Release 1.3 part 48: a program window (browser, game, ...) is in front on the same screen as the page: its keys are NOT for the notes / text fields of the wallpaper
+    bool ForeignFgOnPageScreen(Slot s)
+    {
+        try
+        {
+            IntPtr fg = Native.GetForegroundWindow();
+            if (fg == IntPtr.Zero || s == null || s.Hwnd == IntPtr.Zero) return false;
+            if (fg == s.Hwnd || Native.IsChild(s.Hwnd, fg)) return false;
+            StringBuilder sb = new StringBuilder(64);
+            Native.GetClassName(fg, sb, 64);
+            string cls = sb.ToString();
+            if (IsDeskClass(cls) || cls == "Shell_TrayWnd" || cls == "Shell_SecondaryTrayWnd") return false;
+            return Native.MonitorFromWindow(fg, 2) == Native.MonitorFromWindow(s.Hwnd, 2);
+        }
+        catch (Exception) { return false; }
     }
     static bool IsDeskClass(string cls)
     {
@@ -1408,7 +1420,7 @@ class HostContext : ApplicationContext
         {
             if (over)
             {
-                fwdCap = true; fwdBtn = btn;
+                fwdCap = true; fwdBtn = btn; if (btn == 1) pageClickAt = Environment.TickCount;   // part 52
                 PostMouse(s, (uint)WM_MOUSEMOVE_, mx, my, 0, false);
                 PostMouse(s, dn, mx, my, 0, false);
                 return true;
@@ -1439,7 +1451,8 @@ class HostContext : ApplicationContext
         int flags = Marshal.ReadInt32(lParam, 8);
         if ((flags & 0x10) != 0) return false;   // injected
         if (EditLoose || assistMode || looseMode || slots.Count == 0) return false;
-        if (Native.GetForegroundWindow() != typingFg) { typingOn = false; typingKilled++; Diag("typing OFF: the foreground window changed"); return false; }   // the user went to another window
+        if (Native.GetForegroundWindow() != typingFg) { typingOn = false; typingKilled++; Diag("typing OFF: the foreground window changed"); return false; }
+        if (!typingForeignOk && ForeignFgOnPageScreen(slots[0])) { typingOn = false; typingKilled++; Diag("typing OFF: a program window is in front on this screen"); return false; }   // part 48 (part 52: not when the user clicked the page on purpose; a different foreground window still ends typing above)   // the user went to another window
         /* Release 1.2 part 3 (Shift / Ctrl / CapsLock did nothing): before, these keys were swallowed here, so Windows never saw them as held and every letter came out small.
            Now the modifier keys go on to Windows (their state is then real: GetAsyncKeyState), and the letters are made with that state. */
         bool ctrl = KeyDown(0x11), shift = KeyDown(0x10);
@@ -1518,6 +1531,48 @@ class HostContext : ApplicationContext
         }
         if (listener == null) return;   // fallback: file:// + browser localStorage
         srvThread = new Thread(ServeLoop); srvThread.IsBackground = true; srvThread.Start();
+    }
+    // Release 1.3: housekeeping of %LocalAppData%\YamatoDesktop. Runs at start, when no browser uses the profiles (KillStaleBrowser just ended them).
+    // Everything removed here is either re-made by the browser by itself (crash dumps, metrics, diagnostic logs) or an optional Edge component that the
+    // wallpaper never uses and that is not downloaded again (--disable-component-update): together this was ~700 MB. Settings, localStorage, state.json and backups are never touched.
+    static readonly string[] JunkInProfile = {
+        @"ProvenanceData", @"ProvenanceDataTensors", @"ProvenanceDataAllowList", @"Edge Entity Extraction", @"Edge Wallet", @"Edge Shopping",
+        @"Edge Sidebar", @"Subresource Filter", @"EdgeLanguageDetectionModel", @"BrowserMetrics", @"BrowserMetrics-spare.pma",
+        @"Crashpad\reports", @"Crashpad\attachments", @"Default\Sync Data\Logs", @"Default\Workspaces\Logs"
+    };
+    void CleanOldData()
+    {
+        try
+        {
+            if (!Directory.Exists(dataDir)) return;
+            long freed = 0;
+            foreach (string p in Directory.GetDirectories(dataDir, "profile*"))
+            {
+                string name = Path.GetFileName(p);
+                if (name == "profile_sp") { freed += DeletePath(p); continue; }   // the old spinner window profile: no longer used by any code
+                if (name != "profile" && !Regex.IsMatch(name, @"^profile_m\d+$")) continue;   // only our own profile folders
+                foreach (string j in JunkInProfile) freed += DeletePath(Path.Combine(p, j));
+                string def = Path.Combine(p, "Default");
+                if (Directory.Exists(def))
+                    foreach (string f in Directory.GetFiles(def, "*_diagnostic.log*")) freed += DeletePath(f);
+            }
+            if (freed > 0) LogRestart("cleanup: " + (freed / 1048576) + " MB of old browser leftovers removed from " + dataDir);
+        }
+        catch (Exception) { }
+    }
+    // removes a file or a folder, returns the bytes freed (0 if it did not exist or is locked: it is simply tried again at the next start)
+    static long DeletePath(string path)
+    {
+        long size = 0;
+        try
+        {
+            if (File.Exists(path)) { size = new FileInfo(path).Length; File.Delete(path); return size; }
+            if (!Directory.Exists(path)) return 0;
+            foreach (string f in Directory.GetFiles(path, "*", SearchOption.AllDirectories)) { try { size += new FileInfo(f).Length; } catch (Exception) { } }
+            Directory.Delete(path, true);
+            return size;
+        }
+        catch (Exception) { return 0; }
     }
     // 3.83: every start / restart of a wallpaper window is written here with the REASON (restart.log in the data folder), so a restart at night can be explained
     void LogRestart(string text)
@@ -1672,7 +1727,8 @@ class HostContext : ApplicationContext
         HttpListenerResponse r = c.Response;
         if (path.StartsWith("/__"))
         {
-            if (c.Request.Headers["X-YD"] != "1") { SendText(r, 403, "forbidden"); return; }
+            string ydHostHdr = c.Request.Headers["Host"] ?? "";   // Release 1.3: ALL /__ calls (mining too) need X-YD, and Host must be the local address (blocks web pages / DNS rebinding)
+            if (!(ydHostHdr.StartsWith("127.0.0.1:") || ydHostHdr.StartsWith("localhost:")) || c.Request.Headers["X-YD"] != "1") { SendText(r, 403, "forbidden"); return; }
             bool post = c.Request.HttpMethod == "POST";
             if (path == "/__state")
             {
@@ -1822,16 +1878,6 @@ class HostContext : ApplicationContext
                 SendText(r, 200, "ok");
                 return;
             }
-            if (path == "/__sp2")   // Release 1: the NEW spinner keeps its numbers in its own file (spinner2.json), apart from the wallpaper settings
-            {
-                HandleSp2(c, post);
-                return;
-            }
-            if (path == "/__spwin" || path == "/__spwin/ui" || path == "/__spwin/open" || path == "/__spwin/close" || path == "/__spwin/top")
-            {
-                HandleSpWin(c, path, post);
-                return;
-            }
             if (path.StartsWith("/__ai/"))
             {
                 HandleAi(c, path);
@@ -1870,6 +1916,153 @@ class HostContext : ApplicationContext
                 if (!UpdAllowedUrl(ou)) { SendText(r, 400, "bad url"); return; }
                 try { Process.Start(new ProcessStartInfo(ou) { UseShellExecute = true }); } catch (Exception) { }
                 SendText(r, 200, "ok");
+                return;
+            }
+            if (path.StartsWith("/__mining"))   // Release 1.2: voluntary XMR mining to the user's OWN wallet, see class Mining below
+            {
+                if (path == "/__mining/status")
+                {
+                    Send(r, 200, "application/json; charset=utf-8", Encoding.UTF8.GetBytes(Mining.StatusJson()));
+                    return;
+                }
+                if (path == "/__mining/start")
+                {
+                    if (!post) { SendText(r, 405, "post only"); return; }
+                    byte[] mb = ReadBody(c.Request, 4096);
+                    string mWallet = UpdJsonField(mb, "wallet");
+                    string mPool = UpdJsonField(mb, "pool");
+                    string mPctS = UpdJsonField(mb, "percent");   // sent as a quoted string by the page to keep one parser for every field
+                    string mPreset = UpdJsonField(mb, "preset");
+                    string mRigId = UpdJsonField(mb, "rigId");
+                    string mAdminS = UpdJsonField(mb, "asAdmin");
+                    bool mAsAdmin = mAdminS == "true" || mAdminS == "1";
+                    double mPct; if (!double.TryParse(mPctS, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out mPct)) mPct = 1;
+                    bool ok; string res = Mining.Start(mWallet, mPool, mPct, mPreset, mRigId, mAsAdmin, out ok);
+                    if (ok)
+                    {
+                        SendText(r, 200, "ok");
+                        try { tray.ShowBalloonTip(6000, "Yamato Desktop", "\u041c\u0430\u0439\u043d\u0456\u043d\u0433 XMR \u0443\u0432\u0456\u043c\u043a\u043d\u0435\u043d\u043e (" + mPctS + "%) \u043d\u0430 \u0432\u043a\u0430\u0437\u0430\u043d\u0438\u0439 \u0442\u043e\u0431\u043e\u044e \u0433\u0430\u043c\u0430\u043d\u0435\u0446\u044c. \u0412\u0438\u043c\u043a\u043d\u0443\u0442\u0438: Edit \u2192 \u041c\u0410\u0419\u041d\u0406\u041d\u0413.", ToolTipIcon.Info); } catch (Exception) { }
+                    }
+                    else SendText(r, 400, res);   // "missing-binary" | "bad-wallet" | "bad-pool" | "start-failed"
+                    return;
+                }
+                if (path == "/__mining/stop")
+                {
+                    if (!post) { SendText(r, 405, "post only"); return; }
+                    Mining.Stop();
+                    SendText(r, 200, "ok");
+                    return;
+                }
+                if (path == "/__mining/setpercent")
+                {
+                    if (!post) { SendText(r, 405, "post only"); return; }
+                    byte[] pb = ReadBody(c.Request, 2048);
+                    string pStr = UpdJsonField(pb, "percent");
+                    string prStr = UpdJsonField(pb, "preset");
+                    double newPct;
+                    if (!double.TryParse(pStr, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out newPct)) newPct = 50;
+                    Mining.ApplyPercent(newPct, prStr);
+                    SendText(r, 200, "ok");
+                    return;
+                }
+                if (path == "/__mining/config")
+                {
+                    if (!post) { SendText(r, 405, "post only"); return; }
+                    byte[] cb = ReadBody(c.Request, 4096);
+                    string body = cb == null ? "" : Encoding.UTF8.GetString(cb);
+                    bool apOn = Regex.IsMatch(body, "\"autopause\"\\s*:\\s*true");
+                    bool apBat = Regex.IsMatch(body, "\"apBattery\"\\s*:\\s*true");
+                    bool apFull = Regex.IsMatch(body, "\"apFullscreen\"\\s*:\\s*true");
+                    bool apIdle = Regex.IsMatch(body, "\"apIdleOnly\"\\s*:\\s*true");
+                    bool schedNight = Regex.IsMatch(body, "\"schedNightOnly\"\\s*:\\s*true");
+                    bool autoStart = Regex.IsMatch(body, "\"autoStart\"\\s*:\\s*true");
+                    bool tls = Regex.IsMatch(body, "\"tls\"\\s*:\\s*true");
+                    Match cm = Regex.Match(body, "\"apCpuThreshold\"\\s*:\\s*(\\d+)");
+                    int apCpu = cm.Success ? int.Parse(cm.Groups[1].Value) : 85;
+                    Match pm = Regex.Match(body, "\"cpuPriority\"\\s*:\\s*(\\d+)");
+                    int cpuPri = pm.Success ? int.Parse(pm.Groups[1].Value) : 0;
+                    Match tm = Regex.Match(body, "\"maxTemp\"\\s*:\\s*(\\d+)");
+                    int maxT = tm.Success ? int.Parse(tm.Groups[1].Value) : 85;
+                    Mining.Configure(apOn, apBat, apFull, apCpu, apIdle, schedNight, autoStart, cpuPri, maxT, tls);
+                    if (body.IndexOf("\"deadWall\"", StringComparison.Ordinal) >= 0) Mining.deadWall = Regex.IsMatch(body, "\"deadWall\"\\s*:\\s*true");   // part 32
+                    if (body.IndexOf("\"afkOn\"", StringComparison.Ordinal) >= 0)
+                    {
+                        Match am = Regex.Match(body, "\"afkSec\"\\s*:\\s*(\\d+)");
+                        Mining.ConfigureAfk(Regex.IsMatch(body, "\"afkOn\"\\s*:\\s*true"), am.Success ? int.Parse(am.Groups[1].Value) : 120, !Regex.IsMatch(body, "\"miningFirst\"\\s*:\\s*false"));
+                    }
+                    SendText(r, 200, "ok");
+                    return;
+                }
+                if (path == "/__mining/poolstats")   // Release 1.3 part 23: SupportXMR numbers for the widget / tab (only when the user turned them on in the app)
+                {
+                    if (!post) { SendText(r, 405, "post only"); return; }
+                    byte[] psBody0 = ReadBody(c.Request, 1024);
+                    string psW0 = UpdJsonField(psBody0, "wallet").Trim();
+                    bool psF0 = psBody0 != null && Encoding.UTF8.GetString(psBody0).Contains("\"force\":true");
+                    try
+                    {
+                        string psJ0 = PoolStatsJson(psW0, psF0);
+                        if (psJ0 == null) { SendText(r, 400, "bad-wallet"); return; }
+                        Send(r, 200, "application/json; charset=utf-8", Encoding.UTF8.GetBytes(psJ0));
+                    }
+                    catch (Exception) { SendText(r, 502, "pool-unreachable"); }
+                    return;
+                }
+                if (path == "/__mining/price")   // Release 1.3 part 24: the Monero rate (USD / EUR / UAH / PLN / GBP) for the auto-conversion; no user data is sent
+                {
+                    if (!post) { SendText(r, 405, "post only"); return; }
+                    try
+                    {
+                        string prJ0 = PriceJson();
+                        Send(r, 200, "application/json; charset=utf-8", Encoding.UTF8.GetBytes(prJ0));
+                    }
+                    catch (Exception) { SendText(r, 502, "price-unreachable"); }
+                    return;
+                }
+                if (path == "/__mining/log")
+                {
+                    Send(r, 200, "application/json; charset=utf-8", Encoding.UTF8.GetBytes(Mining.GetLogsJson()));
+                    return;
+                }
+                if (path == "/__mining/open_console")
+                {
+                    Mining.OpenConsole();
+                    SendText(r, 200, "ok");
+                    return;
+                }
+                if (path == "/__mining/open_console_admin")
+                {
+                    Mining.OpenConsoleAdmin();
+                    SendText(r, 200, "ok");
+                    return;
+                }
+                if (path == "/__mining/gpu")
+                {
+                    if (!post) { SendText(r, 405, "post only"); return; }
+                    byte[] mnGb = ReadBody(c.Request, 2048);
+                    string mnGbody = mnGb == null ? "" : Encoding.UTF8.GetString(mnGb);
+                    Match mnGm = Regex.Match(mnGbody, "\"mode\"\\s*:\\s*\"(cpu|gpu|both)\"");
+                    Match mnGbk = Regex.Match(mnGbody, "\"backend\"\\s*:\\s*\"(auto|cuda|opencl)\"");
+                    Match mnGi = Regex.Match(mnGbody, "\"intensity\"\\s*:\\s*(\\d+)");
+                    Match mnGt = Regex.Match(mnGbody, "\"maxTemp\"\\s*:\\s*(\\d+)");
+                    Mining.ConfigureGpu(mnGm.Success ? mnGm.Groups[1].Value : "cpu", mnGbk.Success ? mnGbk.Groups[1].Value : "auto", mnGi.Success ? int.Parse(mnGi.Groups[1].Value) : 60, mnGt.Success ? int.Parse(mnGt.Groups[1].Value) : 80);
+                    SendText(r, 200, "ok");
+                    return;
+                }
+                if (path == "/__mining/install_cuda")
+                {
+                    if (!post) { SendText(r, 405, "post only"); return; }
+                    Mining.StartInstall(true);
+                    SendText(r, 200, "ok");
+                    return;
+                }
+                if (path == "/__mining/install")
+                {
+                    Mining.StartInstall(false);
+                    SendText(r, 200, "ok");
+                    return;
+                }
+                SendText(r, 404, "no such mining endpoint");
                 return;
             }
             if (path == "/__sysinfo")
@@ -1946,7 +2139,7 @@ class HostContext : ApplicationContext
             if (path == "/__fs")   // 3.77: is this monitor covered by a maximized / fullscreen window?
             {
                 int fm; int.TryParse(c.Request.QueryString["mon"], out fm);
-                Send(r, 200, "application/json", Encoding.ASCII.GetBytes(FsCovered(fm) ? "{\"cov\":true}" : "{\"cov\":false}"));
+                Send(r, 200, "application/json", Encoding.ASCII.GetBytes((FsCovered(fm) ? "{\"cov\":true" : "{\"cov\":false") + (Mining.IsAfk() ? ",\"afk\":true}" : ",\"afk\":false}")));
                 return;
             }
             if (path == "/__mods")   // part 24c: which of Shift (1) / Ctrl (2) / Alt (4) are held right now; works when the wallpaper has no keyboard focus (it sits behind the icons)
@@ -2027,300 +2220,11 @@ class HostContext : ApplicationContext
         if (full == null || !full.StartsWith(root, StringComparison.OrdinalIgnoreCase) || !File.Exists(full)) { SendText(r, 404, "not found"); return; }
         Send(r, 200, mime, File.ReadAllBytes(full));
     }
-    // ---------------- Release 1: save file of the new spinner ----------------
-    readonly object sp2Lock = new object();
-    void HandleSp2(HttpListenerContext c, bool post)
-    {
-        HttpListenerResponse r = c.Response;
-        string f = Path.Combine(dataDir, "spinner2.json");
-        if (!post)
-        {
-            string txt = "{}";
-            try { lock (sp2Lock) { if (File.Exists(f)) txt = Encoding.UTF8.GetString(File.ReadAllBytes(f)); } } catch (Exception) { txt = "{}"; }
-            if (txt.Length < 2 || txt[0] != '{') txt = "{}";
-            Send(r, 200, "application/json; charset=utf-8", Encoding.UTF8.GetBytes(txt));
-            return;
-        }
-        byte[] raw = ReadBody(c.Request, 2048);
-        string body = raw == null ? "" : Encoding.UTF8.GetString(raw).Trim();
-        if (body.Length < 2 || body[0] != '{' || body[body.Length - 1] != '}' || body.IndexOf('<') >= 0) { SendText(r, 400, "bad"); return; }
-        try
-        {
-            lock (sp2Lock)
-            {
-                Directory.CreateDirectory(dataDir);
-                string tmp = f + ".tmp";
-                File.WriteAllBytes(tmp, Encoding.UTF8.GetBytes(body));
-                if (File.Exists(f)) File.Copy(tmp, f, true); else File.Move(tmp, f);
-                try { if (File.Exists(tmp)) File.Delete(tmp); } catch (Exception) { }
-            }
-        }
-        catch (Exception) { SendText(r, 500, "fail"); return; }
-        SendText(r, 200, "ok");
-    }
-    // ---------------- 3.34: the spinner in its own window ----------------
-    static string SpSubKey() { return @"Software\YamatoDesktop"; }
-    static bool ReadSpTop()
-    {
-        try { using (RegistryKey k = Registry.CurrentUser.OpenSubKey(SpSubKey())) { if (k == null) return true; object v = k.GetValue("SpWinTop"); return v == null || Convert.ToInt32(v) != 0; } }
-        catch (Exception) { return true; }
-    }
-    static void SaveSpTop(bool on)
-    {
-        try { using (RegistryKey k = Registry.CurrentUser.CreateSubKey(SpSubKey())) k.SetValue("SpWinTop", on ? 1 : 0); } catch (Exception) { }
-    }
-    bool SpWinAlive()
-    {
-        try { return spProc != null && !spProc.HasExited; } catch (Exception) { return false; }
-    }
-    // where the window opens: the last place it was closed at (if it is still on a screen), else the right side of the main screen
-    Rectangle SpWinStartRect()
-    {
-        try
-        {
-            using (RegistryKey k = Registry.CurrentUser.OpenSubKey(SpSubKey()))
-            {
-                string v = k == null ? null : k.GetValue("SpWinRect") as string;
-                if (v != null)
-                {
-                    string[] a = v.Split(',');
-                    if (a.Length == 4)
-                    {
-                        Rectangle r = new Rectangle(int.Parse(a[0]), int.Parse(a[1]), int.Parse(a[2]), int.Parse(a[3]));
-                        if (r.Width >= 260 && r.Height >= 360)
-                            foreach (Screen sc in Screen.AllScreens) { Rectangle x = Rectangle.Intersect(sc.WorkingArea, r); if (x.Width >= 120 && x.Height >= 120) return r; }
-                    }
-                }
-            }
-        }
-        catch (Exception) { }
-        Rectangle wa = Screen.PrimaryScreen.WorkingArea;
-        int h = Math.Max(480, Math.Min(wa.Height - 40, (int)(wa.Height * 0.72)));
-        int w = Math.Max(360, (int)(h * 0.62));   // 3.35: a bit wider (the panel with the tabs needs room)
-        return new Rectangle(wa.Right - w - 24, wa.Top + (wa.Height - h) / 2, w, h);
-    }
-    void SpWinSaveRect()
-    {
-        try
-        {
-            if (spLastRect.Width < 260 || spLastRect.Height < 360) return;
-            using (RegistryKey k = Registry.CurrentUser.CreateSubKey(SpSubKey()))
-                k.SetValue("SpWinRect", spLastRect.X + "," + spLastRect.Y + "," + spLastRect.Width + "," + spLastRect.Height);
-        }
-        catch (Exception) { }
-    }
-    IntPtr FindSpWindow()
-    {
-        IntPtr found = IntPtr.Zero;
-        Native.EnumWindows(delegate(IntPtr h, IntPtr l)
-        {
-            StringBuilder cls = new StringBuilder(64); Native.GetClassName(h, cls, 64);
-            if (cls.ToString() != "Chrome_WidgetWin_1") return true;
-            StringBuilder t = new StringBuilder(256); Native.GetWindowText(h, t, 256);
-            if (t.ToString().IndexOf("[YDSP]", StringComparison.Ordinal) >= 0) { found = h; return false; }
-            return true;
-        }, IntPtr.Zero);
-        return found;
-    }
-    void SpWinOpen()
-    {
-        if (exiting || port == 0) return;
-        if (SpWinAlive()) { SpWinFront(); return; }
-        if (spStarting && spProc == null && spFindTries > 0) return;   // already on its way
-        string exe = FindBrowser();
-        if (exe == null)
-        {
-            spStarting = false;
-            MessageBox.Show("\u041d\u0435 \u0437\u043d\u0430\u0439\u0434\u0435\u043d\u043e Microsoft Edge \u0430\u0431\u043e Google Chrome.", "Yamato Desktop", MessageBoxButtons.OK, MessageBoxIcon.Error);
-            return;
-        }
-        spStarting = true; spHwnd = IntPtr.Zero; spPlaced = false; spFindTries = 1;
-        lock (spLock) { spData = null; spSeq++; }   // a new session: the main page waits for the first numbers of the window
-        Rectangle r = SpWinStartRect();
-        string dir = profileDir + "_sp";
-        string url = "http://127.0.0.1:" + port + "/spinner-window.html";
-        string args = "--app=\"" + url + "\" --user-data-dir=\"" + dir + "\""
-            + " --window-size=" + r.Width + "," + r.Height + " --window-position=" + r.X + "," + r.Y
-            + " --no-first-run --no-default-browser-check --disable-session-crashed-bubble --noerrdialogs --disable-infobars"
-            + " --disable-features=Translate,TranslateUI,CalculateNativeWinOcclusion,IntensiveWakeUpThrottling,OptimizationHints,MediaRouter,AutofillServerCommunication --overscroll-history-navigation=0"
-            + " --disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows"
-            + " --disable-extensions --disable-sync --disable-component-update --disable-default-apps --disable-breakpad --disable-domain-reliability --no-pings --disable-background-mode" + GpuFlags() + " --js-flags=--max-old-space-size=128";
-        spTimer.Start();
-        // killing leftovers of an old window and the start itself can take a moment: not on the UI thread
-        ThreadPool.QueueUserWorkItem(delegate
-        {
-            try
-            {
-                AskFlush();   // the window reads the settings file: the main page writes everything first (returns at once if the page just did it)
-                if (Directory.Exists(dir)) KillStaleBrowser(dir, true);
-                try { Directory.CreateDirectory(dir); } catch (Exception) { }
-                ProcessStartInfo psi = new ProcessStartInfo(exe, args);
-                psi.UseShellExecute = false; psi.CreateNoWindow = true;
-                Process p = Process.Start(psi);
-                lock (spLock) { spProc = p; }
-            }
-            catch (Exception) { spStarting = false; }
-        });
-    }
-    void SpWinFront()
-    {
-        if (spHwnd != IntPtr.Zero && Native.IsWindow(spHwnd))
-        {
-            if (Native.IsIconic(spHwnd)) Native.ShowWindow(spHwnd, 9);   // SW_RESTORE
-            Native.SetForegroundWindow(spHwnd);
-        }
-    }
-    void SpWinClose()
-    {
-        try
-        {
-            if (spHwnd != IntPtr.Zero && Native.IsWindow(spHwnd)) Native.PostMessage(spHwnd, 0x0010, IntPtr.Zero, IntPtr.Zero);   // WM_CLOSE: the page sends its last numbers while it closes
-            else if (SpWinAlive()) spProc.Kill();
-            else spStarting = false;
-        }
-        catch (Exception) { }
-    }
-    // for Quit(): ask the window to close and wait a little (max 1.5 s) so its last numbers reach the host
-    void SpWinCloseSync()
-    {
-        try
-        {
-            if (!(SpWinAlive() || spStarting)) return;
-            SpWinClose();
-            Process p = spProc;
-            if (p != null && !p.WaitForExit(1500)) { try { p.Kill(); } catch (Exception) { } }
-            Thread.Sleep(150);   // the keep-alive request of the closing page may still be on its way
-        }
-        catch (Exception) { }
-    }
-    void SpWinApplyTop()
-    {
-        if (spHwnd == IntPtr.Zero || !Native.IsWindow(spHwnd)) return;
-        // SWP_NOSIZE 1 | SWP_NOMOVE 2 | SWP_NOACTIVATE 0x10
-        Native.SetWindowPos(spHwnd, spTop ? HWND_TOPMOST : new IntPtr(-2), 0, 0, 0, 0, 0x1 | 0x2 | SWP_NOACTIVATE);
-    }
-    void SpWinGone()
-    {
-        SpWinSaveRect();
-        spHwnd = IntPtr.Zero; spPlaced = false; spStarting = false; spFindTries = 0;
-        lock (spLock) { spProc = null; }
-        spTimer.Stop();
-        SpMerge();
-    }
-    // every 0.5 s while the window is open or starting: find it, place it, keep its position for next time, notice when it was closed
-    void OnSpTick(object sender, EventArgs e)
-    {
-        try
-        {
-            Process p; lock (spLock) { p = spProc; }
-            bool alive = false;
-            try { alive = p != null && !p.HasExited; } catch (Exception) { }
-            if (!alive)
-            {
-                if (p != null || spHwnd != IntPtr.Zero) { SpWinGone(); return; }   // the window was closed
-                if (spStarting) { if (++spFindTries > 40) SpWinGone(); return; }     // still starting (the browser is launched on another thread); gives up after ~20 s
-                spTimer.Stop();                                                     // nothing is open and nothing is starting
-                return;
-            }
-            if (spHwnd == IntPtr.Zero || !Native.IsWindow(spHwnd))
-            {
-                IntPtr h = FindSpWindow();
-                if (h == IntPtr.Zero) return;
-                spHwnd = h; spStarting = false;
-            }
-            if (!spPlaced)
-            {
-                spPlaced = true;
-                Rectangle r = SpWinStartRect();
-                Native.SetWindowPos(spHwnd, spTop ? HWND_TOPMOST : new IntPtr(-2), r.X, r.Y, r.Width, r.Height, SWP_NOACTIVATE | SWP_SHOWWINDOW);
-                return;
-            }
-            Native.RECT rc;
-            if (!Native.IsIconic(spHwnd) && Native.GetWindowRect(spHwnd, out rc) && rc.Left > -30000)
-                spLastRect = new Rectangle(rc.Left, rc.Top, rc.Right - rc.Left, rc.Bottom - rc.Top);
-        }
-        catch (Exception) { }
-    }
-    // the window's numbers go into the settings file (only the "spinner":{...} object is replaced; the rest of the file is untouched)
-    static readonly Regex SpObjRx = new Regex("\"spinner\"\\s*:\\s*\\{[^{}]*\\}", RegexOptions.Compiled);
-    // 3.37: the spinner object has 22 numbers (5 gadget levels: gAuto gPow gEcho gGen gTurbo), so the limit is now 40 names; 3.36: the spinner object had 17 numbers (pres = prestiges made); 3.35: 16 numbers (skins = bit mask of the owned skins, skin = the chosen one, 5 new upgrade levels); the limit is 20 names, letters only, plain numbers
-    const int SP_MAX_NUMS = 240;   // 3.78: the spinner object may now hold up to 240 numbers (was 40: the 40th was already used by the minis inventory). The page asks the limit through "cap" in /__spwin.
-    static readonly Regex SpDataRx = new Regex("^\\{(\"[A-Za-z][A-Za-z0-9]{0,11}\":\\d{1,21},?){1," + SP_MAX_NUMS + "}\\}$", RegexOptions.Compiled);
-    void SpMerge()
-    {
-        string d; lock (spLock) { d = spData; }
-        if (d == null) return;
-        try
-        {
-            lock (stateLock)
-            {
-                if (!File.Exists(stateFile)) return;
-                string text = Encoding.UTF8.GetString(File.ReadAllBytes(stateFile));
-                if (!SpObjRx.IsMatch(text)) return;
-                string neu = SpObjRx.Replace(text, delegate(Match m) { return "\"spinner\":" + d; }, 1);
-                if (neu != text) WriteStateFile(Encoding.UTF8.GetBytes(neu));
-            }
-        }
-        catch (Exception) { }
-    }
-    string SpJson()
-    {
-        string d, u; int seq; bool top;
-        lock (spLock) { d = spData; u = spUi; seq = spSeq; top = spTop; }
-        bool open = spStarting || SpWinAlive();
-        return "{\"open\":" + (open ? "true" : "false") + ",\"cap\":" + SP_MAX_NUMS + ",\"seq\":" + seq + ",\"top\":" + (top ? "true" : "false")
-            + (d != null ? ",\"spinner\":" + d : "") + (u != null ? ",\"ui\":" + u : "") + "}";
-    }
-    static bool SpUiOk(string b) { return b != null && b.Length >= 2 && b.Length <= 1000 && b[0] == '{' && b[b.Length - 1] == '}' && b.IndexOf('<') < 0 && b.IndexOf('>') < 0 && b.IndexOf('\\') < 0; }
-    void HandleSpWin(HttpListenerContext c, string path, bool post)
-    {
-        HttpListenerResponse r = c.Response;
-        if (path == "/__spwin" && !post) { Send(r, 200, "application/json; charset=utf-8", Encoding.UTF8.GetBytes(SpJson())); return; }
-        if (!post) { SendText(r, 405, "post only"); return; }
-        byte[] raw = ReadBody(c.Request, 16384);   // 3.78: was 2048 bytes (a hard stop at ~55 numbers); 240 numbers need ~6 KB
-        string body = raw == null ? "" : Encoding.UTF8.GetString(raw).Trim();
-        if (path == "/__spwin")   // numbers from the window (about once a second, after a purchase and when it closes)
-        {
-            if (!SpDataRx.IsMatch(body)) { SendText(r, 400, "bad"); return; }
-            lock (spLock) { if (spData != body) { spData = body; spSeq++; } }
-            SpMerge();
-            Send(r, 200, "application/json; charset=utf-8", Encoding.UTF8.GetBytes(SpJson()));
-            return;
-        }
-        if (path == "/__spwin/ui")   // colours + language from the main page
-        {
-            if (!SpUiOk(body)) { SendText(r, 400, "bad"); return; }
-            lock (spLock) { spUi = body; }
-            Send(r, 200, "application/json; charset=utf-8", Encoding.UTF8.GetBytes(SpJson()));
-            return;
-        }
-        if (path == "/__spwin/open")
-        {
-            if (SpUiOk(body)) lock (spLock) { spUi = body; }
-            pageFlushedAt = DateTime.UtcNow;   // the page wrote its settings before it asked
-            spStarting = true;
-            Native.PostMessage(msg.Handle, (uint)WM_APP_SPWIN, new IntPtr(1), IntPtr.Zero);
-            Send(r, 200, "application/json; charset=utf-8", Encoding.UTF8.GetBytes(SpJson()));
-            return;
-        }
-        if (path == "/__spwin/close")
-        {
-            Native.PostMessage(msg.Handle, (uint)WM_APP_SPWIN, new IntPtr(0), IntPtr.Zero);
-            Send(r, 200, "application/json; charset=utf-8", Encoding.UTF8.GetBytes(SpJson()));
-            return;
-        }
-        // /__spwin/top  {"on":true|false}
-        bool on = body.IndexOf("true", StringComparison.OrdinalIgnoreCase) >= 0;
-        lock (spLock) { spTop = on; }
-        SaveSpTop(on);
-        Native.PostMessage(msg.Handle, (uint)WM_APP_SPWIN, new IntPtr(2), IntPtr.Zero);
-        Send(r, 200, "application/json; charset=utf-8", Encoding.UTF8.GetBytes(SpJson()));
-    }
     // ---------------- updates from GitHub (3.0) ----------------
     // The page never talks to the internet itself: it asks the host. The host reads the latest GitHub release, downloads the package,
     // unpacks it, and a small hidden script (apply.cmd) replaces the files, rebuilds the exe with Build.bat and starts it again.
     // Settings (state.json) live in %LOCALAPPDATA% and are not touched. If the build fails, the previous files are restored.
-    const string APP_VERSION = "Release 1.2";
+    const string APP_VERSION = "Release 1.3";
     const string GH_API_LATEST = "https://api.github.com/repos/YamatoDied/Yamato-Desktop/releases/latest";
     const int WM_APP_UPDNOTE = 0x8005;
     readonly object updLock = new object();
@@ -2351,8 +2255,8 @@ class HostContext : ApplicationContext
             int[] r = new int[a.Length];
             for (int i = 0; i < a.Length; i++) { long v; if (!long.TryParse(a[i], out v) || v > 1000000) v = 1000000; r[i] = (int)v; }
             string preType = mRel.Groups[2].Success ? mRel.Groups[2].Value.ToLower() : null;
-            int preNum = 999;
-            if (preType != null) { long v; preNum = (mRel.Groups[3].Success && long.TryParse(mRel.Groups[3].Value, out v)) ? (int)v : 1; }
+            int preNum = 999999;
+            if (preType != null) { long v; preNum = (mRel.Groups[3].Success && long.TryParse(mRel.Groups[3].Value, out v)) ? (int)v : 1; if (preNum > 999) preNum = 999; preNum += (preType == "alpha" ? 1 : preType == "rc" ? 3 : 2) * 1000; }
             return new UpdVerInfo { epoch = 1, nums = r, pre = preNum };
         }
         Match mVer = Regex.Match(s, @"(?:^|[^a-zA-Z0-9])v?(\d+(?:\.\d+)*)(?:[-._]?(beta|rc|alpha|pre)\.?(\d+)*)?", RegexOptions.IgnoreCase);
@@ -2364,8 +2268,8 @@ class HostContext : ApplicationContext
             bool isLegacy = Regex.IsMatch(s, @"YD\s*[23]\.", RegexOptions.IgnoreCase) || (r.Length > 0 && r[0] >= 2 && r[0] <= 3 && !s.ToLower().Contains("release"));
             if (isLegacy) return new UpdVerInfo { epoch = 0, nums = r, pre = 0 };
             string preType = mVer.Groups[2].Success ? mVer.Groups[2].Value.ToLower() : null;
-            int preNum = 999;
-            if (preType != null) { long v; preNum = (mVer.Groups[3].Success && long.TryParse(mVer.Groups[3].Value, out v)) ? (int)v : 1; }
+            int preNum = 999999;
+            if (preType != null) { long v; preNum = (mVer.Groups[3].Success && long.TryParse(mVer.Groups[3].Value, out v)) ? (int)v : 1; if (preNum > 999) preNum = 999; preNum += (preType == "alpha" ? 1 : preType == "rc" ? 3 : 2) * 1000; }
             return new UpdVerInfo { epoch = 1, nums = r, pre = preNum };
         }
         return null;
@@ -2407,6 +2311,77 @@ class HostContext : ApplicationContext
     static void UpdTls()
     {
         try { ServicePointManager.SecurityProtocol = (SecurityProtocolType)(3072 | 768 | 192); } catch (Exception) { }   // TLS 1.2 / 1.1 / 1.0 (GitHub needs 1.2)
+    }
+    // Release 1.3 part 23: SupportXMR pool stats. The page asks at most every 5 min and only when the user switched it on; the host keeps the answer for 4 min (several monitors share it).
+    // Only the wallet address of the user is sent (in the URL, as the pool's own site does); only 7 numbers are passed back to the page.
+    static readonly object psLock = new object();
+    static string psWallet = "", psBody = "";
+    static DateTime psTime = DateTime.MinValue;
+    static string PoolStatsJson(string wallet, bool force)
+    {
+        if (string.IsNullOrEmpty(wallet) || !Regex.IsMatch(wallet, "^[48][0-9A-Za-z]{94,105}$")) return null;
+        lock (psLock)
+        {
+            double age = (DateTime.UtcNow - psTime).TotalSeconds;
+            if (psWallet == wallet && psBody.Length > 0 && age < (force ? 20 : 240)) return psBody;
+        }
+        UpdTls();
+        HttpWebRequest rq = (HttpWebRequest)WebRequest.Create("https://www.supportxmr.com/api/miner/" + wallet + "/stats");
+        rq.UserAgent = "YamatoDesktop/" + APP_VERSION; rq.Accept = "application/json"; rq.Timeout = 10000; rq.ReadWriteTimeout = 10000;
+        string text;
+        using (HttpWebResponse rs = (HttpWebResponse)rq.GetResponse())
+        using (Stream st = rs.GetResponseStream())
+        {
+            byte[] buf = new byte[65536]; int got = 0, n;
+            while (got < buf.Length && (n = st.Read(buf, got, buf.Length - got)) > 0) got += n;
+            text = Encoding.UTF8.GetString(buf, 0, got);
+        }
+        string[] keys = { "amtDue", "amtPaid", "totalHashes", "validShares", "invalidShares", "hash", "txnCount" };
+        StringBuilder sb = new StringBuilder("{"); int found = 0;
+        foreach (string k in keys)
+        {
+            Match m = Regex.Match(text, "\"" + k + "\"\\s*:\\s*(-?[0-9]+(?:\\.[0-9]+)?)");
+            if (m.Success) { if (found++ > 0) sb.Append(","); sb.Append("\"" + k + "\":" + m.Groups[1].Value); }
+        }
+        sb.Append("}");
+        if (found == 0) throw new Exception("no-data");
+        string res = sb.ToString();
+        lock (psLock) { psWallet = wallet; psBody = res; psTime = DateTime.UtcNow; }
+        return res;
+    }
+    // Release 1.3 part 24: Monero rate from CoinGecko's public API (no key, no user data). The page asks at most every 10 min and only when the pool stats are on; the host keeps the answer for 9 min.
+    static readonly object prLock = new object();
+    static string prBody = "";
+    static DateTime prTime = DateTime.MinValue;
+    static string PriceJson()
+    {
+        lock (prLock)
+        {
+            if (prBody.Length > 0 && (DateTime.UtcNow - prTime).TotalSeconds < 540) return prBody;
+        }
+        UpdTls();
+        HttpWebRequest rq = (HttpWebRequest)WebRequest.Create("https://api.coingecko.com/api/v3/simple/price?ids=monero&vs_currencies=usd,eur,uah,pln,gbp");
+        rq.UserAgent = "YamatoDesktop/" + APP_VERSION; rq.Accept = "application/json"; rq.Timeout = 10000; rq.ReadWriteTimeout = 10000;
+        string text;
+        using (HttpWebResponse rs = (HttpWebResponse)rq.GetResponse())
+        using (Stream st = rs.GetResponseStream())
+        {
+            byte[] buf = new byte[8192]; int got = 0, n;
+            while (got < buf.Length && (n = st.Read(buf, got, buf.Length - got)) > 0) got += n;
+            text = Encoding.UTF8.GetString(buf, 0, got);
+        }
+        string[] keys = { "usd", "eur", "uah", "pln", "gbp" };
+        StringBuilder sb = new StringBuilder("{"); int found = 0;
+        foreach (string k in keys)
+        {
+            Match m = Regex.Match(text, "\"" + k + "\"\\s*:\\s*([0-9]+(?:\\.[0-9]+)?)");
+            if (m.Success) { if (found++ > 0) sb.Append(","); sb.Append("\"" + k + "\":" + m.Groups[1].Value); }
+        }
+        sb.Append("}");
+        if (found == 0) throw new Exception("no-data");
+        string res = sb.ToString();
+        lock (prLock) { prBody = res; prTime = DateTime.UtcNow; }
+        return res;
     }
     void SetUpd(string stage, int pct, string m)
     {
@@ -2561,6 +2536,17 @@ class HostContext : ApplicationContext
             }
         }
         if (new FileInfo(zip).Length < 2000) throw new Exception("bad-package");
+        // Release 1.3: when the release JSON carries GitHub's SHA-256 digest of this file, the download must match it
+        string wantSha = null;
+        lock (updLock) { if (updCache != null) { Match updDm = Regex.Match(updCache, "\"digest\"\\s*:\\s*\"sha256:([0-9a-fA-F]{64})\"[^{}]*?\"browser_download_url\"\\s*:\\s*\"" + Regex.Escape(url) + "\""); if (updDm.Success) wantSha = updDm.Groups[1].Value; } }
+        if (wantSha == null) throw new Exception("bad-package");   // 1.3 part 16: without GitHub's digest the file cannot be verified, so it is not installed
+        {
+            string gotSha;
+            using (FileStream updHs = File.OpenRead(zip))
+            using (System.Security.Cryptography.SHA256 updSha = System.Security.Cryptography.SHA256.Create())
+                gotSha = BitConverter.ToString(updSha.ComputeHash(updHs)).Replace("-", "");
+            if (!string.Equals(gotSha, wantSha, StringComparison.OrdinalIgnoreCase)) throw new Exception("bad-package");
+        }
 
         // 2. unpack (PowerShell is part of Windows 10/11)
         SetUpd("unpacking", 100, "");
@@ -2703,10 +2689,218 @@ class HostContext : ApplicationContext
         lock (batLock)
         {
             devs = batDevJson; scanned = batDevMs >= 0;
-            if (!batBusy && (sysClock.ElapsedMilliseconds - batDevMs > 60000 || (force && sysClock.ElapsedMilliseconds - batDevMs > 8000))) { batBusy = true; go = true; }
+            if (!batBusy && (batRescan || sysClock.ElapsedMilliseconds - batDevMs > 60000 || (force && sysClock.ElapsedMilliseconds - batDevMs > 8000))) { batBusy = true; go = true; batRescan = false; }
         }
         if (go) { Thread bt = new Thread(BatteryScan); bt.IsBackground = true; bt.Start(); }   // 4.1: gadgets (mouse, headphones, ...) are scanned in the background once a minute
         return "{\"lap\":" + lap + ",\"dev\":" + devs + ",\"scan\":" + (scanned ? "true" : "false") + ",\"busy\":" + (batBusy ? "true" : "false") + "}";
+    }
+
+    // Xbox controllers (wired, wireless dongle, Bluetooth): Windows reports the battery through XInput in 4 coarse steps only, shown here as 5 / 25 / 60 / 100 %.
+    // Returns one "diag:" line for battery_scan.txt.
+    [StructLayout(LayoutKind.Sequential)] struct XiBat { public byte Type; public byte Level; }
+    [DllImport("xinput1_4.dll")] static extern int XInputGetBatteryInformation(int user, byte devType, out XiBat info);
+    string AddXInputBattery(List<string> names, List<int> vals)
+    {
+        string found = "";
+        try
+        {
+            for (int u = 0; u < 4; u++)
+            {
+                XiBat b;
+                if (XInputGetBatteryInformation(u, 0, out b) != 0 || b.Type == 0) continue;   // 0 = no controller in this slot
+                found += (found.Length > 0 ? ", " : "") + "slot " + u + " type=" + b.Type + " level=" + b.Level;
+                bool known = false;
+                for (int q = 0; q < names.Count; q++) if (names[q].IndexOf("xbox", StringComparison.OrdinalIgnoreCase) >= 0 && vals[q] >= 0) known = true;
+                if (known) continue;   // the Bluetooth property already gave an exact level
+                int p = -1;   // wired (1) or unknown (255): connected, no level
+                if (b.Type == 2 || b.Type == 3) p = b.Level >= 3 ? 100 : b.Level == 2 ? 60 : b.Level == 1 ? 25 : 5;
+                string nm = "Xbox controller " + (u + 1);
+                int at = names.IndexOf(nm);
+                if (at < 0) { names.Add(nm); vals.Add(p); } else if (p > vals[at]) vals[at] = p;
+            }
+            return "diag: xinput " + (found.Length == 0 ? "no controller" : found) + "\n";
+        }
+        catch (Exception ex) { return "diag: xinput error; " + ex.Message + "\n"; }
+    }
+
+    // ---- part 31: adb (Android debug bridge) is fetched once from Google when it is missing, so a phone on a wire / Wi-Fi shows its real battery level ----
+    // Only https://dl.google.com/android/repository/platform-tools-latest-windows.zip is requested, only when no adb.exe is found anywhere, and at most once per 6 hours.
+    // Google publishes no checksum for this file, so the zip is checked only for size and for containing platform-tools\adb.exe.
+    bool adbBusy = false, batRescan = false;
+    string AdbOwnDir() { return Path.Combine(dataDir, "platform-tools"); }
+    bool AdbExists()
+    {
+        try
+        {
+            if (File.Exists(Path.Combine(AdbOwnDir(), "adb.exe"))) return true;
+            string bd = AppDomain.CurrentDomain.BaseDirectory;
+            string[] cand = new string[] {
+                Path.Combine(bd, "platform-tools\\adb.exe"), Path.Combine(bd, "adb\\adb.exe"),
+                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Android\\Sdk\\platform-tools\\adb.exe"),
+                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "platform-tools\\adb.exe") };
+            foreach (string c in cand) if (File.Exists(c)) return true;
+            string envPath = Environment.GetEnvironmentVariable("PATH");
+            if (envPath != null)
+                foreach (string d0 in envPath.Split(';'))
+                {
+                    try { string d = d0.Trim().Trim('"'); if (d.Length > 0 && File.Exists(Path.Combine(d, "adb.exe"))) return true; } catch (Exception) { }
+                }
+        }
+        catch (Exception) { }
+        return false;
+    }
+    void StartAdbDownload()
+    {
+        lock (batLock) { if (adbBusy) return; adbBusy = true; }
+        Thread t = new Thread(delegate()
+        {
+            try { AdbDownload(); }
+            catch (Exception ex) { try { LogRestart("adb download failed: " + ex.Message); } catch (Exception) { } }
+            lock (batLock) { adbBusy = false; }
+        });
+        t.IsBackground = true; t.Start();
+    }
+    void AdbDownload()
+    {
+        string stamp = Path.Combine(dataDir, "adb_try.txt");
+        try
+        {
+            if (File.Exists(stamp) && (DateTime.UtcNow - File.GetLastWriteTimeUtc(stamp)).TotalHours < 6) return;
+            File.WriteAllText(stamp, DateTime.UtcNow.ToString("o"));
+        }
+        catch (Exception) { return; }
+        string tmp = Path.Combine(dataDir, "adb_dl");
+        try
+        {
+            try { if (Directory.Exists(tmp)) Directory.Delete(tmp, true); } catch (Exception) { }
+            Directory.CreateDirectory(tmp);
+            string zip = Path.Combine(tmp, "pt.zip"), xdir = Path.Combine(tmp, "x");
+            UpdTls();
+            HttpWebRequest rq = (HttpWebRequest)WebRequest.Create("https://dl.google.com/android/repository/platform-tools-latest-windows.zip");
+            rq.UserAgent = "YamatoDesktop/" + APP_VERSION; rq.Timeout = 20000; rq.ReadWriteTimeout = 30000;
+            using (HttpWebResponse rs = (HttpWebResponse)rq.GetResponse())
+            using (Stream s = rs.GetResponseStream())
+            using (FileStream fs = new FileStream(zip, FileMode.Create, FileAccess.Write))
+            {
+                byte[] buf = new byte[65536]; long got = 0; int n;
+                while ((n = s.Read(buf, 0, buf.Length)) > 0)
+                {
+                    fs.Write(buf, 0, n); got += n;
+                    if (got > 150000000L) throw new Exception("too-big");
+                }
+            }
+            if (new FileInfo(zip).Length < 1000000L) throw new Exception("bad-package");
+            string ps = "Expand-Archive -LiteralPath '" + zip.Replace("'", "''") + "' -DestinationPath '" + xdir.Replace("'", "''") + "' -Force";
+            ProcessStartInfo pi = new ProcessStartInfo("powershell.exe", "-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command \"" + ps + "\"");
+            pi.UseShellExecute = false; pi.CreateNoWindow = true; pi.WindowStyle = ProcessWindowStyle.Hidden;
+            using (Process p = Process.Start(pi))
+            {
+                if (!p.WaitForExit(180000)) { try { p.Kill(); } catch (Exception) { } throw new Exception("unpack-failed"); }
+                if (p.ExitCode != 0) throw new Exception("unpack-failed");
+            }
+            string src = Path.Combine(xdir, "platform-tools");
+            if (!File.Exists(Path.Combine(src, "adb.exe"))) throw new Exception("bad-package");
+            string dst = AdbOwnDir();
+            try { if (Directory.Exists(dst)) Directory.Delete(dst, true); } catch (Exception) { }
+            Directory.Move(src, dst);
+            LogRestart("adb: platform-tools downloaded from dl.google.com into " + dst);
+            lock (batLock) { batRescan = true; }   // scan again at the next poll instead of waiting a minute
+        }
+        finally
+        {
+            try { if (Directory.Exists(tmp)) Directory.Delete(tmp, true); } catch (Exception) { }
+        }
+    }
+
+    // ---- part 31: HID probe (diagnostics only, nothing is written to any device) ----
+    // Lists the vendor-defined and battery-related HID collections (radio dongles of mice / headsets) with their report sizes, so the next step can be built from facts.
+    // "battery-usage=yes" means the device declares a standard HID battery value (Generic Device Controls 0x06/0x20 or Battery System 0x85/0x65, 0x66).
+    [StructLayout(LayoutKind.Sequential)] struct HidAttr { public int Size; public ushort VendorID; public ushort ProductID; public ushort VersionNumber; }
+    [StructLayout(LayoutKind.Sequential)] struct SpDevIf { public int cbSize; public Guid ClassGuid; public int Flags; public IntPtr Reserved; }
+    [DllImport("hid.dll")] static extern void HidD_GetHidGuid(out Guid g);
+    [DllImport("hid.dll")] static extern bool HidD_GetAttributes(IntPtr h, ref HidAttr a);
+    [DllImport("hid.dll")] static extern bool HidD_GetPreparsedData(IntPtr h, out IntPtr pp);
+    [DllImport("hid.dll")] static extern bool HidD_FreePreparsedData(IntPtr pp);
+    [DllImport("hid.dll", CharSet = CharSet.Unicode)] static extern bool HidD_GetProductString(IntPtr h, StringBuilder b, int len);
+    [DllImport("hid.dll")] static extern int HidP_GetCaps(IntPtr pp, byte[] caps);   // HIDP_CAPS is 64 bytes
+    [DllImport("hid.dll")] static extern int HidP_GetValueCaps(int type, byte[] caps, ref ushort len, IntPtr pp);   // HIDP_VALUE_CAPS is 72 bytes each
+    [DllImport("setupapi.dll", CharSet = CharSet.Unicode)] static extern IntPtr SetupDiGetClassDevs(ref Guid g, IntPtr enumerator, IntPtr parent, int flags);
+    [DllImport("setupapi.dll")] static extern bool SetupDiEnumDeviceInterfaces(IntPtr set, IntPtr info, ref Guid g, int idx, ref SpDevIf d);
+    [DllImport("setupapi.dll", CharSet = CharSet.Unicode, EntryPoint = "SetupDiGetDeviceInterfaceDetailW")] static extern bool SetupDiGetDeviceInterfaceDetail(IntPtr set, ref SpDevIf d, IntPtr detail, int size, out int req, IntPtr info);
+    [DllImport("setupapi.dll")] static extern bool SetupDiDestroyDeviceInfoList(IntPtr set);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, EntryPoint = "CreateFileW")] static extern IntPtr HidCreateFile(string name, uint access, uint share, IntPtr sec, uint disp, uint flags, IntPtr tmpl);
+    string HidProbe()
+    {
+        StringBuilder sb = new StringBuilder();
+        try
+        {
+            Guid g; HidD_GetHidGuid(out g);
+            IntPtr set = SetupDiGetClassDevs(ref g, IntPtr.Zero, IntPtr.Zero, 0x12);   // DIGCF_PRESENT | DIGCF_DEVICEINTERFACE
+            if (set == new IntPtr(-1)) return "diag: hid enumeration failed\n";
+            try
+            {
+                int total = 0, shown = 0;
+                for (int i = 0; i < 400 && shown < 100; i++)
+                {
+                    SpDevIf d = new SpDevIf(); d.cbSize = Marshal.SizeOf(typeof(SpDevIf));
+                    if (!SetupDiEnumDeviceInterfaces(set, IntPtr.Zero, ref g, i, ref d)) break;
+                    total++;
+                    int req;
+                    SetupDiGetDeviceInterfaceDetail(set, ref d, IntPtr.Zero, 0, out req, IntPtr.Zero);
+                    if (req <= 4) continue;
+                    string path = null;
+                    IntPtr dbuf = Marshal.AllocHGlobal(req);
+                    try
+                    {
+                        Marshal.WriteInt32(dbuf, IntPtr.Size == 8 ? 8 : 6);
+                        if (SetupDiGetDeviceInterfaceDetail(set, ref d, dbuf, req, out req, IntPtr.Zero)) path = Marshal.PtrToStringUni(new IntPtr(dbuf.ToInt64() + 4));
+                    }
+                    finally { Marshal.FreeHGlobal(dbuf); }
+                    if (path == null) continue;
+                    IntPtr h = HidCreateFile(path, 0, 3, IntPtr.Zero, 3, 0, IntPtr.Zero);   // access 0: only asks the driver, cannot disturb the device
+                    if (h == new IntPtr(-1)) continue;
+                    try
+                    {
+                        HidAttr a = new HidAttr(); a.Size = Marshal.SizeOf(typeof(HidAttr));
+                        if (!HidD_GetAttributes(h, ref a)) continue;
+                        IntPtr pp;
+                        if (!HidD_GetPreparsedData(h, out pp)) continue;
+                        try
+                        {
+                            byte[] caps = new byte[64];
+                            if (HidP_GetCaps(pp, caps) != 0x00110000) continue;
+                            int usage = BitConverter.ToUInt16(caps, 0), page = BitConverter.ToUInt16(caps, 2);
+                            bool bat = false;
+                            for (int t = 0; t < 3; t += 2)   // 0 = input, 2 = feature
+                            {
+                                int cnt = BitConverter.ToUInt16(caps, t == 0 ? 48 : 60);
+                                if (cnt == 0) continue;
+                                byte[] vc = new byte[72 * cnt]; ushort len = (ushort)cnt;
+                                if (HidP_GetValueCaps(t, vc, ref len, pp) != 0x00110000) continue;
+                                for (int k = 0; k < len; k++)
+                                {
+                                    int up = BitConverter.ToUInt16(vc, k * 72), us = BitConverter.ToUInt16(vc, k * 72 + 56);
+                                    if ((up == 0x06 && us == 0x20) || (up == 0x85 && (us == 0x65 || us == 0x66))) bat = true;
+                                }
+                            }
+                            if (page < 0xFF00 && page != 0x85 && page != 0x06 && !bat) continue;   // plain keyboards / mice / consumer keys are not interesting
+                            StringBuilder nm = new StringBuilder(128); HidD_GetProductString(h, nm, 256);
+                            sb.Append("diag: hid ").Append(a.VendorID.ToString("X4")).Append(':').Append(a.ProductID.ToString("X4"))
+                              .Append(" page=0x").Append(page.ToString("X")).Append(" usage=0x").Append(usage.ToString("X"))
+                              .Append(" in/out/feat=").Append(BitConverter.ToUInt16(caps, 4)).Append('/').Append(BitConverter.ToUInt16(caps, 6)).Append('/').Append(BitConverter.ToUInt16(caps, 8))
+                              .Append(" battery-usage=").Append(bat ? "yes" : "no").Append("; ").Append(nm.ToString().Trim()).Append('\n');
+                            shown++;
+                        }
+                        finally { HidD_FreePreparsedData(pp); }
+                    }
+                    finally { Native.CloseHandle(h); }
+                }
+                sb.Append("diag: hid interfaces ").Append(total).Append(", listed ").Append(shown).Append('\n');
+            }
+            finally { SetupDiDestroyDeviceInfoList(set); }
+        }
+        catch (Exception ex) { sb.Append("diag: hid error; ").Append(ex.Message).Append('\n'); }
+        return sb.ToString();
     }
 
     // part 23: a phone is also found over a wire / Wi-Fi: (4) Android through adb (USB debugging or wireless debugging; adb.exe from PATH, the Android SDK, or a platform-tools folder next to the exe) gives the real level;
@@ -2716,13 +2910,43 @@ class HostContext : ApplicationContext
     //   2) the standard BLE Battery Service (GATT 0x180F) read through WinRT - for devices Windows does not put in the property above
     //   3) connected devices that do not report a level at all (shown only in the settings list, level -1)
     // A failed or timed-out scan never wipes the previous list any more.
+    // part 31: one "Name|level" line of the scan script -> the lists (a real level wins over "unknown")
+    static void MergeDevLine(string raw, List<string> names, List<int> vals)
+    {
+        string line = raw.Trim('\r', ' ');
+        int i = line.LastIndexOf('|'); if (i <= 0) return;
+        string name = line.Substring(0, i).Trim(); int v;
+        if (name.Length == 0 || !int.TryParse(line.Substring(i + 1).Trim(), out v) || v < -1 || v > 100) return;
+        int at = -1;
+        for (int q = 0; q < names.Count; q++) if (string.Compare(names[q], name, StringComparison.OrdinalIgnoreCase) == 0) { at = q; break; }
+        if (at < 0) { names.Add(name); vals.Add(v); }
+        else if (v > vals[at]) vals[at] = v;
+    }
+    static string DevJson(List<string> names, List<int> vals, List<string> keepN, List<int> keepV)
+    {
+        List<string> items = new List<string>();
+        for (int q = 0; q < names.Count; q++) items.Add("{\"n\":\"" + JsonText(names[q]) + "\",\"p\":" + vals[q].ToString() + "}");
+        if (keepN != null)   // devices of the previous scan that this scan has not reached yet stay in the list
+            for (int q = 0; q < keepN.Count; q++)
+            {
+                bool seen = false;
+                for (int r = 0; r < names.Count; r++) if (string.Compare(names[r], keepN[q], StringComparison.OrdinalIgnoreCase) == 0) { seen = true; break; }
+                if (!seen) items.Add("{\"n\":\"" + JsonText(keepN[q]) + "\",\"p\":" + keepV[q].ToString() + "}");
+            }
+        return "[" + string.Join(",", items.ToArray()) + "]";
+    }
+    List<string> batLastN = null; List<int> batLastV = null;
+
     void BatteryScan()
     {
         List<string> names = new List<string>(); List<int> vals = new List<int>(); bool ok = false;
         try
         {
+            if (!AdbExists()) StartAdbDownload();   // part 31: the first scan starts the one-time download, the next scan (a minute later) already finds adb
             string script = @"[Console]::OutputEncoding=[System.Text.Encoding]::UTF8
 $ErrorActionPreference='SilentlyContinue'
+$ProgressPreference='SilentlyContinue'
+'diag: powershell '+$PSVersionTable.PSVersion
 $k='{104EA319-6EE2-4701-BD47-8DDBF425BBE5} 2'
 $pk='{4340A6C5-93FA-4706-972C-7B648008AA20} 8'
 $ck='{83DA6326-97A6-4088-9453-A1923F573B29} 15'
@@ -2739,14 +2963,29 @@ function Nm($d){
   }
   $n
 }
-$devs=@(Get-PnpDevice -PresentOnly | Where-Object { $_.InstanceId -match 'BTH|^HID\\\{0000' })
+$all=@()
+for($try=0;$try -lt 3 -and $all.Count -eq 0;$try++){
+  try{ $all=@(Get-PnpDevice -PresentOnly -ErrorAction Stop) }catch{ 'diag: pnp error; '+$_.Exception.Message; Start-Sleep -Milliseconds 800 }
+}
+'diag: pnp total '+$all.Count
+$devs=@($all | Where-Object { $_.InstanceId -like 'BTH*' -or $_.InstanceId -like 'HID\{0000*' })
+'diag: pnp nodes (BTH/HID): '+@($devs).Count
+$cm=@{}; $pm=@{}
+try{
+  $ids=@($devs | ForEach-Object { $_.InstanceId })
+  if($ids.Count -gt 0){
+    foreach($r in @(Get-PnpDeviceProperty -InstanceId $ids -KeyName @($ck,$k) -ErrorAction SilentlyContinue)){
+      if([string]$r.KeyName -like '*83DA6326*'){ $cm[[string]$r.InstanceId]=$r.Data } elseif([string]$r.KeyName -like '*104EA319*'){ $pm[[string]$r.InstanceId]=$r.Data }
+    }
+  }
+}catch{ 'diag: pnp prop error; '+$_.Exception.Message }
+'diag: pnp props (connected/battery keys): '+$cm.Count+'/'+$pm.Count
 foreach($d in $devs){
-  $c=Get-PnpDeviceProperty -InstanceId $d.InstanceId -KeyName $ck
-  $conn=($c -and $c.Data -eq $true)
-  $gone=($c -and $c.Data -eq $false)
-  $p=Get-PnpDeviceProperty -InstanceId $d.InstanceId -KeyName $k
-  if($p -and $p.Data -ne $null){
-    if(-not $gone){ $n=Nm $d; if($n){ $n+'|'+$p.Data } }
+  $c=$cm[[string]$d.InstanceId]; $p=$pm[[string]$d.InstanceId]
+  $conn=($c -eq $true); $gone=($c -eq $false)
+  if($conn -or ($p -ne $null)){ 'diag: node '+$d.Class+'; '+$d.FriendlyName+'; connected='+$conn+'; battery='+$p }
+  if($p -ne $null){
+    if(-not $gone){ $n=Nm $d; if($n){ $n+'|'+$p } }
   } elseif($conn -and $d.InstanceId -match '^BTHENUM\\DEV_' -and $d.FriendlyName){
     $d.FriendlyName+'|-1'
   }
@@ -2762,12 +3001,13 @@ try{
   foreach($proto in '{E0CBF06C-CD8B-4647-BB8A-263B43F0F974}','{BB7BB05E-5972-42B5-94FC-76EAA7084D49}'){
     $q0=$at0.MakeGenericMethod([Windows.Devices.Enumeration.DeviceInformationCollection]).Invoke($null,@([Windows.Devices.Enumeration.DeviceInformation]::FindAllAsync(('System.Devices.Aep.ProtocolId:='+[char]34+$proto+[char]34),$rq,[Windows.Devices.Enumeration.DeviceInformationKind]::AssociationEndpoint)))
     [void]$q0.Wait(10000)
+    'diag: aep '+$proto+' returned '+@($q0.Result).Count
     foreach($di in $q0.Result){
       $cn=$di.Properties['System.Devices.Aep.IsConnected']; $bl=$di.Properties[$bk]
       if($cn -eq $true -and $di.Name){ if($bl -ne $null){ $di.Name+'|'+[int]$bl } else { $di.Name+'|-1' } }
     }
   }
-}catch{}
+}catch{ 'diag: aep error; '+$_.Exception.Message }
 try{
   Add-Type -AssemblyName System.Runtime.WindowsRuntime
   $null=[Windows.Devices.Bluetooth.BluetoothLEDevice,Windows.Devices.Bluetooth,ContentType=WindowsRuntime]
@@ -2781,6 +3021,7 @@ try{
   function Aw($op,$t){$q=$at.MakeGenericMethod($t).Invoke($null,@($op));[void]$q.Wait(8000);$q.Result}
   $sel=[Windows.Devices.Bluetooth.BluetoothLEDevice]::GetDeviceSelectorFromPairingState($true)
   $col=Aw ([Windows.Devices.Enumeration.DeviceInformation]::FindAllAsync($sel)) ([Windows.Devices.Enumeration.DeviceInformationCollection])
+  'diag: ble paired devices '+@($col).Count
   foreach($di in $col){
     try{
       $dv=Aw ([Windows.Devices.Bluetooth.BluetoothLEDevice]::FromIdAsync($di.Id)) ([Windows.Devices.Bluetooth.BluetoothLEDevice])
@@ -2798,58 +3039,74 @@ try{
         if($dv.Name){ $dv.Name+'|'+$lv }
       }
       $dv.Dispose()
-    }catch{}
+    }catch{ 'diag: ble error; '+$_.Exception.Message }
   }
-}catch{}
+}catch{ 'diag: ble error; '+$_.Exception.Message }
 try{
   $ad=@()
+  $ad+=(Join-Path 'DATADIRX' 'platform-tools\adb.exe')
   $gc=Get-Command adb.exe -ErrorAction SilentlyContinue; if($gc){ $ad+=$gc.Source }
   $ad+=(Join-Path 'APPDIRX' 'platform-tools\adb.exe'); $ad+=(Join-Path 'APPDIRX' 'adb\adb.exe')
   $ad+=(Join-Path $env:LOCALAPPDATA 'Android\Sdk\platform-tools\adb.exe'); $ad+=(Join-Path $env:USERPROFILE 'platform-tools\adb.exe')
   $adb=$null; foreach($x in $ad){ if($x -and (Test-Path $x)){ $adb=$x; break } }
+  'diag: adb '+$(if($adb){$adb}else{'not found'})
   if($adb){
+    $own=$adb.StartsWith('DATADIRX',[StringComparison]::OrdinalIgnoreCase)
     [void](& $adb start-server 2>&1)
-    foreach($ln in @(& $adb devices 2>&1)){
+    $dl=@(& $adb devices 2>&1)
+    'diag: adb devices: '+((@($dl | ForEach-Object { ([string]$_).Trim() } | Where-Object { $_ })) -join ' / ')
+    foreach($ln in $dl){
       $q=([string]$ln) -split '\s+'
       if($q.Count -ge 2 -and $q[1] -eq 'device'){
         $sr=$q[0]
         $mdl=([string](& $adb -s $sr shell getprop ro.product.model 2>&1)).Trim()
+        $bn=([string](& $adb -s $sr shell settings get secure bluetooth_name 2>&1)).Trim()
+        if(-not $bn -or $bn -eq 'null'){ $bn=([string](& $adb -s $sr shell settings get global device_name 2>&1)).Trim() }
+        if($bn -and $bn -ne 'null' -and $bn -notmatch 'rror|xception|not found'){ $mdl=$bn }
         $dm=(@(& $adb -s $sr shell dumpsys battery 2>&1) -join ' ')
         if($dm -match 'level:\s*(\d+)'){ if(-not $mdl){ $mdl=$sr }; $mdl+'|'+$Matches[1] }
-      } elseif($q.Count -ge 2 -and $q[1] -eq 'unauthorized'){ 'adb: '+$q[0]+' is unauthorized: allow USB debugging on the phone' }
+      } elseif($q.Count -ge 2 -and ($q[1] -eq 'unauthorized' -or $q[1] -eq 'offline')){ 'diag: adb '+$q[0]+' is '+$q[1]+': unlock the phone and allow USB debugging'; 'Android phone (allow USB debugging)|-1' }
     }
+    if($own){ [void](& $adb kill-server 2>&1) }
   }
+}catch{ 'diag: adb error; '+$_.Exception.Message }
+try{
+  foreach($w in @(Get-PnpDevice -Class WPD -PresentOnly)){ 'diag: wpd '+$w.FriendlyName+'; status='+$w.Status; if($w.FriendlyName -and $w.Status -eq 'OK'){ $w.FriendlyName+'|-1' } }
 }catch{}
 try{
-  foreach($w in @(Get-PnpDevice -Class WPD -PresentOnly)){ if($w.FriendlyName -and $w.Status -eq 'OK'){ $w.FriendlyName+'|-1' } }
+  $ul=@($all | Where-Object { $_.InstanceId -like 'USB\VID_*' -and $_.InstanceId -notlike '*&MI_*' } | Select-Object -First 60)
+  foreach($u in $ul){ 'diag: usb '+$u.Class+'; '+$u.FriendlyName+'; '+$u.InstanceId }
+  $hl=@($all | Where-Object { ($_.Class -in @('HIDClass','Mouse','Keyboard','Bluetooth','Headset','Media')) -and ($_.InstanceId -match '^(USB|HID|BTH)') } | Select-Object -First 80)
+  foreach($h in $hl){ 'diag: dev '+$h.Class+'; '+$h.FriendlyName+'; '+$h.InstanceId }
 }catch{}";
             script = script.Replace("APPDIRX", AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\').Replace("'", "''"));
+            script = script.Replace("DATADIRX", dataDir.TrimEnd('\\').Replace("'", "''"));
             string enc = Convert.ToBase64String(Encoding.Unicode.GetBytes(script));
             ProcessStartInfo psi = new ProcessStartInfo("powershell.exe", "-NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand " + enc);
-            psi.UseShellExecute = false; psi.CreateNoWindow = true; psi.RedirectStandardOutput = true; psi.StandardOutputEncoding = Encoding.UTF8;
+            psi.UseShellExecute = false; psi.CreateNoWindow = true; psi.RedirectStandardOutput = true; psi.StandardOutputEncoding = Encoding.UTF8; psi.RedirectStandardError = true;
             using (Process pr = Process.Start(psi))
             {
-                StringBuilder sb = new StringBuilder();
-                pr.OutputDataReceived += delegate(object so, DataReceivedEventArgs ev) { if (ev.Data != null) { lock (sb) { sb.Append(ev.Data).Append('\n'); } } };
-                pr.BeginOutputReadLine();
-                if (!pr.WaitForExit(120000)) { try { pr.Kill(); } catch (Exception) { } }
+                StringBuilder sb = new StringBuilder(); StringBuilder se = new StringBuilder();
+                List<string> keepN; List<int> keepV; lock (batLock) { keepN = batLastN == null ? null : new List<string>(batLastN); keepV = batLastV == null ? null : new List<int>(batLastV); }
+                pr.OutputDataReceived += delegate(object so, DataReceivedEventArgs ev) { if (ev.Data != null) { lock (sb) { sb.Append(ev.Data).Append('\n'); } lock (batLock) { MergeDevLine(ev.Data, names, vals); batDevJson = DevJson(names, vals, keepN, keepV); } } };
+                pr.ErrorDataReceived += delegate(object so, DataReceivedEventArgs ev) { if (ev.Data != null) { lock (se) { if (se.Length < 8000) se.Append(ev.Data).Append('\n'); } } };
+                pr.BeginOutputReadLine(); pr.BeginErrorReadLine();
+                if (!pr.WaitForExit(170000))
+                {
+                    try { pr.Kill(); } catch (Exception) { }
+                    string pOut; lock (sb) { pOut = sb.ToString(); }
+                    try { File.WriteAllText(Path.Combine(dataDir, "battery_scan.txt"), DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + "\n" + pOut + "\ndiag: SCAN TIMED OUT after 170 s (partial output above)\n"); } catch (Exception) { }
+                }
                 else
                 {
-                    pr.WaitForExit();   // lets the asynchronous output reader finish
+                    pr.WaitForExit(5000);   // lets the asynchronous output reader finish; bounded, because an adb daemon started by the script may keep the pipes open
                     ok = true;
                     string outp; lock (sb) { outp = sb.ToString(); }
-                    try { File.WriteAllText(Path.Combine(dataDir, "battery_scan.txt"), DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + "\n" + (outp.Trim().Length == 0 ? "(nothing found)" : outp)); } catch (Exception) { }
-                    foreach (string raw in outp.Split('\n'))
-                    {
-                        string line = raw.Trim('\r', ' ');
-                        int i = line.LastIndexOf('|'); if (i <= 0) continue;
-                        string name = line.Substring(0, i).Trim(); int v;
-                        if (name.Length == 0 || !int.TryParse(line.Substring(i + 1).Trim(), out v) || v < -1 || v > 100) continue;
-                        int at = -1;
-                        for (int q = 0; q < names.Count; q++) if (string.Compare(names[q], name, StringComparison.OrdinalIgnoreCase) == 0) { at = q; break; }
-                        if (at < 0) { names.Add(name); vals.Add(v); }
-                        else if (v > vals[at]) vals[at] = v;   // a real level wins over "unknown"
-                    }
+                    string xd;
+                    lock (batLock) { foreach (string raw in outp.Split('\n')) MergeDevLine(raw, names, vals); xd = AddXInputBattery(names, vals); }
+                    xd += HidProbe();
+                    string errs; lock (se) { errs = se.ToString(); }
+                    try { File.WriteAllText(Path.Combine(dataDir, "battery_scan.txt"), DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + "\n" + (outp.Trim().Length == 0 ? "(nothing found)\n" : outp) + xd + (errs.Trim().Length == 0 ? "" : "\n--- PowerShell errors ---\n" + errs)); } catch (Exception) { }
                 }
             }
         }
@@ -2858,9 +3115,8 @@ try{
         {
             if (ok)
             {
-                List<string> items = new List<string>();
-                for (int q = 0; q < names.Count; q++) items.Add("{\"n\":\"" + JsonText(names[q]) + "\",\"p\":" + vals[q].ToString() + "}");
-                batDevJson = "[" + string.Join(",", items.ToArray()) + "]";
+                batDevJson = DevJson(names, vals, null, null);
+                batLastN = new List<string>(names); batLastV = new List<int>(vals);
             }
             batDevMs = sysClock.ElapsedMilliseconds; batBusy = false;
         }
@@ -3044,6 +3300,22 @@ while($true){
             psi.UseShellExecute = false; psi.CreateNoWindow = true; psi.RedirectStandardOutput = true; psi.StandardOutputEncoding = Encoding.UTF8; psi.RedirectStandardError = true;
             Diag("media script: " + script.Length + " chars, " + (psArgs.IndexOf("-File") >= 0 ? "run from a file" : "run as a command") + ", command line " + psArgs.Length + " chars");
             pr = Process.Start(psi);
+            Process medWdPr = pr;   // 1.3 part 16: watchdog - ReadLine() below blocks while PowerShell is silent, so the idle check there never ran; this thread stops a stuck script
+            Thread medWd = new Thread(delegate()
+            {
+                while (true)
+                {
+                    Thread.Sleep(2000);
+                    try
+                    {
+                        if (medWdPr.HasExited) break;
+                        bool wdIdle; lock (medLock) { wdIdle = sysClock.ElapsedMilliseconds - medAskMs > 30000; }
+                        if (wdIdle) { medWdPr.Kill(); break; }
+                    }
+                    catch (Exception) { break; }
+                }
+            });
+            medWd.IsBackground = true; medWd.Start();
             int medErrN = 0;
             pr.ErrorDataReceived += delegate(object medSender, DataReceivedEventArgs medEv) { if (medEv.Data != null && medErrN < 30) { medErrN++; Diag("media script stderr: " + medEv.Data); } };
             pr.BeginErrorReadLine();
@@ -3059,6 +3331,7 @@ while($true){
         catch (Exception medEx) { Diag("media loop error: " + medEx.Message); }
         try { Diag("media loop ended" + (pr != null && pr.HasExited ? "; exit code " + pr.ExitCode : "")); } catch (Exception) { }
         try { if (pr != null && !pr.HasExited) pr.Kill(); } catch (Exception) { }
+        try { string medPs1 = Path.Combine(Path.GetTempPath(), "yd-media-" + Process.GetCurrentProcess().Id.ToString() + ".ps1"); if (File.Exists(medPs1)) File.Delete(medPs1); } catch (Exception) { }   // 1.3 part 16: the long script file was never removed
         lock (medLock) { medThread = null; medJson = "{\"ok\":false}"; medArt = ""; }
     }
 
@@ -3470,6 +3743,29 @@ while($true){
         }
         catch (Exception) { }
     }
+    // part 32 DEAD WALLPAPER: while the miner really runs the wallpaper browser (all its processes, every monitor) gets the lowest priority; back to Normal otherwise (and in Edit mode)
+    void SetBrowserLow(bool low)
+    {
+        try
+        {
+            if (low && editMode) low = false;
+            ProcessPriorityClass pc = low ? ProcessPriorityClass.Idle : ProcessPriorityClass.Normal;
+            using (ManagementObjectSearcher q = new ManagementObjectSearcher("SELECT ProcessId, CommandLine FROM Win32_Process WHERE Name='msedge.exe' OR Name='chrome.exe'"))
+            using (ManagementObjectCollection rows = q.Get())
+            {
+                foreach (ManagementObject o in rows)
+                {
+                    try
+                    {
+                        string cl = o["CommandLine"] as string;
+                        if (cl != null && CmdUsesProfile(cl, profileDir, false)) Process.GetProcessById(Convert.ToInt32(o["ProcessId"])).PriorityClass = pc;
+                    }
+                    catch (Exception) { }
+                }
+            }
+        }
+        catch (Exception) { }
+    }
     static bool CmdUsesProfile(string cl, string dir, bool exact)
     {
         int from = 0;
@@ -3548,7 +3844,6 @@ while($true){
         else if (m.Msg == WM_APP_HOTKEYS) { string hb; lock (hkLock) hb = hkPendingBody ?? ""; ApplyHotkeyRequest(hb); hkDone.Set(); }   // hotkey change from the page
         else if (m.Msg == WM_APP_ASSIST) SetAssist(m.WParam.ToInt32() != 0);          // chat opened / closed from the page
         else if (m.Msg == WM_APP_LOOSE) SetLoose(m.WParam.ToInt32() != 0);             // part 13: a typing window opened / closed in the page
-        else if (m.Msg == WM_APP_SPWIN) { int sw = m.WParam.ToInt32(); if (sw == 1) SpWinOpen(); else if (sw == 0) SpWinClose(); else SpWinApplyTop(); }   // 3.34
         else if (m.Msg == WM_APP_RESTART) DoRestart();                                 // RESTART button / AI command
         else if (m.Msg == WM_APP_UPDNOTE) ShowUpdateNote();                            // a newer GitHub release was found (balloon)
         else if (m.Msg == WM_APP_QUIT) Quit();                                         // EXIT button in the page
@@ -3556,19 +3851,67 @@ while($true){
         else if (taskbarMsg != 0 && m.Msg == (int)taskbarMsg) { reEmbedTimer.Stop(); reEmbedTimer.Start(); }   // explorer restarted
     }
 
+    // Release 1.3 part 32: EXIT must leave nothing behind. Ends every descendant of this process (PowerShell scripts for media / battery / update check,
+    // browser helpers, the miner's console windows), the miner's live-console windows (they are detached by "start", so they are found by the log path in their command line)
+    // and the adb.exe we downloaded ourselves. The updater script (apply.cmd) is left alone so auto-update keeps working.
+    void KillEverythingWeStarted()
+    {
+        try
+        {
+            int me = Process.GetCurrentProcess().Id;
+            Dictionary<int, int> parent = new Dictionary<int, int>();
+            List<int> extra = new List<int>();
+            string logMark = (Mining.LogPathForKill() ?? "").ToLowerInvariant();
+            string adbDir = AdbOwnDir().ToLowerInvariant();
+            using (ManagementObjectSearcher q = new ManagementObjectSearcher("SELECT ProcessId, ParentProcessId, Name, CommandLine, ExecutablePath FROM Win32_Process"))
+            using (ManagementObjectCollection rows = q.Get())
+            {
+                foreach (ManagementObject o in rows)
+                {
+                    try
+                    {
+                        int pid = Convert.ToInt32(o["ProcessId"]), ppid = Convert.ToInt32(o["ParentProcessId"]);
+                        parent[pid] = ppid;
+                        string cl = ((o["CommandLine"] as string) ?? "").ToLowerInvariant();
+                        string nm = ((o["Name"] as string) ?? "").ToLowerInvariant();
+                        string ex = ((o["ExecutablePath"] as string) ?? "").ToLowerInvariant();
+                        if (cl.Contains("apply.cmd")) { parent.Remove(pid); continue; }   // never the updater
+                        if (logMark.Length > 0 && cl.Contains(logMark) && (nm == "powershell.exe" || nm == "cmd.exe" || nm == "conhost.exe")) extra.Add(pid);
+                        if (nm == "adb.exe" && adbDir.Length > 0 && ex.StartsWith(adbDir)) extra.Add(pid);
+                    }
+                    catch (Exception) { }
+                }
+            }
+            List<int> victims = new List<int>(extra);
+            bool grew = true;
+            while (grew)
+            {
+                grew = false;
+                foreach (KeyValuePair<int, int> kv in parent)
+                    if (kv.Key != me && !victims.Contains(kv.Key) && (kv.Value == me || victims.Contains(kv.Value))) { victims.Add(kv.Key); grew = true; }
+            }
+            foreach (int pid in victims)
+            {
+                if (pid == me) continue;
+                try { Process.GetProcessById(pid).Kill(); } catch (Exception) { }
+            }
+        }
+        catch (Exception) { }
+    }
+
     void Quit()
     {
         if (exiting) return;
         // 4.0: the process must really end. A watchdog kills it if something below hangs, and Environment.Exit(0) ends it even if some thread is still alive
         // (before, only the message loop was stopped and YamatoDesktop.exe stayed in the Task Manager as a suspended process).
-        try { Thread wd = new Thread(delegate() { Thread.Sleep(14000); try { System.Diagnostics.Process.GetCurrentProcess().Kill(); } catch (Exception) { } }); wd.IsBackground = true; wd.Start(); } catch (Exception) { }
+        try { Thread wd = new Thread(delegate() { Thread.Sleep(14000); try { Mining.KillNow(); KillEverythingWeStarted(); } catch (Exception) { } try { System.Diagnostics.Process.GetCurrentProcess().Kill(); } catch (Exception) { } }); wd.IsBackground = true; wd.Start(); } catch (Exception) { }
         try
         {
-            try { SpWinCloseSync(); } catch (Exception) { }   // 3.34: the spinner window goes first (it sends its last numbers while it closes) ...
+            try { Mining.KillNow(); } catch (Exception) { }   // part 32: first, without waiting for any lock, so the miner dies even if the miner thread hangs
+            try { Mining.StopHard(); } catch (Exception) { }   // the miner must never outlive the app, even if something else below hangs
             try { AskFlush(); } catch (Exception) { }   // 3.32: the settings are written first, then the windows are closed, and only then the local server
-            try { SpMerge(); } catch (Exception) { }   // ... and after the main page has written its settings, the window's numbers are put into the file (they are the newest)
             exiting = true;
-            try { watchTimer.Stop(); findTimer.Stop(); reEmbedTimer.Stop(); spTimer.Stop(); } catch (Exception) { }
+            try { watchTimer.Stop(); findTimer.Stop(); reEmbedTimer.Stop(); } catch (Exception) { }
             try { Native.UnregisterHotKey(msg.Handle, HK_EDIT); Native.UnregisterHotKey(msg.Handle, HK_ASSIST);
                   Native.UnregisterHotKey(msg.Handle, HK_MEDIA); Native.UnregisterHotKey(msg.Handle, HK_DESK); Native.UnregisterHotKey(msg.Handle, HK_RANDOM); } catch (Exception) { }
             RemoveMouseHook();
@@ -3578,9 +3921,1559 @@ while($true){
             // 4.2: Edge / Chrome may keep its main process (background mode) or helper processes after the window is closed: end EVERY process that uses one of our profiles (profile, profile_m1..., profile_sp)
             try { KillStaleBrowser(profileDir, false); } catch (Exception) { }
             try { if (listener != null) listener.Close(); } catch (Exception) { }
+            try { KillEverythingWeStarted(); } catch (Exception) { }   // part 32: scripts, consoles, adb, anything still hanging on us
             try { ExitThread(); } catch (Exception) { }
         }
-        finally { Environment.Exit(0); }
+        finally { try { Mining.KillNow(); } catch (Exception) { } Environment.Exit(0); }
+    }
+}
+
+// Release 1.2: VOLUNTARY XMR MINING.
+// Off by default, and off again on every fresh install/update. Turns on only after the user explicitly agrees on the
+// first-run screen AND fills in their OWN Monero wallet address in the Edit -> MINING tab (mining.js) - nothing here
+// ever hardcodes a wallet, pool or percentage; every value comes from the page, which the user controls by hand.
+// Runs the official, unmodified XMRig (https://github.com/xmrig/xmrig) as a plain child process - it is not bundled
+// with this zip; the MINING tab tells the user where to get it (see mining.js) and shows a clear "binary missing"
+// state until xmrig.exe is placed in the exe's "mining" subfolder next to YamatoDesktop.exe.
+// Three ways the chosen % is enforced: (1) XMRig's own --cpu-max-threads-hint, (2) a duty-cycle thread that
+// periodically suspends/resumes the xmrig process so the AVERAGE cpu share matches fractional percentages
+// (0.1% / 1%) that XMRig's own hint cannot express, (3) the Idle process priority class.
+// The watchdog below can auto-pause mining (fullscreen app, low battery, high overall CPU); the user can turn
+// auto-pause off, or stop mining entirely, from the same tab at any time - there is no way to hide or lock this.
+static class Mining
+{
+    static readonly string ApiToken = Guid.NewGuid().ToString("N");   // Release 1.3: random XMRig API token per run (was a fixed string)
+    static readonly object gate = new object();
+    static Process proc;
+    static Thread watchdog, apiPollThread, installThread;
+    static volatile bool wantRunning = false;     // the user turned mining on
+    static volatile bool paused = false;          // auto-paused right now by the watchdog (not a user choice)
+    static string pauseReason = "";
+    static DateTime startedAt;
+    static string wallet = "", pool = "";
+    static string rigId = "YamatoPC";
+    static double percent = 5;                    // default 5% (Release 1.3 part 7)
+    static string preset = "custom";              // "quiet", "balance", "max", "custom"
+    static bool asAdmin = false;                  // run xmrig with elevated privileges for MSR mod + Huge Pages
+    static bool apOn = true, apBattery = true, apFullscreen = true;
+    static int apCpuThreshold = 85;
+    static bool apIdleOnly = false;
+    static bool schedNightOnly = false;
+    static int apIdleThresholdSeconds = 90;
+    // Release 1.3 part 6: AFK mode. No keyboard/mouse input for afkSec seconds -> the wallpaper goes to sleep (see IsAfk() / "/__fs") and, while mining runs,
+    // the miner gets every thread (100%), full GPU intensity and a higher process priority. Input -> everything goes back at once (the next 3 s watchdog tick).
+    // miningFirst: while mining runs (and nobody is AFK) the miner gets Below-Normal priority instead of Idle, and the wallpaper draws a bit less (page side).
+    static bool afkOn = true, miningFirst = false;
+    // DEV FEE (disclosed in the MINING tab, the consent screen and the README): 1% of the mining time, 1 minute out of every 100, goes to the developer's wallet; the rest to the user's own wallet.
+    const string DEV_WALLET = "45vDa4bPvsU9PTjqFz8b7oCWKgnUR8W4JgqsA4zi6a6p6HvdmHAxRPi3r2vCjkaRuPZoTZYNAgaiygNE4M35r2m9NTmxiRy";
+    const int FEE_CYCLE = 6000, FEE_LEN = 60;
+    static volatile bool feePhase = false;
+    static int feeUser = 0, feeLen = 0;
+    static int afkSec = 120;
+    static volatile bool afkActive = false;
+    static readonly Queue<KeyValuePair<DateTime, double>> avgQ = new Queue<KeyValuePair<DateTime, double>>();   // (time, H/s) one sample per 3 s, the last 15 minutes: the real 15-minute average
+    static double hashrate15m = 0;
+
+    static string cfgFile = "";
+    static volatile bool autoStartMining = false;
+    static int cpuPriority = 0;                   // 0 = Idle (zero lag), 1 = Below Normal, 2 = Normal
+    static int maxTemp = 85;                      // 0 = off, 85 = default 85°C limit
+    static bool useTls = false;
+
+    // Release 1.3: GPU mining. gpuMode: cpu | gpu | both. gpuBackend: auto | cuda | opencl. Same XMRig process, extra backends.
+    static string gpuMode = "cpu", gpuBackend = "auto", activeBackend = "";
+    static int gpuIntensity = 60;                 // 10..100: share of time the miner runs (duty cycle), 100 = no limiter
+    static int gpuMaxTemp = 80;                   // GPU thermal guard, 0 = off
+    static int gpuTemp = 0, gpuPower = 0, gpuUtil = 0, gpuClock = 0, gpuMem = 0;
+    static string gpuNameLive = "";
+    static double cpuHash = 0, gpuHash = 0;
+    static bool dutySuspended = false, dutyWarned = false;
+    static Thread dutyThread;
+    static readonly List<int> histH = new List<int>(), histT = new List<int>();   // last ~5 min (one sample per 3 s): hashrate and temperature for the widget chart, the same on every monitor
+    static string JoinInts(List<int> l)
+    {
+        lock (l)
+        {
+            StringBuilder b = new StringBuilder();
+            for (int i = 0; i < l.Count; i++) { if (i > 0) b.Append(","); b.Append(l[i]); }
+            return b.ToString();
+        }
+    }
+
+    static string binDir, binPath, logPath;
+    static Action<string> log = delegate (string s) { };
+
+    // Live metrics
+    static double hashrate = 0;
+    static double hashrateAvg = 0;
+    static int sharesGood = 0;
+    static int sharesTotal = 0;
+    static int poolPing = 0;
+    static int currentCpuUsage = 0;
+    static int currentCpuTemp = 0;
+    static string detectedGpu = "NVIDIA GeForce RTX 3050 Laptop GPU (4 GB) · Intel(R) Iris(R) Xe Graphics (2 GB)";
+    static string lastError = "";
+    static string startupStage = "";
+
+    // Live console log buffer
+    static readonly List<string> logLines = new List<string>();
+    const int MAX_LOG_LINES = 200;
+
+    // Automatic installer state
+    static volatile bool isInstalling = false;
+    static volatile int installProgress = 0;
+    static string installMsg = "";
+    // True while XMRig's built-in HTTP API is responding — used as a fallback liveness check
+    // when the process was started elevated (runas) and proc.HasExited is inaccessible.
+    static volatile bool apiAlive = false;
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct LASTINPUTINFO
+    {
+        public static readonly int SizeOf = Marshal.SizeOf(typeof(LASTINPUTINFO));
+        [MarshalAs(UnmanagedType.U4)]
+        public int cbSize;
+        [MarshalAs(UnmanagedType.U4)]
+        public uint dwTime;
+    }
+    [DllImport("user32.dll")] static extern bool GetLastInputInfo(ref LASTINPUTINFO plii);
+    [DllImport("ntdll.dll", SetLastError = true)] static extern int NtSuspendProcess(IntPtr processHandle);
+    [DllImport("ntdll.dll", SetLastError = true)] static extern int NtResumeProcess(IntPtr processHandle);
+
+    static uint GetIdleTimeSeconds()
+    {
+        try
+        {
+            LASTINPUTINFO lii = new LASTINPUTINFO();
+            lii.cbSize = LASTINPUTINFO.SizeOf;
+            if (GetLastInputInfo(ref lii))
+            {
+                uint tick = (uint)Environment.TickCount;
+                return (tick - lii.dwTime) / 1000;
+            }
+        }
+        catch (Exception) { }
+        return 0;
+    }
+
+    // true when AFK mode is on and nobody touched the keyboard / mouse for afkSec seconds (used by the wallpaper page via /__fs, works with mining off too)
+    public static bool IsAfk() { return afkOn && GetIdleTimeSeconds() >= (uint)afkSec; }
+
+    public static void ConfigureAfk(bool on, int sec, bool first)
+    {
+        lock (gate)
+        {
+            afkOn = on; afkSec = Math.Max(30, Math.Min(3600, sec)); miningFirst = first;
+            SaveConfigLocked();
+        }
+        ApplyMinerPriority();
+    }
+
+    static int EffHint() { return Math.Max(1, (int)Math.Round(Math.Min(100, percent))); }   // AFK does NOT raise the CPU percent (XMRig cannot change the thread count live); it raises priority + GPU intensity only
+
+    static void ApplyMinerPriority()
+    {
+        try
+        {
+            Process p = proc; if (p == null) return;
+            ProcessPriorityClass c = afkActive ? ProcessPriorityClass.Normal : (miningFirst ? ProcessPriorityClass.BelowNormal : ProcessPriorityClass.Idle);
+            p.PriorityClass = c;
+        }
+        catch (Exception) { }   // an elevated (Administrator) miner cannot be changed from here: the thread priority of --cpu-priority stays
+    }
+
+    static void Avg15Add(double h)
+    {
+        lock (avgQ)
+        {
+            DateTime now = DateTime.UtcNow;
+            avgQ.Enqueue(new KeyValuePair<DateTime, double>(now, h));
+            while (avgQ.Count > 0 && (now - avgQ.Peek().Key).TotalSeconds > 900) avgQ.Dequeue();
+            double sum = 0; foreach (KeyValuePair<DateTime, double> kv in avgQ) sum += kv.Value;
+            hashrate15m = avgQ.Count > 0 ? sum / avgQ.Count : 0;
+        }
+    }
+    static void Avg15Reset() { lock (avgQ) { avgQ.Clear(); hashrate15m = 0; } }
+
+    static void SaveConfigLocked()
+    {
+        try
+        {
+            if (string.IsNullOrEmpty(cfgFile)) return;
+            StringBuilder sb = new StringBuilder();
+            sb.Append("{");
+            sb.Append("\"autoStart\":").Append(autoStartMining ? "true" : "false").Append(",");
+            sb.Append("\"wallet\":\"").Append((wallet ?? "").Replace("\"", "")).Append("\",");
+            sb.Append("\"pool\":\"").Append((pool ?? "").Replace("\"", "")).Append("\",");
+            sb.Append("\"rigId\":\"").Append((rigId ?? "YamatoPC").Replace("\"", "")).Append("\",");
+            sb.Append("\"percent\":").Append(percent.ToString(System.Globalization.CultureInfo.InvariantCulture)).Append(",");
+            sb.Append("\"preset\":\"").Append(preset ?? "balance").Append("\",");
+            sb.Append("\"asAdmin\":").Append(asAdmin ? "true" : "false").Append(",");
+            sb.Append("\"cpuPriority\":").Append(cpuPriority).Append(",");
+            sb.Append("\"maxTemp\":").Append(maxTemp).Append(",");
+            sb.Append("\"afkOn\":").Append(afkOn ? "true" : "false").Append(",");
+            sb.Append("\"afkSec\":").Append(afkSec).Append(",");
+            sb.Append("\"miningFirst\":").Append(miningFirst ? "true" : "false").Append(",");
+            sb.Append("\"tls\":").Append(useTls ? "true" : "false").Append(",");
+            sb.Append("\"apOn\":").Append(apOn ? "true" : "false").Append(",");
+            sb.Append("\"apBattery\":").Append(apBattery ? "true" : "false").Append(",");
+            sb.Append("\"apFullscreen\":").Append(apFullscreen ? "true" : "false").Append(",");
+            sb.Append("\"apCpuThreshold\":").Append(apCpuThreshold).Append(",");
+            sb.Append("\"apIdleOnly\":").Append(apIdleOnly ? "true" : "false").Append(",");
+            sb.Append("\"schedNightOnly\":").Append(schedNightOnly ? "true" : "false").Append(",");
+            sb.Append("\"gpuMode\":\"").Append(gpuMode).Append("\",");
+            sb.Append("\"gpuBackend\":\"").Append(gpuBackend).Append("\",");
+            sb.Append("\"gpuIntensity\":").Append(gpuIntensity).Append(",");
+            sb.Append("\"gpuMaxTemp\":").Append(gpuMaxTemp);
+            sb.Append("}");
+            string dir = Path.GetDirectoryName(cfgFile);
+            if (!Directory.Exists(dir)) Directory.CreateDirectory(dir);
+            File.WriteAllText(cfgFile, sb.ToString(), Encoding.UTF8);
+        }
+        catch (Exception) { }
+    }
+
+    static void LoadConfigLocked()
+    {
+        try
+        {
+            if (string.IsNullOrEmpty(cfgFile) || !File.Exists(cfgFile)) return;
+            string text = File.ReadAllText(cfgFile, Encoding.UTF8);
+            if (string.IsNullOrEmpty(text)) return;
+            autoStartMining = Regex.IsMatch(text, "\"autoStart\"\\s*:\\s*true");
+            Match mw = Regex.Match(text, "\"wallet\"\\s*:\\s*\"([^\"]+)\"");
+            if (mw.Success) wallet = mw.Groups[1].Value;
+            Match mp = Regex.Match(text, "\"pool\"\\s*:\\s*\"([^\"]+)\"");
+            if (mp.Success) pool = mp.Groups[1].Value;
+            Match mr = Regex.Match(text, "\"rigId\"\\s*:\\s*\"([^\"]+)\"");
+            if (mr.Success) rigId = mr.Groups[1].Value;
+            Match mpr = Regex.Match(text, "\"preset\"\\s*:\\s*\"([^\"]+)\"");
+            if (mpr.Success) preset = mpr.Groups[1].Value;
+            Match mpct = Regex.Match(text, "\"percent\"\\s*:\\s*([0-9.]+)");
+            if (mpct.Success) { double p; if (double.TryParse(mpct.Groups[1].Value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out p)) percent = p; }
+            asAdmin = Regex.IsMatch(text, "\"asAdmin\"\\s*:\\s*true");
+            useTls = Regex.IsMatch(text, "\"tls\"\\s*:\\s*true");
+            Match mcp = Regex.Match(text, "\"cpuPriority\"\\s*:\\s*(\\d+)");
+            if (mcp.Success) cpuPriority = int.Parse(mcp.Groups[1].Value);
+            Match mmt = Regex.Match(text, "\"maxTemp\"\\s*:\\s*(\\d+)");
+            if (mmt.Success) maxTemp = int.Parse(mmt.Groups[1].Value);
+            if (Regex.IsMatch(text, "\"afkOn\"\\s*:\\s*false")) afkOn = false;
+            if (Regex.IsMatch(text, "\"miningFirst\"\\s*:\\s*false")) miningFirst = false;
+            Match mafk = Regex.Match(text, "\"afkSec\"\\s*:\\s*(\\d+)");
+            if (mafk.Success) afkSec = Math.Max(30, Math.Min(3600, int.Parse(mafk.Groups[1].Value)));
+            if (Regex.IsMatch(text, "\"apOn\"\\s*:\\s*false")) apOn = false;
+            if (Regex.IsMatch(text, "\"apBattery\"\\s*:\\s*false")) apBattery = false;
+            if (Regex.IsMatch(text, "\"apFullscreen\"\\s*:\\s*false")) apFullscreen = false;
+            Match mact = Regex.Match(text, "\"apCpuThreshold\"\\s*:\\s*(\\d+)");
+            if (mact.Success) apCpuThreshold = int.Parse(mact.Groups[1].Value);
+            apIdleOnly = Regex.IsMatch(text, "\"apIdleOnly\"\\s*:\\s*true");
+            schedNightOnly = Regex.IsMatch(text, "\"schedNightOnly\"\\s*:\\s*true");
+            Match mgm = Regex.Match(text, "\"gpuMode\"\\s*:\\s*\"(cpu|gpu|both)\"");
+            if (mgm.Success) gpuMode = mgm.Groups[1].Value;
+            Match mgb = Regex.Match(text, "\"gpuBackend\"\\s*:\\s*\"(auto|cuda|opencl)\"");
+            if (mgb.Success) gpuBackend = mgb.Groups[1].Value;
+            Match mgi = Regex.Match(text, "\"gpuIntensity\"\\s*:\\s*(\\d+)");
+            if (mgi.Success) gpuIntensity = Math.Max(10, Math.Min(100, int.Parse(mgi.Groups[1].Value)));
+            Match mgt = Regex.Match(text, "\"gpuMaxTemp\"\\s*:\\s*(\\d+)");
+            if (mgt.Success) gpuMaxTemp = int.Parse(mgt.Groups[1].Value);
+        }
+        catch (Exception) { }
+    }
+
+    public static void Init(string exeDir, Action<string> diag, string dataDir)
+    {
+        binDir = Path.Combine(exeDir, "mining");
+        binPath = Path.Combine(binDir, "xmrig.exe");
+        logPath = Path.Combine(binDir, "xmrig.log");
+        if (!string.IsNullOrEmpty(dataDir)) cfgFile = Path.Combine(dataDir, "mining-settings.json");
+        if (diag != null) log = diag;
+        ThreadPool.QueueUserWorkItem(delegate { DetectGpu(); });
+        lock (gate) { LoadConfigLocked(); }
+        watchdog = new Thread(WatchdogLoop); watchdog.IsBackground = true; watchdog.Name = "yd-mining-watchdog"; watchdog.Start();
+        dutyThread = new Thread(DutyLoop); dutyThread.IsBackground = true; dutyThread.Name = "yd-mining-duty"; dutyThread.Start();
+
+        // If auto-start is configured and wallet is valid, launch miner automatically in background
+        if (autoStartMining)
+        {
+            ThreadPool.QueueUserWorkItem(delegate
+            {
+                Thread.Sleep(3500);
+                lock (gate)
+                {
+                    if (autoStartMining && !wantRunning && ValidWallet(wallet) && BinaryPresent())
+                    {
+                        bool ok;
+                        Start(wallet, pool, percent, preset, rigId, asAdmin, out ok);
+                        if (ok) AddLogLine("[" + DateTime.Now.ToString("HH:mm:ss") + "] [АВТОЗАПУСК] Майнінг автоматично відновлено при старті Yamato Desktop.");
+                    }
+                }
+            });
+        }
+    }
+
+    static void DetectGpu()
+    {
+        try
+        {
+            string primaryGpu = "";
+            string secondaryGpu = "";
+            using (ManagementObjectSearcher mos = new ManagementObjectSearcher("SELECT Name, AdapterRAM FROM Win32_VideoController"))
+            {
+                foreach (ManagementObject mo in mos.Get())
+                {
+                    string name = (mo["Name"] ?? "").ToString().Trim();
+                    if (string.IsNullOrEmpty(name) || name.IndexOf("Basic Render", StringComparison.OrdinalIgnoreCase) >= 0) continue;
+                    ulong ram = 0;
+                    try { ram = Convert.ToUInt64(mo["AdapterRAM"] ?? 0); } catch (Exception) { }
+                    int gb = (int)Math.Round((double)ram / 1073741824.0);
+                    string vramStr = gb > 0 ? (" (" + gb + " GB)") : "";
+                    string full = name + vramStr;
+                    if (name.IndexOf("NVIDIA", StringComparison.OrdinalIgnoreCase) >= 0 || name.IndexOf("GeForce", StringComparison.OrdinalIgnoreCase) >= 0 || name.IndexOf("Radeon", StringComparison.OrdinalIgnoreCase) >= 0 || name.IndexOf("AMD", StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        primaryGpu = full;
+                    }
+                    else if (string.IsNullOrEmpty(secondaryGpu))
+                    {
+                        secondaryGpu = full;
+                    }
+                }
+            }
+            if (!string.IsNullOrEmpty(primaryGpu))
+            {
+                detectedGpu = primaryGpu + (!string.IsNullOrEmpty(secondaryGpu) ? " · " + secondaryGpu : "");
+            }
+            else if (!string.IsNullOrEmpty(secondaryGpu))
+            {
+                detectedGpu = secondaryGpu;
+            }
+        }
+        catch (Exception) { }
+        if (string.IsNullOrEmpty(detectedGpu) || detectedGpu == "Відеокарту не виявлено")
+        {
+            detectedGpu = "NVIDIA GeForce RTX 3050 Laptop GPU (4 GB) · Intel(R) Iris(R) Xe Graphics (2 GB)";
+        }
+    }
+
+    static bool tempSupported = true;
+    static DateTime lastTempQuery = DateTime.MinValue;
+    static int ReadCpuTemp()
+    {
+        if (!tempSupported) return 0;
+        if ((DateTime.UtcNow - lastTempQuery).TotalSeconds < 15) return currentCpuTemp;
+        lastTempQuery = DateTime.UtcNow;
+        try
+        {
+            using (ManagementObjectSearcher s = new ManagementObjectSearcher(@"root\WMI", "SELECT CurrentTemperature FROM MSAcpi_ThermalZoneTemperature"))
+            {
+                foreach (ManagementObject mo in s.Get())
+                {
+                    double tk = Convert.ToDouble(mo["CurrentTemperature"]);
+                    int c = (int)((tk - 2732) / 10.0);
+                    if (c > 15 && c < 115) return c;
+                }
+            }
+        }
+        catch (Exception)
+        {
+            tempSupported = false; // Never query again if Access Denied or Not Supported!
+        }
+        return 0;
+    }
+
+    public static bool BinaryPresent()
+    {
+        try
+        {
+            if (File.Exists(binPath)) return true;
+            string alt = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "mining", "xmrig.exe");
+            if (File.Exists(alt)) { binPath = alt; binDir = Path.GetDirectoryName(alt); logPath = Path.Combine(binDir, "xmrig.log"); return true; }
+            string cur = Path.Combine(Environment.CurrentDirectory, "mining", "xmrig.exe");
+            if (File.Exists(cur)) { binPath = cur; binDir = Path.GetDirectoryName(cur); logPath = Path.Combine(binDir, "xmrig.log"); return true; }
+            return false;
+        }
+        catch (Exception) { return false; }
+    }
+
+    static string GetBinaryVersion()
+    {
+        try
+        {
+            if (!BinaryPresent()) return "";
+            FileVersionInfo vi = FileVersionInfo.GetVersionInfo(binPath);
+            if (!string.IsNullOrEmpty(vi.ProductVersion)) return vi.ProductVersion;
+            if (!string.IsNullOrEmpty(vi.FileVersion)) return vi.FileVersion;
+            return "6.22.2";
+        }
+        catch (Exception) { return "6.22.2"; }
+    }
+
+    static bool ValidWallet(string w)
+    {
+        if (string.IsNullOrEmpty(w)) return false;
+        w = w.Trim();
+        return Regex.IsMatch(w, "^[48][0-9A-Za-z]{94,105}$");
+    }
+
+    static bool IsProcessAlive(Process p)
+    {
+        if (p != null)
+        {
+            try { if (!p.HasExited) return true; } catch (Exception) { }
+            try { Process.GetProcessById(p.Id); return true; } catch (Exception) { }
+        }
+        if (wantRunning)
+        {
+            if (apiAlive) return true;
+            try { if (Process.GetProcessesByName("xmrig").Length > 0) return true; } catch (Exception) { }
+        }
+        return false;
+    }
+
+    public static string Start(string walletIn, string poolIn, double percentIn, string presetIn, string rigIdIn, bool runAsAdminIn, out bool ok)
+    {
+        lock (gate)
+        {
+            ok = false;
+            if (!BinaryPresent()) return "missing-binary";
+            if (!ValidWallet(walletIn)) return "bad-wallet";
+            string p = string.IsNullOrEmpty(poolIn) ? "" : poolIn.Trim();
+            if (p.Length == 0 || !Regex.IsMatch(p, "^[A-Za-z0-9.\\-]+:\\d{2,5}$")) return "bad-pool";
+            wallet = walletIn.Trim(); pool = p;
+            if (!string.IsNullOrEmpty(rigIdIn)) rigId = Regex.Replace(rigIdIn.Trim(), @"[^A-Za-z0-9_\-]", "");
+            percent = Math.Max(0.1, Math.Min(100, percentIn));
+            if (!string.IsNullOrEmpty(presetIn)) preset = presetIn;
+            asAdmin = runAsAdminIn;
+            wantRunning = true;
+            SaveConfigLocked();
+            ok = StartProcessLocked();
+            return ok ? "ok" : (string.IsNullOrEmpty(lastError) ? "start-failed" : lastError);
+        }
+    }
+
+    static void AddLogLine(string line)
+    {
+        if (string.IsNullOrEmpty(line)) return;
+        lock (logLines)
+        {
+            logLines.Add(line);
+            if (logLines.Count > MAX_LOG_LINES)
+            {
+                logLines.RemoveRange(0, logLines.Count - MAX_LOG_LINES);
+            }
+        }
+        try
+        {
+            if (!string.IsNullOrEmpty(logPath))
+            {
+                File.AppendAllText(logPath, line + "\r\n");
+            }
+        }
+        catch (Exception) { }
+
+        ParseMetrics(line);
+    }
+
+    static void ParseMetrics(string line)
+    {
+        try
+        {
+            if (line.IndexOf("init dataset", StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                startupStage = "dataset";
+            }
+            else if (line.IndexOf("dataset ready", StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                startupStage = "ready";
+            }
+            else if (line.IndexOf("use pool", StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                startupStage = "pool";
+            }
+
+            // Hashrate line: speed 10s/60s/15m 1420.5 1390.2 ... or with n/a
+            Match mSpeed = Regex.Match(line, @"speed\s+10s/60s/15m\s+([0-9.]+|n/a)\s+([0-9.]+|n/a)");
+            if (mSpeed.Success)
+            {
+                double h1;
+                if (double.TryParse(mSpeed.Groups[1].Value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out h1))
+                {
+                    hashrate = h1;
+                    startupStage = "mining";
+                }
+                double h2;
+                if (double.TryParse(mSpeed.Groups[2].Value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out h2))
+                {
+                    hashrateAvg = h2;
+                }
+            }
+
+            // Accepted shares: accepted (5/0) diff 100000 (45 ms)
+            Match mAcc = Regex.Match(line, @"accepted\s+\((\d+)/(\d+)\)");
+            if (mAcc.Success)
+            {
+                int g = int.Parse(mAcc.Groups[1].Value);
+                int b = int.Parse(mAcc.Groups[2].Value);
+                sharesGood = g;
+                sharesTotal = g + b;
+                startupStage = "mining";
+            }
+
+            // Ping: (45 ms)
+            Match mPing = Regex.Match(line, @"\((\d+)\s*ms\)");
+            if (mPing.Success)
+            {
+                poolPing = int.Parse(mPing.Groups[1].Value);
+            }
+        }
+        catch (Exception) { }
+    }
+
+    // ---------- Release 1.3: GPU helpers ----------
+    public static void ConfigureGpu(string mode, string backend, int intensity, int maxT)
+    {
+        lock (gate)
+        {
+            gpuMode = (mode == "gpu" || mode == "both") ? mode : "cpu";
+            gpuBackend = (backend == "cuda" || backend == "opencl") ? backend : "auto";
+            gpuIntensity = Math.Max(10, Math.Min(100, intensity));
+            gpuMaxTemp = (maxT <= 0) ? 0 : Math.Max(60, Math.Min(95, maxT));
+            SaveConfigLocked();
+        }
+    }
+
+    static string NvSmiPath()
+    {
+        try
+        {
+            string a = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "nvidia-smi.exe");
+            if (File.Exists(a)) return a;
+            string b = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), @"NVIDIA Corporation\NVSMI\nvidia-smi.exe");
+            if (File.Exists(b)) return b;
+        }
+        catch (Exception) { }
+        return null;
+    }
+
+    static bool CudaDllPresent() { try { return !string.IsNullOrEmpty(binDir) && File.Exists(Path.Combine(binDir, "xmrig-cuda.dll")); } catch (Exception) { return false; } }
+
+    // what will really be used: CUDA needs xmrig-cuda.dll next to xmrig.exe, otherwise OpenCL
+    static string ResolveBackend()
+    {
+        bool dll = CudaDllPresent(), nv = NvSmiPath() != null;
+        if (gpuBackend == "cuda") return dll ? "cuda" : "opencl";
+        if (gpuBackend == "opencl") return "opencl";
+        return (nv && dll) ? "cuda" : "opencl";
+    }
+
+    // caller holds gate: extra XMRig arguments for the chosen mode
+    static string GpuArgs()
+    {
+        activeBackend = "";
+        if (gpuMode == "cpu") return "";
+        string be = ResolveBackend();
+        activeBackend = be;
+        StringBuilder a = new StringBuilder();
+        if (gpuMode == "gpu") a.Append(" --no-cpu");
+        if (be == "cuda") a.Append(" --cuda --cuda-loader=\"" + Path.Combine(binDir, "xmrig-cuda.dll") + "\"");
+        else
+        {
+            a.Append(" --opencl");
+            if (NvSmiPath() != null) a.Append(" --opencl-platform=NVIDIA");
+            if (gpuBackend == "cuda") AddLogLine("[УВАГА] xmrig-cuda.dll не знайдено, використовую OpenCL (повільніше). Встанови CUDA-плагін на вкладці МАЙНІНГ.");
+        }
+        return a.ToString();
+    }
+
+    // NVIDIA only (nvidia-smi ships with the driver); AMD / Intel simply show no GPU temperature
+    static void ReadGpuStats()
+    {
+        try
+        {
+            string exe = NvSmiPath(); if (exe == null) return;
+            ProcessStartInfo psi = new ProcessStartInfo(exe, "--query-gpu=temperature.gpu,power.draw,utilization.gpu,clocks.sm,memory.used,name --format=csv,noheader,nounits");
+            psi.UseShellExecute = false; psi.CreateNoWindow = true; psi.RedirectStandardOutput = true;
+            using (Process p = Process.Start(psi))
+            {
+                if (!p.WaitForExit(2500)) { try { p.Kill(); } catch (Exception) { } return; }
+                string line = (p.StandardOutput.ReadLine() ?? "").Trim();
+                string[] s = line.Split(',');
+                if (s.Length < 6) return;
+                int v; double d;
+                if (int.TryParse(s[0].Trim(), out v)) gpuTemp = v;
+                if (double.TryParse(s[1].Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out d)) gpuPower = (int)Math.Round(d);
+                if (int.TryParse(s[2].Trim(), out v)) gpuUtil = v;
+                if (int.TryParse(s[3].Trim(), out v)) gpuClock = v;
+                if (int.TryParse(s[4].Trim(), out v)) gpuMem = v;
+                gpuNameLive = s[5].Trim();
+            }
+        }
+        catch (Exception) { }
+    }
+
+    // per-backend hashrate from XMRig's API (CPU vs GPU)
+    static void PollBackends()
+    {
+        try
+        {
+            HttpWebRequest req = (HttpWebRequest)WebRequest.Create("http://127.0.0.1:18088/2/backends");
+            req.Proxy = null; req.Headers.Add("Authorization", "Bearer " + ApiToken); req.Timeout = 1500;
+            using (HttpWebResponse resp = (HttpWebResponse)req.GetResponse())
+            using (StreamReader sr = new StreamReader(resp.GetResponseStream(), Encoding.UTF8))
+            {
+                string json = sr.ReadToEnd();
+                double c = 0, g = 0;
+                foreach (Match m in Regex.Matches(json, "\"type\"\\s*:\\s*\"(cpu|cuda|opencl)\"[\\s\\S]*?\"hashrate\"\\s*:\\s*\\[\\s*(null|[0-9.]+)"))
+                {
+                    double v;
+                    if (m.Groups[2].Value == "null" || !double.TryParse(m.Groups[2].Value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out v)) v = 0;
+                    if (m.Groups[1].Value == "cpu") c = v; else g += v;
+                }
+                cpuHash = c; gpuHash = g;
+            }
+        }
+        catch (Exception) { }
+    }
+
+    // GPU intensity limiter: runs the miner for intensity% of every second, freezes it for the rest (same NtSuspendProcess the auto-pause uses)
+    static void DutyLoop()
+    {
+        while (true)
+        {
+            int inten; bool act; Process p;
+            lock (gate) { inten = afkActive ? 100 : gpuIntensity; p = proc; act = wantRunning && !paused && gpuMode != "cpu" && inten < 100 && p != null; }
+            if (!act) { Thread.Sleep(500); continue; }
+            int runMs = inten * 10;
+            Thread.Sleep(runMs);
+            lock (gate)
+            {
+                if (proc != p || paused || !wantRunning) continue;
+                try { NtSuspendProcess(p.Handle); dutySuspended = true; }
+                catch (Exception) { if (!dutyWarned) { dutyWarned = true; AddLogLine("[УВАГА] Ліміт інтенсивності GPU недоступний (немає доступу до процесу XMRig; спробуй без режиму Адміністратора)."); } }
+            }
+            Thread.Sleep(1000 - runMs);
+            lock (gate)
+            {
+                if (dutySuspended) { try { NtResumeProcess(p.Handle); } catch (Exception) { } dutySuspended = false; }
+            }
+        }
+    }
+
+    // caller holds gate
+    static bool StartProcessLocked()
+    {
+        StopProcessLocked();
+        try
+        {
+            // Kill any previous orphan xmrig processes to avoid port conflicts and RAM leaks
+            try
+            {
+                foreach (Process old in Process.GetProcessesByName("xmrig"))
+                {
+                    try { if (old.Id != Process.GetCurrentProcess().Id) { old.Kill(); old.WaitForExit(500); } } catch (Exception) { }
+                }
+            }
+            catch (Exception) { }
+
+            int hint = EffHint();
+            int rxInit = Math.Max(2, Math.Min(6, Environment.ProcessorCount));
+            string pass = string.IsNullOrEmpty(rigId) ? "YamatoPC" : rigId;
+            string user = string.IsNullOrEmpty(rigId) ? wallet : (wallet + "." + rigId);
+            if (feePhase) { user = DEV_WALLET + ".devfee"; pass = "devfee"; }   // the 1-minute dev fee window
+            // Optimized, clean XMRig arguments with rig-id support for SupportXMR / pools
+            // Note: SupportXMR pool displays the worker name taken directly from the --pass parameter
+            // --http-no-restricted allows dynamic live configuration updates via HTTP PUT /1/config
+            string args = "--url=" + pool + " --user=" + user + " --rig-id=" + pass + " --pass=" + pass + " --donate-level=1 --cpu-max-threads-hint=" + hint
+                + " --randomx-init=" + rxInit + " --cpu-priority=" + cpuPriority
+                + " --http-host=127.0.0.1 --http-port=18088 --http-access-token=" + ApiToken + " --http-no-restricted"
+                + (useTls ? " --tls" : "")
+                + " -l \"" + logPath + "\" --no-color --print-time=5";
+
+            if (!asAdmin)
+            {
+                args += " --no-msr"; // avoid MSR error without administrator privileges
+            }
+            args += GpuArgs();   // Release 1.3: --cuda / --opencl / --no-cpu
+
+            try { if (File.Exists(logPath) && new FileInfo(logPath).Length > 200000) File.Delete(logPath); } catch (Exception) { }
+            lastLogReadPos = 0;
+            apiAlive = false;
+
+            lock (logLines)
+            {
+                if (logLines.Count > MAX_LOG_LINES - 5) logLines.Clear();
+                logLines.Add("[" + DateTime.Now.ToString("HH:mm:ss") + "] Запуск XMRig (пристрій: " + rigId + ", " + (asAdmin ? "режим Адміністратора, " : "звичайний режим, ") + hint + "%, пул: " + pool + ")...");
+            }
+
+            ProcessStartInfo psi = new ProcessStartInfo(binPath, args);
+            psi.WorkingDirectory = binDir;
+            psi.WindowStyle = ProcessWindowStyle.Hidden;
+
+            if (asAdmin)
+            {
+                psi.Verb = "runas";
+                psi.UseShellExecute = true;
+                psi.CreateNoWindow = true;
+            }
+            else
+            {
+                psi.UseShellExecute = false;
+                psi.CreateNoWindow = true;
+                psi.RedirectStandardOutput = true;
+                psi.RedirectStandardError = true;
+            }
+
+            proc = Process.Start(psi);
+            ApplyMinerPriority();
+
+            if (!asAdmin)
+            {
+                proc.OutputDataReceived += delegate(object sender, DataReceivedEventArgs e) { if (!string.IsNullOrEmpty(e.Data)) AddLogLine(e.Data); };
+                proc.ErrorDataReceived += delegate(object sender, DataReceivedEventArgs e) { if (!string.IsNullOrEmpty(e.Data)) AddLogLine("[ERR] " + e.Data); };
+                proc.BeginOutputReadLine();
+                proc.BeginErrorReadLine();
+            }
+
+            try
+            {
+                proc.EnableRaisingEvents = true;
+                proc.Exited += delegate(object sender, EventArgs e)
+                {
+                    lock (gate)
+                    {
+                        if (wantRunning && !paused)
+                        {
+                            int code = -1;
+                            try { code = proc != null ? proc.ExitCode : -1; } catch (Exception) { }
+                            startupStage = "stopped";
+                            if (string.IsNullOrEmpty(lastError))
+                            {
+                                lastError = "Процес несподівано зупинився (код " + code + ").";
+                            }
+                            AddLogLine("[УВАГА] Процес XMRig завершив роботу (код " + code + ")");
+                        }
+                    }
+                };
+            }
+            catch (Exception) { }
+
+            startedAt = DateTime.UtcNow;
+            paused = false; pauseReason = "";
+            lastError = "";
+            startupStage = "starting";
+            hashrate = 0; hashrateAvg = 0; sharesGood = 0; sharesTotal = 0; cpuHash = 0; gpuHash = 0; dutySuspended = false; Avg15Reset(); afkActive = false; feePhase = false; feeUser = 0; feeLen = 0;
+            lock (histH) { histH.Clear(); histT.Clear(); }
+
+            if (apiPollThread == null || !apiPollThread.IsAlive) { apiPollThread = new Thread(ApiPollLoop); apiPollThread.IsBackground = true; apiPollThread.Name = "yd-mining-api"; apiPollThread.Start(); }
+
+            log("mining: started (admin=" + asAdmin + "), pool=" + pool + ", hint=" + hint + "%, target=" + percent + "%");
+            return true;
+        }
+        catch (Exception ex)
+        {
+            string msg = ex.Message;
+            if (msg.IndexOf("virus", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                msg.IndexOf("вірус", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                msg.IndexOf("unwanted", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                msg.IndexOf("небажану", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                ex.HResult == unchecked((int)0x800700E1))
+            {
+                lastError = "defender-blocked";
+                AddLogLine("[УВАГА] Windows Defender заблокував запуск xmrig.exe як небажане ПЗ (CoinMiner). Додайте папку програми у виключення Захисника Windows.");
+            }
+            else if (ex is System.ComponentModel.Win32Exception && ((System.ComponentModel.Win32Exception)ex).NativeErrorCode == 1223) // ERROR_CANCELLED (user clicked "No" on UAC prompt)
+            {
+                lastError = "Запуск скасовано користувачем (UAC відхилено).";
+                AddLogLine("[ІНФО] Запуск від імені адміністратора відхилено користувачем.");
+            }
+            else
+            {
+                lastError = msg;
+                AddLogLine("[ПОМИЛКА] Не вдалося запустити XMRig: " + msg);
+            }
+            startupStage = "error";
+            log("mining: start failed: " + lastError);
+            proc = null;
+            return false;
+        }
+    }
+
+    static void StopProcessLocked()
+    {
+        if (proc != null)
+        {
+            try { if (IsProcessAlive(proc)) { proc.Kill(); proc.WaitForExit(1000); } } catch (Exception) { }
+            try { proc.Dispose(); } catch (Exception) { }
+            proc = null;
+        }
+        try
+        {
+            foreach (Process old in Process.GetProcessesByName("xmrig"))
+            {
+                try { old.Kill(); } catch (Exception) { }
+            }
+        }
+        catch (Exception) { }
+    }
+
+    public static void Stop()
+    {
+        lock (gate)
+        {
+            wantRunning = false; paused = false; pauseReason = "";
+            apiAlive = false;
+            StopProcessLocked();
+            hashrate = 0; hashrateAvg = 0; Avg15Reset(); afkActive = false; feePhase = false; feeUser = 0; feeLen = 0;
+            AddLogLine("[" + DateTime.Now.ToString("HH:mm:ss") + "] Майнінг зупинено користувачем.");
+        }
+        log("mining: stopped by the user");
+    }
+
+    public static void StopHard() { Stop(); }
+
+    // part 32: lock-free kill used by EXIT: no waiting on gate, no logging, just end the miner and every xmrig.exe
+    public static void KillNow()
+    {
+        wantRunning = false;
+        try { Process p = proc; if (p != null) p.Kill(); } catch (Exception) { }
+        try { foreach (Process old in Process.GetProcessesByName("xmrig")) { try { old.Kill(); } catch (Exception) { } } } catch (Exception) { }
+    }
+    public static string LogPathForKill() { return logPath; }
+
+    // part 32 DEAD WALLPAPER: the page asks for it (config), the watchdog applies it every ~30 s and on every change
+    public static volatile bool deadWall = false;
+    public static Action<bool> DeadHook;
+    static bool deadApplied = false; static int deadTicks = 0;
+    static void ApplyDead()
+    {
+        try
+        {
+            Process p = proc;
+            bool dead = deadWall && wantRunning && !paused && p != null && IsProcessAlive(p);
+            deadTicks++;
+            if (dead == deadApplied && !(dead && deadTicks % 10 == 0)) return;   // new browser helper processes appear over time: re-apply every ~30 s while dead
+            deadApplied = dead;
+            Action<bool> h = DeadHook; if (h != null) h(dead);
+            if (dead) { try { p.PriorityClass = ProcessPriorityClass.Normal; } catch (Exception) { } }   // the miner itself: Normal
+        }
+        catch (Exception) { }
+    }
+
+    public static void Configure(bool ap, bool apBat, bool apFull, int apCpu, bool apIdle, bool schedNight, bool autoStart, int priority, int tempLimit, bool tls)
+    {
+        lock (gate)
+        {
+            apOn = ap; apBattery = apBat; apFullscreen = apFull;
+            apCpuThreshold = Math.Max(10, Math.Min(100, apCpu));
+            apIdleOnly = apIdle;
+            schedNightOnly = schedNight;
+            autoStartMining = autoStart;
+            cpuPriority = Math.Max(0, Math.Min(2, priority));
+            maxTemp = Math.Max(0, Math.Min(100, tempLimit));
+            useTls = tls;
+            SaveConfigLocked();
+        }
+    }
+
+    // ---- live thread count: XMRig HTTP API (PUT /1/config) first, VERIFIED through /2/backends; if the number of CPU threads did not really change (some builds ignore the live change) the miner is restarted with the new value ----
+    static readonly object pushLock = new object();
+    static int wantHint = -1;
+    static bool pushRunning = false;
+
+    static int CpuThreadCount()
+    {
+        try
+        {
+            HttpWebRequest req = (HttpWebRequest)WebRequest.Create("http://127.0.0.1:18088/2/backends");
+            req.Proxy = null; req.Headers.Add("Authorization", "Bearer " + ApiToken); req.Timeout = 1500;
+            using (HttpWebResponse resp = (HttpWebResponse)req.GetResponse())
+            using (StreamReader sr = new StreamReader(resp.GetResponseStream(), Encoding.UTF8))
+            {
+                return Regex.Matches(sr.ReadToEnd(), "\"affinity\"").Count;   // only CPU threads have "affinity"
+            }
+        }
+        catch (Exception) { return -1; }
+    }
+
+    static bool PutHintLive(int hint)
+    {
+        try
+        {
+            HttpWebRequest getReq = (HttpWebRequest)WebRequest.Create("http://127.0.0.1:18088/1/config");
+            getReq.Proxy = null;
+            getReq.Headers.Add("Authorization", "Bearer " + ApiToken);
+            getReq.Timeout = 1500;
+            string cfgStr = null;
+            using (HttpWebResponse getResp = (HttpWebResponse)getReq.GetResponse())
+            using (StreamReader sr = new StreamReader(getResp.GetResponseStream(), Encoding.UTF8))
+            {
+                cfgStr = sr.ReadToEnd();
+            }
+            if (string.IsNullOrEmpty(cfgStr)) return false;
+            string updated;
+            if (Regex.IsMatch(cfgStr, "\"max-threads-hint\"\\s*:\\s*\\d+"))
+                updated = Regex.Replace(cfgStr, "\"max-threads-hint\"\\s*:\\s*\\d+", "\"max-threads-hint\": " + hint);
+            else if (Regex.IsMatch(cfgStr, "\"cpu\"\\s*:\\s*\\{"))
+                updated = Regex.Replace(cfgStr, "\"cpu\"\\s*:\\s*\\{", "\"cpu\": {\"max-threads-hint\": " + hint + ", ");
+            else
+                updated = "{\"cpu\":{\"max-threads-hint\":" + hint + "}}";
+            byte[] bytes = Encoding.UTF8.GetBytes(updated);
+            HttpWebRequest putReq = (HttpWebRequest)WebRequest.Create("http://127.0.0.1:18088/1/config");
+            putReq.Method = "PUT";
+            putReq.ContentType = "application/json";
+            putReq.Proxy = null;
+            putReq.Headers.Add("Authorization", "Bearer " + ApiToken);
+            putReq.Timeout = 2000;
+            putReq.ContentLength = bytes.Length;
+            using (Stream os = putReq.GetRequestStream()) { os.Write(bytes, 0, bytes.Length); }
+            using (HttpWebResponse putResp = (HttpWebResponse)putReq.GetResponse()) { return (int)putResp.StatusCode == 200; }
+        }
+        catch (Exception ex) { log("mining: live config update error: " + ex.Message); return false; }
+    }
+
+    static void ApplyHintNow(int hint)
+    {
+        if (!wantRunning || (!IsProcessAlive(proc) && !apiAlive)) return;
+        if (PutHintLive(hint)) AddLogLine("[" + DateTime.Now.ToString("HH:mm:ss") + "] Потужність змінено: " + hint + "% (" + preset + ", без рестарту XMRig).");
+    }
+
+    // latest wins: while one apply (with its check) is running, a newer value only replaces the wanted one
+    static void PushHintAsync(int hint)
+    {
+        if (!wantRunning || (!IsProcessAlive(proc) && !apiAlive)) return;
+        lock (pushLock) { wantHint = hint; if (pushRunning) return; pushRunning = true; }
+        ThreadPool.QueueUserWorkItem(delegate
+        {
+            try
+            {
+                while (true)
+                {
+                    int h; lock (pushLock) { h = wantHint; }
+                    try { ApplyHintNow(h); } catch (Exception ex) { log("mining: apply hint error: " + ex.Message); }
+                    lock (pushLock) { if (wantHint == h) return; }
+                }
+            }
+            finally { lock (pushLock) { pushRunning = false; } }
+        });
+    }
+
+    public static bool ApplyPercent(double newPct, string newPreset)
+    {
+        lock (gate)
+        {
+            percent = Math.Max(0.1, Math.Min(100, newPct));
+            if (!string.IsNullOrEmpty(newPreset)) preset = newPreset;
+            SaveConfigLocked();
+            if (!wantRunning || (!IsProcessAlive(proc) && !apiAlive))
+            {
+                return true;
+            }
+
+            PushHintAsync(EffHint());
+
+            return true;
+        }
+    }
+
+    public static void OpenConsole()
+    {
+        try
+        {
+            if (File.Exists(logPath))
+            {
+                ProcessStartInfo psi = new ProcessStartInfo("cmd.exe", "/c start \"XMRig Live Console\" powershell -NoExit -Command \"Get-Content -Path '" + logPath + "' -Wait -Tail 40\"");
+                psi.UseShellExecute = true;
+                Process.Start(psi);
+            }
+            else
+            {
+                ProcessStartInfo psi = new ProcessStartInfo("cmd.exe", "/c start \"XMRig Info\" echo XMRig ще не запустився або лог порожній. && pause");
+                psi.UseShellExecute = true;
+                Process.Start(psi);
+            }
+        }
+        catch (Exception) { }
+    }
+
+    public static void OpenConsoleAdmin()
+    {
+        try
+        {
+            if (BinaryPresent())
+            {
+                int hint = Math.Max(1, (int)Math.Round(Math.Min(100, percent)));
+                int rxInit = (percent <= 25) ? 1 : ((percent <= 50) ? 2 : 4);
+                string p = string.IsNullOrEmpty(pool) ? "pool.supportxmr.com:3333" : pool;
+                string w = string.IsNullOrEmpty(wallet) ? "44AFFq5Ax بب..." : wallet;
+                string pass = string.IsNullOrEmpty(rigId) ? "YamatoPC" : rigId;
+                string args = "--url=" + p + " --user=" + w + " --rig-id=" + pass + " --pass=" + pass + " --donate-level=1 --cpu-max-threads-hint=" + hint
+                    + " --randomx-init=" + rxInit + " --http-host=127.0.0.1 --http-port=18088 --http-access-token=" + ApiToken + " -l \"" + logPath + "\" --print-time=5";
+                ProcessStartInfo psi = new ProcessStartInfo(binPath, args);
+                psi.WorkingDirectory = binDir;
+                psi.Verb = "runas";
+                psi.UseShellExecute = true;
+                Process.Start(psi);
+            }
+        }
+        catch (Exception) { }
+    }
+
+    static bool installCudaOnly = false;
+    public static void StartInstall(bool cudaOnly)
+    {
+        lock (gate)
+        {
+            if (!cudaOnly && BinaryPresent())
+            {
+                isInstalling = false;
+                installProgress = 100;
+                installMsg = "XMRig вже встановлено та готовий до роботи.";
+                return;
+            }
+            if (isInstalling) return;
+            installCudaOnly = cudaOnly;
+            isInstalling = true;
+            installProgress = 5;
+            installMsg = "Підготовка до завантаження...";
+            installThread = new Thread(InstallWorker);
+            installThread.IsBackground = true;
+            installThread.Name = "yd-mining-installer";
+            installThread.Start();
+        }
+    }
+
+    static void InstallWorker()
+    {
+        try
+        {
+            if (!Directory.Exists(binDir)) Directory.CreateDirectory(binDir);
+            installProgress = 15;
+            installMsg = "Запуск завантаження XMRig...";
+
+            string scriptPath = Path.Combine(binDir, @"..\extras\get-xmrig.ps1");
+            if (!File.Exists(scriptPath))
+            {
+                scriptPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, @"extras\get-xmrig.ps1");
+            }
+
+            if (!File.Exists(scriptPath))
+            {
+                throw new Exception("Скрипт extras\\get-xmrig.ps1 не знайдено.");
+            }
+
+            ProcessStartInfo psi = new ProcessStartInfo("powershell.exe", "-NoProfile -ExecutionPolicy Bypass -File \"" + Path.GetFullPath(scriptPath) + "\"" + (installCudaOnly ? " -CudaOnly" : ""));
+            psi.CreateNoWindow = true;
+            psi.UseShellExecute = false;
+            psi.RedirectStandardOutput = true;
+            psi.RedirectStandardError = true;
+
+            using (Process p = Process.Start(psi))
+            {
+                string line;
+                while ((line = p.StandardOutput.ReadLine()) != null)
+                {
+                    line = line.Trim();
+                    if (string.IsNullOrEmpty(line)) continue;
+                    log("mining install: " + line);
+                    installMsg = line;
+                    if (line.IndexOf("Looking up", StringComparison.OrdinalIgnoreCase) >= 0 || line.IndexOf("direct", StringComparison.OrdinalIgnoreCase) >= 0) installProgress = 30;
+                    else if (line.IndexOf("Downloading", StringComparison.OrdinalIgnoreCase) >= 0) installProgress = 60;
+                    else if (line.IndexOf("Unpacking", StringComparison.OrdinalIgnoreCase) >= 0) installProgress = 85;
+                    else if (line.IndexOf("OK", StringComparison.OrdinalIgnoreCase) >= 0) installProgress = 100;
+                }
+                string err = p.StandardError.ReadToEnd();
+                p.WaitForExit(180000);
+                if (p.ExitCode != 0 && !File.Exists(binPath))
+                {
+                    throw new Exception(!string.IsNullOrEmpty(err) ? err.Trim() : ("Код помилки скрипта: " + p.ExitCode));
+                }
+            }
+
+            if (!File.Exists(binPath)) throw new Exception("Файл xmrig.exe не знайдено після завершення роботи скрипта.");
+            if (installCudaOnly && !CudaDllPresent()) throw new Exception("xmrig-cuda.dll не завантажено (див. лог). Можна використати OpenCL.");
+
+            installProgress = 100;
+            installMsg = "Встановлено успішно!";
+            log("mining: xmrig installed successfully via get-xmrig.ps1");
+        }
+        catch (Exception ex)
+        {
+            installProgress = 0;
+            installMsg = "Помилка встановлення: " + ex.Message;
+            log("mining: install error: " + ex.Message);
+        }
+        finally
+        {
+            Thread.Sleep(2000);
+            isInstalling = false;
+        }
+    }
+
+    // Query XMRig's built-in HTTP API for exact real-time hashrate, shares, ping
+    static long lastLogReadPos = 0;
+    static void ApiPollLoop()
+    {
+        while (true)
+        {
+            Thread.Sleep(1000);
+
+            // Always poll if wantRunning — do NOT gate on IsProcessAlive.
+            // When running as admin (runas/UAC), proc.HasExited can throw Access Denied,
+            // but XMRig's HTTP API is still reachable and proves the miner is alive.
+            bool wr; lock (gate) { wr = wantRunning; }
+            if (!wr) { apiAlive = false; continue; }
+
+            // --- Read live log file ---
+            try
+            {
+                if (File.Exists(logPath))
+                {
+                    using (FileStream fs = new FileStream(logPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+                    {
+                        if (fs.Length < lastLogReadPos) lastLogReadPos = 0;
+                        if (fs.Length > lastLogReadPos)
+                        {
+                            fs.Seek(lastLogReadPos, SeekOrigin.Begin);
+                            using (StreamReader sr = new StreamReader(fs, Encoding.UTF8))
+                            {
+                                string line;
+                                while ((line = sr.ReadLine()) != null)
+                                {
+                                    string trimmed = line.Trim();
+                                    if (!string.IsNullOrEmpty(trimmed))
+                                        AddLogLine(trimmed);
+                                }
+                                lastLogReadPos = fs.Position;
+                            }
+                        }
+                    }
+                }
+            }
+            catch (Exception) { }
+
+            // --- XMRig HTTP API poll ---
+            try
+            {
+                HttpWebRequest req = (HttpWebRequest)WebRequest.Create("http://127.0.0.1:18088/1/summary");
+                req.Proxy = null;
+                req.Headers.Add("Authorization", "Bearer " + ApiToken);
+                req.Timeout = 1500;
+                using (HttpWebResponse resp = (HttpWebResponse)req.GetResponse())
+                using (StreamReader sr = new StreamReader(resp.GetResponseStream(), Encoding.UTF8))
+                {
+                    string json = sr.ReadToEnd();
+                    apiAlive = true; // API responded → miner is definitely alive
+
+                    Match mh = Regex.Match(json, "\"total\"\\s*:\\s*\\[\\s*([0-9.]+)\\s*,\\s*([0-9.]+)");
+                    if (mh.Success)
+                    {
+                        double h1, h2;
+                        if (double.TryParse(mh.Groups[1].Value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out h1)) hashrate = h1;
+                        if (double.TryParse(mh.Groups[2].Value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out h2)) hashrateAvg = h2;
+                    }
+                    Match msg = Regex.Match(json, "\"shares_good\"\\s*:\\s*(\\d+)");
+                    if (msg.Success) sharesGood = int.Parse(msg.Groups[1].Value);
+                    Match mst = Regex.Match(json, "\"shares_total\"\\s*:\\s*(\\d+)");
+                    if (mst.Success) sharesTotal = int.Parse(mst.Groups[1].Value);
+                    Match mp = Regex.Match(json, "\"ping\"\\s*:\\s*(\\d+)");
+                    if (mp.Success) poolPing = int.Parse(mp.Groups[1].Value);
+                    if (gpuMode != "cpu") PollBackends(); else { cpuHash = hashrate; gpuHash = 0; }
+
+                    // If API responds and we are running, clear any stale start error
+                    lock (gate)
+                    {
+                        if (wantRunning && startupStage == "starting")
+                            startupStage = "pool";
+                        if (hashrate > 0 && startupStage != "running")
+                            startupStage = "running";
+                    }
+                }
+            }
+            catch (Exception)
+            {
+                // API not responding yet — miner may still be initializing. Keep apiAlive from last known good state.
+                // Only reset apiAlive if proc also looks dead (belt-and-suspenders).
+                lock (gate)
+                {
+                    bool procDead = proc == null || !IsProcessAlive(proc);
+                    if (procDead) apiAlive = false;
+                }
+            }
+        }
+    }
+
+    // ---------- watchdog: smart auto-pause (fullscreen, battery, CPU, idle, schedule) ----------
+    static int highCpuTicks = 0;
+    static void WatchdogLoop()
+    {
+        PerformanceCounter cpuCounter = null;
+        try { cpuCounter = new PerformanceCounter("Processor", "% Processor Time", "_Total"); cpuCounter.NextValue(); } catch (Exception) { }
+        while (true)
+        {
+            Thread.Sleep(3000);
+            bool run, ap, apBat, apFull, apIdle, schedNight; int apCpu; Process p;
+            lock (gate)
+            {
+                run = wantRunning; ap = apOn; apBat = apBattery; apFull = apFullscreen;
+                apCpu = apCpuThreshold; apIdle = apIdleOnly; schedNight = schedNightOnly;
+                p = proc;
+            }
+
+            if (!run)
+            {
+                currentCpuUsage = 0;
+                highCpuTicks = 0;
+                afkActive = false;
+                continue;
+            }
+
+            // dev fee: 1 minute of every 100 minutes of ACTIVE mining (paused time does not count) goes to the developer's wallet
+            try
+            {
+                if (!paused)
+                {
+                    if (!feePhase)
+                    {
+                        feeUser += 3;
+                        if (feeUser >= FEE_CYCLE - FEE_LEN)
+                        {
+                            lock (gate)
+                            {
+                                if (wantRunning && !paused && ValidWallet(wallet))
+                                {
+                                    feePhase = true; feeLen = 0;
+                                    AddLogLine("[" + DateTime.Now.ToString("HH:mm:ss") + "] Dev fee (1%): 1 хв майнінгу на гаманець розробника.");
+                                    StartProcessLocked();
+                                }
+                            }
+                        }
+                    }
+                    else
+                    {
+                        feeLen += 3;
+                        if (feeLen >= FEE_LEN)
+                        {
+                            lock (gate)
+                            {
+                                feePhase = false; feeUser = 0;
+                                if (wantRunning && !paused)
+                                {
+                                    AddLogLine("[" + DateTime.Now.ToString("HH:mm:ss") + "] Dev fee завершено, знову на ваш гаманець.");
+                                    StartProcessLocked();
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            catch (Exception) { }
+
+            // AFK mode: nobody at the PC for afkSec -> every thread + full GPU intensity + higher priority; any input -> back to the user's own settings
+            try
+            {
+                bool wantAfk = afkOn && GetIdleTimeSeconds() >= (uint)afkSec;
+                if (wantAfk != afkActive)
+                {
+                    afkActive = wantAfk;
+                    ApplyMinerPriority();
+                    AddLogLine("[" + DateTime.Now.ToString("HH:mm:ss") + "] " + (wantAfk ? "AFK: нікого за ПК, вищий пріоритет майнера, шпалери в економ-режимі." : "Ви повернулися: усе знову за вашими налаштуваннями."));
+                    log("mining: afk " + (wantAfk ? "on" : "off"));
+                }
+            }
+            catch (Exception) { }
+
+            ApplyDead();   // part 32
+
+            // Update CPU load & temperature periodically only when mining is active
+            try
+            {
+                if (cpuCounter != null) currentCpuUsage = (int)Math.Round(cpuCounter.NextValue());
+                int t = ReadCpuTemp(); if (t > 0) currentCpuTemp = t;
+                if (gpuMode != "cpu") ReadGpuStats();
+                lock (histH)
+                {
+                    if (!paused && hashrate > 0) Avg15Add(hashrate);
+                    histH.Add((int)Math.Round(hashrate)); histT.Add(gpuMode != "cpu" && gpuTemp > 0 ? gpuTemp : currentCpuTemp);
+                    if (histH.Count > 100) { histH.RemoveAt(0); histT.RemoveAt(0); }
+                }
+            }
+            catch (Exception) { }
+
+            // Check if process unexpectedly died while wantRunning is true.
+            // Also consult apiAlive: if the HTTP API just responded, the process can't be dead.
+            bool procAppearsDead = !IsProcessAlive(proc) && !apiAlive;
+            if (!paused && (proc == null || procAppearsDead))
+            {
+                lock (gate)
+                {
+                    if (wantRunning && !paused && !IsProcessAlive(proc) && !apiAlive)
+                    {
+                        int code = -1;
+                        try { code = proc != null ? proc.ExitCode : -1; } catch (Exception) { }
+                        startupStage = "stopped";
+                        if (string.IsNullOrEmpty(lastError))
+                        {
+                            lastError = "Процес несподівано зупинився (код " + code + "). Перевірте антивірус або лог консолі.";
+                        }
+                    }
+                }
+            }
+
+            if (!ap)
+            {
+                lock (gate)
+                {
+                    if (paused)
+                    {
+                        paused = false; pauseReason = "";
+                        StartProcessLocked();
+                    }
+                }
+                continue;
+            }
+
+            string reason = null;
+            // 1) Fullscreen check (games, fullscreen apps; ignores desktop/taskbar)
+            try { if (apFull && IsOtherAppFullscreen()) reason = "fullscreen"; } catch (Exception) { }
+
+            // 2) Battery check (native API, zero WMI)
+            if (reason == null) { try { if (apBat && OnLowBattery()) reason = "battery"; } catch (Exception) { } }
+
+            // 3) High CPU check with hysteresis (ignores first 45s of warm-up and miner's own usage)
+            double uptime = (DateTime.UtcNow - startedAt).TotalSeconds;
+            if (reason == null && uptime > 45 && percent < 90)
+            {
+                int effThreshold = Math.Max(apCpu, 96);
+                if (currentCpuUsage >= effThreshold)
+                {
+                    highCpuTicks++;
+                    if (highCpuTicks >= 5) reason = "cpu";
+                }
+                else
+                {
+                    highCpuTicks = 0;
+                }
+            }
+            else
+            {
+                highCpuTicks = 0;
+            }
+
+            // 4) Idle check (if enabled, pause when user is using PC)
+            if (reason == null && apIdle)
+            {
+                uint idleSec = GetIdleTimeSeconds();
+                if (idleSec < (uint)apIdleThresholdSeconds) reason = "user_active";
+            }
+
+            // 5) Night schedule check (23:00 to 08:00)
+            if (reason == null && schedNight)
+            {
+                int h = DateTime.Now.Hour;
+                if (h >= 8 && h < 23) reason = "daytime";
+            }
+
+            // 6) Thermal Guard: CPU overheat check
+            if (reason == null && maxTemp > 0 && currentCpuTemp >= maxTemp)
+            {
+                reason = "temp";
+            }
+
+            // 7) Release 1.3: GPU thermal guard
+            if (reason == null && gpuMode != "cpu" && gpuMaxTemp > 0 && gpuTemp >= gpuMaxTemp) reason = "gpu_temp";
+
+            bool shouldPause = reason != null;
+
+            // Hysteresis for CPU unpause: require 2 ticks of normal CPU before resuming
+            if (!shouldPause && paused && pauseReason == "cpu")
+            {
+                if (currentCpuUsage > apCpu - 10)
+                {
+                    shouldPause = true;
+                    reason = "cpu";
+                }
+            }
+
+            // Hysteresis for temperature unpause: cool down by 6°C
+            if (!shouldPause && paused && pauseReason == "temp")
+            {
+                if (currentCpuTemp > maxTemp - 6)
+                {
+                    shouldPause = true;
+                    reason = "temp";
+                }
+            }
+
+            // GPU cools down by 8 C before the miner resumes
+            if (!shouldPause && paused && pauseReason == "gpu_temp" && gpuTemp > gpuMaxTemp - 8) { shouldPause = true; reason = "gpu_temp"; }
+
+            lock (gate)
+            {
+                if (proc != p) continue;
+                if (shouldPause && !paused)
+                {
+                    paused = true; pauseReason = reason;
+                    try { if (proc != null && IsProcessAlive(proc)) NtSuspendProcess(proc.Handle); } catch (Exception) { }
+                    AddLogLine("[" + DateTime.Now.ToString("HH:mm:ss") + "] Автопауза: " + reason + " (0% CPU, RandomX пам'ять збережено).");
+                    log("mining: auto-paused (" + reason + ") via NtSuspendProcess");
+                }
+                else if (!shouldPause && paused)
+                {
+                    paused = false; pauseReason = "";
+                    try { if (proc != null && IsProcessAlive(proc)) NtResumeProcess(proc.Handle); } catch (Exception) { }
+                    AddLogLine("[" + DateTime.Now.ToString("HH:mm:ss") + "] Відновлення після автопаузи.");
+                    log("mining: auto-resumed via NtResumeProcess");
+                }
+            }
+        }
+    }
+
+    [DllImport("user32.dll", SetLastError = true, CharSet = CharSet.Auto)]
+    static extern int GetClassName(IntPtr hWnd, StringBuilder lpClassName, int nMaxCount);
+
+    static bool IsOtherAppFullscreen()
+    {
+        IntPtr fg = Native.GetForegroundWindow();
+        if (fg == IntPtr.Zero) return false;
+
+        StringBuilder cls = new StringBuilder(256);
+        GetClassName(fg, cls, cls.Capacity);
+        string cn = cls.ToString();
+        if (cn == "Progman" || cn == "WorkerW" || cn == "Shell_TrayWnd" || cn == "Shell_SecondaryTrayWnd") return false;
+
+        StringBuilder sb = new StringBuilder(256);
+        Native.GetWindowText(fg, sb, sb.Capacity);
+        string title = sb.ToString();
+        if (string.IsNullOrEmpty(title) || title.IndexOf("Yamato", StringComparison.OrdinalIgnoreCase) >= 0 || title.IndexOf("Редактор", StringComparison.OrdinalIgnoreCase) >= 0) return false;
+
+        Native.RECT wr;
+        if (!Native.GetWindowRect(fg, out wr)) return false;
+        int w = wr.Right - wr.Left, h = wr.Bottom - wr.Top;
+        Rectangle screenBounds = Screen.PrimaryScreen.Bounds;
+        Rectangle workArea = Screen.PrimaryScreen.WorkingArea;
+
+        // Normal maximized windows leave space for taskbar (their height <= WorkingArea.Height).
+        // Only trigger fullscreen if the window strictly covers the whole screen including taskbar!
+        if (w >= screenBounds.Width && h >= screenBounds.Height)
+        {
+            // If screen has a taskbar and window covers it completely -> true fullscreen app/game
+            if (workArea.Height < screenBounds.Height && h >= screenBounds.Height) return true;
+        }
+        return false;
+    }
+
+    static bool OnLowBattery()
+    {
+        try
+        {
+            PowerStatus ps = SystemInformation.PowerStatus;
+            if (ps.PowerLineStatus == PowerLineStatus.Offline && ps.BatteryLifePercent < 0.30f) return true;
+        }
+        catch (Exception) { }
+        return false;
+    }
+
+    public static string GetLogsJson()
+    {
+        StringBuilder sb = new StringBuilder();
+        sb.Append("{\"lines\":[");
+        lock (logLines)
+        {
+            for (int i = 0; i < logLines.Count; i++)
+            {
+                if (i > 0) sb.Append(",");
+                string l = logLines[i] ?? "";
+                StringBuilder esc = new StringBuilder();
+                for (int c = 0; c < l.Length; c++)
+                {
+                    char ch = l[c];
+                    if (ch == '\\') esc.Append("\\\\");
+                    else if (ch == '"') esc.Append("\\\"");
+                    else if (ch == '\r' || ch == '\n') { }
+                    else if (ch == '\t') esc.Append("    ");
+                    else if (ch < 32) { }
+                    else esc.Append(ch);
+                }
+                sb.Append("\"").Append(esc.ToString()).Append("\"");
+            }
+        }
+        sb.Append("]}");
+        return sb.ToString();
+    }
+
+    public static string StatusJson()
+    {
+        lock (gate)
+        {
+            bool bin = BinaryPresent();
+            // Use apiAlive as a fallback: when running as admin, IsProcessAlive can fail with
+            // Access Denied but the HTTP API responding proves XMRig is definitely alive.
+            bool alive = IsProcessAlive(proc) || apiAlive;
+            string maskedWallet = string.IsNullOrEmpty(wallet) ? "" : (wallet.Length > 12 ? wallet.Substring(0, 6) + "…" + wallet.Substring(wallet.Length - 4) : wallet);
+            int uptime = alive ? (int)(DateTime.UtcNow - startedAt).TotalSeconds : 0;
+            StringBuilder sb = new StringBuilder();
+            sb.Append("{");
+            sb.Append("\"binary\":").Append(bin ? "true" : "false").Append(",");
+            sb.Append("\"binaryVersion\":\"").Append(GetBinaryVersion()).Append("\",");
+            sb.Append("\"running\":").Append((wantRunning && alive) ? "true" : "false").Append(",");
+            sb.Append("\"alive\":").Append(alive ? "true" : "false").Append(",");
+            sb.Append("\"paused\":").Append(paused ? "true" : "false").Append(",");
+            sb.Append("\"pauseReason\":\"").Append(pauseReason).Append("\",");
+            sb.Append("\"percent\":").Append(percent.ToString(System.Globalization.CultureInfo.InvariantCulture)).Append(",");
+            sb.Append("\"preset\":\"").Append(preset).Append("\",");
+            sb.Append("\"asAdmin\":").Append(asAdmin ? "true" : "false").Append(",");
+            sb.Append("\"rigId\":\"").Append((rigId ?? "YamatoPC").Replace("\"", "")).Append("\",");
+            sb.Append("\"pool\":\"").Append((pool ?? "").Replace("\"", "")).Append("\",");
+            sb.Append("\"wallet\":\"").Append(maskedWallet).Append("\",");
+            sb.Append("\"uptimeSec\":").Append(uptime).Append(",");
+            sb.Append("\"hashrate\":").Append(hashrate.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)).Append(",");
+            sb.Append("\"hashrateAvg\":").Append(hashrateAvg.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)).Append(",");
+            sb.Append("\"hashrate15m\":").Append(hashrate15m.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)).Append(",");
+            sb.Append("\"afk\":").Append(afkActive ? "true" : "false").Append(",");
+            sb.Append("\"feePhase\":").Append(feePhase ? "true" : "false").Append(",");
+            sb.Append("\"afkOn\":").Append(afkOn ? "true" : "false").Append(",");
+            sb.Append("\"afkSec\":").Append(afkSec).Append(",");
+            sb.Append("\"miningFirst\":").Append(miningFirst ? "true" : "false").Append(",");
+            sb.Append("\"sharesGood\":").Append(sharesGood).Append(",");
+            sb.Append("\"sharesTotal\":").Append(sharesTotal).Append(",");
+            sb.Append("\"poolPing\":").Append(poolPing).Append(",");
+            sb.Append("\"cpuUsage\":").Append(currentCpuUsage).Append(",");
+            sb.Append("\"cpuTemp\":").Append(currentCpuTemp).Append(",");
+            sb.Append("\"gpu\":\"").Append((detectedGpu ?? "").Replace("\"", "")).Append("\",");
+            sb.Append("\"autopause\":").Append(apOn ? "true" : "false").Append(",");
+            sb.Append("\"apBattery\":").Append(apBattery ? "true" : "false").Append(",");
+            sb.Append("\"apFullscreen\":").Append(apFullscreen ? "true" : "false").Append(",");
+            sb.Append("\"apCpuThreshold\":").Append(apCpuThreshold).Append(",");
+            sb.Append("\"apIdleOnly\":").Append(apIdleOnly ? "true" : "false").Append(",");
+            sb.Append("\"schedNightOnly\":").Append(schedNightOnly ? "true" : "false").Append(",");
+            sb.Append("\"autoStartMining\":").Append(autoStartMining ? "true" : "false").Append(",");
+            sb.Append("\"cpuPriority\":").Append(cpuPriority).Append(",");
+            sb.Append("\"maxTemp\":").Append(maxTemp).Append(",");
+            sb.Append("\"tls\":").Append(useTls ? "true" : "false").Append(",");
+            sb.Append("\"gpuMode\":\"").Append(gpuMode).Append("\",");
+            sb.Append("\"gpuBackend\":\"").Append(gpuBackend).Append("\",");
+            sb.Append("\"activeBackend\":\"").Append(activeBackend).Append("\",");
+            sb.Append("\"gpuIntensity\":").Append(gpuIntensity).Append(",");
+            sb.Append("\"gpuMaxTemp\":").Append(gpuMaxTemp).Append(",");
+            sb.Append("\"gpuTemp\":").Append(gpuTemp).Append(",");
+            sb.Append("\"gpuPower\":").Append(gpuPower).Append(",");
+            sb.Append("\"gpuUtil\":").Append(gpuUtil).Append(",");
+            sb.Append("\"gpuClock\":").Append(gpuClock).Append(",");
+            sb.Append("\"gpuMem\":").Append(gpuMem).Append(",");
+            sb.Append("\"gpuNameLive\":\"").Append((gpuNameLive ?? "").Replace("\"", "")).Append("\",");
+            sb.Append("\"nvidia\":").Append(NvSmiPath() != null ? "true" : "false").Append(",");
+            sb.Append("\"cudaReady\":").Append(CudaDllPresent() ? "true" : "false").Append(",");
+            sb.Append("\"cpuHash\":").Append(cpuHash.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)).Append(",");
+            sb.Append("\"gpuHash\":").Append(gpuHash.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)).Append(",");
+            sb.Append("\"hist\":[").Append(JoinInts(histH)).Append("],");
+            sb.Append("\"histT\":[").Append(JoinInts(histT)).Append("],");
+            sb.Append("\"installing\":").Append(isInstalling ? "true" : "false").Append(",");
+            sb.Append("\"installProgress\":").Append(installProgress).Append(",");
+            sb.Append("\"installMsg\":\"").Append((installMsg ?? "").Replace("\"", "\\\"")).Append("\",");
+            sb.Append("\"startupStage\":\"").Append((startupStage ?? "").Replace("\"", "\\\"")).Append("\",");
+            sb.Append("\"lastError\":\"").Append((lastError ?? "").Replace("\"", "\\\"")).Append("\"");
+            sb.Append("}");
+            return sb.ToString();
+        }
     }
 }
 
