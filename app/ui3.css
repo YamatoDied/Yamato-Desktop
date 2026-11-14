@@ -26,6 +26,7 @@ html .editor-tabs .editor-tab.ed-dim{opacity:.3}
 html body:not(.host) .editor-tabs .editor-tab.host-tab{display:none}
 .editor-tab[data-tab="layout"]{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='3' width='8' height='8' rx='2'/%3E%3Crect x='13' y='3' width='8' height='5' rx='2'/%3E%3Crect x='13' y='11' width='8' height='10' rx='2'/%3E%3Crect x='3' y='14' width='8' height='7' rx='2'/%3E%3C/svg%3E")}
 .editor-tab[data-tab="widgets"]{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='3' width='7' height='7' rx='1.5'/%3E%3Crect x='14' y='3' width='7' height='7' rx='1.5'/%3E%3Crect x='3' y='14' width='7' height='7' rx='1.5'/%3E%3Cpath d='M17.5 14v7M14 17.5h7'/%3E%3C/svg%3E")}
+.editor-tab[data-tab="music"]{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 18V5l12-2v13'/%3E%3Ccircle cx='6' cy='18' r='3'/%3E%3Ccircle cx='18' cy='16' r='3'/%3E%3C/svg%3E")}
 .editor-tab[data-tab="clock"]{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v5l3.5 2'/%3E%3C/svg%3E")}
 .editor-tab[data-tab="sound"]{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 10v4M8 6v12M12 3v18M16 8v8M20 11v2'/%3E%3C/svg%3E")}
 .editor-tab[data-tab="effects"]{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z'/%3E%3Cpath d='M19 16l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7z'/%3E%3C/svg%3E")}
@@ -75,16 +76,119 @@ html .editor-page.active[data-page="widgets"] .layout-card[data-wkey="timer"]{or
 html .editor-page.active[data-page="widgets"] .layout-card[data-wkey="daily"]{order:22}
 html .editor-page.active[data-page="widgets"] .layout-card[data-wkey="calc"]{order:23}
 html .editor-page.active[data-page="widgets"] .layout-card[data-wkey="pct"]{order:24}
+html .editor-page.active[data-page="widgets"] .layout-card[data-wkey="pct"]>.card-title::before{
+  content:""!important;
+  width:30px!important;
+  height:30px!important;
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='2' y='7' width='16' height='10' rx='2' ry='2'/%3E%3Cline x1='22' y1='11' x2='22' y2='13'/%3E%3Cline x1='6' y1='11' x2='6' y2='13'/%3E%3Cline x1='10' y1='11' x2='10' y2='13'/%3E%3C/svg%3E") center/16px no-repeat;
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='2' y='7' width='16' height='10' rx='2' ry='2'/%3E%3Cline x1='22' y1='11' x2='22' y2='13'/%3E%3Cline x1='6' y1='11' x2='6' y2='13'/%3E%3Cline x1='10' y1='11' x2='10' y2='13'/%3E%3C/svg%3E") center/16px no-repeat;
+  background-color:var(--ed-acc)!important;
+}
 /* Release 1.3 part 46: the second extra group, ONLINE & SPECIAL; the order inside both groups is fixed, so a tile never jumps when it is switched on */
 html .editor-page.active[data-page="widgets"] .ed-gy{order:30;margin-top:34px}
 html .editor-page.active[data-page="widgets"] .layout-card[data-wkey="weather"]{order:31}
 html .editor-page.active[data-page="widgets"] .layout-card[data-wkey="aiPanel"]{order:32}
-html .editor-page.active[data-page="widgets"] .layout-card[data-wkey="mining"]{order:33}
+html .editor-page.active[data-page="widgets"] .layout-card[data-wkey="mediaHub"]{order:33}
 html .editor-page.active[data-page="widgets"] .layout-card[data-wkey="chaos"]{order:34}
 html .editor-page.active[data-page="widgets"] .layout-card[data-wkey="musicw"]{order:14}
 html .editor-page.active[data-page="widgets"] .ed-g2{order:40;margin-top:34px}
 html .editor-page.active[data-page="widgets"] .layout-card:not([data-wkey]){order:41}
 @media (max-width:1000px){html .editor-page.active[data-page="widgets"]{grid-template-columns:1fr!important}}
+
+/* ---------- Header action controls styling (A-, A+, EN, UA, Undo, Redo) ---------- */
+.editor-head .header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.editor-head .undo-box,
+.editor-head .ui-scale,
+.editor-head .language-switch {
+  display: inline-flex !important;
+  align-items: center !important;
+  border: 1px solid var(--ed-line, rgba(255, 255, 255, 0.12)) !important;
+  background: rgba(255, 255, 255, 0.035) !important;
+  border-radius: 9px !important;
+  overflow: hidden !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25) !important;
+  transition: border-color .15s ease;
+}
+.editor-head .undo-box:hover,
+.editor-head .ui-scale:hover,
+.editor-head .language-switch:hover {
+  border-color: color-mix(in srgb, var(--ed-acc, #73a8d4) 40%, transparent) !important;
+}
+.editor-head .undo-box button,
+.editor-head .ui-scale button,
+.editor-head .language-switch .lang-btn {
+  border: 0 !important;
+  background: transparent !important;
+  color: rgba(231, 238, 243, 0.7) !important;
+  font-family: inherit !important;
+  font-size: 11.5px !important;
+  font-weight: 600 !important;
+  letter-spacing: .05em !important;
+  height: 32px !important;
+  cursor: pointer !important;
+  transition: all .15s ease !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+.editor-head .undo-box button {
+  width: 34px !important;
+  font-size: 14px !important;
+}
+.editor-head .undo-box button:hover:not(:disabled),
+.editor-head .ui-scale button:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.08) !important;
+  color: #fff !important;
+}
+.editor-head .ui-scale button {
+  width: 34px !important;
+  font-size: 12px !important;
+}
+.editor-head .ui-scale span {
+  font-size: 11px !important;
+  font-weight: 700 !important;
+  color: var(--ed-acc, #a9cde4) !important;
+  min-width: 44px !important;
+  text-align: center !important;
+  user-select: none !important;
+}
+.editor-head .language-switch .lang-btn {
+  width: 38px !important;
+  font-size: 11px !important;
+}
+.editor-head .language-switch .lang-btn:hover:not(.active) {
+  background: rgba(255, 255, 255, 0.06) !important;
+  color: #fff !important;
+}
+.editor-head .language-switch .lang-btn.active {
+  background: color-mix(in srgb, var(--ed-acc, #73a8d4) 24%, transparent) !important;
+  color: #fff !important;
+  font-weight: 700 !important;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ed-acc, #73a8d4) 40%, transparent) !important;
+}
+.editor-head .editor-close {
+  width: 34px !important;
+  height: 32px !important;
+  border-radius: 9px !important;
+  border: 1px solid var(--ed-line, rgba(255, 255, 255, 0.12)) !important;
+  background: rgba(255, 255, 255, 0.035) !important;
+  color: rgba(231, 238, 243, 0.75) !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  font-size: 18px !important;
+  cursor: pointer !important;
+  transition: all .15s ease !important;
+}
+.editor-head .editor-close:hover {
+  background: rgba(255, 68, 68, 0.18) !important;
+  border-color: rgba(255, 68, 68, 0.45) !important;
+  color: #ff7575 !important;
+}
 
 /* ---------- 3) presets: quick slots ---------- */
 .slot-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:12px}

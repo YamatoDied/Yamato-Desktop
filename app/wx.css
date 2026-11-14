@@ -1,0 +1,71 @@
+/* wx.css - Release 1.4 part 21: the split button by EDIT: HIGHLIGHT (widgets stand out from the background) | HIDE (the clock, texts and all widgets away; only the side panel stays).
+   Loads last. Highlight = a darker "underlay" (the picture BEHIND a glass widget is dimmed, nothing is painted over the widget) + a thin light frame (outline, so the
+   own box-shadow / texture of every design stays). Only thin lines and a small blur: wide soft shadows band on dark backgrounds (see DEV-NOTES). */
+.wx-split{display:flex;align-items:stretch}
+.edge-ui .wx-split .open-editor.wx-half{white-space:nowrap;padding:10px 8px;font-size:11px;letter-spacing:.08em}   /* narrower than the other edge buttons: two halves side by side */
+.wx-split .wx-half:first-child{border-radius:4px 0 0 4px}
+.wx-split .wx-half:last-child{border-radius:0 4px 4px 0;margin-left:-1px}
+.wx-split .wx-half.on{opacity:1;background:rgba(var(--a),.28);border-color:rgba(var(--a),.7)}
+.wx-split .wx-half:hover,.wx-split .wx-half:focus-visible{opacity:.9}
+
+html.yd-wemph body :is(.panel,.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.weather-widget,.chaos-widget,.ai-panel,.media-hub-widget,.wk-widget){
+  -webkit-backdrop-filter:blur(min(var(--w2bl,8px),14px)) brightness(.5) saturate(1.1)!important;
+  backdrop-filter:blur(min(var(--w2bl,8px),14px)) brightness(.5) saturate(1.1)!important;
+  outline:1px solid rgba(var(--t),.42);outline-offset:-1px;
+}
+
+/* HIDE: not painted (visibility) and no mouse; deskclick.js sees visibility:hidden and gives the click back to the desktop icons. Editing shows them again. */
+html.yd-whide body:not(.move-mode):not(:has(#editorOverlay.open)) :is(.panel,.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.weather-widget,.chaos-widget,.ai-panel,.media-hub-widget,.wk-widget,#heroCopy,#analogWrap,#brandText,#customText1,#customText2,#customText3){
+  opacity:0!important;visibility:hidden!important;pointer-events:none!important;transition:opacity .22s ease,visibility 0s linear .22s!important;
+}
+
+/* HIGHLIGHT also changes the side panel: the same darker underlay and the same thin light frame on every button and on the hint (the panel must stay readable on any wallpaper) */
+html.yd-wemph .edge-ui .open-editor{
+  -webkit-backdrop-filter:blur(6px) brightness(.5) saturate(1.1);backdrop-filter:blur(6px) brightness(.5) saturate(1.1);
+  outline:1px solid rgba(var(--t),.42);outline-offset:-1px;opacity:1;background:rgba(var(--p),.92);   /* part 33: .62 -> .92, the buttons are no longer see-through */
+}
+
+/* part 33/34: HIGHLIGHT marks the CLOCK too. Part 34 fix: the frame used to be drawn 14px outside with its own radius, on top of the clock's own glass box, so it looked like a
+   crooked double frame. Now the digital clock gets a ::before that sits EXACTLY on its own box (inset -1px = the border edge, radius copied from the clock; wx.js sets --hli / --hlr
+   for the designs that have no box or a square one), and the round analog clock is marked directly on the circle (backdrop + outline follow border-radius). Nothing is drawn in move mode. */
+html.yd-wemph body:not(.move-mode) #heroCopy{isolation:isolate}
+html.yd-wemph body:not(.move-mode) #heroCopy::before{
+  content:"";position:absolute;inset:var(--hli,-1px);z-index:-1;pointer-events:none;border-radius:var(--hlr,inherit);
+  -webkit-backdrop-filter:blur(min(var(--w2bl,8px),14px)) brightness(.5) saturate(1.1);backdrop-filter:blur(min(var(--w2bl,8px),14px)) brightness(.5) saturate(1.1);
+  outline:1px solid rgba(var(--t),.42);outline-offset:-1px;
+}
+html.yd-wemph body:not(.move-mode) #analogWrap .analog-clock{
+  -webkit-backdrop-filter:blur(min(var(--w2bl,8px),14px)) brightness(.5) saturate(1.1);backdrop-filter:blur(min(var(--w2bl,8px),14px)) brightness(.5) saturate(1.1);
+  outline:1px solid rgba(var(--t),.42);outline-offset:0;
+}
+html.yd-wemph .edge-ui .host-hint{color:rgba(var(--t),.95);text-shadow:0 0 6px rgba(0,0,0,.65)}
+
+/* ===== 1.4 part 29: the side panel SLIDES out from a screen edge (state.eu.a + m + s) =====
+   Hidden = outside the screen (translate); the mouse wakes it at the strip along the edge (widgets2.js). It is pinned to the edge by CSS, JS only sets the free axis. */
+.edge-ui.eu-auto.eu-slide{opacity:1;margin:0;padding:10px 12px;transform:none;transition:transform .28s cubic-bezier(.22,.9,.3,1);will-change:transform}
+.edge-ui.eu-auto.eu-slide.eu-s-r{right:0;left:auto;bottom:auto;align-items:flex-end}
+.edge-ui.eu-auto.eu-slide.eu-s-l{left:0;right:auto;bottom:auto;align-items:flex-start}
+.edge-ui.eu-auto.eu-slide.eu-s-t{top:0;bottom:auto;right:auto;flex-direction:row;align-items:center;flex-wrap:wrap;justify-content:center;max-width:96vw}
+.edge-ui.eu-auto.eu-slide.eu-s-b{bottom:0;top:auto!important;right:auto;flex-direction:row;align-items:center;flex-wrap:wrap;justify-content:center;max-width:96vw}
+.edge-ui.eu-slide.eu-s-t .host-hint,.edge-ui.eu-slide.eu-s-b .host-hint{display:none}
+.edge-ui.eu-slide.eu-s-t .wx-split,.edge-ui.eu-slide.eu-s-b .wx-split{flex:none}
+.edge-ui.eu-slide:not(.eu-show):not(.eu-drag):not(:focus-within).eu-s-r{transform:translateX(calc(100% + 6px))}
+.edge-ui.eu-slide:not(.eu-show):not(.eu-drag):not(:focus-within).eu-s-l{transform:translateX(calc(-100% - 6px))}
+.edge-ui.eu-slide:not(.eu-show):not(.eu-drag):not(:focus-within).eu-s-t{transform:translateY(calc(-100% - 6px))}
+.edge-ui.eu-slide:not(.eu-show):not(.eu-drag):not(:focus-within).eu-s-b{transform:translateY(calc(100% + 6px))}
+@media (prefers-reduced-motion:reduce){.edge-ui.eu-auto.eu-slide{transition:none}}
+
+/* the settings of the panel (System tab) */
+.eu-opts{display:flex;flex-direction:column;gap:2px;margin:4px 0 8px;padding:4px 14px 8px;border:1px solid var(--ed-line,rgba(255,255,255,.09));border-top:0;border-radius:0 0 10px 10px;background:rgba(255,255,255,.02)}
+.eu-opts.off{opacity:.45;pointer-events:none}
+.eu-opts .seg{display:flex;flex-wrap:wrap;gap:6px}
+.eu-opts .seg .mini-btn{flex:1 1 auto;border:1px solid var(--ed-line,rgba(255,255,255,.12))!important;border-radius:7px;margin:0!important}
+.eu-opts .seg .mini-btn.active{background:color-mix(in srgb,var(--ed-acc,#7fb3d8) 22%,transparent);border-color:color-mix(in srgb,var(--ed-acc,#7fb3d8) 60%,transparent)!important;color:var(--ed-acc,#7fb3d8)}
+.eu-opts .eu-v{opacity:.75;font-variant-numeric:tabular-nums}
+.eu-opts .ex-hint{margin:6px 0 0}
+
+/* part 29: the playlist name is a field (rename) + a badge for the playlist the player uses */
+.mus-pl-title{display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-width:0}
+.mus-pl-title .mus-name{flex:1 1 200px;min-width:0;max-width:340px;font-weight:700;font-size:14px;padding:8px 11px}
+.mus-pl-title .mus-pl-count{opacity:.65}
+.mus-pl-title .mus-pl-now{font-size:10.5px;letter-spacing:.08em;padding:3px 9px;border-radius:99px;border:1px solid color-mix(in srgb,var(--ed-acc,#7fb3d8) 55%,transparent);background:color-mix(in srgb,var(--ed-acc,#7fb3d8) 14%,transparent);color:var(--ed-acc,#7fb3d8)}

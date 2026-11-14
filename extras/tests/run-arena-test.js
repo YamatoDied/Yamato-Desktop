@@ -52,14 +52,13 @@ const costIds = Object.keys(JSON.parse(sc.match(/const SC_COST = (\{.*?\});/)[1]
 ok(ids.every(i => costIds.includes(i)), 'every wallpaper has a cost (power badge)');
 ok(!/140\+/.test(app('index.html')) && !/140\+/.test(js), 'label says 200+, not 140+');
 const ui = app('ui2.js'), css = app('ui2.css');
-ok((ui.match(/\{sw: 'linear-gradient/g) || []).length === 10, 'ten window designs');
+ok((ui.match(/\{sw: 'linear-gradient/g) || []).length === 12, 'twelve window designs + the classic one (part 30: the test was behind the code)');
 ok([5, 6, 7, 8, 9].every(n => css.includes('data-edtheme="' + n + '"')), 'CSS for window designs 5-9');
-ok(/nm\(ed\.th, 0, 9, 0\)/.test(js), 'saved settings accept window design 0-9');
-ok(ui.match(/th: \[\[(.*?)\], \[/)[1].split(',').length === 10, 'every window design has a name');
+ok(/nm\(ed\.th, 0, 12, 0\)/.test(js), 'saved settings accept window design 0-12');
+ok(ui.match(/th: \[\[(.*?)\], \[/)[1].split(',').length === 13, 'every window design has a name');
 ok(/(^|\n)\s*\['\w+', '[^\n]*\]\]\],\s*\n\s*\/\* ARENA part 42/.test(sc.slice(A, B)), 'no missing comma before the new wallpapers (it emptied the grid once)');
 // ---- found by the bots (part 44)
 const wf = app('wfast.css');
 ok(/html\.yd-paused \.editor-overlay \*[^{]*\{[^}]*animation-play-state:running!important/.test(wf), 'a covered (paused) wallpaper never freezes the editor (bot Ghost)');
-ok(/data-i18n="mnW2T"/.test(app('index.html')) && /mnW2T:/.test(js), 'mining widget card is translated (bot Babel)');
 ok(/window\.ydSceneList = SC/.test(sc), 'test handle for the bots exists');
 process.exit(fail ? 1 : 0);

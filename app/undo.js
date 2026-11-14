@@ -53,7 +53,7 @@
   function refresh(changed) {
     try { sanitize(state); } catch (_) {}
     call('applyVisual'); call('renderPalettes'); call('renderTemplates'); call('renderPickers'); call('renderAll'); call('renderDeskThemes');
-    call('w2Apply'); call('wzApply'); call('cfxApply'); call('ydScSync'); call('ydScUi');
+    call('w2Apply'); call('wzApply'); call('cfxApply'); call('ydMyBgSync'); call('ydScSync'); call('ydScUi');
     if (changed.some(k => ['wl', 'clk', 'pct', 'mw', 'eu', 'fm', 'wz', 'cx', 'hidden', 'panelSizes'].includes(k))) call('w2Build');
     if (typeof moveMode !== 'undefined' && moveMode) call('buildChips');
     if (typeof lockLayout === 'function') try { lockLayout(); } catch (_) {}

@@ -15,7 +15,7 @@ const HOST = location.protocol === 'http:' && location.hostname === '127.0.0.1';
 const MON = (typeof YD_MON === 'number') ? YD_MON : 0;
 const SECONDARY = HOST && MON > 0;
 if (SECONDARY) document.body.classList.add('secondary');
-const YD_DS_N = 27, YD_AS_N = 12;   // 1.4: number of digital clock designs / analog clock designs (clocks.js)
+const YD_DS_N = 28, YD_AS_N = 12;   // 1.4: number of digital clock designs / analog clock designs (clocks.js)
 const TPL_COUNT = 16;   // 3.01: +3 clock styles (Gradient, Flip, Frame)
 const SCALES = [.7, .85, 1, 1.15, 1.3, 1.5];          // editor menu zoom steps
 /* default visibility per template: [analog clock, code text] */
@@ -109,7 +109,7 @@ const i18n = {
     moveHint:'Drag an element or its tag · double-click resets it · arrows nudge · Esc finishes',
     notePlaceholder:'Write your note in the editor.', noteField:'Write a note...',
     elBrand:'Top-left text', elHero:'Clock & date', elAnalog:'Analog clock', elGrid:'All panels', elNotes:'Notes', elProgress:'Progress', elPlayer:'Player',
-    elCustom1:'Custom 01', elCustom2:'Custom 02', elCustom3:'Custom 03', elSys:'System'
+    elCustom1:'Custom 01', elCustom2:'Custom 02', elCustom3:'Custom 03', elSys:'System', elMediaHub:'Media Hub', elWk1:'My widget 1', elWk2:'My widget 2', elWk3:'My widget 3', elWk4:'My widget 4'
   },
   UA: {
     editorTitle:'Редактор робочого столу', tabContent:'ВМІСТ', tabLayout:'РОЗКЛАДКА', tabColors:'КОЛЬОРИ', tabAbout:'ПРО ШПАЛЕРУ',
@@ -129,12 +129,12 @@ const i18n = {
     moveHint:'Тягни елемент або його мітку · подвійний клік скидає · стрілки зсувають · Esc завершує',
     notePlaceholder:'Напиши нотатку в редакторі.', noteField:'Напиши нотатку...',
     elBrand:'Верхній напис', elHero:'Годинник і дата', elAnalog:'Стрілковий годинник', elGrid:'Усі панелі', elNotes:'Нотатки', elProgress:'Прогрес', elPlayer:'Плеєр',
-    elCustom1:'Власний напис 01', elCustom2:'Власний напис 02', elCustom3:'Власний напис 03', elSys:'Система'
+    elCustom1:'Власний напис 01', elCustom2:'Власний напис 02', elCustom3:'Власний напис 03', elSys:'Система', elMediaHub:'Медіа-хаб', elWk1:'Мій віджет 1', elWk2:'Мій віджет 2', elWk3:'Мій віджет 3', elWk4:'Мій віджет 4'
   }
 };
 
-Object.assign(i18n.EN,{restart:'↻ RESTART',restartFull:'RESTART WALLPAPER',lockScreen:'🔒 SET LOCK SCREEN',lockScreenSuccess:'Wallpaper applied to Lock Screen!',subScenes:'WALLPAPERS (200+)',subDtheme:'SPECIAL THEMES',hostHint: 'Ctrl+Alt+E · FULLSCREEN',sysTitle:'SYSTEM',sysText:'Ctrl+Alt+E toggles fullscreen mode (or double-click the tray icon). Settings are saved automatically to a file and survive restarts.',autoLabel:'Start with Windows',autoSub:'Launch the wallpaper automatically when you sign in',toDesktop:'RETURN WALLPAPER TO DESKTOP',quit:'⏻ EXIT',quitFull:'EXIT PROGRAM',quitConfirm:'CLICK AGAIN TO EXIT',clockOn:'DIGITAL CLOCK: ON',clockOff:'DIGITAL CLOCK: OFF',dateOn:'DATE: ON',dateOff:'DATE: OFF',codeOn:'CODE TEXT: ON',codeOff:'CODE TEXT: OFF',subTpl:'TEMPLATES',subCol:'PALETTES',analogOn:'ANALOG CLOCK: ON',analogOff:'ANALOG CLOCK: OFF',tabLayout:'LAYOUT',tabStyle:'STYLE',moveText:'Drag elements on the desktop. On every tag: ✎ edits the text, − / + changes panel size, HIDE hides it.',templates:'CLOCK TEMPLATES',colors:'COLOR PALETTES',customColors:'CUSTOM COLORS',customPal:'Custom',cBg:'BACKGROUND',cText:'TEXT',cAccent:'ACCENT',cWarm:'DETAIL',notePlaceholder:'…',layoutSub:'Everything is edited right on the desktop.',tgChannel:'Telegram channel',editing:'EDITING',enter:'ENTER',ok:'OK'});
-Object.assign(i18n.UA,{restart:'↻ ПЕРЕЗАПУСК',restartFull:'ПЕРЕЗАПУСТИТИ ШПАЛЕРУ',lockScreen:'🔒 НА ЕКРАН БЛОКУВАННЯ',lockScreenSuccess:'Шпалеру встановлено на екран блокування!',subScenes:'ШПАЛЕРИ (200+)',subDtheme:'ОСОБЛИВІ ТЕМИ',hostHint: 'Ctrl+Alt+E · ПОВНИЙ ЕКРАН',sysTitle:'СИСТЕМА',sysText:'Ctrl+Alt+E вмикає й вимикає повноекранний режим (або подвійний клік по іконці в треї). Налаштування зберігаються автоматично у файл і не губляться після перезапуску.',autoLabel:'Запускати разом із Windows',autoSub:'Шпалера стартує сама, коли ти входиш у систему',toDesktop:'ПОВЕРНУТИ ШПАЛЕРУ НА РОБОЧИЙ СТІЛ',quit:'⏻ ВИЙТИ',quitFull:'ВИЙТИ З ПРОГРАМИ',quitConfirm:'НАТИСНИ ЩЕ РАЗ, ЩОБ ВИЙТИ',clockOn:'ЦИФРОВИЙ ГОДИННИК: УВІМК',clockOff:'ЦИФРОВИЙ ГОДИННИК: ВИМК',dateOn:'ДАТА: УВІМК',dateOff:'ДАТА: ВИМК',codeOn:'ТЕКСТ-КОД: УВІМК',codeOff:'ТЕКСТ-КОД: ВИМК',subTpl:'ШАБЛОНИ',subCol:'ПАЛІТРИ',analogOn:'СТРІЛКОВИЙ ГОДИННИК: УВІМК',analogOff:'СТРІЛКОВИЙ ГОДИННИК: ВИМК',tabLayout:'РОЗКЛАДКА',tabStyle:'СТИЛЬ',moveText:'Тягни елементи на робочому столі. На кожній мітці: ✎ — змінити текст, − / + — розмір панелі, СХОВАТИ — сховати.',templates:'ШАБЛОНИ ГОДИННИКА',colors:'КОЛЬОРОВІ ПАЛІТРИ',customColors:'ВЛАСНІ КОЛЬОРИ',customPal:'Власна',cBg:'ФОН',cText:'ТЕКСТ',cAccent:'АКЦЕНТ',cWarm:'ДЕТАЛІ',notePlaceholder:'…',layoutSub:'Усе редагується прямо на робочому столі.',tgChannel:'Telegram-канал',editing:'РЕДАГУЄМО',enter:'ENTER',ok:'ОК'});
+Object.assign(i18n.EN,{restart:'↻ RESTART',restartFull:'RESTART WALLPAPER',lockScreen:'🔒 SET LOCK SCREEN',lockScreenSuccess:'Wallpaper applied to Lock Screen!',subScenes:'LIVE WALLPAPERS (200+)',subMyBg:'MY WALLPAPERS',subDtheme:'SPECIAL THEMES',hostHint: 'Ctrl+Alt+E · FULLSCREEN',sysTitle:'SYSTEM',sysText:'Ctrl+Alt+E toggles fullscreen mode (or double-click the tray icon). Settings are saved automatically to a file and survive restarts.',autoLabel:'Start with Windows',autoSub:'Launch the wallpaper automatically when you sign in',toDesktop:'RETURN WALLPAPER TO DESKTOP',quit:'⏻ EXIT',quitFull:'EXIT PROGRAM',quitConfirm:'CLICK AGAIN TO EXIT',clockOn:'DIGITAL CLOCK: ON',clockOff:'DIGITAL CLOCK: OFF',dateOn:'DATE: ON',dateOff:'DATE: OFF',codeOn:'CODE TEXT: ON',codeOff:'CODE TEXT: OFF',subTpl:'TEMPLATES',subCol:'PALETTES',analogOn:'ANALOG CLOCK: ON',analogOff:'ANALOG CLOCK: OFF',tabLayout:'LAYOUT',tabStyle:'STYLE',moveText:'Drag elements on the desktop. On every tag: ✎ edits the text, − / + changes panel size, HIDE hides it.',templates:'CLOCK TEMPLATES',colors:'COLOR PALETTES',customColors:'CUSTOM COLORS',customPal:'Custom',cBg:'BACKGROUND',cText:'TEXT',cAccent:'ACCENT',cWarm:'DETAIL',notePlaceholder:'…',layoutSub:'Everything is edited right on the desktop.',tgChannel:'Telegram channel',editing:'EDITING',enter:'ENTER',ok:'OK'});
+Object.assign(i18n.UA,{restart:'↻ ПЕРЕЗАПУСК',restartFull:'ПЕРЕЗАПУСТИТИ ШПАЛЕРУ',lockScreen:'🔒 НА ЕКРАН БЛОКУВАННЯ',lockScreenSuccess:'Шпалеру встановлено на екран блокування!',subScenes:'ЖИВІ ШПАЛЕРИ (200+)',subMyBg:'ВЛАСНІ ШПАЛЕРИ',subDtheme:'ОСОБЛИВІ ТЕМИ',hostHint: 'Ctrl+Alt+E · ПОВНИЙ ЕКРАН',sysTitle:'СИСТЕМА',sysText:'Ctrl+Alt+E вмикає й вимикає повноекранний режим (або подвійний клік по іконці в треї). Налаштування зберігаються автоматично у файл і не губляться після перезапуску.',autoLabel:'Запускати разом із Windows',autoSub:'Шпалера стартує сама, коли ти входиш у систему',toDesktop:'ПОВЕРНУТИ ШПАЛЕРУ НА РОБОЧИЙ СТІЛ',quit:'⏻ ВИЙТИ',quitFull:'ВИЙТИ З ПРОГРАМИ',quitConfirm:'НАТИСНИ ЩЕ РАЗ, ЩОБ ВИЙТИ',clockOn:'ЦИФРОВИЙ ГОДИННИК: УВІМК',clockOff:'ЦИФРОВИЙ ГОДИННИК: ВИМК',dateOn:'ДАТА: УВІМК',dateOff:'ДАТА: ВИМК',codeOn:'ТЕКСТ-КОД: УВІМК',codeOff:'ТЕКСТ-КОД: ВИМК',subTpl:'ШАБЛОНИ',subCol:'ПАЛІТРИ',analogOn:'СТРІЛКОВИЙ ГОДИННИК: УВІМК',analogOff:'СТРІЛКОВИЙ ГОДИННИК: ВИМК',tabLayout:'РОЗКЛАДКА',tabStyle:'СТИЛЬ',moveText:'Тягни елементи на робочому столі. На кожній мітці: ✎ — змінити текст, − / + — розмір панелі, СХОВАТИ — сховати.',templates:'ШАБЛОНИ ГОДИННИКА',colors:'КОЛЬОРОВІ ПАЛІТРИ',customColors:'ВЛАСНІ КОЛЬОРИ',customPal:'Власна',cBg:'ФОН',cText:'ТЕКСТ',cAccent:'АКЦЕНТ',cWarm:'ДЕТАЛІ',notePlaceholder:'…',layoutSub:'Усе редагується прямо на робочому столі.',tgChannel:'Telegram-канал',editing:'РЕДАГУЄМО',enter:'ENTER',ok:'ОК'});
 Object.assign(i18n.EN,{gpuLabel:'Use graphics card (GPU)',gpuSub:'Drawing, animations and video decoding run on the graphics card instead of the processor. Changing it restarts the wallpaper.'});
 Object.assign(i18n.UA,{gpuLabel:'Відеокарта замість процесора (GPU)',gpuSub:'Малювання, анімації та декодування відео виконує відеокарта, а не процесор. Після зміни шпалери перезапускаються.'});
 Object.assign(i18n.EN,{megaLabel:'MEGA optimization',megaSub:'While a maximized or fullscreen window covers the screen (game, video, browser), the picture sleeps: nothing is drawn and nothing is polled. It wakes up by itself.'});
@@ -145,13 +145,12 @@ Object.assign(i18n.EN,{hkTitle:'HOTKEYS',hkText:'Click a button, then press the 
 Object.assign(i18n.UA,{hkTitle:'ГАРЯЧІ КЛАВІШІ',hkText:'Натисни кнопку, потім потрібну комбінацію: два з Ctrl, Alt, Shift (або Win) плюс клавіша. Esc — скасувати. Зберігається одразу, перезапуск не потрібен.',hkEditLabel:'Повноекранний режим',hkEditSub:'Розгортає шпалери на весь екран (Full)',hkAssistLabel:'ШІ-чат / голос',hkAssistSub:'Відкриває й закриває чат із мікрофоном',hkMediaLabel:'Медіа відтворення / пауза',hkMediaSub:'Ctrl+Alt+M за замовчуванням — надсилає Play/Pause у систему',hkDeskLabel:'Клавіша боса (сховати / показати)',hkDeskSub:'Ctrl+Alt+D за замовчуванням — згортає шпалеру у фон',hkRandomLabel:'Випадковий стиль',hkRandomSub:'Ctrl+Alt+R за замовчуванням — рандомізує шпалеру, палітру, шаблон',hkPress:'Натисни клавіші…',hkPressSub:'Натисни нову комбінацію (Esc — скасувати)…',hkSaved:'Збережено: ',hkBusy:'Ця комбінація вже зайнята іншою програмою. Спробуй іншу.',hkSame:'Ця комбінація вже призначена для іншої дії.',hkInvalid:'Потрібні два з Ctrl, Alt, Shift (або Win) плюс клавіша. Один модифікатор зламає звичайні скорочення на кшталт Ctrl+C.',hkNoKey:'Цю клавішу не можна використати як гарячу.',hkErr:'Не вдалося змінити гарячу клавішу.',hkReset:'СКИНУТИ ГАРЯЧІ КЛАВІШІ',hkResetDone:'Стандартні гарячі клавіші повернуто.',hkBadStart:'Зайнято іншою програмою, не працює: ',btnRandomLook:'🎲 ВИПАДКОВИЙ ВИГЛЯД'});
 
 /* ---------- elements & defaults ---------- */
-const editKeyList = ['brand','heroGroup','analog','bottomGrid','notesPanel','aiPanel','progressPanel','sysPanel','mediaPanel','timer','daily','calc','pct','musicw','chaos','mining','weather','custom1','custom2','custom3'];
-const elementIds  = {brand:'brandText',heroGroup:'heroCopy',analog:'analogWrap',bottomGrid:'bottomGrid',notesPanel:'notesPanel',aiPanel:'aiPanel',progressPanel:'progressPanel',sysPanel:'sysPanel',mediaPanel:'mediaPanel',timer:'timerWidget',daily:'dailyWidget',calc:'calcWidget',pct:'pctWidget',musicw:'mwWidget',chaos:'chaosWidget',mining:'miningWidget',weather:'weatherWidget',custom1:'customText1',custom2:'customText2',custom3:'customText3'};
-const chipNames   = {brand:'elBrand',heroGroup:'elHero',analog:'elAnalog',bottomGrid:'elGrid',notesPanel:'elNotes',aiPanel:'elAi',progressPanel:'elProgress',sysPanel:'elSys',mediaPanel:'elPlayer',timer:'elTimer',daily:'elDaily',calc:'elCalc',pct:'elPct',musicw:'elMusicW',chaos:'elChaos',mining:'elMining',weather:'elWeather',custom1:'elCustom1',custom2:'elCustom2',custom3:'elCustom3'};
+const editKeyList = ['brand','heroGroup','analog','bottomGrid','notesPanel','aiPanel','progressPanel','sysPanel','mediaPanel','timer','daily','calc','pct','musicw','chaos','weather','mediaHub','wk1','wk2','wk3','wk4','custom1','custom2','custom3'];
+const elementIds  = {brand:'brandText',heroGroup:'heroCopy',analog:'analogWrap',bottomGrid:'bottomGrid',notesPanel:'notesPanel',aiPanel:'aiPanel',progressPanel:'progressPanel',sysPanel:'sysPanel',mediaPanel:'mediaPanel',timer:'timerWidget',daily:'dailyWidget',calc:'calcWidget',pct:'pctWidget',musicw:'mwWidget',chaos:'chaosWidget',weather:'weatherWidget',mediaHub:'mediaHubWidget',wk1:'wkWidget1',wk2:'wkWidget2',wk3:'wkWidget3',wk4:'wkWidget4',custom1:'customText1',custom2:'customText2',custom3:'customText3'};
+const chipNames   = {brand:'elBrand',heroGroup:'elHero',analog:'elAnalog',bottomGrid:'elGrid',notesPanel:'elNotes',aiPanel:'elAi',progressPanel:'elProgress',sysPanel:'elSys',mediaPanel:'elPlayer',timer:'elTimer',daily:'elDaily',calc:'elCalc',pct:'elPct',musicw:'elMusicW',chaos:'elChaos',weather:'elWeather',mediaHub:'elMediaHub',wk1:'elWk1',wk2:'elWk2',wk3:'elWk3',wk4:'elWk4',custom1:'elCustom1',custom2:'elCustom2',custom3:'elCustom3'};
 const textKeys    = ['brand','custom1','custom2','custom3'];
 const panelKeys   = ['notesPanel','progressPanel','sysPanel','mediaPanel'];
-Object.assign(i18n.UA, {elMining: 'МАЙНІНГ'}); Object.assign(i18n.EN, {elMining: 'MINING'});
-const defaultOffsets = {brand:[0,0],heroGroup:[0,-2],analog:[0,-2],bottomGrid:[0,2],notesPanel:[0,0],aiPanel:[0,0],progressPanel:[0,0],sysPanel:[0,0],mediaPanel:[0,0],timer:[0,0],daily:[0,0],calc:[0,0],pct:[0,0],musicw:[0,0],chaos:[0,0],mining:[0,0],weather:[0,0],custom1:[0,0],custom2:[0,0],custom3:[0,0]};
+const defaultOffsets = {brand:[0,0],heroGroup:[0,-2],analog:[0,-2],bottomGrid:[0,2],notesPanel:[0,0],aiPanel:[0,0],progressPanel:[0,0],sysPanel:[0,0],mediaPanel:[0,0],timer:[0,0],daily:[0,0],calc:[0,0],pct:[0,0],musicw:[0,0],chaos:[0,0],weather:[0,0],mediaHub:[0,0],wk1:[-5,-4],wk2:[5,-4],wk3:[-5,-1],wk4:[5,-1],custom1:[0,0],custom2:[0,0],custom3:[0,0]};
 /* the player only exists in Wallpaper Engine (Media Integration); the standalone host has no media API, so it is hidden there */
 /* the AI panel needs the standalone host (local bridge to Ollama), so Wallpaper Engine / Lively keep the player instead */
 const chipKeys = (HOST ? editKeyList.filter(k => k !== 'mediaPanel') : editKeyList.filter(k => k !== 'aiPanel' && k !== 'sysPanel'));   // Release 1.1: the AI widget is back (standalone program only; it is installed in the WIDGETS tab)   // 2.9: the system panel reads CPU/RAM/GPU from the host, so it is host-only too
@@ -167,15 +166,52 @@ function sanitizeWfx(w) {
 /* YD Release: own widgets (% and music), look of all widgets, clock settings, free dragging outside the edit mode (see widgets2.js) */
 const W2_DEF = {
   pct: {size:2, st:0, lap:1, dev:1, ex:[]},   // the % widget is now only the laptop battery (day / week / year live in the Progress panel)
-  mw:  {size:2, eq:1, art:1, lvl:1, st:0, ctl:1, web:1, lay:null},   // lay = null (the old fixed look) or {o: order of the parts, h: hidden parts} (see MW_PARTS in widgets2.js)
+  mw:  {size:2, eq:1, art:1, lvl:1, st:0, ctl:1, web:1, lay:null, skin:'classic'},   // lay = null (the old fixed look) or {o: order of the parts, h: hidden parts} (see MW_PARTS in widgets2.js)
   fm:  {on:1, shift:1, cell:48},
   wl:  {r:0, bl:0, bg:0, bd:1, sz:100, ds:0, pd:{}, nfs:16},   // Release 1.1: ds = widget design (0 = standard, 1..29), pd = own design of single widgets {key: design}; nfs = notes font size px
   cx:  {cur:0, clk:0, col:0, hex:'#73a8d4', sz:100, am:100},   // 4.1: effect that follows the mouse (0 off, 1 trail, 2 sparkles, 3 comet, 4 ring, 5 bubbles, 6 aura) + effect on click (0 off, 1 ripple, 2 burst, 3 stars, 4 shockwave, 5 confetti)
   wz:  {on:1, s:{}, lk:{}},   // 4.1: own width x height of each widget, set by dragging its edge / corner (s = {key: [w, h]})
-  ed:  {a:100, dim:64, bl:8, w:100, h:100, r:18, th:0},   // Editor window look (ui2.js): a = window background opacity %, dim = darkening of the wallpaper behind %, bl = blur of the wallpaper behind px, w / h = window size %, r = corner radius px, th = design 0..4
-  eu:  {x:-1, y:-1, a:0},   // 4.0: place of the EDIT button + hint (% of the screen), -1 = default (right edge, middle); a = 1: the panel (EDIT / EXIT ...) is hidden until the mouse comes to its place (1.3.49)
+  ed:  {a:100, dim:64, bl:8, w:100, h:100, r:18, th:0, ly:0},   // Editor window look (ui2.js): a = window background opacity %, dim = darkening of the wallpaper behind %, bl = blur of the wallpaper behind px, w / h = window size %, r = corner radius px, th = design 0..4
+  snow: {on:0, n:50, sz:45, sp:45, wd:15, op:85, lay:1},   // Release 1.4 part 25: snow over the whole desktop (snow.js): on, amount, size, speed, wind, opacity, lies on the widgets
+  wx:  {e:0, h:0},   // Release 1.4 part 21: e = widgets stand out from the background, h = widgets hidden (wx.js)
+  eu:  {x:-1, y:-1, a:0, m:1, s:'r', d:26, z:14},   // 4.0: place of the EDIT button + hint (% of the screen), -1 = default (right edge, middle); a = 1: the panel (EDIT / EXIT ...) is hidden until the mouse comes to its place (1.3.49)
+  mons: {snd:0, m:{}, w:0, x:-1, y:-1},   // Release 1.4 part 11: settings PER MONITOR (mons.js): snd = the ONLY monitor that plays the wallpaper sound; m = {id: {p: paused, dim, bl, fit (-1 = as in MY WALLPAPERS)}}
+  mybg: {on:0, pl:0, f:'', u:'', w:'', wt:'', wf:'', wp:{}, fit:0, dim:0, bl:0, snd:0, vol:50, hp:0, yt:'', fn:''},   // Release 1.3 part 3: the user's own picture / GIF / video as the wallpaper background (mybg.js; the file lives in the host's media folder)
   clk: {h12:0, sec:1, cs:100, font:0, dfmt:0, as:100, hand:1, smooth:1, ticks:0, cpx:0, apx:0, aon:-1, don:-1, dateon:-1, ds:-1, ast:-1, lz:1, blink:0, dcol:0, dhex:'#73a8d4', anum:0, adate:0, acol:0}   // Release 1: cpx / apx = own size in px of the digital (font) / analog (diameter) clock, 0 = automatic
 };
+/* Release 1.4 part 5: checks for state.mybg of an imported Wallpaper Engine wallpaper. A path inside the wallpaper folder: "/" only, no "..", no drive, no odd characters.
+   Property overrides: {name: number | boolean | text}, plain names, at most 60, text up to 200 characters (only the wallpaper's own script reads them, inside its sandboxed frame). */
+function sanitizeWePath(p) {
+  if (typeof p !== 'string' || !p || p.length > 200) return false; const seg = p.split('/'); if (seg.length > 12) return false;
+  return seg.every(x => x && x.length <= 100 && x !== '.' && x !== '..' && !/[\\:*?"<>|\u0000-\u001f]/.test(x) && !/[. ]$/.test(x));
+}
+function sanitizeWeProps(v) {
+  const o = {}; if (!v || typeof v !== 'object' || Array.isArray(v)) return o; let n = 0;
+  for (const k of Object.keys(v)) { if (n >= 60) break; if (!/^[A-Za-z0-9_]{1,40}$/.test(k)) continue; const x = v[k]; if (typeof x === 'number' && Number.isFinite(x)) o[k] = Math.max(-1e9, Math.min(1e9, x)); else if (typeof x === 'boolean') o[k] = x; else if (typeof x === 'string') o[k] = x.slice(0, 200); else continue; n++; }
+  return o;
+}
+/* Release 1.4 part 11: settings per monitor (mons.js). Works on a partial object ({mons}) too, the extra monitors use it for the live update. */
+/* Release 1.4 part 28: the WORKSHOP state. Only the shape is checked here (types, sizes, ids); the contents of a widget are cleaned again by wk.js every time it is drawn, so a hand-edited or imported file cannot do more than a widget made in the editor. */
+function sanitizeWk(w) {
+  w = (w && typeof w === 'object') ? w : {};
+  const str = (v, n) => typeof v === 'string' ? v.slice(0, n) : '', lib = [], seen = new Set();
+  (Array.isArray(w.lib) ? w.lib : []).slice(0, 60).forEach(it => {
+    if (!it || typeof it !== 'object') return;
+    const id = typeof it.id === 'string' && /^[A-Za-z0-9_-]{1,24}$/.test(it.id) ? it.id : ''; if (!id || seen.has(id)) return; seen.add(id);
+    const o = {id, name: str(it.name, 40) || 'Widget', kind: it.kind === 'code' ? 'code' : 'blocks', au: it.au ? 1 : 0, ok: (Array.isArray(it.ok) ? it.ok : []).filter(p => ['sys', 'media', 'net', 'ctl'].includes(p)).filter((p, i, a) => a.indexOf(p) === i)};
+    if (o.kind === 'code') { const c = (it.code && typeof it.code === 'object') ? it.code : {}; o.code = {html: str(c.html, 60000), css: str(c.css, 60000), js: str(c.js, 60000)}; o.need = (Array.isArray(it.need) ? it.need : []).filter(p => ['sys', 'media', 'net', 'ctl'].includes(p)).filter((p, i, a) => a.indexOf(p) === i); }
+    else { let j = '{}'; try { j = JSON.stringify(it.spec); } catch (_) {} o.spec = (it.spec && typeof it.spec === 'object' && !Array.isArray(it.spec) && j.length < 80000) ? JSON.parse(j) : {}; }
+    lib.push(o);
+  });
+  const slots = {}; ['wk1', 'wk2', 'wk3', 'wk4'].forEach(k => { const v = w.slots && w.slots[k]; slots[k] = (typeof v === 'string' && seen.has(v)) ? v : ''; });
+  return {v: 1, lib, slots};
+}
+function sanitizeMons(s) {
+  const nm = (v, lo, hi, d) => Number.isFinite(v) ? Math.min(hi, Math.max(lo, Math.round(v))) : d;
+  const o = (s.mons && typeof s.mons === 'object') ? s.mons : {}, mm = (o.m && typeof o.m === 'object') ? o.m : {}, r = {};
+  for (let i = 0; i < 8; i++) { const x = mm[i]; if (x && typeof x === 'object') { const e = {p: x.p ? 1 : 0, dim: nm(x.dim, -1, 90, -1), bl: nm(x.bl, -1, 30, -1), fit: nm(x.fit, -1, 2, -1)}; if (e.p || e.dim >= 0 || e.bl >= 0 || e.fit >= 0) r[i] = e; } }
+  s.mons = {snd: nm(o.snd, 0, 7, 0), m: r, w: o.w ? 1 : 0, x: nm(o.x, -1, 98, -1), y: nm(o.y, -1, 98, -1)};   // w = the mini player on the wallpaper (mons.js), x / y = its place in % of the screen (-1 = default)
+}
 function sanitizeW2(s) {
   const nm = (v, lo, hi, d) => Number.isFinite(v) ? Math.min(hi, Math.max(lo, Math.round(v))) : d, bo = (v, d) => v === undefined ? d : (v ? 1 : 0);
   const p = (s.pct && typeof s.pct === 'object') ? s.pct : {}, m = (s.mw && typeof s.mw === 'object') ? s.mw : {}, f = (s.fm && typeof s.fm === 'object') ? s.fm : {}, w = (s.wl && typeof s.wl === 'object') ? s.wl : {}, c = (s.clk && typeof s.clk === 'object') ? s.clk : {}, D = W2_DEF;
@@ -188,45 +224,77 @@ function sanitizeW2(s) {
   { const r = (s.rnd && typeof s.rnd === 'object') ? s.rnd : {}, o = {}; ['sc','th','pal','tpl','fx'].forEach(k => o[k] = r[k] === undefined ? ((k === 'sc' || k === 'th') ? 1 : 0) : (r[k] ? 1 : 0)); if (!o.sc && !o.th && !o.pal && !o.tpl && !o.fx) o.sc = 1; s.rnd = o; }   // 1.2: what the RANDOM button may change
   for (const k in (s.show || {})) if (s.show[k]) s.show[k].code = false;   // 1.2: the code-text clock was removed for good
   if (!s.ydm) { s.ydm = 1; if (s.hidden) s.hidden.aiPanel = true; }   // one time: the AI panel is off by default (it can be installed in the WIDGETS tab)
+  if (!s.ydwk34) { s.ydwk34 = 1; const sp = {wk1: [-5, -4], wk2: [5, -4], wk3: [-5, -1], wk4: [5, -1]}; if (s.offsets) for (const k in sp) if (Array.isArray(s.offsets[k]) && s.offsets[k][0] === 0 && s.offsets[k][1] === 0) s.offsets[k] = sp[k]; }   // part 34, one time: the 4 Workshop slots no longer pile up on one spot
   if (!s.yd13o) { s.yd13o = 1; const z = k => Array.isArray(s.offsets && s.offsets[k]) && s.offsets[k][0] === 0 && s.offsets[k][1] === 0; if (s.offsets && z('heroGroup') && z('analog') && z('bottomGrid')) { s.offsets.heroGroup = [0, -2]; s.offsets.analog = [0, -2]; s.offsets.bottomGrid = [0, 2]; } }   // 1.3, one time: only if all three still stand on the old default place (nobody moved them)
   if (!s.yd41m) { s.yd41m = 1; if (s.music && Number.isFinite(s.music.gain) && s.music.gain >= 100) s.music.gain = 60; }   // 4.1, one time: the sound visualisation was too sensitive and jerky -> lower sensitivity (can be raised again in the music settings)
-  s.mw = {size: nm(m.size, 0, 4, 2), eq: bo(m.eq, 1), art: bo(m.art, 1), lvl: bo(m.lvl, 1), st: nm(m.st, 0, 2, 0), ctl: bo(m.ctl, 1), web: bo(m.web, 1), lay: null};
-  if (m.lay && Array.isArray(m.lay.o)) {   // Release 1.3 part 32: own order / visibility of the player parts
-    const P8 = ['head', 'cover', 'tl', 'ctl', 'vol', 'now', 'eq', 'lv'], o = [];
-    m.lay.o.forEach(x => { if (P8.includes(x) && !o.includes(x)) o.push(x); }); P8.forEach(x => { if (!o.includes(x)) o.push(x); });
-    s.mw.lay = {o, h: (Array.isArray(m.lay.h) ? m.lay.h : []).filter((x, i, a) => P8.includes(x) && a.indexOf(x) === i)};
-  }
-  const eu = (s.eu && typeof s.eu === 'object') ? s.eu : {}; s.eu = {x: Number.isFinite(eu.x) ? Math.min(98, Math.max(-1, eu.x)) : -1, y: Number.isFinite(eu.y) ? Math.min(98, Math.max(-1, eu.y)) : -1, a: eu.a ? 1 : 0};
+  s.mw = {size: nm(m.size, 0, 4, 2), eq: bo(m.eq, 1), art: bo(m.art, 1), lvl: bo(m.lvl, 1), st: nm(m.st, 0, 2, 0), ctl: bo(m.ctl, 1), web: bo(m.web, 1), lay: null, skin: 'classic'};   // 1.4 part 16: the old look (prev / play / next) is the default, 'modern' = stop + heart
+  const eu = (s.eu && typeof s.eu === 'object') ? s.eu : {}; s.eu = {x: Number.isFinite(eu.x) ? Math.min(98, Math.max(-1, eu.x)) : -1, y: Number.isFinite(eu.y) ? Math.min(98, Math.max(-1, eu.y)) : -1, a: eu.a ? 1 : 0, m: eu.m === 0 ? 0 : 1, s: ['r', 'l', 't', 'b'].includes(eu.s) ? eu.s : 'r', d: nm(eu.d, 5, 100, 26), z: nm(eu.z, 4, 60, 14)};   // 1.4 part 29: m = 1 slides out from the screen edge (0 = fades), s = which edge, d = seconds x10 before it hides, z = width of the wake-up strip (px)
   s.fm = {on: bo(f.on, 1), shift: bo(f.shift, 1), cell: [24, 32, 48, 64].includes(f.cell) ? f.cell : 48};
-  const ed = (s.ed && typeof s.ed === 'object') ? s.ed : {}; s.ed = {a: nm(ed.a, 30, 100, 100), dim: nm(ed.dim, 0, 90, 64), bl: nm(ed.bl, 0, 40, 8), w: nm(ed.w, 70, 150, 100), h: nm(ed.h, 70, 130, 100), r: nm(ed.r, 0, 32, 18), th: nm(ed.th, 0, 12, 0)};   // editor window look (ui2.js)
-  const WD_N = 33, WD_KEYS = ['notesPanel', 'progressPanel', 'sysPanel', 'mediaPanel', 'timer', 'daily', 'calc', 'pct', 'musicw', 'aiPanel', 'weather', 'mining', 'chaos'], wpd = {};
+  const ed = (s.ed && typeof s.ed === 'object') ? s.ed : {}; s.ed = {a: nm(ed.a, 30, 100, 100), dim: nm(ed.dim, 0, 90, 64), bl: nm(ed.bl, 0, 40, 8), w: nm(ed.w, 70, 150, 100), h: nm(ed.h, 70, 130, 100), r: nm(ed.r, 0, 32, 18), th: nm(ed.th, 0, 12, 0), ly: nm(ed.ly, 0, 8, 0)};   // editor window look (ui2.js)
+  const WD_N = 33, WD_KEYS = ['notesPanel', 'progressPanel', 'sysPanel', 'mediaPanel', 'timer', 'daily', 'calc', 'pct', 'musicw', 'aiPanel', 'weather', 'chaos', 'mediaHub'], wpd = {};
   if (w.pd && typeof w.pd === 'object' && !Array.isArray(w.pd)) WD_KEYS.forEach(k => { if (Number.isFinite(w.pd[k])) wpd[k] = Math.min(WD_N, Math.max(0, Math.round(w.pd[k]))); });
   s.wl = {r: nm(w.r, 0, 28, 0), bl: nm(w.bl, 0, 30, 0), bg: nm(w.bg, 0, 90, 0), bd: bo(w.bd, 1), sz: nm(w.sz, 60, 150, 100), ds: nm(w.ds, 0, WD_N, 0), pd: wpd, nfs: nm(w.nfs, 10, 44, 16)};
   const z = (s.wz && typeof s.wz === 'object') ? s.wz : {}, zs = {};   // 4.1: own widget sizes
-  for (const k of ['timer', 'daily', 'calc', 'pct', 'musicw', 'aiPanel', 'weather', 'chaos', 'mining', 'notesPanel', 'progressPanel', 'sysPanel', 'mediaPanel']) { const a = z.s && z.s[k]; if (Array.isArray(a) && a.length === 2 && a.every(Number.isFinite)) zs[k] = [nm(a[0], 180, 900, 300), nm(a[1], 170, 1000, 336)]; }
-  const zl = {}; if (z.lk && typeof z.lk === 'object') for (const k of ['timer', 'daily', 'calc', 'pct', 'musicw', 'aiPanel', 'weather', 'chaos', 'mining', 'notesPanel', 'progressPanel', 'sysPanel', 'mediaPanel']) if (z.lk[k]) zl[k] = 1;   // 4.2: locked widgets (cannot be moved by accident)
+  for (const k of ['timer', 'daily', 'calc', 'pct', 'musicw', 'aiPanel', 'weather', 'chaos', 'notesPanel', 'progressPanel', 'sysPanel', 'mediaPanel', 'wk1', 'wk2', 'wk3', 'wk4']) { const a = z.s && z.s[k]; if (Array.isArray(a) && a.length === 2 && a.every(Number.isFinite)) zs[k] = [nm(a[0], 180, 900, 300), nm(a[1], 170, 1000, 336)]; }
+  const zl = {}; if (z.lk && typeof z.lk === 'object') for (const k of ['timer', 'daily', 'calc', 'pct', 'musicw', 'aiPanel', 'weather', 'chaos', 'notesPanel', 'progressPanel', 'sysPanel', 'mediaPanel', 'wk1', 'wk2', 'wk3', 'wk4']) if (z.lk[k]) zl[k] = 1;   // 4.2: locked widgets (cannot be moved by accident)
   s.wz = {on: bo(z.on, 1), s: zs, lk: zl};
   if (!s.ydmw) { s.ydmw = 1; if (s.hidden) s.hidden.musicw = false; if (s.offsets) s.offsets.musicw = [0, 0]; delete s.wz.s.musicw; }   // Release 1, one time: the player widget is ON and sits in the bottom row between NOTES and PROGRESS
   if (!s.ydwz4) { s.ydwz4 = 1; s.wz.s = {}; }   // Release 1.4, one time: the standard size changed (10 cells wide), old own sizes are dropped
   if (!s.ydwz3) { s.ydwz3 = 1; s.wz.s = {}; }   // Release 1.4, one time: old own widget sizes are dropped so every widget takes the new standard size (resize again if you want)
-  if (!s.ydmn1) { s.ydmn1 = 1; if (s.hidden) s.hidden.mining = true; }   // Release 1.3, one time: the mining widget is switched OFF (it was on screen by default)
   const x = (s.cx && typeof s.cx === 'object') ? s.cx : {};
   if (!s.yd42c) { s.yd42c = 1; s.yd41c = 1; x.cur = 0; x.clk = 0; s.wfx = Object.assign({}, (s.wfx && typeof s.wfx === 'object') ? s.wfx : {}, {trl: 0}); }   // 4.2, one time: no cursor glow, no click burst and no star trail by default (all can be turned on in WIDGETS -> CURSOR EFFECTS / wallpaper effects)   // 4.1, one time: the default is the comet with a glowing trail + a burst on click
   s.cx = {cur: nm(x.cur, 0, 6, 0), clk: nm(x.clk, 0, 5, 0), col: nm(x.col, 0, 3, 0), hex: /^#[0-9a-f]{6}$/i.test(x.hex) ? x.hex : '#73a8d4', sz: nm(x.sz, 50, 200, 100), am: nm(x.am, 30, 200, 100)};
   const shd = (s.show && s.show[s.tpl]) || tplDef(s.tpl), tri = (v, d) => (v === 0 || v === 1) ? v : (d ? 1 : 0);   // 1.4: the clock switches are no longer stored per template (-1 = not decided yet: take the old value of the current template once)
   s.clk = {h12: bo(c.h12, 0), sec: bo(c.sec, 1), cs: nm(c.cs, 60, 160, 100), font: nm(c.font, 0, 4, 0), dfmt: nm(c.dfmt, 0, 6, 0), as: nm(c.as, 60, 150, 100), hand: bo(c.hand, 1), smooth: bo(c.smooth, 1), ticks: nm(c.ticks, 0, 3, 0),
-    aon: tri(c.aon, shd.analog), don: tri(c.don, shd.clock), dateon: tri(c.dateon, shd.date), ds: nm(c.ds, -1, YD_DS_N - 1, -1), ast: nm(c.ast, -1, YD_AS_N - 1, -1), lz: bo(c.lz, 1), blink: bo(c.blink, 0), dcol: nm(c.dcol, 0, 3, 0), dhex: /^#[0-9a-f]{6}$/i.test(c.dhex) ? c.dhex : '#73a8d4', anum: nm(c.anum, 0, 3, 0), adate: bo(c.adate, 0), acol: nm(c.acol, 0, 2, 0),
+    aon: tri(c.aon, shd.analog), don: tri(c.don, shd.clock), dateon: tri(c.dateon, shd.date), ds: nm(c.ds, -1, YD_DS_N - 1, -1), ast: nm(c.ast, -1, YD_AS_N - 1, -1), lz: bo(c.lz, 1), blink: bo(c.blink, 0), dcol: nm(c.dcol, 0, 4, 0), dhex: /^#[0-9a-f]{6}$/i.test(c.dhex) ? c.dhex : '#73a8d4', anum: nm(c.anum, 0, 3, 0), adate: bo(c.adate, 0), acol: nm(c.acol, 0, 3, 0),
     cpx: (Number.isFinite(c.cpx) && c.cpx >= 40) ? Math.min(320, Math.round(c.cpx)) : 0, apx: (Number.isFinite(c.apx) && c.apx >= 120) ? Math.min(800, Math.round(c.apx)) : 0};
+  { const m = (s.mybg && typeof s.mybg === 'object') ? s.mybg : {}, ok = typeof m.f === 'string' && /^bg_\d+\.[a-z0-9]{2,5}$/.test(m.f);
+    const okU = typeof m.u === 'string' && m.u.length <= 2000 && /^https:\/\/[^\s\/@?#]+\/[^\s?#]*\.(mp4|m4v|webm|ogv)(\?[^\s#]*)?$/i.test(m.u);   // Release 1.4 part 19: a direct https link to a video file (Media Hub / playlist), played from the link, nothing is stored
+    const okW = typeof m.w === 'string' && /^w[0-9a-f]{12}$/.test(m.w) && ['video', 'web', 'img'].includes(m.wt) && sanitizeWePath(m.wf);   // part 5: an imported Wallpaper Engine wallpaper (id, kind, file inside its folder)
+    s.mybg = {on: ((ok || okW || okU) && m.on) ? 1 : 0, pl: (m.pl && (ok || okU) && !okW) ? 1 : 0, f: (ok && !okW && !okU) ? m.f : '', u: (okU && !okW) ? m.u : '', w: okW ? m.w : '', wt: okW ? m.wt : '', wf: okW ? m.wf : '', wp: okW ? sanitizeWeProps(m.wp) : {}, fit: nm(m.fit, 0, 2, 0), dim: nm(m.dim, 0, 90, 0), bl: nm(m.bl, 0, 30, 0), snd: m.snd ? 1 : 0, vol: nm(m.vol, 0, 100, 50), hp: 0, yt: (ok && !okW && typeof m.yt === 'string') ? m.yt.replace(/[\u0000-\u001f<>]/g, '').slice(0, 120) : '', fn: ((ok || okU) && !okW && typeof m.fn === 'string') ? m.fn.replace(/[\u0000-\u001f<>]/g, '').slice(0, 90) : ''}; }   // snd / vol: sound of the video (own file, YouTube, Wallpaper Engine) - off by default   // part 3 + 5
+  sanitizeMons(s);   // Release 1.4 part 11
+  s.wx = {e: (s.wx && s.wx.e) ? 1 : 0, h: (s.wx && s.wx.h) ? 1 : 0};   // part 21
+  { const o = (s.snow && typeof s.snow === 'object') ? s.snow : {}, c = (v, lo, hi, d) => { v = Number(v); return isFinite(v) ? Math.max(lo, Math.min(hi, Math.round(v))) : d; };   // part 25
+    s.snow = {on: o.on ? 1 : 0, n: c(o.n, 1, 100, 50), sz: c(o.sz, 0, 100, 45), sp: c(o.sp, 0, 100, 45), wd: c(o.wd, -100, 100, 15), op: c(o.op, 20, 100, 85), lay: o.lay === 0 ? 0 : 1}; }
   if (s.clk.dfmt === 3) { s.clk.dfmt = 0; s.clk.dateon = 0; }   // 1.4: the old date format HIDE is now the date switch
+  // Release 1.4 part 13-15: music playlists, favorites, media hub
+  if (!Array.isArray(s.favMusic)) s.favMusic = [];
+  s.favMusic = s.favMusic.filter(x => x && typeof x === 'object').slice(0, 500);
+  if (!s.userPlaylists || typeof s.userPlaylists !== 'object' || Array.isArray(s.userPlaylists)) s.userPlaylists = {};
+  for (const id in s.userPlaylists) {
+    const pl = s.userPlaylists[id];
+    if (!pl || typeof pl !== 'object' || typeof pl.name !== 'string') { delete s.userPlaylists[id]; continue; }
+    if (!Array.isArray(pl.items)) pl.items = [];
+    pl.items = pl.items.filter(x => x && typeof x === 'object' && typeof x.url === 'string').slice(0, 500);
+  }
+  if (!Object.keys(s.userPlaylists).length) {
+    s.userPlaylists = {pl_default: {id: 'pl_default', name: s.uiLang === 'EN' ? 'My Playlist' : 'Мій плейлист', items: []}};
+  }
+  if (!s.activePlaylistId || !s.userPlaylists[s.activePlaylistId]) s.activePlaylistId = Object.keys(s.userPlaylists)[0];
+  if (!s.videoPlaylist || typeof s.videoPlaylist !== 'object') s.videoPlaylist = {items: [], loop: 'all', curIdx: 0};
+  if (!Array.isArray(s.videoPlaylist.items)) s.videoPlaylist.items = [];
+  s.videoPlaylist.items = s.videoPlaylist.items.filter(it => it && typeof it === 'object' && typeof it.url === 'string' && it.url).slice(0, 500).map(it => Object.assign({}, it, {url: it.url.slice(0, 2000), title: typeof it.title === 'string' ? it.title.slice(0, 200) : ''}));   // part 27: a broken entry used to break the whole VIDEO list (null.title)
+  if (s.videoPlaylist.loop === 'one') s.videoPlaylist.loop = 'single';   // part 19: the card always wrote 'single' and this check threw it away, so the button did nothing
+  if (!['all', 'single'].includes(s.videoPlaylist.loop)) s.videoPlaylist.loop = 'all';
+  s.videoPlaylist.curIdx = Number.isFinite(s.videoPlaylist.curIdx) ? Math.max(0, Math.round(s.videoPlaylist.curIdx)) : 0;
+  if (!s.ydmh16) { s.ydmh16 = 1; if (s.hidden) s.hidden.mediaHub = true; }   // 1.4 part 16, one time: the Media Hub is OFF until the user turns it on (it never had a place on the screen before)
+  if (s.hidden && typeof s.hidden.mediaHub !== 'boolean') s.hidden.mediaHub = true;
+  ['wk1', 'wk2', 'wk3', 'wk4'].forEach(k => { if (s.hidden && typeof s.hidden[k] !== 'boolean') s.hidden[k] = true; });   // part 28: the slots of own widgets are OFF until a widget is put in
+  s.wk = sanitizeWk(s.wk);
+  delete s.wgl;   // part 16: the widget editor was removed, every widget has its standard layout
+  if (!s.mediaHub || typeof s.mediaHub !== 'object') s.mediaHub = {mode: 'music', playing: false, btn: true};
+  if (!['music', 'video'].includes(s.mediaHub.mode)) s.mediaHub.mode = 'music';
+  if (s.mediaHub.btn === undefined) s.mediaHub.btn = true;
+  s.mediaHub.embed = s.mediaHub.embed === 0 ? 0 : 1;   // part 19: 1 = the music plays inside the tile, 0 = it opens in the browser
 }
 const defaults = {
-  pct: W2_DEF.pct, mw: W2_DEF.mw, ed: W2_DEF.ed, eu: W2_DEF.eu, fm: W2_DEF.fm, wl: W2_DEF.wl, wz: W2_DEF.wz, cx: W2_DEF.cx, clk: W2_DEF.clk,
+  pct: W2_DEF.pct, mw: W2_DEF.mw, ed: W2_DEF.ed, eu: W2_DEF.eu, fm: W2_DEF.fm, wl: W2_DEF.wl, wz: W2_DEF.wz, cx: W2_DEF.cx, clk: W2_DEF.clk, mybg: W2_DEF.mybg, mons: W2_DEF.mons, wx: W2_DEF.wx, snow: W2_DEF.snow,
   texts:{brand:'Yamato / Desktop',custom1:'',custom2:'',custom3:''},
   note:'', palette:YD_PAL_MID, dtheme:0, scene:0, scrot:0, arena:1, wfx:WFX_DEF, scfav:[], tpl:8, show:{}, uiScale:2, custom:{bg:'#2c4154',text:'#e7edf2',accent:'#73a8d4',warm:'#d99074'}, uiLang:'UA', keyLang:'UA', snap:'free', dsk:{click:true, embed:true, all:true, fx:true, tmode:'fwd'}, ver:STATE_VER,
   offsets:defaultOffsets,
   chaos:{pts:0},   // Release 1.2 part 3e: chaos points of the CHAOS widget (chaos.js)
   weather:{lat:null, lon:null, city:'', unit:'C', auto:true},   // Release 1.3: weather widget (weather.js)
-  hidden:{...Object.fromEntries(editKeyList.map(k => [k,false])), aiPanel:true, timer:true, daily:true, calc:true, pct:true, musicw:false, chaos:true, weather:true, mining:true},   // 3.0: widgets hidden by default until installed (Release 1.3: mining too)
+  hidden:{...Object.fromEntries(editKeyList.map(k => [k,false])), aiPanel:true, timer:true, daily:true, calc:true, pct:true, musicw:false, chaos:true, weather:true, mediaHub:true, wk1:true, wk2:true, wk3:true, wk4:true},   // 3.0: widgets hidden by default until installed
   timer:{mode:'idle', total:300, left:300, endAt:0, sound:true, size:2, bar:true, ring:true, vol:70, beeps:4, quick:[1,5,10,15,25,45]},   // 3.1: size 0-4, progress bar, pulse, volume, signal length, quick buttons
   daily:{tasks:[], day:'', size:2, hour:6, bar:true, ts:85},   // 3.02: daily tasks widget (tasks keep their names; the done-marks reset every day at `hour`)
   panelSizes:{notesPanel:2,aiPanel:2,progressPanel:2,sysPanel:2,mediaPanel:2},
@@ -234,7 +302,13 @@ const defaults = {
   presets:[],   // 2.9: named looks [{id,name,look:{tpl,palette,custom,show}}]
   music:{on:true, bars:true, edge:true, panels:true, clock:true, gain:60, ...MX_DEF},   // 3.41: things on the desktop react to the music (see music.js)
   update:{auto:true},   // 3.0: check GitHub for a newer release (the install itself only happens on a button press)
-  auto:{skip:'', theme:{on:false,mode:'time',day:'',eve:'',night:'',t:{day:'07:00',eve:'18:00',night:'22:00'},lat:'',lon:'',last:''}, sched:{on:false,what:'palette',every:'daily',at:'09:00',mins:60,last:0}}
+  auto:{skip:'', theme:{on:false,mode:'time',day:'',eve:'',night:'',t:{day:'07:00',eve:'18:00',night:'22:00'},lat:'',lon:'',last:''}, sched:{on:false,what:'palette',every:'daily',at:'09:00',mins:60,last:0}},
+  favMusic:[],   // Release 1.4 part 13: tracks favorited via the heart button in the desktop player
+  userPlaylists:{},   // Release 1.4 part 14: custom music playlists (musictab.js)
+  activePlaylistId:'',   // Release 1.4 part 14: id of the currently selected playlist
+  videoPlaylist:{items:[], loop:'all', curIdx:0},   // Release 1.4 part 15: video wallpaper playlist (mediahub.js)
+  mediaHub:{mode:'music', playing:false, btn:true},   // Release 1.4 part 15: Media Hub widget state
+  wk:{v:1, lib:[], slots:{wk1:'', wk2:'', wk3:'', wk4:''}}   // Release 1.4 part 28: the WORKSHOP (wk.js / wkui.js): own widgets, 4 slots on the desktop
 };
 const SZ = [.8,.9,1,1.1,1.2];
 
@@ -620,7 +694,7 @@ function applyVisual() {
   $('customText2').textContent = state.texts.custom2;
   $('customText3').textContent = state.texts.custom3;
   setNoteText();
-  applyOffsets(); applySizes(); if (window.ckApply) ckApply(); lockLayout();
+  applyOffsets(); applySizes(); if (window.ckApply) ckApply(); if (window.ydMyBgApply) ydMyBgApply(); lockLayout();
 }
 /* 3.41: STABLE LAYOUT. The page is one centred column (clock block + analog clock above, panels below). When the digital clock, date, code card or analog clock were switched off,
    the block became smaller and EVERYTHING was re-centred: the panels jumped down, the analog clock slid sideways. Now the block keeps the size it has with everything shown
@@ -818,7 +892,7 @@ function renderPalettes() {
   const all = [{...state.custom, name: t('customPal'), idx: -1}].concat(palettes.map((p, i) => ({...p, idx: i})));
   all.forEach(p => {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'palette-card' + (state.palette === p.idx ? ' selected' : '');
-    b.innerHTML = `<div class="palette-preview"><span style="background:${p.bg}"></span><span style="background:${p.accent}"></span><span style="background:${p.text}"></span><span style="background:${p.warm}"></span></div><strong>${p.name}</strong>`;
+    b.innerHTML = `<div class="palette-preview"><span style="background:${p.bg}"></span><span style="background:${p.accent}"></span><span style="background:${p.text}"></span><span style="background:${p.warm}"></span></div>`; { const st = document.createElement('strong'); st.textContent = p.name; b.append(st); }
     b.onclick = () => { state.palette = p.idx; state.dtheme = 0; state.scene = 0; save(); applyPalette(); renderPalettes(); renderPickers(); };
     grid.appendChild(b);
   });
@@ -1296,11 +1370,11 @@ window.addEventListener('pointermove', e => { if (pageDrag) pageDrag.p.scrollTop
 if (SECONDARY) {
   /* 3.32: a request that hangs (the host was busy, the browser slept the window) is abandoned after 5 s, so the mirror can never get stuck "waiting" for ever */
   let pending = null, seq = 0, doneSeq = 0, startedAt = 0;
-  const noTimer = s => { try { const o = JSON.parse(s); delete o.timer; delete o.daily; delete o.calc; delete o.chaos; delete o.mining; if (o.hidden) { delete o.hidden.timer; delete o.hidden.daily; delete o.hidden.calc; delete o.hidden.chaos; } return JSON.stringify(o); } catch (_) { return s; } };   // 3.02: daily tasks, calc live
+  const noTimer = s => { try { const o = JSON.parse(s); delete o.timer; delete o.daily; delete o.calc; delete o.chaos; delete o.mons; delete o.wx; delete o.snow; if (o.mybg) { delete o.mybg.hp; delete o.mybg.snd; delete o.mybg.vol; } if (o.hidden) { delete o.hidden.timer; delete o.hidden.daily; delete o.hidden.calc; delete o.hidden.chaos; } return JSON.stringify(o); } catch (_) { return s; } };   // 3.02: daily tasks, calc live
   const handle = txt => {
     if (!txt || txt === stateRaw) { pending = null; return; }
     // 3.1: only timer/calc/tasks changed -> apply live, no reload
-    if (typeof window.twLive === 'function' && noTimer(txt) === noTimer(stateRaw) && window.twLive(txt) && (typeof window.dyLive !== 'function' || window.dyLive(txt)) && (typeof window.calcLive !== 'function' || window.calcLive(txt)) && (typeof window.mnLive !== 'function' || window.mnLive(txt))) { stateRaw = txt; pending = null; return; }
+    if (typeof window.twLive === 'function' && noTimer(txt) === noTimer(stateRaw) && window.twLive(txt) && (typeof window.dyLive !== 'function' || window.dyLive(txt)) && (typeof window.calcLive !== 'function' || window.calcLive(txt)) && (typeof window.monLive !== 'function' || window.monLive(txt)) && (typeof window.wxLive !== 'function' || window.wxLive(txt)) && (typeof window.snowLive !== 'function' || window.snowLive(txt))) { stateRaw = txt; pending = null; return; }
     if (txt === pending) { ydNote('settings changed by the main monitor (not timer / tasks / calc) -> mirror page reload'); location.reload(); }      // changed and stable for one more poll -> reload with the new settings
     else pending = txt;
   };
@@ -1338,9 +1412,3 @@ setInterval(lockLayout, 60000);   // 3.41: the date text changes length (month /
   const up = () => { d = null; }; sh.addEventListener('pointerup', up); sh.addEventListener('pointercancel', up);
 })();
 
-/* part 44 (bot Babel): the mining widget card was hard-coded Ukrainian */
-Object.assign(i18n.UA, {mnW2T: '// МАЙНІНГ (ВІДЖЕТ)', mnW2D: 'Компактний віджет видобутку Monero на робочому столі з живим хешрейтом та детальним налаштуванням'});
-Object.assign(i18n.EN, {mnW2T: '// MINING (WIDGET)', mnW2D: 'A compact Monero mining widget on the desktop with a live hashrate and detailed settings'});
-/* part 45: every label of the mining widget and of its settings card is a key now (EN used to show Ukrainian) */
-Object.assign(i18n.UA, {mwHash: 'ХЕШРЕЙТ', mwShares: 'ШАРИ', mwUp: 'ПРАЦЮЄ', mwAvg: 'Сер. 15хв:', mwTempL: 'Температура:', mwGpuTL: 'GPU темп.:', mwGpuUL: 'GPU навант.:', mwGpuPL: 'GPU потужн.:', mwPingL: 'Пінг пулу:', mwPoolL: 'Пул:', mnW2Inst: 'ВСТАНОВИТИ ВІДЖЕТ', mnW2Unin: 'ДЕІНСТАЛЮВАТИ ВІДЖЕТ', mnW2Size: 'Розмір віджета', mnW2SecEl: 'ВІДОБРАЖЕННЯ ЕЛЕМЕНТІВ', mnW2Hash: 'Хешрейт', mnW2HashAvg: 'Сер. хеш', mnW2Temp: 'Темп-ра', mnW2Shares: 'Шари', mnW2Time: 'Час', mnW2Ping: 'Пінг пулу', mnW2Pool: 'Назва пулу', mnW2Bar: 'Смужка прогресу', mnW2Pre: 'Гарячі кнопки 25 / 50 / 75 / 100 %', mnW2AutoH: 'Авто-висота (вимк. = стара з прокруткою)', mnW2Compact: 'Компактний режим', mnW2SecGpu: 'GPU ТА ГРАФІК', mnW2Split: 'CPU / GPU окремо', mnW2Chart: 'Графік', mnW2GpuT: 'GPU темп-ра', mnW2GpuU: 'GPU навант.', mnW2GpuP: 'GPU потужн.', mnW2StCol: 'Колір за станом', mnW2Con: 'Консоль у віджеті', mnW2SecStyle: 'СТИЛЬ', mnW2Theme: 'Тема', mnW2Acc: 'Акцент', thAuto: 'Авто', thGlass: 'Скло', thNeon: 'Неон', thAmber: 'Бурштин', thIce: 'Лід', thMono: 'Моно', mnW2ConL: 'Рядків консолі:', mnW2BlurL: 'Розмиття:', mnW2RadL: 'Заокруглення:', mnW2OpL: 'Прозорість фону:', mnW2Reset: 'Скинути вигляд віджета'});
-Object.assign(i18n.EN, {mwHash: 'HASHRATE', mwShares: 'SHARES', mwUp: 'UPTIME', mwAvg: 'Avg 15m:', mwTempL: 'Temperature:', mwGpuTL: 'GPU temp:', mwGpuUL: 'GPU load:', mwGpuPL: 'GPU power:', mwPingL: 'Pool ping:', mwPoolL: 'Pool:', mnW2Inst: 'INSTALL WIDGET', mnW2Unin: 'UNINSTALL WIDGET', mnW2Size: 'Widget size', mnW2SecEl: 'VISIBLE ELEMENTS', mnW2Hash: 'Hashrate', mnW2HashAvg: 'Avg hashrate', mnW2Temp: 'Temp', mnW2Shares: 'Shares', mnW2Time: 'Uptime', mnW2Ping: 'Pool ping', mnW2Pool: 'Pool name', mnW2Bar: 'Progress bar', mnW2Pre: 'Hot buttons 25 / 50 / 75 / 100 %', mnW2AutoH: 'Auto height (off = old fixed height with scroll)', mnW2Compact: 'Compact mode', mnW2SecGpu: 'GPU & CHART', mnW2Split: 'CPU / GPU separately', mnW2Chart: 'Chart', mnW2GpuT: 'GPU temp', mnW2GpuU: 'GPU load', mnW2GpuP: 'GPU power', mnW2StCol: 'Colour by state', mnW2Con: 'Console in widget', mnW2SecStyle: 'STYLE', mnW2Theme: 'Theme', mnW2Acc: 'Accent', thAuto: 'Auto', thGlass: 'Glass', thNeon: 'Neon', thAmber: 'Amber', thIce: 'Ice', thMono: 'Mono', mnW2ConL: 'Console lines:', mnW2BlurL: 'Blur:', mnW2RadL: 'Corner radius:', mnW2OpL: 'Background opacity:', mnW2Reset: 'Reset widget look'});

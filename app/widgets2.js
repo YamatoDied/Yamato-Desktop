@@ -12,7 +12,7 @@ const W2L = {
   hdrSub: ['Увімкни потрібні віджети й відкрий плитку, щоб налаштувати її. Нижче: дизайн, розміри й вигляд усіх віджетів.', 'Switch on the widgets you need and open a tile to set it up. Below: design, sizes and look of all widgets.'],
   pctT: ['// ВІДЖЕТ ЗАРЯДУ', '// BATTERY WIDGET'], pctSub: ['Заряд батареї ноутбука окремим віджетом.', 'Laptop battery as a separate widget.'],
   artWeb: ['Шукати обкладинку в інтернеті', 'Find the cover online'], artWebS: ['Якщо плеєр не дає картинку, назва треку й виконавець надсилаються в публічний пошук Apple iTunes (без акаунта), щоб знайти обкладинку. Вимкни, якщо не хочеш.', 'If the player gives no picture, the track name and artist are sent to the public Apple iTunes search (no account) to find the cover. Turn off if you do not want that.'],
-  mwT: ['// ВІДЖЕТ МУЗИКИ', '// MUSIC WIDGET'], mwSub: ['Спектр звуку й назва треку. Спектр читає звук, який грає комп’ютер.', 'Sound spectrum and track name. The spectrum reads the sound the computer plays.'],
+  mwT: ['// ПЛЕЄР РОБОЧОГО СТОЛУ', '// DESKTOP MEDIA PLAYER'], mwSub: ['Плеєр на робочому столі: кнопки плей/пауза, -10s / +10s, гучність, перемотка повзунком, спектр та обкладинка.', 'Desktop media player: play/pause, -10s / +10s buttons, volume, seekbar slider, spectrum and album cover.'],
   inst: ['ВСТАНОВИТИ', 'INSTALL'], uninst: ['ДЕІНСТАЛЮВАТИ', 'UNINSTALL'], isOn: ['ВСТАНОВЛЕНО', 'INSTALLED'], isOff: ['НЕ ВСТАНОВЛЕНО', 'NOT INSTALLED'],
   size: ['Розмір', 'Size'], dDay: ['День', 'Day'], dWeek: ['Тиждень', 'Week'], dMonth: ['Місяць', 'Month'], dYear: ['Рік', 'Year'],
   stl: ['Вигляд', 'Style'], stBars: ['СМУЖКИ', 'BARS'], stRing: ['КІЛЬЦЯ', 'RINGS'], stBig: ['ЦИФРИ', 'NUMBERS'], dec: ['Знаків після коми', 'Decimals'],
@@ -40,7 +40,8 @@ const W2L = {
   seek: ['Перемотування', 'Seek'], volT: ['Гучність', 'Volume'], mute: ['Без звуку', 'Mute'],
   oldT: ['ІНШІ ВІДЖЕТИ (СТАРІ ПАНЕЛІ)', 'OTHER WIDGETS (OLD PANELS)'], oldSub: ['Старі панелі внизу: встановлюй, прибирай і міняй розмір так само, як нові.', 'The old bottom panels: install, remove and resize them the same way as the new ones.'],
   oN: ['Нотатки й список справ.', 'Notes and to-do list.'], oA: ['ШІ-помічник (Ollama або хмара).', 'AI assistant (Ollama or cloud).'], oP: ['Прогрес дня, тижня й року та номер дня.', 'Day, week and year progress and the day number.'], oS: ['CPU, RAM, GPU, диск і мережа.', 'CPU, RAM, GPU, disk and network.'], oM: ['Плеєр Wallpaper Engine.', 'The Wallpaper Engine player.'],
-  ctl: ['Кнопки й повзунки (назад, пауза, далі, перемотка, гучність)', 'Buttons and sliders (back, pause, next, seek, volume)'], ctlS: ['Працюють з будь-яким плеєром: Spotify, браузер, YouTube… (окрема програма YamatoDesktop.exe).', 'Work with any player: Spotify, browser, YouTube… (standalone YamatoDesktop.exe).'],
+  ctl: ['Кнопки й повзунки (плей/пауза, -10s/+10s, перемотка, гучність, сердечко)', 'Buttons and sliders (play/pause, -10s/+10s, seek, volume, heart)'],
+  ctlS: ['Повний контроль медіа: Spotify, YouTube, браузер або живі шпалери.', 'Full media control: Spotify, YouTube, browser or live wallpapers.'],
   hNoHost: ['Заряд ноутбука й гаджетів показує окрема програма YamatoDesktop.exe (у Wallpaper Engine цього немає).', 'Laptop and gadget battery is shown by the standalone YamatoDesktop.exe (Wallpaper Engine cannot do it).'],
   hOld: ['Потрібен оновлений YamatoDesktop.exe: запусти Build.bat.', 'Needs the rebuilt YamatoDesktop.exe: run Build.bat.'],
   hNoLap: ['У цьому пристрої немає батареї (це стаціонарний ПК?).', 'This device has no battery (a desktop PC?).'], hScan: ['Шукаю гаджети й телефон…', 'Looking for gadgets and phones…'],
@@ -58,10 +59,6 @@ Object.assign(W2L, {
   wzResetW: ['СКИНУТИ РОЗМІРИ ВІДЖЕТІВ', 'RESET WIDGET SIZES'],
   ckSizeT: ['РОЗМІР ГОДИННИКІВ', 'SIZE OF THE CLOCKS'], ckSizeSub: ['Тягни куточок годинника на шпалері: розмір сам прилипає до готових (Alt = вільно). Або тицьни готовий розмір чи впиши число. ↺ = авто.', 'Drag the corner of a clock on the wallpaper: the size snaps to ready values (Alt = free). Or tap a ready size or type a number. \u21ba = auto.'],
   ckReset: ['СКИНУТИ РОЗМІРИ ГОДИННИКІВ', 'RESET CLOCK SIZES'],
-  mwLayT: ['Розташування компонентів', 'Layout of the components'], mwLayS: ['Стрілками змінюй порядок, перемикачем показуй чи ховай. Поки нічого не змінено, вигляд стандартний.', 'Use the arrows to reorder and the switch to show or hide. Until you change something the look is the standard one.'],
-  mwLayReset: ['СКИНУТИ РОЗТАШУВАННЯ ПЛЕЄРА', 'RESET PLAYER LAYOUT'],
-  mwP_head: ['Заголовок', 'Header'], mwP_cover: ['Обкладинка й назва', 'Cover and title'], mwP_tl: ['Смуга часу', 'Timeline'], mwP_ctl: ['Кнопки', 'Buttons'],
-  mwP_vol: ['Гучність', 'Volume'], mwP_now: ['Смужки звуку', 'Sound bars'], mwP_eq: ['Спектр', 'Spectrum'], mwP_lv: ['Рівень', 'Level']
 });
 const w2 = k => { const a = W2L[k]; return state.uiLang === 'UA' ? a[0] : a[1]; };
 const w2i = (k, i) => W2L[k][i * 2 + (state.uiLang === 'UA' ? 0 : 1)];
@@ -140,16 +137,80 @@ const MW_ICO = {
   next: '<svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM4 5v14l10.5-7z"/></svg>',
   play: '<svg viewBox="0 0 24 24"><path d="M7 4.5v15l13-7.5z"/></svg>',
   pause: '<svg viewBox="0 0 24 24"><path d="M6.5 4.5h4v15h-4zM13.5 4.5h4v15h-4z"/></svg>',
+  rew10: '<svg viewBox="0 0 24 24"><path d="M12.5 3a9 9 0 0 0-8.2 5.3L2 6v6h6l-2.4-2.4A7 7 0 1 1 5.5 12H3.5a9 9 0 1 0 9-9z"/><text x="12.2" y="15" font-size="7.5" font-weight="bold" font-family="system-ui,sans-serif" text-anchor="middle" fill="currentColor">10</text></svg>',
+  fwd10: '<svg viewBox="0 0 24 24"><path d="M11.5 3a9 9 0 0 1 8.2 5.3L22 6v6h-6l2.4-2.4A7 7 0 1 0 18.5 12h2a9 9 0 1 1-9-9z"/><text x="11.8" y="15" font-size="7.5" font-weight="bold" font-family="system-ui,sans-serif" text-anchor="middle" fill="currentColor">10</text></svg>',
+  heart: '<svg viewBox="0 0 24 24"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>',
   vol: '<svg viewBox="0 0 24 24"><path d="M3 9.5v5h4l5 4v-13l-5 4z"/><path d="M15.5 8.5a5 5 0 010 7M18 6a8.5 8.5 0 010 12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg>',
   mute: '<svg viewBox="0 0 24 24"><path d="M3 9.5v5h4l5 4v-13l-5 4z"/><path d="M15.5 9.5l5 5M20.5 9.5l-5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>'
 };
 const mwPost = q => { if (HOST) fetch(q, {method: 'POST', headers: {'X-YD': '1'}}).catch(() => {}); };
 const mwCmd = (c, v) => mwPost('/__mediacmd?c=' + c + '&v=' + Math.max(0, Math.round(v)));
+function mwStep(delta) {
+  const n = performance.now();
+  let cur = MD.pos0;
+  if (MD.st === 4 && MD.at) cur += (n - MD.at) / 1000;
+  let target = Math.max(0, Math.round(cur + delta));
+  if (MD.len > 0 && target > MD.len) target = MD.len;
+  MD.pos0 = target;
+  MD.at = n;
+  MD.seekHold = n + 2500;
+  mwCmd('seek', target);
+  const sk = $('mwSeek');
+  if (sk && MD.len > 0) {
+    sk.value = Math.round(target / MD.len * 1000);
+    mwFill(sk, sk.value / 10);
+  }
+  const posEl = $('mwPos');
+  if (posEl) posEl.textContent = mwFmt(target);
+  const vid = document.querySelector('#myBg video');
+  if (vid && (!HOST || !MD.ok || MD.len <= 0)) {
+    try { vid.currentTime = Math.max(0, Math.min(vid.duration || 9999, vid.currentTime + delta)); } catch (_) {}
+  }
+  mdBurst();
+}
+function mwToggleFav() {
+  if (!state.favMusic) state.favMusic = [];
+  const track = (MD.t || '').trim(), artist = (MD.a || '').trim();
+  if (!track && !artist) {
+    if (typeof toast === 'function') toast(state.uiLang === 'UA' ? 'Зараз нічого не грає' : 'Nothing is playing');
+    return;
+  }
+  const idx = state.favMusic.findIndex(x => (x.track || x.title) === track && (x.artist || '') === artist);
+  const btn = $('mwFav');
+  if (idx >= 0) {
+    state.favMusic.splice(idx, 1);
+    if (btn) btn.classList.remove('active');
+    save();
+    if (typeof toast === 'function') toast(state.uiLang === 'UA' ? 'Видалено з плейлиста музики' : 'Removed from music playlist');
+  } else {
+    state.favMusic.push({
+      track: track,
+      artist: artist,
+      app: MD.app || '',
+      url: '',
+      addedAt: Date.now()
+    });
+    if (btn) btn.classList.add('active');
+    save();
+    if (typeof toast === 'function') toast((state.uiLang === 'UA' ? '❤️ Додано в Плейлист музики: ' : '❤️ Added to Music Playlist: ') + (track || artist));
+  }
+}
 function mwKey(k) {
   mwPost('/__mediakey?k=' + k);
   const n = performance.now();
-  if (k === 'play') { if (MD.st === 4) MD.pos0 += (n - MD.at) / 1000; MD.at = n; MD.st = MD.st === 4 ? 5 : 4; }
-  else if (k === 'next' || k === 'prev') { MD.pos0 = 0; MD.at = n; MD.st = 4; MD.sw = n + 3000; MD.swT = MD.t + '|' + MD.a; }   // Release 1.1: the button and the label answer at once; the old title dims until the new one arrives
+  if (k === 'play') {
+    if (MD.st === 4) MD.pos0 += (n - MD.at) / 1000;
+    MD.at = n;
+    MD.st = MD.st === 4 ? 5 : 4;
+    const vid = document.querySelector('#myBg video');
+    if (vid) { try { if (vid.paused) vid.play(); else vid.pause(); } catch (_) {} }
+  } else if (k === 'next' || k === 'prev') {
+    MD.pos0 = 0;
+    MD.at = n;
+    MD.st = 4;
+    MD.sw = n + 3000;
+    MD.swT = MD.t + '|' + MD.a;
+  }
   mwText();
   mdBurst();
 }
@@ -160,11 +221,32 @@ function mwBuild() {
   const el = $('mwWidget'); if (mwBuilt) return; mwBuilt = true;
   el.innerHTML = `<div class="w2-inner" id="mwInner"><div class="pw-head panel-head"><span>// PLAYER</span><span id="mwSt" class="panel-code">AUDIO</span></div>
     <div class="mw-body"><div id="mwAlbum" class="mw-album">&#9835;</div><div class="mw-main"><div id="mwTrack" class="mw-track"></div><div id="mwArtist" class="mw-artist"></div><div id="mwApp" class="mw-app"></div></div></div>
-    <div id="mwTl" class="mw-tl"><span id="mwPos">0:00</span><input id="mwSeek" class="mw-range" type="range" min="0" max="1000" value="0" aria-label="Seek"><span id="mwLen">0:00</span></div>
-    <div class="mw-row"><div id="mwCtl" class="mw-ctl"><button type="button" data-k="prev" aria-label="Previous">${MW_ICO.prev}</button><button type="button" data-k="play" id="mwPlay" class="mw-big" aria-label="Play / pause">${MW_ICO.play}</button><button type="button" data-k="next" aria-label="Next">${MW_ICO.next}</button></div>
-    <div id="mwVol" class="mw-vol"><button type="button" id="mwMute" aria-label="Mute">${MW_ICO.vol}</button><input id="mwVolR" class="mw-range" type="range" min="0" max="100" value="50" aria-label="Volume"><span id="mwVolT">50%</span></div><div id="mwNow" class="mw-now" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div></div>
+    <div id="mwTl" class="mw-tl">
+      <button type="button" id="mwRew10" class="mw-skip-btn" title="Перемотати назад на 10 сек" aria-label="-10s"><span class="mw-sec">-10</span></button>
+      <span id="mwPos">0:00</span>
+      <input id="mwSeek" class="mw-range" type="range" min="0" max="1000" value="0" aria-label="Seek">
+      <span id="mwLen">0:00</span>
+      <button type="button" id="mwFwd10" class="mw-skip-btn" title="Перемотати вперед на 10 сек" aria-label="+10s"><span class="mw-sec">+10</span></button>
+    </div>
+    <div class="mw-row"><div id="mwCtl" class="mw-ctl">
+      <button type="button" data-k="prev" id="mwPrev" class="mw-btn mw-pn" title="Попередній" aria-label="Previous">${MW_ICO.prev}</button>
+      <button type="button" data-k="play" id="mwPlay" class="mw-big" title="Плей / Пауза" aria-label="Play / pause">${MW_ICO.play}</button>
+      <button type="button" data-k="next" id="mwNext" class="mw-btn mw-pn" title="Наступний" aria-label="Next">${MW_ICO.next}</button>
+      <button type="button" data-k="fav" id="mwFav" class="mw-btn mw-fav" title="Додати в плейлист музики (Сердечко)" aria-label="Favorite">${MW_ICO.heart}</button>
+    </div>
+    <div id="mwVol" class="mw-vol"><button type="button" id="mwMute" class="mw-mute-btn" title="Вимкнути звук" aria-label="Mute">${MW_ICO.vol}</button><input id="mwVolR" class="mw-range" type="range" min="0" max="100" value="50" aria-label="Volume"><span id="mwVolT">50%</span></div><div id="mwNow" class="mw-now" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div></div>
     <canvas id="mwEq" class="mw-eq" width="360" height="72"></canvas><div id="mwLv" class="mw-lv"></div></div>`;
-  el.querySelectorAll('.mw-ctl button').forEach(b => { b.onclick = e => { e.stopPropagation(); mwKey(b.dataset.k); }; });
+  const r10 = $('mwRew10'), f10 = $('mwFwd10');
+  if (r10) r10.onclick = e => { e.stopPropagation(); mwStep(-10); };
+  if (f10) f10.onclick = e => { e.stopPropagation(); mwStep(10); };
+  el.querySelectorAll('.mw-ctl button').forEach(b => {
+    b.onclick = e => {
+      e.stopPropagation();
+      const k = b.dataset.k;
+      if (k === 'fav') mwToggleFav();
+      else mwKey(k);
+    };
+  });
   const sk = $('mwSeek'), vr = $('mwVolR');
   sk.addEventListener('input', () => { MD.drag = true; mwFill(sk, sk.value / 10); $('mwPos').textContent = mwFmt(sk.value / 1000 * MD.len); });
   sk.addEventListener('change', () => { const sec = Math.round(sk.value / 1000 * MD.len); MD.pos0 = sec; MD.at = performance.now(); MD.seekHold = MD.at + 2500; mwCmd('seek', sec); setTimeout(() => { MD.drag = false; setTimeout(mdPoll, 100); }, 300); });
@@ -173,11 +255,23 @@ function mwBuild() {
     if (!mwVolTimer) mwVolTimer = setTimeout(() => { mwVolTimer = 0; mwCmd('vol', MD.vv); if (window.ydLogLocal) ydLogLocal('volume slider -> ' + MD.vv); }, 110);   // many small steps while dragging, but not more than ~9 a second
   });
   vr.addEventListener('change', () => { clearTimeout(mwVolTimer); mwVolTimer = 0; MD.vv = +vr.value; MD.volHold = performance.now() + 2500; mwCmd('vol', MD.vv); if (window.ydLog) ydLog('volume slider released at ' + MD.vv); });   // the final value always goes out
-  $('mwMute').onclick = e => { e.stopPropagation(); MD.mute = MD.mute ? 0 : 1; MD.volHold = performance.now() + 2500; mwCmd('mute', MD.mute); };   // explicit 0 / 1 (not a toggle), only the program
+  const muteBtn = $('mwMute');
+  if (muteBtn) {
+    muteBtn.onclick = e => {
+      e.stopPropagation();
+      MD.mute = MD.mute ? 0 : 1;
+      MD.volHold = performance.now() + 2500;
+      mwCmd('mute', MD.mute);
+      muteBtn.classList.toggle('is-muted', !!MD.mute);
+      muteBtn.innerHTML = MW_ICO[MD.mute ? 'mute' : 'vol'];
+      muteBtn.title = MD.mute ? (state.uiLang === 'EN' ? 'Unmute' : 'Увімкнути звук') : (state.uiLang === 'EN' ? 'Mute' : 'Вимкнути звук');
+      $('mwVolT').textContent = MD.mute ? '0%' : (MD.vol >= 0 ? MD.vol : MD.vv) + '%';
+    };
+  }
   w2Zoom();
 }
 function mdPoll() {   // now playing + volume from the Windows media session (any player: Spotify, browser, ...)
-  if (!HOST || state.hidden.musicw) return;
+  if (!HOST || (state.hidden.musicw && !window.ydMdWant)) return;   // part 30: the Workshop player also needs the poll while the standard player is hidden
   if (window.ydPf && ydPf.mdSkip(MD)) return;   // Release 1.2: slower while nothing plays / on the extra monitor
   if (MD.busy) { MD.pend = 1; return; } MD.busy = true; MD.pend = 0; const t0 = performance.now();
   fetch('/__media', {headers: {'X-YD': '1'}, cache: 'no-store'}).then(r => r.ok ? r.json() : Promise.reject(new Error('old exe'))).then(j => {
@@ -331,6 +425,12 @@ function mwText() {
   const live = HOST && state.mw.ctl && MD.hostOk !== false;
   $('mwCtl').style.display = live ? '' : 'none';
   const pl = $('mwPlay'); if (pl) { const ic = MD.st === 4 ? 'pause' : 'play'; if (pl._i !== ic) { pl._i = ic; pl.innerHTML = MW_ICO[ic]; } }
+  const favEl = $('mwFav');
+  if (favEl) {
+    const track = (MD.t || '').trim(), artist = (MD.a || '').trim();
+    const isFav = !!(track && state.favMusic && state.favMusic.some(x => (x.track || x.title) === track && (x.artist || '') === artist));
+    favEl.classList.toggle('active', isFav);
+  }
   const tl = $('mwTl'), showTl = live && MD.ok && MD.len > 0; tl.style.display = showTl ? '' : 'none';
   mwTimeline();
   const vb = $('mwVol'), showV = live; vb.style.display = showV ? '' : 'none';   // part 24: always shown (if Windows does not give the level, the slider works by the volume keys)
@@ -338,7 +438,12 @@ function mwText() {
     const vbox = $('mwVol'); if (vbox) { const nv = MD.vol < 0, en = state.uiLang === 'EN', tt = nv ? (en ? 'This program has no volume of its own - the Windows volume is not touched' : 'Немає окремої гучності програми — системну гучність Windows не чіпаю') + (MD.dg ? '\n' + MD.dg : '') : (en ? 'Program volume: ' : 'Гучність програми: ') + (MD.vp || MD.app); if (vbox._nv !== nv) { vbox._nv = nv; vbox.style.opacity = nv ? '.55' : ''; } if (vbox.title !== tt) vbox.title = tt; }
     const lv0 = MD.vol >= 0 ? MD.vol : MD.vv, vr = $('mwVolR'); if (document.activeElement !== vr) { vr.value = lv0; mwFill(vr, lv0); }
     const t2 = MD.mute ? '0%' : lv0 + '%'; if ($('mwVolT')._v !== t2) { $('mwVolT')._v = t2; $('mwVolT').textContent = t2; }
-    const ic = MD.mute ? 'mute' : 'vol', mb = $('mwMute'); if (mb._i !== ic) { mb._i = ic; mb.innerHTML = MW_ICO[ic]; }
+    const ic = MD.mute ? 'mute' : 'vol', mb = $('mwMute');
+    if (mb) {
+      if (mb._i !== ic) { mb._i = ic; mb.innerHTML = MW_ICO[ic]; }
+      mb.classList.toggle('is-muted', !!MD.mute);
+      mb.title = MD.mute ? (state.uiLang === 'EN' ? 'Unmute' : 'Увімкнути звук') : (state.uiLang === 'EN' ? 'Mute' : 'Вимкнути звук');
+    }
   }
 }
 function mwTimeline() {   // runs every frame: the slider moves smoothly instead of once a second
@@ -383,28 +488,9 @@ function mwLoop() {
 /* Release 1.3 part 32: own layout of the player widget. state.mw.lay = null (standard) or {o: [part ids in order], h: [hidden ids]}. Only CSS order + a hide class, nothing is rebuilt. */
 const MW_PARTS = ['head', 'cover', 'tl', 'ctl', 'vol', 'now', 'eq', 'lv'], MW_SEL = {head: '.pw-head', cover: '.mw-body', tl: '#mwTl', ctl: '#mwCtl', vol: '#mwVol', now: '#mwNow', eq: '#mwEq', lv: '#mwLv'};
 function mwLayApply() {
-  const inner = $('mwInner'); if (!inner) return; const L = state.mw.lay;
-  inner.classList.toggle('mw-cus', !!L);
+  const inner = $('mwInner'); if (!inner) return; const L = null;   // part 16: the editor window is gone, the layout is always the standard one
+  inner.classList.toggle('mw-cus', !!L); inner.dataset.skin = 'classic';
   MW_PARTS.forEach(k => { const e = inner.querySelector(MW_SEL[k]); if (!e) return; e.style.order = L ? String(L.o.indexOf(k)) : ''; e.classList.toggle('mw-lhide', !!(L && L.h.includes(k))); });
-}
-function mwLayEditor(card) {
-  const box = w2El('div', 'w2-box mw-lay'); box.append(w2El('div', 'card-title sp', w2('mwLayT')), w2El('small', 'w2-devnote keep', w2('mwLayS')));
-  const list = w2El('div', 'mw-lay-list'); box.append(list);
-  const edit = fn => { if (!state.mw.lay) state.mw.lay = {o: MW_PARTS.slice(), h: []}; fn(state.mw.lay); w2Commit(); paint(); };
-  function paint() {
-    list.innerHTML = ''; const L = state.mw.lay || {o: MW_PARTS, h: []};
-    L.o.forEach((k, i) => {
-      const r = w2El('div', 'switch-row mw-lay-row'); r.innerHTML = `<div class="switch-text"><b>${w2('mwP_' + k)}</b></div>`;
-      const up = w2El('button', 'mini-btn', '▲'), dn = w2El('button', 'mini-btn', '▼'), sw = w2El('button', 'switch' + (L.h.includes(k) ? '' : ' on'), '<i></i>');
-      up.type = dn.type = sw.type = 'button'; up.disabled = i === 0; dn.disabled = i === L.o.length - 1; sw.setAttribute('role', 'switch'); sw.setAttribute('aria-checked', String(!L.h.includes(k)));
-      up.onclick = () => edit(l => { l.o.splice(i, 1); l.o.splice(i - 1, 0, k); });
-      dn.onclick = () => edit(l => { l.o.splice(i, 1); l.o.splice(i + 1, 0, k); });
-      sw.onclick = () => edit(l => { const j = l.h.indexOf(k); if (j >= 0) l.h.splice(j, 1); else l.h.push(k); });
-      r.append(up, dn, sw); list.append(r);
-    });
-  }
-  const rs = w2El('button', 'wide-btn', w2('mwLayReset')); rs.type = 'button'; rs.onclick = () => { state.mw.lay = null; w2Commit(); paint(); };
-  box.append(rs); card.append(box); paint();
 }
 function w2Zoom() { const a = $('pwInner'), b = $('mwInner'); if (a) a.style.zoom = w2Ranges.size[state.pct.size]; if (b) b.style.zoom = w2Ranges.size[state.mw.size]; }
 let w2CkSig = '';
@@ -467,7 +553,7 @@ function w2Inst(card, key) {
 /* ---------- Release 1.1: DESIGNS of the widgets ----------
    state.wl.ds = design of all widgets (0 = standard), state.wl.pd = {key: design} for single widgets. The design is only a data-wd="N" attribute on the widget, the looks are in style.css (body [data-wd="N"]).
    The sliders (corners / blur / background / frame) still work on top of any design. */
-const WD_EL = {notesPanel: '#notesPanel', progressPanel: '#progressPanel', sysPanel: '#sysPanel', mediaPanel: '#mediaPanel', timer: '#timerWidget', daily: '#dailyWidget', calc: '#calcWidget', pct: '#pctWidget', musicw: '#mwWidget', aiPanel: '#aiPanel', mining: '#miningWidget', weather: '#weatherWidget', chaos: '#chaosWidget'};
+const WD_EL = {notesPanel: '#notesPanel', progressPanel: '#progressPanel', sysPanel: '#sysPanel', mediaPanel: '#mediaPanel', timer: '#timerWidget', daily: '#dailyWidget', calc: '#calcWidget', pct: '#pctWidget', musicw: '#mwWidget', aiPanel: '#aiPanel', weather: '#weatherWidget', chaos: '#chaosWidget', mediaHub: '#mediaHubWidget', wk1: '#wkWidget1', wk2: '#wkWidget2', wk3: '#wkWidget3', wk4: '#wkWidget4'};
 const WD_N = 33;
 function wdApply() {
   const L = state.wl || {}, pd = L.pd || {}, g = L.ds | 0;
@@ -548,7 +634,6 @@ function w2Build() {
   w2Seg(mb, w2('eqSt'), [w2('eqBars'), w2('eqMir'), w2('eqDots')], () => M.st, v => M.st = v);
   w2Sw(mb, w2('ctl'), w2('ctlS'), () => M.ctl, v => M.ctl = v);
   w2Sw(mb, w2('artWeb'), w2('artWebS'), () => M.web, v => M.web = v); w2Sw(mb, w2('art'), '', () => M.art, v => M.art = v); w2Sw(mb, w2('lvl'), '', () => M.lvl, v => M.lvl = v);
-  mwLayEditor(c);
   root.append(c);
   // weather widget (Release 1.3)
   {
@@ -621,26 +706,15 @@ function w2Build() {
     w2Sw(lk, T('wtShowFeels'), '', () => wst().fl ? 1 : 0, v => { state.weather.fl = !!v; wrender(); });
     w2Sw(lk, T('wtShowHum'), '', () => wst().hu ? 1 : 0, v => { state.weather.hu = !!v; wrender(); });
     w2Sw(lk, T('wtShowWind'), '', () => wst().wi ? 1 : 0, v => { state.weather.wi = !!v; wrender(); });
-    lk.append(w2El('div', 'card-title sp', T('wtLayT')), w2El('small', 'w2-devnote keep', T('wtLayS')));
-    const wl = w2El('div', 'mw-lay-list'); lk.append(wl);
-    const wpaint = () => {
-      wl.innerHTML = ''; const S = wst();
-      S.o.forEach((k, i) => {
-        const r = w2El('div', 'switch-row mw-lay-row'); r.innerHTML = `<div class="switch-text"><b>${T('wtP_' + k)}</b></div>`;
-        const up = w2El('button', 'mini-btn', '▲'), dn = w2El('button', 'mini-btn', '▼'), sw = w2El('button', 'switch' + (S.h.includes(k) ? '' : ' on'), '<i></i>');
-        up.type = dn.type = sw.type = 'button'; up.disabled = i === 0; dn.disabled = i === S.o.length - 1; sw.setAttribute('role', 'switch'); sw.setAttribute('aria-checked', String(!S.h.includes(k)));
-        up.onclick = () => { S.o.splice(i, 1); S.o.splice(i - 1, 0, k); w2Commit(); wrender(); wpaint(); };
-        dn.onclick = () => { S.o.splice(i, 1); S.o.splice(i + 1, 0, k); w2Commit(); wrender(); wpaint(); };
-        sw.onclick = () => { const j = S.h.indexOf(k); if (j >= 0) S.h.splice(j, 1); else S.h.push(k); w2Commit(); wrender(); wpaint(); };
-        r.append(up, dn, sw); wl.append(r);
-      });
-    };
-    wpaint();
-    const lr = w2El('button', 'wide-btn', T('wtLookReset')); lr.type = 'button';
-    lr.onclick = () => { Object.assign(state.weather, {cmp: false, nd: 5, fl: true, hu: true, wi: true, o: ['now', 'line', 'det', 'fc'], h: []}); w2Commit(); wrender(); wpaint(); };
-    lk.append(lr); c.append(lk);
+    c.append(lk);
     root.append(c);
   }
+  // mediaHub widget (Release 1.4 Part 15: Dedicated Desktop Music & Video Wallpaper Controller)
+  c = w2Card(state.uiLang === 'UA' ? '// МЕДІА-ХАБ' : '// MEDIA HUB', state.uiLang === 'UA' ? 'Окремий віджет для перемикання між плейлистом музики та відео-шпалерами в один клік.' : 'Control music playlist & video wallpaper playlists right from the desktop.');
+  w2Inst(c, 'mediaHub');
+  const hb = w2El('div', 'w2-box'); c.append(hb);
+  w2Sw(hb, state.uiLang === 'UA' ? 'Показувати кнопку перемикання' : 'Show quick toggle', state.uiLang === 'UA' ? 'Кнопка перемикання режиму 🎵/🎬 прямо на віджеті' : 'Mode toggle button directly on the widget', () => (state.mediaHub && state.mediaHub.btn !== false) ? 1 : 0, v => { if (!state.mediaHub) state.mediaHub = {}; state.mediaHub.btn = !!v; if (window.ydRenderMediaHub) ydRenderMediaHub(); });
+  root.append(c);
   // old panels (same install / remove / size)
   c = w2Card(w2('oldT'), w2('oldSub')); c.classList.add('w2-oldhdr'); root.append(c);
   [['progressPanel', 'oP'], ['sysPanel', 'oS'], ['notesPanel', 'oN'], ['aiPanel', 'oA'], ['mediaPanel', 'oM']].filter(x => chipKeys.includes(x[0])).forEach(([k, d]) => {
@@ -747,7 +821,15 @@ window.ydMods = {shift: false, ctrl: false, alt: false};
 (function euInit() {
   const box = $('edgeUi'); if (!box || SECONDARY) return;
   const place = () => {
-    const E = state.eu, moved = E && E.x >= 0 && E.y >= 0; box.classList.toggle('eu-moved', !!moved);
+    const E = state.eu, moved = E && E.x >= 0 && E.y >= 0, slide = box.classList.contains('eu-slide');
+    box.classList.toggle('eu-moved', !!moved && !slide);
+    if (slide) {   // 1.4 part 29: pinned to one edge (CSS), only the free axis follows the saved place (or the middle)
+      const sd = E && E.s, w = box.offsetWidth, h = box.offsetHeight, cl = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+      box.style.left = box.style.top = '';
+      if (sd === 'l' || sd === 'r' || !sd) box.style.top = Math.round(moved ? cl(E.y / 100 * innerHeight, 0, Math.max(0, innerHeight - h)) : Math.max(0, (innerHeight - h) / 2)) + 'px';
+      else box.style.left = Math.round(moved ? cl(E.x / 100 * innerWidth, 0, Math.max(0, innerWidth - w)) : Math.max(0, (innerWidth - w) / 2)) + 'px';
+      return;
+    }
     if (!moved) { box.style.left = box.style.top = ''; return; }
     const r = box.getBoundingClientRect(), x = Math.min(Math.max(0, E.x / 100 * innerWidth), Math.max(0, innerWidth - r.width)), y = Math.min(Math.max(0, E.y / 100 * innerHeight), Math.max(0, innerHeight - r.height));
     box.style.left = x + 'px'; box.style.top = y + 'px';
@@ -761,7 +843,7 @@ window.ydMods = {shift: false, ctrl: false, alt: false};
     if (!d || e.pointerId !== d.id) return;
     if (!d.on) { if (Math.hypot(e.clientX - d.sx, e.clientY - d.sy) < 6) return; d.on = true; box.classList.add('eu-drag'); }
     const r = box.getBoundingClientRect();
-    state.eu = {x: Math.min(98, Math.max(0, (d.l + e.clientX - d.sx) / innerWidth * 100)), y: Math.min(98, Math.max(0, (d.t + e.clientY - d.sy) / innerHeight * 100)), a: state.eu && state.eu.a ? 1 : 0};
+    state.eu = Object.assign({}, state.eu, {x: Math.min(98, Math.max(0, (d.l + e.clientX - d.sx) / innerWidth * 100)), y: Math.min(98, Math.max(0, (d.t + e.clientY - d.sy) / innerHeight * 100))});
     box.classList.add('eu-moved'); place(); e.preventDefault();
   });
   const end = e => {
@@ -770,28 +852,75 @@ window.ydMods = {shift: false, ctrl: false, alt: false};
   };
   document.addEventListener('pointerup', end); document.addEventListener('pointercancel', end);
   box.addEventListener('click', e => { if (swallow) { e.stopPropagation(); e.preventDefault(); } }, true);
-  box.addEventListener('dblclick', e => { if (e.target === box || e.target.closest('.host-hint')) { state.eu = {x: -1, y: -1, a: state.eu && state.eu.a ? 1 : 0}; save(); place(); } });   // double-click on the hint = back to the default place
+  box.addEventListener('dblclick', e => { if (e.target === box || e.target.closest('.host-hint')) { state.eu = Object.assign({}, state.eu, {x: -1, y: -1}); save(); place(); } });   // double-click on the hint = back to the default place
   addEventListener('resize', place); place();
   window.euPlace = place;
   /* 1.3.49: the panel can hide itself (state.eu.a, switch Edit -> System). Hidden = invisible and not clickable until the mouse moves onto its place
      (deskclick.js keeps that place as a hot zone, so the mouse reaches the page there even behind the icons). It hides again when the mouse leaves or rests 2.6 s. */
   let hideT = 0;
-  const isAuto = () => !!(state.eu && state.eu.a);
+  const EU = () => state.eu || {};
+  const isAuto = () => !!EU().a;
+  const isSlide = () => isAuto() && EU().m !== 0;
+  const sideOf = () => ['r', 'l', 't', 'b'].includes(EU().s) ? EU().s : 'r';
   const hide = () => { clearTimeout(hideT); box.classList.remove('eu-show'); };
+  const L = (u, e) => (state.uiLang === 'EN' ? e : u);
+  /* where the panel stands when it is OUT (final place, not the one in the middle of the slide) and the strip at the screen edge that wakes it */
+  const outRect = () => {
+    const w = box.offsetWidth, h = box.offsetHeight, s = sideOf(), tp = parseFloat(box.style.top) || 0, lf = parseFloat(box.style.left) || 0;
+    return s === 'r' ? {l: innerWidth - w, t: tp, w, h} : s === 'l' ? {l: 0, t: tp, w, h} : s === 't' ? {l: lf, t: 0, w, h} : {l: lf, t: innerHeight - h, w, h};
+  };
+  const zoneRect = () => {
+    const o = outRect(), z = Math.max(4, Math.min(60, +EU().z || 14)), s = sideOf(), m = 10;
+    return s === 'r' ? {l: innerWidth - z, t: o.t - m, w: z, h: o.h + 2 * m} : s === 'l' ? {l: 0, t: o.t - m, w: z, h: o.h + 2 * m} : s === 't' ? {l: o.l - m, t: 0, w: o.w + 2 * m, h: z} : {l: o.l - m, t: innerHeight - z, w: o.w + 2 * m, h: z};
+  };
+  window.euZoneRect = () => (isSlide() && !box.classList.contains('eu-show')) ? zoneRect() : null;   // deskclick.js: the strip stays a hot zone while the panel is hidden
+  const hit = (r, e, m) => e.clientX >= r.l - m && e.clientX <= r.l + r.w + m && e.clientY >= r.t - m && e.clientY <= r.t + r.h + m;
+  let optsLang = '', lastSig = '';
+  const setE = o => { state.eu = Object.assign({}, state.eu, o); save(); paint(); };
+  function buildOpts() {   // the settings of the sliding panel, under the switch (System tab)
+    const row = document.querySelector('.eu-row'); if (!row) return;
+    let o = $('euOpts'); if (!o) { o = document.createElement('div'); o.id = 'euOpts'; o.className = 'eu-opts'; row.after(o); }
+    if (optsLang === state.uiLang && o.firstChild) return; optsLang = state.uiLang; o.innerHTML = '';
+    const mkEl = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
+    const seg = (id, label, items, cur) => { const f = mkEl('div', 'ex-field'); f.append(mkEl('span', '', label)); const g = mkEl('div', 'seg eu-seg'); items.forEach(it => { const b = mkEl('button', 'mini-btn', it[1]); b.type = 'button'; b.dataset.k = it[0]; b.onclick = () => setE({[id]: it[2]}); g.append(b); }); f.append(g); f._g = g; return f; };
+    const sl = (id, label, lo, hi, step, fmt) => { const f = mkEl('label', 'ex-field'), t = mkEl('span'), v = mkEl('span', 'eu-v'), r = mkEl('input', 'tw-range'); r.type = 'range'; r.min = lo; r.max = hi; r.step = step; t.append(label + ' · ', v); const show = x => { v.textContent = fmt(x); }; r.oninput = () => { state.eu = Object.assign({}, state.eu, {[id]: +r.value}); show(+r.value); }; r.onchange = () => { save(); paint(); }; f.append(t, r); f._r = r; f._show = show; return f; };
+    const f1 = seg('m', L('Як з’являється', 'How it appears'), [['0', L('Тихо проявляється', 'Fades in'), 0], ['1', L('Висувається з краю', 'Slides out'), 1]]);
+    const f2 = seg('s', L('З якого краю екрана', 'From which screen edge'), [['r', L('Праворуч', 'Right'), 'r'], ['l', L('Ліворуч', 'Left'), 'l'], ['t', L('Згори', 'Top'), 't'], ['b', L('Знизу', 'Bottom'), 'b']]);
+    const f3 = sl('d', L('Ховається через', 'Hides after'), 5, 100, 1, x => (x / 10).toFixed(1) + ' ' + L('с', 's'));
+    const f4 = sl('z', L('Ширина смужки біля краю', 'Width of the strip at the edge'), 4, 60, 1, x => x + ' px');
+    const hint = mkEl('p', 'ex-hint', L('Підведи курсор до краю екрана (як до верху в повноекранному режимі браузера): панель висунеться. Вона ховається, коли курсор іде геть або стоїть на місці. Перетягни панель мишею, щоб змінити її місце вздовж краю.', 'Move the cursor to the screen edge (like to the top in a fullscreen browser): the panel slides out. It hides when the cursor leaves or rests. Drag the panel to change its place along the edge.'));
+    o.append(f1, f2, f3, f4, hint); o._f = [f1, f2, f3, f4];
+  }
+  function syncOpts() {
+    const o = $('euOpts'); if (!o || !o._f) return; const E = EU();
+    o.classList.toggle('off', !isAuto());
+    o._f[0]._g.querySelectorAll('button').forEach(b => b.classList.toggle('active', (E.m === 0 ? '0' : '1') === b.dataset.k));
+    o._f[1]._g.querySelectorAll('button').forEach(b => b.classList.toggle('active', sideOf() === b.dataset.k));
+    o._f[1].style.display = E.m === 0 ? 'none' : '';
+    o._f[3].style.display = E.m === 0 ? 'none' : '';
+    [[2, 'd', 26], [3, 'z', 14]].forEach(x => { const f = o._f[x[0]], v = E[x[1]] == null ? x[2] : E[x[1]]; if (document.activeElement !== f._r) f._r.value = v; f._show(+f._r.value); });
+  }
   const paint = () => {
-    box.classList.toggle('eu-auto', isAuto()); if (!isAuto()) hide();
+    const sl = isSlide(), sd = sideOf(), sig = [isAuto(), sl, sd].join();
+    box.classList.toggle('eu-auto', isAuto()); box.classList.toggle('eu-slide', sl);
+    ['r', 'l', 't', 'b'].forEach(k => box.classList.toggle('eu-s-' + k, sl && sd === k));
+    if (!isAuto()) hide();
     const sw = $('euAuto'); if (sw) { sw.classList.toggle('on', isAuto()); sw.setAttribute('aria-checked', String(isAuto())); }
+    buildOpts(); syncOpts();
+    if (sig !== lastSig || sl) { lastSig = sig; place(); }
     if (window.ydDesk && ydDesk.refresh) ydDesk.refresh();
   };
   const awake = e => {
     if (!isAuto() || moveMode) return;
-    const r = box.getBoundingClientRect(), m = 6;
-    if (e.clientX >= r.left - m && e.clientX <= r.right + m && e.clientY >= r.top - m && e.clientY <= r.bottom + m) {
-      box.classList.add('eu-show'); clearTimeout(hideT); hideT = setTimeout(hide, 2600);
-    } else if (box.classList.contains('eu-show') && !box.classList.contains('eu-drag')) hide();
+    let inside;
+    if (isSlide()) inside = hit(zoneRect(), e, 0) || (box.classList.contains('eu-show') && hit(outRect(), e, 10));   // the strip at the edge, and (once it is out) the panel itself
+    else { const r = box.getBoundingClientRect(), m = 6; inside = e.clientX >= r.left - m && e.clientX <= r.right + m && e.clientY >= r.top - m && e.clientY <= r.bottom + m; }
+    if (inside) { box.classList.add('eu-show'); clearTimeout(hideT); hideT = setTimeout(hide, Math.max(500, Math.min(10000, (EU().d || 26) * 100))); if (window.ydDesk && ydDesk.refresh) ydDesk.refresh(); }
+    else if (box.classList.contains('eu-show') && !box.classList.contains('eu-drag')) hide();
   };
   document.addEventListener('pointermove', awake, true); document.addEventListener('pointerdown', awake, true);
   { const sw = $('euAuto'); if (sw) sw.onclick = () => { state.eu = Object.assign({}, state.eu, {a: isAuto() ? 0 : 1}); save(); paint(); }; }
+  addEventListener('resize', () => { if (isSlide()) place(); });
   window.euPaint = paint; setInterval(paint, 3000);   // the state can be replaced from outside (restore, undo)
   paint();
 })();

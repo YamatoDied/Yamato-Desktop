@@ -6,7 +6,7 @@
    - Edit -> LAYOUT -> UPDATES: "UPDATE" installs the new version (files are replaced, the exe is rebuilt, the program restarts),
      "DOWNLOAD" just opens the zip in the browser. Nothing is installed without a button press. */
 
-const UPD_VER = 'Release 1.3';                                              // version of these files (the host has the same number inside the exe)
+const UPD_VER = 'Release 1.4';                                              // version of these files (the host has the same number inside the exe)
 const UPD_RELEASES = 'https://github.com/YamatoDied/Yamato-Desktop/releases';
 const UPD_EVERY_MS = 6 * 3600 * 1000;                               // automatic check: at start and then every 6 hours
 
@@ -96,7 +96,8 @@ function updCmp(a, b) {      // 1 = a is newer, -1 = older, 0 = same
 /* which file of the release to install: a .zip asset (the one with "windows" in its name first), otherwise GitHub's source archive */
 function updPickAsset(rel) {
   const list = (rel && Array.isArray(rel.assets) ? rel.assets : []).filter(a => a && typeof a.name === 'string' && /\.zip$/i.test(a.name) && typeof a.browser_download_url === 'string');
-  const score = a => (/windows/i.test(a.name) ? 2 : 0) - (/wallpaper.?engine|lively/i.test(a.name) ? 3 : 0);
+  const lin = /linux/i.test(navigator.userAgent || '');   // the Linux edition takes the archive made for it (or the common one with a linux folder inside)
+  const score = a => (lin ? (/linux/i.test(a.name) ? 3 : /windows/i.test(a.name) ? -2 : 0) : (/windows/i.test(a.name) ? 2 : 0)) - (/wallpaper.?engine|lively/i.test(a.name) ? 3 : 0);
   list.sort((a, b) => score(b) - score(a));
   if (list.length) return {url: list[0].browser_download_url, name: list[0].name, size: Number(list[0].size) || 0, source: false};
   if (rel && typeof rel.zipball_url === 'string') return {url: rel.zipball_url, name: 'source.zip', size: 0, source: true};

@@ -3,7 +3,7 @@
    and again on demand from the SYSTEM tab. Three short steps: (1) what do you need, (2) a layout picked for those answers, (3) clock + widgets.
    The language is chosen on the very first screen (consent.js) and can be switched here too.
    What it touches: uiLang, hidden / offsets of the 8 local widgets and of the digital clock group, the clock switches of the current template, clk.h12 / sec / cs / apx.
-   What it NEVER touches: weather, mining, AI and chaos widgets (network / opt-in things stay off until the person turns them on), scene, notes.
+   What it NEVER touches: weather, AI and chaos widgets (network / opt-in things stay off until the person turns them on), scene, notes.
    Part 37 also sets: the brand label (nick + ' / Desktop', its place or hidden), palette, clock template, spectrum / edge rings, cursor and click effects.
    Placement: the exact offsets cannot be baked in (the bottom row re-flows with the number of visible tiles), so the choice is saved together with a
    plan (state.qsPlan = target places as fractions of the screen), the page reloads, and after the first layout pass the real elements are measured and moved

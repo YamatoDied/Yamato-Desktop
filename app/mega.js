@@ -27,7 +27,7 @@
    music analysis, particles, analog hands), animations are paused and the picture freezes on its last frame (3.81: it is no longer hidden). It wakes up within ~1.5 s. */
 (function () {
   'use strict';
-  let paused = false;
+  let paused = false, userPause = false, covered = false;   // Release 1.4 part 11: userPause = THIS monitor was paused by hand (mons.js), covered = a window covers it
   const realHidden = Object.getOwnPropertyDescriptor(Document.prototype, 'hidden').get;
   try { Object.defineProperty(document, 'hidden', {configurable: true, get() { return paused || realHidden.call(document); }}); } catch (e) {}
   window.YD_PAUSED = () => paused;
@@ -38,11 +38,13 @@
     document.documentElement.classList.toggle('yd-paused', v);
     try { document.dispatchEvent(new Event('visibilitychange')); } catch (e) {}
   }
+  /* Release 1.4 part 11: the user paused this monitor (EDIT -> MY WALLPAPERS -> MONITORS). It sleeps exactly like under a fullscreen window, but stays asleep until it is resumed. */
+  window.ydMonPause = function (v) { userPause = !!v; const eo = document.getElementById('editorOverlay'); set(!(eo && eo.classList.contains('open')) && (covered || userPause)); };
   function poll() {
     let mon = 0; try { mon = YD_MON | 0; } catch (e) {}
     const eo = document.getElementById('editorOverlay');
     if (eo && eo.classList.contains('open')) { set(false); return; }   // never sleep while the editor is open
-    fetch('/__fs?mon=' + mon, {headers: {'X-YD': '1'}, cache: 'no-store'}).then(r => r.json()).then(j => { window.YD_AFK = !!j.afk; document.documentElement.classList.toggle('yd-afk', !!j.afk); if (window.ydPf) window.ydPf.afk = !!j.afk; set(!(eo && eo.classList.contains('open')) && (!!j.cov || !!(window.ydPf && window.ydPf.dead && !window.ydPf.wake))); })   /* part 40: the editor may have opened while the request was in flight */.catch(() => {});
+    fetch('/__fs?mon=' + mon, {headers: {'X-YD': '1'}, cache: 'no-store'}).then(r => r.json()).then(j => { window.YD_AFK = !!j.afk; document.documentElement.classList.toggle('yd-afk', !!j.afk); if (window.ydPf) window.ydPf.afk = !!j.afk; covered = !!j.cov; set(!(eo && eo.classList.contains('open')) && (covered || userPause)); })   /* part 40: the editor may have opened while the request was in flight */.catch(() => {});
   }
   window.addEventListener('load', () => { try { if (typeof HOST !== 'undefined' && HOST) window.ydEvery(1500, poll); /* 3.82: not setInterval (throttled while covered = the wake-up took up to a minute) */ } catch (e) {} });
 })();

@@ -52,6 +52,13 @@
     whC: ['Шлях колеса', 'Wheel path'],
     whCS: ['АВТО: сторінка, потім вікно, потім ПРЯМО (хост сам тримає колесо, а сторінка прокручує). Якщо колесо не крутить, обери ПРЯМО.', 'AUTO: page, then window, then DIRECT (the host keeps the wheel and the page scrolls by itself). If the wheel does nothing, choose DIRECT.'],
     w0: ['АВТО', 'AUTO'], w1: ['СТОРІНКА', 'PAGE'], w2: ['ВІКНО', 'WINDOW'], w3: ['ПРЯМО', 'DIRECT'],
+    moT: ['МИША НАД ШПАЛЕРАМИ', 'MOUSE OVER THE WALLPAPER'],
+    moP: ['Коли шпалери лежать під іконками, мишу їм передає хост програми. На деяких збірках браузера передане повідомлення не доходить, і тоді шпалери не реагують ні на що, поки не на весь екран. АВТО це бачить і сам перемикається на шлях ЧЕРЕЗ ХОСТ; тут його можна задати вручну.', 'While the wallpaper sits under the icons, the host passes the mouse to it. On some browser builds the passed message never arrives, and the wallpaper then ignores everything unless it is fullscreen. AUTO notices that and switches to the THROUGH HOST way by itself; you can force it here.'],
+    moC: ['Шлях миші', 'Mouse path'],
+    moCS: ['АВТО: спершу повідомлення, потім ЧЕРЕЗ ХОСТ, якщо сторінка нічого не отримала. Якщо шпалери не реагують на курсор, обери ЧЕРЕЗ ХОСТ.', 'AUTO: messages first, then THROUGH HOST if the page got nothing. If the wallpaper does not react to the cursor, choose THROUGH HOST.'],
+    m0: ['АВТО', 'AUTO'], m1: ['ПОВІДОМЛЕННЯ', 'MESSAGES'], m2: ['ЧЕРЕЗ ХОСТ', 'THROUGH HOST'],
+    moSt: ['Шлях зараз: ', 'Path now: '], moMsg: ['повідомлення', 'messages'], moInj: ['через хост', 'through the host'],
+    moSent: [' · хост передав: ', ' · the host passed: '], moGot: [' · сторінка отримала напряму: ', ' · the page got directly: '],
     testT: ['Тест колеса: крути колесо над цим полем', 'Wheel test: turn the wheel over this field'],
     testIn: ['↕ Крути колесо тут. Поле має прокручуватись, а лічильники нижче рости.', '↕ Turn the wheel here. The field should scroll and the counters below should grow.'],
     stBox: ['У полі: ', 'In the field: '],
@@ -87,6 +94,11 @@
       '<p class="ex-hint" data-k="padS"></p>' +
     '</div>' +
     '<div class="layout-card move-card dk-card">' +
+      '<div class="card-title sp" data-k="moT"></div><p class="ex-hint" data-k="moP"></p>' +
+      '<div class="switch-row"><div class="switch-text"><b data-k="moC"></b><small data-k="moCS"></small></div><div class="seg"><button id="dkM0" class="mini-btn" type="button" data-k="m0"></button><button id="dkM1" class="mini-btn" type="button" data-k="m1"></button><button id="dkM2" class="mini-btn" type="button" data-k="m2"></button></div></div>' +
+      '<div class="dk-stat" id="dkMst"></div>' +
+    '</div>' +
+    '<div class="layout-card move-card dk-card">' +
       '<div class="card-title sp" data-k="whT"></div><p class="ex-hint" data-k="whP"></p>' +
       '<div class="switch-row"><div class="switch-text"><b data-k="whC"></b><small data-k="whCS"></small></div><div class="seg"><button id="dkW0" class="mini-btn" type="button" data-k="w0"></button><button id="dkW1" class="mini-btn" type="button" data-k="w1"></button><button id="dkW2" class="mini-btn" type="button" data-k="w2"></button><button id="dkW3" class="mini-btn" type="button" data-k="w3"></button></div></div>' +
       '<div class="dk-tl" data-k="testT"></div>' +
@@ -107,7 +119,7 @@
   const D = () => window.ydDesk;
   const page = root.closest('.editor-page');
   const active = () => OV.classList.contains('open') && page && page.classList.contains('active');
-  const DEF = {click: true, embed: true, all: true, fx: true, tmode: 'fwd', shield: true, pad: 4, wmode: 'auto', ip: true, hf: true};
+  const DEF = {click: true, embed: true, all: true, fx: true, tmode: 'fwd', shield: true, pad: 4, wmode: 'auto', mmode: 'auto', ip: true, hf: true};
   const setMany = obj => { const d = D(); if (!d) return; Object.keys(obj).forEach(k => d.set(k, obj[k])); render(); };
 
   let lastLang = -1;
@@ -128,6 +140,7 @@
     const pad = $('dkPad'); if (document.activeElement !== pad) pad.value = o.pad;
     $('dkPadV').textContent = o.pad + ' px';
     ['auto', 'page', 'top', 'inject'].forEach((m, i) => $('dkW' + i).classList.toggle('active', o.wmode === m));
+    ['auto', 'page', 'inject'].forEach((m, i) => $('dkM' + i).classList.toggle('active', o.mmode === m));
   }
 
   $('dkPrA').onclick = () => setMany({embed: true, all: false});
@@ -138,6 +151,7 @@
   $('dkShield').onclick = () => { const d = D(); if (d) { d.set('shield', !d.opts().shield); render(); } };
   $('dkPad').addEventListener('input', e => { const d = D(); if (d) { d.set('pad', +e.target.value); render(); } });
   ['auto', 'page', 'top', 'inject'].forEach((m, i) => { $('dkW' + i).onclick = () => setMany({wmode: m}); });
+  ['auto', 'page', 'inject'].forEach((m, i) => { $('dkM' + i).onclick = () => setMany({mmode: m}); });
   $('dkEdw').onclick = () => { const b = document.querySelector('.editor-tab[data-tab="edwin"]'); if (b) b.click(); };
   $('dkReset').onclick = () => setMany(DEF);
 
@@ -150,6 +164,8 @@
     if (hostOld) s += t('stOld');
     else if (hostInfo) s += t('stHost') + hostInfo.wf + t('stCh') + (hostInfo.wt === 'inj' ? t('w3') : hostInfo.wt === 'top' ? t('w2') : t('w1'));
     $('dkWst').textContent = s;
+    const ms = $('dkMst');
+    if (ms) ms.textContent = hostOld ? t('stOld').replace(/^ · /, '') : hostInfo && hostInfo.mt ? t('moSt') + (hostInfo.mt === 'inj' ? t('moInj') : t('moMsg')) + t('moSent') + hostInfo.mf + t('moGot') + (d ? d.mouseSeen() : 0) : '';
     const ic = $('dkIc');
     if (ic) ic.textContent = hostOld ? t('stOld').replace(/^ · /, '') : (hostInfo && typeof hostInfo.ic === 'number') ? t('icN') + hostInfo.ic + (hostInfo.ic === 0 ? t('icNo') : '') : '';
   }

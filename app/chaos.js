@@ -48,7 +48,7 @@ Object.assign(i18n.UA, {
 
   /* what can be broken (the widgets, the clocks, the texts and the sound bars; the buttons and this widget never) */
   const TARGETS = ['#heroCopy', '#analogWrap', '#brandText', '#customText1', '#customText2', '#customText3', '#notesPanel', '#progressPanel', '#sysPanel', '#mediaPanel', '#aiPanel',
-    '#mwWidget', '#timerWidget', '#dailyWidget', '#calcWidget', '#pctWidget', '#weatherWidget', '#mxBars'];
+    '#mwWidget', '#timerWidget', '#dailyWidget', '#calcWidget', '#pctWidget', '#weatherWidget', '#mediaHubWidget', '#wkWidget1', '#wkWidget2', '#wkWidget3', '#wkWidget4', '#mxBars'];
   const MAXP = 56, MAXPW = 100, SAW_LEN = 20, SAW_MIN_MS = 520;   // part 8.5: SAW_LEN is now only the lower bound; the real path depends on the size of the piece (sawLen), and a cut takes at least SAW_MIN_MS   // MAXPW: the limit of pieces while wood is broken (small shards are cheap canvas chips, not pieces)
   const roots = new Map(), all = [], flying = new Set(), bombs = new Set(), FX = [], CH = [], SD = [];
   let heap = new Float32Array(0), heapOn = false, heapT = 0, heapTm = 0, tool = null, pressed = false, px = -100, py = -100, acc = 0, saveT = 0, raf = 0, last = 0;

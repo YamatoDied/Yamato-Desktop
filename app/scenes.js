@@ -1095,7 +1095,7 @@ window.ydScSync = function () {
   if (typeof state !== 'undefined' && state.dtheme) state.dtheme = 0;   // 1.11: special themes are gone   // called by applyPalette: shows the scene / the comets of an old theme (only when something changed)
   const host = document.querySelector('.wallpaper'); if (!host || typeof state === 'undefined') return;
   const th = typeof ydDtTheme === 'function' ? ydDtTheme() : null, n = state.scene | 0;
-  const key = (!th && n > 0 && SC[n - 1] && !scLocked(n - 1)) ? 's' + (n - 1) : (th && FXC[th.fx]) ? 'f' + th.fx : '';
+  const key = (window.ydMyBgOn && ydMyBgOn()) ? '' : (!th && n > 0 && SC[n - 1] && !scLocked(n - 1)) ? 's' + (n - 1) : (th && FXC[th.fx]) ? 'f' + th.fx : '';
   if (key === curKey) return; curKey = key;
   if (!key) { unmount(host); delete document.body.dataset.scene; return; }
   if (key[0] === 's') { mount(host, +key.slice(1)); document.body.dataset.scene = SC[+key.slice(1)][0]; } else { delete document.body.dataset.scene; mountFx(host, key.slice(1)); }
@@ -1346,6 +1346,7 @@ window.ydScDay = dayScene;
 window.ydScFavToggle = function (id) { if (!Array.isArray(state.scfav)) state.scfav = []; const k = state.scfav.indexOf(id); if (k >= 0) state.scfav.splice(k, 1); else if (state.scfav.length < 80) state.scfav.push(id); save(); };
 window.ydSceneList = SC;   // part 44: read-only handle for the test bots (extras/arena/bots.js)
 window.ydScSet = function (i) {   // i = 0-based index; the same call again turns it off; i < 0 = off
+  if (state.mybg && state.mybg.on) { state.mybg.on = 0; if (window.ydMyBgSync) ydMyBgSync(); }   // part 3: choosing a live scene switches the own background off
   state.scene = (i < 0 || (state.scene | 0) === i + 1) ? 0 : i + 1; state.dtheme = 0; afterChange();
   if (i >= 0 && lgOf(i) && (state.scene | 0) === i + 1 && state.wfx && state.wfx.cnf && typeof ydConfetti === 'function') ydConfetti(40);   // 3.97: a little firework for a legendary one
 };

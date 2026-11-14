@@ -1,0 +1,117 @@
+/* ui10.css - Release 1.4 part 34: SETTINGS WINDOW LAYOUTS. Loads after ui9.css.
+   The old look (left side bar with groups) is layout 0 and stays untouched. Layouts 1..8 only move things around with CSS (the same buttons, the same pages, so every tab keeps working):
+   attribute data-edlay on .editor-shell, chosen in the EDITOR WINDOW tab (state.ed.ly, ui10.js).
+   0 CLASSIC (left bar)   1 TOP (tabs as a strip under the title)   2 RIGHT (bar on the right, title mirrored)   3 RAIL (slim icon column)
+   4 DOCK (icons with captions at the bottom)   5 TILES (big two-column tiles)   6 FLOATING (three separate cards)
+   7 MENU (one button opens a grid of all tabs)   8 PAGER (arrows < NAME > in the title, no tab list) */
+
+/* ---- the extra controls of layouts 7 / 8 (made by ui10.js) ---- */
+.ed-nav{display:none;align-items:center;gap:6px;margin:0 14px 0 auto}
+.ed-nav button{font:inherit;color:inherit;cursor:pointer;border:1px solid var(--ed-line);background:rgba(255,255,255,.05);border-radius:10px;height:36px;padding:0 14px;letter-spacing:.09em;font-size:12px;font-weight:600;display:inline-flex;align-items:center;gap:9px;white-space:nowrap}
+.ed-nav button:hover,.ed-nav button:focus-visible{border-color:color-mix(in srgb,var(--ed-acc) 60%,transparent);color:var(--ed-acc);outline:none}
+.ed-nav .ed-np{display:none;width:36px;padding:0;justify-content:center;font-size:18px}
+.ed-nav .ed-cur{min-width:150px;justify-content:center;background:color-mix(in srgb,var(--ed-acc) 14%,transparent);border-color:color-mix(in srgb,var(--ed-acc) 40%,transparent);color:var(--ed-acc)}
+.ed-nav .ed-cur::before{content:"";width:17px;height:17px;background:currentColor;-webkit-mask:var(--ic) center/contain no-repeat;mask:var(--ic) center/contain no-repeat}
+html .editor-shell[data-edlay="7"] .ed-nav,html .editor-shell[data-edlay="8"] .ed-nav{display:flex}
+html .editor-shell[data-edlay="8"] .ed-nav .ed-np{display:inline-flex}
+html .editor-shell[data-edlay="7"] .ed-cur::after{content:"\25BE";font-size:12px;opacity:.8}
+
+/* ---- 1) TOP: tabs as a strip under the title ---- */
+html .editor-shell[data-edlay="1"]{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto minmax(0,1fr)}
+html .editor-shell[data-edlay="1"]>.editor-tabs{grid-column:1;grid-row:2;flex-direction:row;align-items:center;gap:4px;padding:8px 14px;overflow-x:auto;overflow-y:hidden;border-right:0;border-bottom:1px solid var(--ed-line);background:rgba(0,0,0,.2)}
+html .editor-shell[data-edlay="1"]>.ed-tools{grid-column:1;grid-row:3}
+html .editor-shell[data-edlay="1"]>.editor-pages{grid-column:1;grid-row:4}
+html .editor-shell[data-edlay="1"] .editor-tabs .editor-tab{width:auto;height:36px;padding:0 14px 0 12px;gap:8px;border-radius:99px;font-size:11px}
+html .editor-shell[data-edlay="1"] .editor-tabs .editor-tab.active::after{left:16px;right:16px;top:auto;bottom:2px;width:auto;height:2px;border-radius:2px}
+html .editor-shell[data-edlay="1"] .editor-tabs .editor-tab[data-n]:not([data-n="0"])::after{position:static;height:auto;margin:0 0 0 4px}
+html .editor-shell[data-edlay="1"] .ed-tg{margin:0 6px;width:1px;height:20px;padding:0;font-size:0;background:var(--ed-line);align-self:center}
+
+/* ---- 2) RIGHT: the bar on the right, the title mirrored ---- */
+html .editor-shell[data-edlay="2"]{grid-template-columns:minmax(0,1fr) 218px}
+html .editor-shell[data-edlay="2"]>.editor-tabs{grid-column:2;border-right:0;border-left:1px solid var(--ed-line)}
+html .editor-shell[data-edlay="2"]>.ed-tools,html .editor-shell[data-edlay="2"]>.editor-pages{grid-column:1}
+html .editor-shell[data-edlay="2"]>.editor-head{flex-direction:row-reverse}
+html .editor-shell[data-edlay="2"] .editor-head>div:first-child{text-align:right}
+html .editor-shell[data-edlay="2"] .editor-tabs .editor-tab{flex-direction:row-reverse;text-align:right}
+html .editor-shell[data-edlay="2"] .editor-tabs .editor-tab.active::after{left:auto;right:-10px;border-radius:3px 0 0 3px}
+html .editor-shell[data-edlay="2"] .editor-tabs .editor-tab[data-n]:not([data-n="0"])::after{margin:0 auto 0 0}
+html .editor-shell[data-edlay="2"] .ed-tg{text-align:right}
+
+/* ---- 3) RAIL: a slim column with icons only (the name is in the tooltip) ---- */
+html .editor-shell[data-edlay="3"]{grid-template-columns:68px minmax(0,1fr)}
+html .editor-shell[data-edlay="3"]>.editor-tabs{padding:10px 8px;align-items:center;gap:4px}
+html .editor-shell[data-edlay="3"] .editor-tabs .editor-tab{width:48px;height:46px;padding:0;gap:0;justify-content:center;font-size:0;border-radius:14px}
+html .editor-shell[data-edlay="3"] .editor-tabs .editor-tab::before{width:22px;height:22px}
+html .editor-shell[data-edlay="3"] .editor-tabs .editor-tab.active::after{left:-8px;top:12px;bottom:12px}
+html .editor-shell[data-edlay="3"] .editor-tabs .editor-tab[data-n]:not([data-n="0"])::after{display:none}
+html .editor-shell[data-edlay="3"] .ed-tg{width:28px;margin:8px 0 4px;padding:0;font-size:0;border-top:1px solid var(--ed-line)}
+
+/* ---- 4) DOCK: icons with captions along the bottom edge ---- */
+html .editor-shell[data-edlay="4"]{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr) auto}
+html .editor-shell[data-edlay="4"]>.editor-tabs{grid-column:1;grid-row:4;flex-direction:row;align-items:stretch;gap:3px;padding:8px 12px;overflow-x:auto;overflow-y:hidden;border-right:0;border-top:1px solid var(--ed-line);background:rgba(0,0,0,.26)}
+html .editor-shell[data-edlay="4"]>.ed-tools{grid-column:1;grid-row:2}
+html .editor-shell[data-edlay="4"]>.editor-pages{grid-column:1;grid-row:3}
+html .editor-shell[data-edlay="4"] .editor-tabs .editor-tab{flex-direction:column;justify-content:center;gap:5px;width:auto;min-width:76px;height:56px;padding:0 8px;font-size:9.5px;letter-spacing:.06em;text-align:center;border-radius:12px}
+html .editor-shell[data-edlay="4"] .editor-tabs .editor-tab::before{width:20px;height:20px}
+html .editor-shell[data-edlay="4"] .editor-tabs .editor-tab.active::after{left:22%;right:22%;top:0;bottom:auto;width:auto;height:3px;border-radius:0 0 3px 3px}
+html .editor-shell[data-edlay="4"] .editor-tabs .editor-tab[data-n]:not([data-n="0"])::after{display:none}
+html .editor-shell[data-edlay="4"] .ed-tg{margin:6px 4px;width:1px;padding:0;font-size:0;background:var(--ed-line)}
+html .editor-shell[data-edlay="4"] .header-actions{flex-direction:row-reverse}
+
+/* ---- 5) TILES: big two-column tiles on the left ---- */
+html .editor-shell[data-edlay="5"]{grid-template-columns:304px minmax(0,1fr)}
+html .editor-shell[data-edlay="5"]>.editor-tabs{display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:max-content;gap:7px;padding:12px;align-content:start}
+html .editor-shell[data-edlay="5"] .editor-tabs .editor-tab{flex-direction:column;justify-content:center;gap:7px;height:70px;padding:6px;font-size:10px;letter-spacing:.06em;text-align:center;white-space:normal;line-height:1.15;border-radius:14px;border:1px solid var(--ed-line);background:rgba(255,255,255,.03)}
+html .editor-shell[data-edlay="5"] .editor-tabs .editor-tab::before{width:24px;height:24px}
+html .editor-shell[data-edlay="5"] .editor-tabs .editor-tab.active{background:color-mix(in srgb,var(--ed-acc) 20%,transparent);border-color:color-mix(in srgb,var(--ed-acc) 60%,transparent)}
+html .editor-shell[data-edlay="5"] .editor-tabs .editor-tab.active::after,html .editor-shell[data-edlay="5"] .editor-tabs .editor-tab[data-n]:not([data-n="0"])::after{display:none}
+html .editor-shell[data-edlay="5"] .ed-tg{grid-column:1/-1;margin:8px 2px 0}
+
+/* ---- 6) FLOATING: title, tabs and page are three separate cards with gaps ---- */
+html .editor-shell[data-edlay="6"]{gap:12px;padding:12px;background:none!important;border:0!important;box-shadow:none!important;overflow:visible}
+html .editor-shell[data-edlay="6"]>.editor-head,html .editor-shell[data-edlay="6"]>.editor-tabs,html .editor-shell[data-edlay="6"]>.editor-pages,html .editor-shell[data-edlay="6"]>.ed-tools{
+  background:linear-gradient(180deg,rgba(var(--ed-c1),var(--ed-a,1)),rgba(var(--ed-c2),var(--ed-a,1)));border:1px solid var(--ed-line);border-radius:var(--ed-r,18px);box-shadow:0 18px 50px rgba(0,0,0,.45)}
+html .editor-shell[data-edlay="6"]>.editor-head{border-bottom:1px solid var(--ed-line)}
+html .editor-shell[data-edlay="6"]>.editor-tabs{border-right:1px solid var(--ed-line)}
+html .editor-shell[data-edlay="6"]>.editor-pages{overflow:auto}
+html .editor-shell[data-edlay="6"] .editor-tabs .editor-tab{border-radius:99px}
+html .editor-shell[data-edlay="6"] .editor-tabs .editor-tab.active::after{display:none}
+html .editor-shell[data-edlay="6"] .editor-tabs .editor-tab[data-n]:not([data-n="0"])::after{display:block}
+
+/* ---- 7) MENU: the tabs are a grid that opens under the title ---- */
+html .editor-shell[data-edlay="7"]{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr)}
+html .editor-shell[data-edlay="7"]>.ed-tools{grid-column:1;grid-row:2}
+html .editor-shell[data-edlay="7"]>.editor-pages{grid-column:1;grid-row:3}
+html .editor-shell[data-edlay="7"]>.editor-tabs{position:absolute;z-index:30;top:78px;left:14px;right:14px;max-height:calc(100% - 92px);grid-column:auto;grid-row:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:6px;padding:14px;overflow-y:auto;border:1px solid var(--ed-line);border-radius:16px;background:rgb(var(--ed-c1));box-shadow:0 24px 70px rgba(0,0,0,.6);opacity:0;visibility:hidden;transform:translateY(-8px);transition:opacity .16s,transform .16s,visibility 0s .16s}
+html .editor-shell[data-edlay="7"].ed-menu-open>.editor-tabs{opacity:1;visibility:visible;transform:none;transition:opacity .16s,transform .16s}
+html .editor-shell[data-edlay="7"] .ed-tg{grid-column:1/-1;margin:8px 4px 0}
+html .editor-shell[data-edlay="7"] .editor-tabs .editor-tab{border:1px solid var(--ed-line);background:rgba(255,255,255,.03)}
+html .editor-shell[data-edlay="7"] .editor-tabs .editor-tab.active::after{display:none}
+html .editor-shell[data-edlay="7"] .editor-tabs .editor-tab[data-n]:not([data-n="0"])::after{display:block}
+
+/* ---- 8) PAGER: no tab list at all, only the arrows in the title (the tabs stay in the page for keyboard and search) ---- */
+html .editor-shell[data-edlay="8"]{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr)}
+html .editor-shell[data-edlay="8"]>.ed-tools{grid-column:1;grid-row:2}
+html .editor-shell[data-edlay="8"]>.editor-pages{grid-column:1;grid-row:3}
+html .editor-shell[data-edlay="8"]>.editor-tabs{position:absolute;left:-9999px;top:0;width:1px;height:1px;overflow:hidden;grid-column:auto;grid-row:auto}
+
+@media (max-width:860px){
+  html .editor-shell[data-edlay="2"]{grid-template-columns:minmax(0,1fr) 64px}
+  html .editor-shell[data-edlay="5"]{grid-template-columns:150px minmax(0,1fr)}
+  html .editor-shell[data-edlay="5"]>.editor-tabs{grid-template-columns:1fr}
+  .ed-nav .ed-cur{min-width:0}
+}
+@media (prefers-reduced-motion:reduce){html .editor-shell[data-edlay="7"]>.editor-tabs{transition:none}}
+
+/* the chooser in the EDITOR WINDOW tab: a small drawing of every layout */
+.ed-lys{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:4px}
+.ed-ly{display:flex;flex-direction:column;gap:8px;padding:10px;border-radius:12px;border:1px solid var(--ed-line,rgba(255,255,255,.1));background:rgba(255,255,255,.03);color:inherit;font:inherit;text-align:left;cursor:pointer}
+.ed-ly:hover{border-color:color-mix(in srgb,var(--ed-acc,#7fb3d8) 55%,transparent)}
+.ed-ly.active{border-color:var(--ed-acc,#7fb3d8);background:color-mix(in srgb,var(--ed-acc,#7fb3d8) 16%,transparent)}
+.ed-ly:focus-visible{outline:2px solid var(--ed-acc,#7fb3d8);outline-offset:2px}
+.ed-ly b{font-size:11px;letter-spacing:.09em}.ed-ly small{font-size:11px;opacity:.6;line-height:1.35}
+.ed-ly .ly-pv{position:relative;height:62px;border-radius:7px;border:1px solid var(--ed-line,rgba(255,255,255,.12));background:rgba(0,0,0,.28);overflow:hidden}
+.ed-ly .ly-pv i{position:absolute;display:block;border-radius:3px;background:rgba(255,255,255,.2)}
+.ed-ly .ly-pv i.t{background:color-mix(in srgb,var(--ed-acc,#7fb3d8) 75%,transparent)}
+.ed-ly .ly-pv i.h{left:4px;right:4px;top:4px;height:6px;background:rgba(255,255,255,.12)}
+.ed-ly .ly-pv i.p{background:rgba(255,255,255,.07)}

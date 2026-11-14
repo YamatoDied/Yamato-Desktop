@@ -1,0 +1,67 @@
+/* mybg.css - Release 1.3 part 3: the user's own picture / GIF / video as the wallpaper background (see mybg.js) */
+/* the layer has z-index:-1 (below the widgets and the effects, like the live scenes), so the opaque colours of <body> and .wallpaper, which are painted ABOVE a negative layer, must go while it is on (the colour of <html> stays as the backdrop) */
+body.mybg-on,body.mybg-on .wallpaper{background:transparent!important}
+#myBg{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:-1;background:#000}
+#myBg>.mb-m{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:cover;transform:translateZ(0)}
+#myBg>iframe.mb-m{border:0;background:#000;max-width:none;max-height:none}   /* part 5: an imported web wallpaper */
+#myBg.mb-fit1>.mb-m{object-fit:contain}
+/* part 10: WHOLE shows a blurred copy of the picture behind it instead of black bars (--mb-bg is set by mybg.js for pictures only) */
+#myBg.mb-fit1:before{content:"";position:absolute;inset:-8%;background:var(--mb-bg,none) center/cover no-repeat;filter:blur(38px) brightness(.55);transform:translateZ(0)}
+#myBg.mb-fit2>.mb-m{object-fit:fill}
+#myBg:after{content:"";position:absolute;inset:0;background:rgba(0,0,0,var(--mb-dim,0))}
+/* the card in LIVE WALLPAPERS */
+.mb-card .mb-st{font-size:12px;opacity:.8;margin:6px 0 2px;min-height:1.2em}
+.mb-card .mb-st.err{color:var(--warm)}
+.mb-card .mb-bar{height:4px;border-radius:2px;background:rgba(var(--t),.15);overflow:hidden;margin:6px 0;display:none}
+.mb-card .mb-bar i{display:block;height:100%;width:0;background:var(--accent)}
+.mb-card .mb-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.mb-card .mb-row .wide-btn{flex:1 1 140px;margin:0}
+
+.mb-card .mb-yt-t{margin-top:16px}
+.mb-card .mb-yt-row{align-items:stretch}
+.mb-card .mb-yt-in{flex:1 1 220px;min-width:0;padding:9px 11px;border-radius:10px;border:1px solid rgba(var(--t),.22);background:rgba(var(--t),.07);color:inherit;font:inherit}
+.mb-card .mb-yt-in:focus{outline:none;border-color:var(--accent)}
+.mb-card .mb-yt-q{padding:0 8px;border-radius:10px;border:1px solid rgba(var(--t),.22);background:rgba(var(--t),.07);color:inherit;font:inherit}
+.mb-card .mb-yt-row .wide-btn{flex:0 0 auto}
+
+/* part 10: the redesigned card */
+.mb-card .mb-lead{font-size:12px;opacity:.78;line-height:1.5;margin:4px 0 10px}
+.mb-card .mb-hint{font-size:12px;opacity:.7;line-height:1.45;margin:2px 0 6px}
+.mb-card .mb-sec{margin:20px 0 8px;padding-top:12px;border-top:1px solid rgba(var(--t),.12);font-size:11px;letter-spacing:.18em;opacity:.72}
+.mb-card .mb-cur{display:flex;align-items:center;gap:12px;padding:10px;border:1px solid var(--ed-line,rgba(var(--t),.16));border-radius:14px;background:rgba(var(--t),.04)}
+.mb-card .mb-cur.mb-offnow{opacity:.72}
+.mb-card .mb-cur.mb-none .mb-cur-x{display:none}
+.mb-card .mb-cur-th{flex:0 0 112px;height:63px;border-radius:9px;overflow:hidden;background:rgba(var(--t),.08);position:relative;display:flex;align-items:center;justify-content:center}
+.mb-card .mb-cur-th img,.mb-card .mb-cur-th video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.mb-card .mb-cur-ic{font-size:20px;opacity:.5}
+.mb-card .mb-cur-i{flex:1 1 auto;min-width:0}
+.mb-card .mb-cur-n{font-size:13px;line-height:1.3;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;word-break:break-word}
+.mb-card .mb-cur-s{font-size:11px;opacity:.65;margin-top:3px;line-height:1.35}
+.mb-card .mb-cur-x{flex:0 0 auto}
+.mb-card .mb-drop{display:block;margin-top:6px;padding:20px 12px;border:2px dashed var(--ed-line,rgba(var(--t),.22));border-radius:12px;text-align:center;font-size:12px;letter-spacing:.04em;opacity:.85;cursor:pointer;transition:border-color .15s,background .15s,opacity .15s}
+.mb-card .mb-drop small{display:block;margin-top:5px;font-size:10px;letter-spacing:.06em;opacity:.65}
+.mb-card .mb-drop:hover,.mb-card .mb-drop:focus-visible,.mb-card .mb-drop.over{border-color:var(--ed-acc,var(--accent));background:color-mix(in srgb,var(--ed-acc,var(--accent)) 12%,transparent);opacity:1;outline:none}
+.mb-card .mb-yt-row .mb-yt-x{flex:0 0 auto}
+.mb-card .mb-fit-h{min-height:2.9em}
+
+/* part 31: ready YouTube videos */
+.mb-card .mb-yp{margin-top:10px}.mb-card .mb-yp-t{font-size:10.5px;letter-spacing:.12em;opacity:.65;margin-bottom:7px}
+.mb-card .mb-yp-row{display:flex;flex-wrap:wrap;gap:6px}
+.mb-card .mb-yp-b{padding:6px 11px;border-radius:999px;border:1px solid rgba(var(--t),.22);background:rgba(var(--t),.07);color:inherit;font:inherit;font-size:12px;cursor:pointer;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mb-card .mb-yp-b:hover{border-color:var(--accent);background:rgba(var(--t),.13)}
+.mb-card .mb-yp-b.base{border-style:dashed}.mb-card .mb-yp-b.rnd{border-color:var(--accent)}
+
+/* part 32: the download panel - always moving, so it never looks frozen */
+.mb-card .mb-pg{margin:12px 0;padding:12px 14px;border-radius:12px;border:1px solid var(--accent);background:rgba(var(--t),.07)}
+.mb-card .mb-pg-h{display:flex;align-items:center;gap:10px}.mb-card .mb-pg-t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}.mb-card .mb-pg-p{font-weight:700;font-size:14px}
+.mb-spin{flex:none;width:16px;height:16px;border-radius:50%;border:2px solid rgba(var(--t),.25);border-top-color:var(--accent);animation:mbspin .8s linear infinite}
+@keyframes mbspin{to{transform:rotate(360deg)}}
+.mb-card .mb-pg-bar{height:10px;border-radius:5px;background:rgba(var(--t),.16);overflow:hidden;margin:10px 0 8px}.mb-card .mb-pg-bar i{display:block;height:100%;width:0;background:var(--accent);border-radius:5px;transition:width .5s}
+.mb-card .mb-pg-bar.ind i{width:35%!important;animation:mbind 1.3s ease-in-out infinite}
+@keyframes mbind{0%{margin-left:-35%}100%{margin-left:100%}}
+.mb-card .mb-pg-s{font-size:13px}.mb-card .mb-pg-n{font-size:11.5px;opacity:.72;margin-top:4px;line-height:1.4}.mb-card .mb-pg-x{margin-top:10px}
+.mb-card .mb-pg:not(.run) .mb-spin,.mb-card .mb-pg:not(.run) .mb-pg-bar,.mb-card .mb-pg:not(.run) .mb-pg-x{display:none}
+.mb-card .mb-pg.ok{border-color:#5fbf7f}.mb-card .mb-pg.warn{border-color:var(--warm)}.mb-card .mb-pg.err{border-color:var(--warm);background:rgba(255,120,80,.08)}
+.mb-card .mb-yp-row.lock .mb-yp-b{opacity:.4;pointer-events:none}.mb-card .mb-yp-row.lock .mb-yp-b.busy{opacity:1;border-color:var(--accent);pointer-events:none}
+.mb-card .mb-yp-b.busy::before{content:'';display:inline-block;width:9px;height:9px;margin-right:6px;border-radius:50%;border:2px solid rgba(var(--t),.3);border-top-color:var(--accent);animation:mbspin .8s linear infinite;vertical-align:-1px}
+.mb-card .mb-yt-row .mb-yt-x{display:none!important}   /* the cancel button now lives inside the progress panel */

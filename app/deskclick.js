@@ -8,19 +8,24 @@
 (function () {
   if (typeof HOST === 'undefined' || !HOST || (typeof SECONDARY !== 'undefined' && SECONDARY)) return;
   const $ = id => document.getElementById(id);
-  const SEL = ['#notesPanel', '#progressPanel', '#sysPanel', '#mediaPanel', '#aiPanel', '#mwWidget', '#timerWidget', '#dailyWidget', '#calcWidget', '#pctWidget', '#chaosWidget', '#miningWidget', '#weatherWidget',
-    '#openEditor', '#restartBtn', '#quitBtn', '#lockBtn', '#hostHint'];
+  const SEL = ['#notesPanel', '#progressPanel', '#sysPanel', '#mediaPanel', '#aiPanel', '#mwWidget', '#timerWidget', '#dailyWidget', '#calcWidget', '#pctWidget', '#chaosWidget', '#weatherWidget', '#mediaHubWidget', '#wkWidget1', '#wkWidget2', '#wkWidget3', '#wkWidget4',
+    '#openEditor', '#wxEmph', '#wxHide', '#restartBtn', '#quitBtn', '#lockBtn', '#hostHint'];
   const EDIT_SEL = ['.editor-shell', '#moveBar', '#kbSheet.open', '#moveLayer > *', '#aiShell'];
   /* 1.3.49: the EDIT / RESTART / LOCK / EXIT panel must work even when the widgets are NOT clickable (switch "Widgets can be clicked without Edit" off): before, it had no mouse then */
-  const EDGE_SEL = ['#openEditor', '#restartBtn', '#quitBtn', '#lockBtn', '#hostHint'];
+  const EDGE_SEL = ['#openEditor', '#wxEmph', '#wxHide', '#restartBtn', '#quitBtn', '#lockBtn', '#hostHint'];
   /* ... and when it hides itself (state.eu.a) its whole place stays a hot zone, so the mouse reaches the page there and the panel can appear */
   function edgeZone(out) {
     const eu = $('edgeUi'); if (!eu || !eu.classList.contains('eu-auto')) return;
+    if (eu.classList.contains('eu-slide')) {   // 1.4 part 29: a SLIDING panel is out of the screen while hidden: the strip at the edge is the hot zone (widgets2.js euZoneRect); once it is out, its buttons are in EDGE_SEL
+      const z = window.euZoneRect && window.euZoneRect(); if (z && z.w >= 2 && z.h >= 2) out.push(box({left: z.l, top: z.t, right: z.l + z.w, bottom: z.t + z.h}));
+      return;
+    }
     const c = getComputedStyle(eu); if (c.display === 'none' || c.visibility === 'hidden') return;
     const r = eu.getBoundingClientRect(); if (r.width >= 4 && r.height >= 4) out.push(box(r));
   }
   /* part 20: the things that were NOT in SEL (clocks, brand text, free labels): a click on them went to the file under them */
   const SEL_EXTRA = ['#heroCopy', '#analogWrap', '#brandText', '#customText1', '#customText2', '#customText3'];
+  let mouseRecv = 0;   // part 55: real (trusted) mouse events that reached the page; the host compares it with what it posted
   let wheelRecv = 0;   // wheel steps that really reached the page (reported to the host, which switches its wheel channel when none arrive)
   const H = {'X-YD': '1'};
   const KEYS = ['click', 'embed', 'all', 'fx'];   // on/off switches; 'tmode' (fwd | loose | off) is the typing choice
@@ -37,6 +42,7 @@
     o.hf = d.hf !== false;   // part 21: Ctrl+Alt+E opens the FULLSCREEN Edit
     o.pad = (d.pad === undefined || d.pad === null || !Number.isFinite(+d.pad)) ? 4 : Math.max(0, Math.min(40, Math.round(+d.pad)));
     o.wmode = (d.wmode === 'page' || d.wmode === 'top' || d.wmode === 'inject') ? d.wmode : 'auto';
+    o.mmode = (d.mmode === 'page' || d.mmode === 'inject') ? d.mmode : 'auto';   // part 55: how the mouse gets to the page (auto | posted messages | through the host)
     const t = d.tmode || (d.type === false ? 'off' : 'fwd');   // part 18 saved a true/false 'type'
     o.tmode = (t === 'loose' || t === 'off') ? t : 'fwd';
     if (hostFull) o.embed = false;   // part 3d: the hotkey opened the FULLSCREEN Edit: no embedded layout meanwhile
@@ -118,8 +124,8 @@
   }
   function sendOpts() {
     if (hostOld) return;
-    const o = opts(), lk = o.lock && !isEditing(), sig = rawEmbed() + '|' + o.fx + '|' + o.wmode + '|' + o.ip + '|' + o.hf + '|' + lk + '|' + wheelRecv; if (sig === lastEmbed) return; lastEmbed = sig; lastFx = o.fx;
-    fetch('/__deskopts', {method: 'POST', headers: H, body: JSON.stringify({embed: rawEmbed(), fx: o.fx, wm: o.wmode, wr: wheelRecv, ip: o.ip, hf: o.hf, lk: lk})}).then(r => { if (r.status === 404) hostOld = true; }).catch(() => { lastEmbed = null; });
+    const o = opts(), lk = o.lock && !isEditing(), sig = rawEmbed() + '|' + o.fx + '|' + o.wmode + '|' + o.ip + '|' + o.hf + '|' + lk + '|' + wheelRecv + '|' + o.mmode + '|' + (mouseRecv >> 4); if (sig === lastEmbed) return; lastEmbed = sig; lastFx = o.fx;
+    fetch('/__deskopts', {method: 'POST', headers: H, body: JSON.stringify({embed: rawEmbed(), fx: o.fx, wm: o.wmode, wr: wheelRecv, mm: o.mmode, mr: mouseRecv, ip: o.ip, hf: o.hf, lk: lk})}).then(r => { if (r.status === 404) hostOld = true; }).catch(() => { lastEmbed = null; });
   }
   /* Ctrl+Alt+E with the embedded Edit: the window does not move, so the page opens / closes its editor by itself */
   function pollEdit() {
@@ -134,6 +140,7 @@
           }
         }
         whInj = opts().wmode === 'inject' || j.wi === true; if (whInj) wheelLoop();   // part 23: the wheel comes through the host
+        try { if (window.ydMouseInj) window.ydMouseInj(opts().mmode === 'inject' || j.mi === true); } catch (_) {}   // part 55: the mouse comes through the host (mouseinj.js)
         kfNow = j.kf | 0; hostFull = !!j.full && !!j.edit;
         if ((j.tk | 0) !== tkSeen) { tkSeen = j.tk | 0; const a = document.activeElement; if (a && a !== document.body && typing() && a.blur) a.blur(); }   // the host stopped catching keys (click elsewhere / other window): leave the field
         if (lastTyping && !fwdBroken && kfNow - kfBase >= 3 && keyRecv - recvBase === 0) { fwdBroken = true; lastTyping = null; lastLoose = null; tick(); }   // 3 keys posted, none arrived: use the short fullscreen way
@@ -172,13 +179,14 @@
   }
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && hostFull && !isEditing() && !(window.ydChaosOn && window.ydChaosOn())) { e.preventDefault(); fsLeave(); } }, true);
   const asleep = () => document.hidden || document.documentElement.classList.contains('yd-paused');   // a covered / sleeping picture costs nothing here
-  function tick() { fsUi(); sendOpts(); sendTyping(); sendLoose(); if (!asleep()) sendRects(); syncHostEdit(); }
+  function tick() { fsUi(); sendOpts(); sendTyping(); sendLoose(); sendRects(); syncHostEdit(); }   // part 55: the hot zones are sent even while the picture sleeps: a wrong "covered" state must not kill the mouse
   setInterval(tick, 500);
   (function slow() { if (!asleep() || lastTyping) pollEdit(); setTimeout(slow, lastTyping ? 300 : 1200); })();   // fast only while typing into the wallpaper
   document.addEventListener('keydown', e => { if (e.isTrusted) keyRecv++; }, true);
   /* part 22: letters now arrive as text only (no keydown), so text events count as "the posted keys arrived" too - otherwise the page would wrongly fall back to the fullscreen way */
   ['keypress', 'beforeinput', 'input'].forEach(n => document.addEventListener(n, e => { if (e.isTrusted) keyRecv++; }, true));
   document.addEventListener('wheel', e => { if (e.isTrusted) wheelRecv++; }, {capture: true, passive: true});
+  ['pointermove', 'pointerdown', 'mousemove', 'mousedown'].forEach(n => document.addEventListener(n, e => { if (e.isTrusted) mouseRecv++; }, {capture: true, passive: true}));   // part 55
   if (window.MutationObserver) {
     const mo = new MutationObserver(() => { clearTimeout(mo._t); mo._t = setTimeout(tick, 60); });
     ['aiChat', 'kbSheet', 'editorOverlay'].forEach(id => { const e = $(id); if (e) mo.observe(e, {attributes: true, attributeFilter: ['class']}); });
@@ -189,7 +197,7 @@
   document.addEventListener('focusout', () => setTimeout(tick, 120), true);
   /* a click on the bare wallpaper while the chat / note window is open puts them away (so the icons are reachable again) */
   document.addEventListener('pointerdown', e => {
-    if (!lastLoose || !e.isTrusted || $('editorOverlay').classList.contains('open') || document.body.classList.contains('move-mode')) return;
+    if (!lastLoose || !(e.isTrusted || e.ydSynth) || $('editorOverlay').classList.contains('open') || document.body.classList.contains('move-mode')) return;
     if (e.target.closest && e.target.closest('#aiShell,#kbSheet,#wgRz,.moveable,.edge-ui,.kb-sheet,.ai-chat .ai-shell')) return;
     try { if (typeof closeChat === 'function') closeChat(); if (typeof closeSheet === 'function') closeSheet(); } catch (_) {}
   }, true);
@@ -212,7 +220,7 @@
   }
   function setOpt(k, v) {
     if (typeof state === 'undefined') return;
-    state.dsk = Object.assign({click: true, embed: true, all: true, fx: true, tmode: 'fwd', shield: true, pad: 4, wmode: 'auto', ip: true, hf: true, lock: false}, state.dsk || {});
+    state.dsk = Object.assign({click: true, embed: true, all: true, fx: true, tmode: 'fwd', shield: true, pad: 4, wmode: 'auto', mmode: 'auto', ip: true, hf: true, lock: false}, state.dsk || {});
     state.dsk[k] = v; delete state.dsk.type;
     if (k === 'tmode') fwdBroken = false;
     try { save(); } catch (_) {}
@@ -257,5 +265,5 @@
       }).catch(() => setTimeout(go, 800));
     })();
   }
-  window.ydDesk = {opts, set: setOpt, wheelSeen: () => wheelRecv, refresh: () => { render(); lastRects = ''; tick(); }};
+  window.ydDesk = {opts, set: setOpt, wheelSeen: () => wheelRecv, mouseSeen: () => mouseRecv, refresh: () => { render(); lastRects = ''; tick(); }};
 })();

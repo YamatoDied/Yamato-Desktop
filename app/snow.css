@@ -1,0 +1,9 @@
+/* snow.css - Release 1.4 part 25. The canvas lies above the widgets (6) and the cursor effects (7), below the edge buttons (30) and the editor (100); it takes no mouse. */
+#snowCanvas{position:fixed;left:0;top:0;width:100vw;height:100vh;z-index:8;pointer-events:none}
+.sn-card .sn-pre{display:flex;gap:6px;flex-wrap:wrap}
+.sn-card .sn-sl{display:block}
+.sn-card .sn-v{opacity:.7;font-variant-numeric:tabular-nums}
+.sn-card .sn-btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+
+/* the icon of the tab (the same mask mechanism as the other tabs in ui3.css) */
+.editor-tab[data-tab="snow"]{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 2v20M4.9 7l14.2 10M4.9 17l14.2-10M12 5l-2-2M12 5l2-2M12 19l-2 2M12 19l2 2'/%3E%3C/svg%3E")}

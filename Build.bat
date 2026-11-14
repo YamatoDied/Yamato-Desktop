@@ -4,9 +4,7 @@ setlocal
 cd /d "%~dp0"
 rem ===== ONE build file =====
 rem   Build.bat         - builds YamatoDesktop.exe and starts it (this is also what the auto-update runs, no questions asked)
-rem   Build.bat setup   - builds the exe AND the installer (Setup.exe, which ASKS about XMRig with a warning and a checkbox)
-rem XMRig (optional mining): a build from source (the zip) fetches the official XMRig by itself, no questions - whoever builds knows it.
-rem An installed copy (made by Setup.exe, marked with extras\installed.flag) never does: there the installer asked, and only the checkbox decides.
+rem   Build.bat setup   - builds the exe AND the installer (Setup.exe)
 set CSC=%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe
 if not exist "%CSC%" set CSC=%WINDIR%\Microsoft.NET\Framework\v4.0.30319\csc.exe
 if not exist "%CSC%" (
@@ -18,11 +16,6 @@ taskkill /f /t /im YamatoDesktop.exe >nul 2>&1
 rem the logo of the exe file (Explorer, taskbar, shortcuts): extras\icon.ico; without that file the exe just gets the default icon
 set "ICONARG="
 if exist "%~dp0extras\icon.ico" set ICONARG=/win32icon:"%~dp0extras\icon.ico"
-
-if /i not "%~1"=="setup" if not exist "extras\installed.flag" if not exist "mining\xmrig.exe" (
-  echo Fetching the official XMRig for the opt-in MINING tab ^(build from source, one-time^)...
-  powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0extras\get-xmrig.ps1"
-)
 
 "%CSC%" /nologo /target:winexe /optimize+ %ICONARG% /out:YamatoDesktop.exe /r:System.dll /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Management.dll /r:System.Security.dll YamatoHost.cs
 if errorlevel 1 (

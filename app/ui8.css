@@ -1,0 +1,79 @@
+/* ui8.css - Release 1.4 part 16: Media Hub tile (the look comes from the common widget lists in style.css) + -10/+10 colours */
+body:not(.swin) .media-hub-widget{position:absolute;left:calc(var(--wg-cell)*25);top:calc(110px + var(--wg-cy));right:auto;z-index:6}
+.media-hub-widget .hub-mode-row{display:flex;gap:6px;margin-top:10px}
+.media-hub-widget .hub-mode-tab{flex:1;padding:5px 8px;font:inherit;font-size:11px;letter-spacing:.08em;border:1px solid rgba(var(--t),.14);border-radius:999px;background:rgba(var(--t),.03);color:rgba(var(--t),.65);cursor:pointer}
+.media-hub-widget .hub-mode-tab:hover{border-color:rgba(var(--a),.5)}
+.media-hub-widget .hub-mode-tab.active{border-color:rgba(var(--a),.55);background:rgba(var(--a),.14);color:var(--accent)}
+.media-hub-widget .mw-body{margin-top:12px}
+.media-hub-widget .mw-track{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.media-hub-widget .hub-ctl{margin-top:14px}
+.media-hub-widget .hub-ctl button{font-size:11px}
+.mw-skip-btn{background:rgba(var(--t),.05)!important;border:1px solid rgba(var(--t),.16)!important;color:rgba(var(--t),.8)!important;border-radius:6px}
+.mw-skip-btn:hover{background:rgba(var(--a),.18)!important;border-color:rgba(var(--a),.55)!important;color:var(--accent)!important}
+.media-hub-widget .mw-artist{white-space:normal;line-height:1.35}
+.media-hub-widget .hub-next{display:inline-block;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom;color:rgba(var(--t),.42)}
+.media-hub-widget .mw-ctl button[data-a=pp]{letter-spacing:-1px}
+/* Release 1.4 part 19: the embedded player of the Media Hub */
+.media-hub-widget .hub-stage{margin-top:10px;border-radius:10px;overflow:hidden;background:#000;border:1px solid rgba(var(--t),.12)}
+.media-hub-widget .hub-stage[hidden]{display:none}
+.media-hub-widget .hub-stage{flex:none}
+.media-hub-widget .hub-stage.k-yt{height:150px}
+.media-hub-widget .hub-stage iframe{display:block;width:100%;height:100%;border:0}
+.move-mode .media-hub-widget .hub-stage iframe{pointer-events:none}
+.media-hub-widget .hub-ctl{flex-wrap:wrap;justify-content:center}
+.yd-ico{width:1.15em;height:1.15em;vertical-align:-.2em;flex:none}
+.mini-btn .yd-ico,.mus-add-btn .yd-ico{margin-right:5px}
+.mini-btn:empty .yd-ico{margin:0}
+.mus-plat-badge .yd-ico{margin-right:4px}
+.media-hub-widget .mw-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px 12px;margin-top:8px}
+.media-hub-widget .mw-row>.mw-ctl{margin:0!important;flex:0 0 auto}
+.media-hub-widget .mw-row>.mw-vol{margin:0!important;flex:1 1 100%;height:auto!important;grid-template-columns:auto minmax(30px,1fr) auto}
+.media-hub-widget .mw-ctl button svg.yd-ico{fill:none;stroke:currentColor;width:15px;height:15px;vertical-align:0}
+.media-hub-widget .mw-album .yd-ico{width:54%;height:54%;vertical-align:0}
+.media-hub-widget .mw-vol .mw-mute-btn{display:grid;place-items:center;width:22px;height:22px;color:rgba(var(--t),.6)}
+.media-hub-widget .mw-vol .mw-mute-btn svg{width:14px;height:14px;fill:currentColor}
+.hub-list{margin-top:10px;max-height:150px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:rgba(var(--t),.2) transparent;border-top:1px solid rgba(var(--t),.1)}
+.hub-item{border-bottom:1px solid rgba(var(--t),.06)}
+.hub-row{display:flex;align-items:center;gap:10px;padding:7px 6px;cursor:pointer;border-radius:6px;color:rgba(var(--t),.78);outline:none}
+.hub-row:hover,.hub-row:focus-visible{background:rgba(var(--a),.09)}
+.hub-item.cur .hub-row{background:rgba(var(--a),.15);color:var(--accent)}
+.hub-n{width:18px;flex:none;text-align:center;font-size:10px;opacity:.6;font-variant-numeric:tabular-nums}
+.hub-n .yd-ico{width:12px;height:12px;vertical-align:-1px;fill:currentColor;stroke:none}
+.hub-t{min-width:0;flex:1;display:flex;flex-direction:column;gap:1px}
+.hub-t b{font-weight:500;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hub-t small{font-size:10px;opacity:.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hub-th{flex:none;width:34px;height:34px;border-radius:6px;overflow:hidden;background:rgba(var(--t),.06)}
+.hub-th img{display:block;width:100%;height:100%;object-fit:cover}
+.hub-d{flex:none;font-size:10px;opacity:.55;font-variant-numeric:tabular-nums;min-width:30px;text-align:right}
+.hub-item.cur .hub-d{opacity:.85}
+.media-hub-widget .mw-vol .mw-mute-btn.is-muted{color:rgba(var(--t),.35)}
+.hub-empty{padding:14px 6px;font-size:11px;opacity:.55;text-align:center}
+
+/* part 22: a YouTube track plays as SOUND only: the frame stays alive but is not seen and takes no mouse (the cover is in the cover place). Spotify / SoundCloud keep their small frame: their play button lives inside it */
+.media-hub-widget .hub-stage.k-yt{position:absolute;left:0;top:0;width:220px;height:124px;opacity:0;pointer-events:none;z-index:-1;overflow:hidden}
+.hub-vsw{display:block;width:100%;margin:8px 0 4px;padding:7px 10px;border:1px solid rgba(var(--a),.3);background:rgba(var(--p),.3);color:var(--accent);font:10px var(--font);letter-spacing:.12em;border-radius:6px;cursor:pointer;transition:background-color .2s ease,opacity .2s ease}
+.hub-vsw:hover{background:rgba(var(--a),.16)}
+.hub-vsw.off{opacity:.8;border-style:dashed}
+
+/* part 22: the percent of a YouTube video becoming the wallpaper */
+.hub-dl{margin:8px 0 2px}
+.hub-dl-bar{height:4px;border-radius:2px;background:rgba(var(--t),.12);overflow:hidden}
+.hub-dl-bar i{display:block;height:100%;width:0;background:var(--accent);border-radius:2px;transition:width .5s ease}
+.hub-dl-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:5px;font-size:10px;opacity:.85}
+.hub-dlx{border:1px solid rgba(var(--a),.3);background:transparent;color:var(--accent);font:9px var(--font);letter-spacing:.1em;padding:3px 8px;border-radius:4px;cursor:pointer}
+.hub-dlx:disabled{opacity:.4;cursor:default}
+
+/* part 24: what takes time is shown: a spinner line under the title, a pulsing play button, a spinner in the current row */
+.hub-load{display:flex;align-items:center;gap:6px;margin-top:3px;font-size:10px;color:var(--accent);opacity:.9}
+.hub-load[hidden]{display:none}
+.hub-load i,.hub-item.ld .hub-n::after{flex:none;display:inline-block;width:9px;height:9px;box-sizing:border-box;border:1.5px solid rgba(var(--a),.3);border-top-color:var(--accent);border-radius:50%;animation:hubspin .8s linear infinite}
+.hub-item.ld .hub-n{font-size:0}
+.hub-item.ld .hub-n svg{display:none}
+#hubPlay.ld{animation:hubpulse 1.2s ease-in-out infinite}
+@keyframes hubspin{to{transform:rotate(360deg)}}
+@keyframes hubpulse{50%{opacity:.55}}
+
+/* part 29: the playlist picker of the tile */
+.media-hub-widget .hub-pl{display:block;width:100%;margin-top:8px;padding:6px 9px;font:inherit;font-size:11.5px;letter-spacing:.04em;color:var(--accent);background:rgba(var(--t),.05);border:1px solid rgba(var(--t),.16);border-radius:8px;outline:none;text-overflow:ellipsis}
+.media-hub-widget .hub-pl:hover,.media-hub-widget .hub-pl:focus{border-color:rgba(var(--a),.55)}
+.media-hub-widget .hub-pl option{color:#e3edf3;background:#151d26}

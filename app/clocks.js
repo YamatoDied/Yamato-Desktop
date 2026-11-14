@@ -29,7 +29,8 @@
     ['Дужки', 'Brackets', 'font:200 22px Consolas,monospace', '[ 12:34 ]'],
     ['Елегантний', 'Elegant', 'font:italic 300 26px Georgia,"Times New Roman",serif'],
     ['Хром', 'Chrome', 'font:800 26px ' + fnt + ';color:transparent;background:linear-gradient(180deg,var(--text),var(--accent));-webkit-background-clip:text;background-clip:text'],
-    ['Піксель', 'Pixel', 'font:800 22px "Courier New",monospace;text-shadow:3px 3px 0 rgba(var(--a),.7);letter-spacing:.08em']
+    ['Піксель', 'Pixel', 'font:800 22px "Courier New",monospace;text-shadow:3px 3px 0 rgba(var(--a),.7);letter-spacing:.08em'],
+    ['Windows', 'Windows', 'font:600 26px "Segoe UI","Segoe UI Semibold",sans-serif']
   ];
   const dsName = i => i < 16 ? (typeof tpls !== 'undefined' && tpls[i] ? tpls[i][0] : 'Style ' + (i + 1)) : L(DS_NEW[i - 16][0], DS_NEW[i - 16][1]);
   const dsPrev = i => { const d = document.createElement('span'); d.textContent = (i >= 16 && DS_NEW[i - 16][3]) || '12:34'; d.style.cssText = i < 16 ? 'font:' + tpls[i][1] : DS_NEW[i - 16][2]; return d; };
@@ -107,7 +108,7 @@
     root.append(c);
     c = w2Card(L('ЦИФРОВИЙ: ВИГЛЯД', 'DIGITAL: LOOK'));
     seg(c, L('Шрифт цифр', 'Digits font'), [0, 1, 2, 3, 4].map(i => [i, w2i('fonts', i)]), () => K.font, v => K.font = v);
-    seg(c, L('Колір', 'Colour'), [[0, L('ЗА ТЕМОЮ', 'THEME')], [1, L('АКЦЕНТ', 'ACCENT')], [2, L('ДЕТАЛІ', 'DETAIL')], [3, L('СВІЙ', 'CUSTOM')]], () => K.dcol, v => K.dcol = v);
+    seg(c, L('Колір', 'Colour'), [[0, L('ЗА ТЕМОЮ', 'THEME')], [4, L('БІЛИЙ', 'WHITE')], [1, L('АКЦЕНТ', 'ACCENT')], [2, L('ДЕТАЛІ', 'DETAIL')], [3, L('СВІЙ', 'CUSTOM')]], () => K.dcol, v => K.dcol = v);
     const cf = w2El('label', 'ex-field'); cf.append(w2El('span', '', L('Свій колір', 'Custom colour'))); const ci = w2El('input'); ci.type = 'color';
     ci.oninput = () => { K.dhex = ci.value; K.dcol = 3; w2Commit(); }; cf.append(ci); c.append(cf); W2S.push(() => { if (document.activeElement !== ci) ci.value = K.dhex; });
     root.append(c);
@@ -135,7 +136,7 @@
     seg(c, L('Поділки', 'Marks'), [[0, L('4 ЗА ЗВИЧАЄМ', '4 DEFAULT')], [1, L('12 ПОДІЛОК', '12 MARKS')], [3, L('60 ПОДІЛОК', '60 MARKS')], [2, L('БЕЗ ПОДІЛОК', 'NONE')]], () => K.ticks, v => K.ticks = v);
     root.append(c);
     c = w2Card(L('СТРІЛКОВИЙ: ВИГЛЯД', 'ANALOG: LOOK'));
-    seg(c, L('Колір циферблата', 'Dial colour'), [[0, L('ЗА ТЕМОЮ', 'THEME')], [1, L('АКЦЕНТ', 'ACCENT')], [2, L('ДЕТАЛІ', 'DETAIL')]], () => K.acol, v => K.acol = v);
+    seg(c, L('Колір циферблата', 'Dial colour'), [[0, L('ЗА ТЕМОЮ', 'THEME')], [3, L('БІЛИЙ', 'WHITE')], [1, L('АКЦЕНТ', 'ACCENT')], [2, L('ДЕТАЛІ', 'DETAIL')]], () => K.acol, v => K.acol = v);
     root.append(c);
     c = w2Card(L('СТРІЛКОВИЙ: РОЗМІР', 'ANALOG: SIZE'));
     if (window.wzEditor) window.wzEditor(c, w2Commit, 'ana');
@@ -164,6 +165,7 @@
       B.classList.toggle('clk-blink', !!K.blink); B.classList.toggle('clk-t3', K.ticks === 3);
       B.classList.toggle('dc-a', K.dcol === 1); B.classList.toggle('dc-w', K.dcol === 2); B.classList.toggle('dc-c', K.dcol === 3);
       B.classList.toggle('ac-a', K.acol === 1); B.classList.toggle('ac-w', K.acol === 2);
+      B.classList.toggle('dc-h', K.dcol === 4); B.classList.toggle('ac-h', K.acol === 3);
       if (K.dcol === 3) { const h = hex2rgb(K.dhex); R.setProperty('--dcx', K.dhex); R.setProperty('--dcxt', h.join(',')); }
       for (let i = 1; i <= 3; i++) B.classList.toggle('an-n' + i, K.anum === i);
       B.classList.toggle('an-date-on', !!K.adate);

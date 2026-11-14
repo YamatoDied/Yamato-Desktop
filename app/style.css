@@ -2082,10 +2082,10 @@ body[data-fx="sgmeteor"] .wallpaper::before,body[data-fx="sgmeteor"] .wallpaper:
 .w2-card:not(.w2-on) .w2-box{display:none}.w2-box{display:flex;flex-direction:column;gap:10px;margin-top:12px}
 .w2-card .ex-field{margin-top:12px}.w2-card .wide-btn{margin-top:12px}.w2-card .switch-row+.switch-row{margin-top:8px}
 /* look of all widgets */
-body.w2-r :is(.panel,.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.chaos-widget,.mining-widget,.weather-widget){border-radius:var(--w2r)!important}
-body.w2-bl :is(.panel,.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.chaos-widget,.mining-widget,.weather-widget){-webkit-backdrop-filter:blur(var(--w2bl));backdrop-filter:blur(var(--w2bl))}
-body.w2-bg :is(.panel,.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.chaos-widget,.mining-widget,.weather-widget):not([data-wd="30"],[data-wd="31"],[data-wd="32"],[data-wd="33"]){background:rgba(var(--p),var(--w2ba))!important}   /* part 6: the wood designs keep their planks */
-body.w2-nobd :is(.panel,.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.chaos-widget,.mining-widget,.weather-widget){border-color:transparent!important}
+body.w2-r :is(.panel,.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.chaos-widget,.weather-widget){border-radius:var(--w2r)!important}
+body.w2-bl :is(.panel,.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.chaos-widget,.weather-widget){-webkit-backdrop-filter:blur(var(--w2bl));backdrop-filter:blur(var(--w2bl))}
+body.w2-bg :is(.panel,.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.chaos-widget,.weather-widget):not([data-wd="30"],[data-wd="31"],[data-wd="32"],[data-wd="33"]){background:rgba(var(--p),var(--w2ba))!important}   /* part 6: the wood designs keep their planks */
+body.w2-nobd :is(.panel,.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.chaos-widget,.weather-widget){border-color:transparent!important}
 /* clocks and date */
 body.clk-nosec #cs,body.clk-nosec #cm+i{display:none}
 body.clk-nodate .date{display:none}
@@ -2113,7 +2113,8 @@ body.fm-drag,body.fm-drag *{cursor:grabbing!important;user-select:none!important
 .mw-track{font-size:15px;letter-spacing:.05em;color:var(--text)}
 .mw-artist{font-size:12px;margin-top:6px}
 .mw-app{margin-top:8px;font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:rgba(var(--t),.30);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.mw-tl{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px;margin-top:16px;font-size:10px;letter-spacing:.08em;color:rgba(var(--t),.5);font-variant-numeric:tabular-nums}
+.mw-tl{display:flex;align-items:center;gap:6px;margin-top:16px;font-size:10px;letter-spacing:.08em;color:rgba(var(--t),.5);font-variant-numeric:tabular-nums}
+.mw-tl input.mw-range{flex:1 1 auto;min-width:0}
 .mw-range{-webkit-appearance:none;appearance:none;width:100%;height:16px;margin:0;padding:0;background:transparent;cursor:pointer;--v:0%}
 .mw-range:focus{outline:none}
 .mw-range::-webkit-slider-runnable-track{height:3px;border-radius:2px;background:linear-gradient(to right,var(--accent) var(--v),rgba(var(--t),.14) var(--v))}
@@ -2125,6 +2126,11 @@ body.fm-drag,body.fm-drag *{cursor:grabbing!important;user-select:none!important
 .mw-ctl button svg,.mw-vol button svg{width:15px;height:15px;fill:currentColor}.mw-ctl .mw-big svg{width:19px;height:19px}
 .mw-ctl button:hover,.mw-vol button:hover{background:rgba(var(--a),.16);border-color:rgba(var(--a),.55);color:var(--accent)}
 .mw-ctl button:active,.mw-vol button:active{transform:scale(.92)}
+.mw-ctl .mw-fav{color:rgba(var(--t),.5);transition:color .18s ease,border-color .18s ease,transform .15s ease}
+.mw-ctl .mw-fav:hover{color:#ff4772;border-color:rgba(255,71,114,.55);transform:scale(1.12)}
+.mw-ctl .mw-fav.active{color:#ff3366!important;border-color:#ff3366!important;background:rgba(255,51,102,.16)!important;transform:scale(1.06)}
+.mw-ctl .mw-fav.active svg{fill:#ff3366!important}
+.mw-ctl .mw-step{font-size:10px}
 .mw-vol{display:grid;grid-template-columns:auto minmax(0,1fr) 3.4ch;align-items:center;gap:10px;margin-top:12px;font-size:10px;letter-spacing:.06em;color:rgba(var(--t),.5);font-variant-numeric:tabular-nums}
 .mw-vol button{width:26px;height:26px;border-color:transparent;background:transparent}
 .mw-eq{height:40px;margin-top:12px}
@@ -2136,7 +2142,7 @@ body.fm-drag,body.fm-drag *{cursor:grabbing!important;user-select:none!important
    (long track names are cut with ...). */
 /* Release 1.4: the default tile is 10 cells wide (400 px at 1920, the same width as the bottom panels) and 240 high; every widget has this size, the calculator a bit taller. --wg-dw/--wg-dh = default size (never overridden per widget), --wg-w/--wg-h = size of the widget (own size from wresize.js) */
 body:not(.swin){--wg-cell:calc(100vw / 48);--wg-dw:calc(var(--wg-cell) * 10 / var(--wgs,1));--wg-dh:240px;--wg-w:var(--wg-dw);--wg-h:var(--wg-dh);--wg-cy:calc(240px*var(--wgs,1))}
-/* Release 1.3: smaller default tiles (9 cells wide): timer, tasks, calculator, battery, weather; the mining tile is exactly as tall as its content (no scroll bar) */
+/* Release 1.3: smaller default tiles (9 cells wide): timer, tasks, calculator, battery, weather */
 body:not(.swin){--wg-dw9:calc(var(--wg-cell) * 9 / var(--wgs,1))}
 body:not(.swin) :is(.timer-widget,.daily-widget,.calculator-widget,.weather-widget,.pct-widget:not(.ai-widget)){--wg-w:var(--wg-dw9)}
 body:not(.swin) .timer-widget{--wg-h:208px}
@@ -2144,21 +2150,22 @@ body:not(.swin) .daily-widget{--wg-h:216px}
 body:not(.swin) .calculator-widget{--wg-h:262px}
 body:not(.swin) .pct-widget:not(.ai-widget){--wg-h:200px}
 body:not(.swin) .weather-widget{--wg-h:224px}
-body:not(.swin) .mining-widget:not(.wg-custom){height:auto!important;overflow-y:visible!important}
-body:not(.swin) :is(.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.weather-widget,.chaos-widget,.mining-widget){
+body:not(.swin) .wk-widget{--wg-h:520px}
+body:not(.swin) .media-hub-widget{--wg-h:400px}   /* part 33: the Media Hub was 520 px tall, now 400 (a size the user set himself is kept) */   /* part 19: video frame + player + playlist */
+body:not(.swin) :is(.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.weather-widget,.chaos-widget,.media-hub-widget,.wk-widget){
   box-sizing:border-box;width:calc(var(--wg-w)*var(--wgs,1))!important;height:calc(var(--wg-h)*var(--wgs,1))!important;min-width:0;max-width:none;
   padding:calc(18px*var(--wgs,1)) calc(20px*var(--wgs,1))!important;display:flex;flex-direction:column;overflow:hidden;
   border:1px solid rgba(var(--t),.10);border-radius:0;background:rgba(var(--p),.22);
   box-shadow:inset 0 0 40px rgba(var(--t),.012),0 14px 36px rgba(0,0,0,.08);backdrop-filter:none;-webkit-backdrop-filter:none;z-index:6}
-body:not(.swin) :is(.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.weather-widget,.chaos-widget,.mining-widget)>*{zoom:var(--wgs,1);flex:none;min-width:0}
+body:not(.swin) :is(.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.weather-widget,.chaos-widget,.media-hub-widget,.wk-widget)>*{zoom:var(--wgs,1);flex:none;min-width:0}
 /* same header on all */
 body:not(.swin) :is(.tw-head,.dw-head,.cl-head,.pw-head,.wt-head,.ch-head){display:flex;justify-content:space-between;align-items:center;font-size:12px!important;letter-spacing:.19em;color:var(--accent);padding:0 0 13px!important;margin:0!important;border-bottom:1px solid rgba(var(--t),.07);text-shadow:none}
 body:not(.swin) :is(.tw-head,.dw-head,.cl-head,.pw-head,.wt-head,.ch-head) .panel-code{font-size:10px!important}
 body:not(.swin) .w2-inner{padding:0!important;display:flex;flex-direction:column;height:100%;zoom:1!important}
-body:not(.swin) .pct-widget>.w2-inner,body:not(.swin) .mw-widget>.w2-inner{zoom:var(--wgs,1)!important;flex:1 1 auto;min-height:0}
+body:not(.swin) .pct-widget>.w2-inner,body:not(.swin) .mw-widget>.w2-inner,body:not(.swin) .media-hub-widget>.w2-inner,body:not(.swin) .wk-widget>.w2-inner{zoom:var(--wgs,1)!important;flex:1 1 auto;min-height:0}
 /* default places: two columns (left / right), below each other; the saved positions of an existing setup stay */
-/* Release 1.4: default places = the columns of the bottom row (cells of 1/48 of the screen: left edge at 2 | 13 | 25 | 36): row 1 daily | timer | music | weather, row 2 calculator | battery | AI | CHAOS, row 3 mining */
-body:not(.swin) :is(.daily-widget,.timer-widget,.mw-widget,.weather-widget,.calculator-widget,.pct-widget,.ai-widget,.chaos-widget,.mining-widget){right:auto}
+/* Release 1.4: default places = the columns of the bottom row (cells of 1/48 of the screen: left edge at 2 | 13 | 25 | 36): row 1 daily | timer | music | weather, row 2 calculator | battery | AI | CHAOS */
+body:not(.swin) :is(.daily-widget,.timer-widget,.mw-widget,.weather-widget,.calculator-widget,.pct-widget,.ai-widget,.chaos-widget,.media-hub-widget,.wk-widget){right:auto}
 body:not(.swin) .daily-widget{left:calc(var(--wg-cell)*2);top:110px}
 body:not(.swin) .timer-widget{left:calc(var(--wg-cell)*13);top:110px}
 body:not(.swin) .mw-widget{left:calc(var(--wg-cell)*25);top:110px}
@@ -2167,9 +2174,8 @@ body:not(.swin) .calculator-widget{left:calc(var(--wg-cell)*2);top:calc(110px + 
 body:not(.swin) .pct-widget{left:calc(var(--wg-cell)*13);top:calc(110px + var(--wg-cy))}
 body:not(.swin) .ai-widget{left:calc(var(--wg-cell)*25);top:calc(110px + var(--wg-cy))}
 body:not(.swin) .chaos-widget{left:calc(var(--wg-cell)*36);top:calc(110px + var(--wg-cy))}
-body:not(.swin) .mining-widget{left:calc(var(--wg-cell)*2);top:calc(110px + var(--wg-cy) + 278px*var(--wgs,1))}
-/* CHAOS and mining: the same resizable tile as the others (content scrolls if the tile is small) */
-body:not(.swin) :is(.chaos-widget,.mining-widget){box-sizing:border-box;width:calc(var(--wg-w)*var(--wgs,1))!important;height:calc(var(--wg-h)*var(--wgs,1))!important;min-width:0;max-width:none;overflow-x:hidden;overflow-y:auto;scrollbar-width:thin;scrollbar-color:rgba(var(--t),.2) transparent}
+/* CHAOS: the same resizable tile as the others (content scrolls if the tile is small) */
+body:not(.swin) :is(.chaos-widget,.media-hub-widget,.wk-widget){box-sizing:border-box;width:calc(var(--wg-w)*var(--wgs,1))!important;height:calc(var(--wg-h)*var(--wgs,1))!important;min-width:0;max-width:none;overflow-x:hidden;overflow-y:auto;scrollbar-width:thin;scrollbar-color:rgba(var(--t),.2) transparent}
 /* timer: big time in the middle, buttons always visible */
 body:not(.swin) .timer-widget{justify-content:flex-start}
 body:not(.swin) .tw-time{margin:auto 0 0!important;font-size:56px!important;text-align:center;padding-top:6px}
@@ -2218,8 +2224,8 @@ body .tw-size-row,body .calc-size-row,body .dy-size-row{display:none!important}
 
 .mx-edgec{position:fixed;inset:0;width:100%;height:100%;z-index:2;pointer-events:none}
 /* ===== 4.0: the GLASS template (8) and NEON (9) apply to the uniform widget tiles too ===== */
-body[data-tpl="8"]:not(.swin) :is(.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.weather-widget,.chaos-widget,.mining-widget){border-radius:22px;background:rgba(var(--t),.06);border-color:rgba(var(--t),.16);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:0 24px 60px rgba(0,0,0,.18)}
-body[data-tpl="9"]:not(.swin) :is(.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.weather-widget,.chaos-widget,.mining-widget){border-color:rgba(var(--a),.4);box-shadow:0 0 22px rgba(var(--a),.14)}
+body[data-tpl="8"]:not(.swin) :is(.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.weather-widget,.chaos-widget,.media-hub-widget,.wk-widget){border-radius:22px;background:rgba(var(--t),.06);border-color:rgba(var(--t),.16);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:0 24px 60px rgba(0,0,0,.18)}
+body[data-tpl="9"]:not(.swin) :is(.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.weather-widget,.chaos-widget,.media-hub-widget,.wk-widget){border-color:rgba(var(--a),.4);box-shadow:0 0 22px rgba(var(--a),.14)}
 body[data-tpl="8"]:not(.swin) :is(.cl-screen,.tw-btn,.cl-btn){border-radius:12px!important}
 body[data-tpl="8"]:not(.swin) .cl-screen{background:rgba(var(--t),.05)!important}
 /* ===== 4.0: the EDIT button + its hint can be dragged anywhere (hold and move; a short click still opens the editor) ===== */
@@ -2337,8 +2343,8 @@ body:not(.swin) .mw-lv{display:none}
 .kb-sheet{cursor:grab}.kb-sheet *{cursor:auto}.kb-sheet button{cursor:pointer}
 
 /* 4.4: small treat - tiles glide to a new size and lift a little under the mouse (not while dragging an edge) */
-body:not(.swin):not(.wgrz-busy) :is(.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.weather-widget,.chaos-widget,.mining-widget){transition:width .22s ease,height .22s ease,box-shadow .25s ease,border-color .25s ease}
-body:not(.swin) :is(.pct-widget,.mw-widget,.calculator-widget,.weather-widget,.chaos-widget,.mining-widget):hover{border-color:rgba(var(--a),.35)}
+body:not(.swin):not(.wgrz-busy) :is(.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.weather-widget,.chaos-widget,.media-hub-widget,.wk-widget){transition:width .22s ease,height .22s ease,box-shadow .25s ease,border-color .25s ease}
+body:not(.swin) :is(.pct-widget,.mw-widget,.calculator-widget,.weather-widget,.chaos-widget,.media-hub-widget,.wk-widget):hover{border-color:rgba(var(--a),.35)}
 
 .mx-pv{display:block;width:min(100%,250px);aspect-ratio:16/9;margin:8px 0 12px;border-radius:12px;border:1px solid rgba(var(--t),.14);background:#0b1118}
 #mxEdgeBox{margin-top:6px}
@@ -2368,9 +2374,11 @@ body:not(.swin) .mw-docked:not(.wg-custom) .mw-app{display:block!important;margi
 body:not(.swin) .mw-docked:not(.wg-custom) .mw-vol{margin-top:3px!important;height:20px;gap:8px;font-size:9px}
 body:not(.swin) .mw-docked:not(.wg-custom) .mw-vol button{width:20px;height:20px}
 body:not(.swin) .mw-docked:not(.wg-custom) .mw-vol button svg{width:13px;height:13px}
-body:not(.swin) .mw-docked:not(.wg-custom) .mw-ctl{gap:10px}
-body:not(.swin) .mw-docked:not(.wg-custom) .mw-ctl button{width:26px;height:26px}
-body:not(.swin) .mw-docked:not(.wg-custom) .mw-ctl .mw-big{width:34px;height:34px}
+body:not(.swin) .mw-docked:not(.wg-custom) .mw-ctl{gap:4px;flex-wrap:nowrap}
+body:not(.swin) .mw-docked:not(.wg-custom) .mw-ctl button{width:23px;height:23px;flex-shrink:0}
+body:not(.swin) .mw-docked:not(.wg-custom) .mw-ctl button svg{width:12px;height:12px}
+body:not(.swin) .mw-docked:not(.wg-custom) .mw-ctl .mw-big{width:29px;height:29px}
+body:not(.swin) .mw-docked:not(.wg-custom) .mw-ctl .mw-big svg{width:15px;height:15px}
 body:not(.swin) .mw-docked:not(.wg-custom) .mw-tl{margin-top:4px!important}
 body:not(.swin) .mw-docked:not(.wg-custom) .mw-ctl{margin-top:2px!important}
 /* ===== Release 1: resize handle of the clocks (wresize.js) ===== */
@@ -2395,19 +2403,19 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .undo-box{margin-right:8px}
 
 /* ===== Release 1.1: widget DESIGNS (state.wl.ds / state.wl.pd, the data-wd attribute is set in widgets2.js: wdApply). The sliders of LOOK OF ALL WIDGETS (!important) work on top. ===== */
-body:not(.swin) :is(.panel,.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.weather-widget,.chaos-widget,.mining-widget)[data-wd][data-wd="1"]{background:linear-gradient(135deg,rgba(var(--t),.10),rgba(var(--t),.03));border:1px solid rgba(var(--t),.22);box-shadow:0 8px 32px rgba(0,0,0,.28),inset 0 1px 0 rgba(var(--t),.25);-webkit-backdrop-filter:blur(18px) saturate(1.3);backdrop-filter:blur(18px) saturate(1.3);border-radius:18px}
-body:not(.swin) :is(.panel,.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.weather-widget,.chaos-widget,.mining-widget)[data-wd][data-wd="2"]{background:rgba(var(--p),.94);border:1px solid transparent;box-shadow:0 10px 30px rgba(0,0,0,.45);border-radius:10px}
-body:not(.swin) :is(.panel,.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.weather-widget,.chaos-widget,.mining-widget)[data-wd][data-wd="3"]{background:transparent;border:1.5px solid var(--accent);box-shadow:none;border-radius:6px}
-body:not(.swin) :is(.panel,.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.weather-widget,.chaos-widget,.mining-widget)[data-wd][data-wd="4"]{background:rgba(var(--p),.55);border:1px solid var(--accent);box-shadow:0 0 14px rgba(var(--a),.55),0 0 38px rgba(var(--a),.25),inset 0 0 18px rgba(var(--a),.14);border-radius:12px}
-body:not(.swin) :is(.panel,.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.weather-widget,.chaos-widget,.mining-widget)[data-wd][data-wd="5"]{background:none;border:1px solid transparent;box-shadow:none;text-shadow:0 1px 8px rgba(0,0,0,.55);border-radius:0}
-body:not(.swin) :is(.panel,.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.weather-widget,.chaos-widget,.mining-widget)[data-wd][data-wd="6"]{background:rgba(var(--p),.5);border:1px solid transparent;border-radius:26px;box-shadow:10px 10px 24px rgba(0,0,0,.35),-6px -6px 18px rgba(var(--t),.05),inset 0 0 0 1px rgba(var(--t),.04)}
-body:not(.swin) :is(.panel,.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.weather-widget,.chaos-widget,.mining-widget)[data-wd][data-wd="7"]{background:linear-gradient(145deg,rgba(var(--a),.30),rgba(var(--p),.55));border:1px solid rgba(var(--a),.35);box-shadow:0 10px 28px rgba(0,0,0,.3);border-radius:16px}
-body:not(.swin) :is(.panel,.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.weather-widget,.chaos-widget,.mining-widget)[data-wd][data-wd="8"]{--c:var(--accent);border:1px solid transparent;border-radius:0;box-shadow:none;background:linear-gradient(var(--c),var(--c)) 0 0/16px 2px no-repeat,linear-gradient(var(--c),var(--c)) 0 0/2px 16px no-repeat,linear-gradient(var(--c),var(--c)) 100% 0/16px 2px no-repeat,linear-gradient(var(--c),var(--c)) 100% 0/2px 16px no-repeat,linear-gradient(var(--c),var(--c)) 0 100%/16px 2px no-repeat,linear-gradient(var(--c),var(--c)) 0 100%/2px 16px no-repeat,linear-gradient(var(--c),var(--c)) 100% 100%/16px 2px no-repeat,linear-gradient(var(--c),var(--c)) 100% 100%/2px 16px no-repeat,rgba(var(--p),.18)}
-body:not(.swin) :is(.panel,.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.weather-widget,.chaos-widget,.mining-widget)[data-wd][data-wd="9"]{background:rgba(0,0,0,.62);border:1px dashed var(--accent);border-radius:0;box-shadow:none;font-family:Consolas,"Courier New",monospace}
-body:not(.swin) :is(.panel,.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.weather-widget,.chaos-widget,.mining-widget)[data-wd][data-wd="10"]{--t:28,34,42;--p:255,255,255;--a:35,95,149;--accent:#235f95;background:rgba(250,248,242,.94);border:1px solid rgba(0,0,0,.12);border-radius:8px;box-shadow:0 10px 26px rgba(0,0,0,.28);color:rgb(28,34,42)}
-body:not(.swin) :is(.panel,.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.weather-widget,.chaos-widget,.mining-widget)[data-wd][data-wd="11"]{background:rgba(var(--p),.85);border:2px solid var(--accent);box-shadow:5px 5px 0 var(--accent);border-radius:0}
-body:not(.swin) :is(.panel,.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.weather-widget,.chaos-widget,.mining-widget)[data-wd][data-wd="12"]{background:radial-gradient(120% 90% at 0% 0%,rgba(var(--a),.35),transparent 55%),radial-gradient(100% 90% at 100% 100%,rgba(120,220,170,.22),transparent 60%),rgba(var(--p),.55);border:1px solid rgba(var(--t),.12);border-radius:20px;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);box-shadow:0 10px 30px rgba(0,0,0,.3)}
-body:not(.swin) :is(.panel,.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.weather-widget,.chaos-widget,.mining-widget)[data-wd][data-wd="13"]{background:rgba(var(--p),.3);border:1px solid transparent;border-left:3px solid var(--accent);border-radius:0;box-shadow:none}
+body:not(.swin) :is(.panel,.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.weather-widget,.chaos-widget,.media-hub-widget,.wk-widget)[data-wd][data-wd="1"]{background:linear-gradient(135deg,rgba(var(--t),.10),rgba(var(--t),.03));border:1px solid rgba(var(--t),.22);box-shadow:0 8px 32px rgba(0,0,0,.28),inset 0 1px 0 rgba(var(--t),.25);-webkit-backdrop-filter:blur(18px) saturate(1.3);backdrop-filter:blur(18px) saturate(1.3);border-radius:18px}
+body:not(.swin) :is(.panel,.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.weather-widget,.chaos-widget,.media-hub-widget,.wk-widget)[data-wd][data-wd="2"]{background:rgba(var(--p),.94);border:1px solid transparent;box-shadow:0 10px 30px rgba(0,0,0,.45);border-radius:10px}
+body:not(.swin) :is(.panel,.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.weather-widget,.chaos-widget,.media-hub-widget,.wk-widget)[data-wd][data-wd="3"]{background:transparent;border:1.5px solid var(--accent);box-shadow:none;border-radius:6px}
+body:not(.swin) :is(.panel,.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.weather-widget,.chaos-widget,.media-hub-widget,.wk-widget)[data-wd][data-wd="4"]{background:rgba(var(--p),.55);border:1px solid var(--accent);box-shadow:0 0 14px rgba(var(--a),.55),0 0 38px rgba(var(--a),.25),inset 0 0 18px rgba(var(--a),.14);border-radius:12px}
+body:not(.swin) :is(.panel,.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.weather-widget,.chaos-widget,.media-hub-widget,.wk-widget)[data-wd][data-wd="5"]{background:none;border:1px solid transparent;box-shadow:none;text-shadow:0 1px 8px rgba(0,0,0,.55);border-radius:0}
+body:not(.swin) :is(.panel,.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.weather-widget,.chaos-widget,.media-hub-widget,.wk-widget)[data-wd][data-wd="6"]{background:rgba(var(--p),.5);border:1px solid transparent;border-radius:26px;box-shadow:10px 10px 24px rgba(0,0,0,.35),-6px -6px 18px rgba(var(--t),.05),inset 0 0 0 1px rgba(var(--t),.04)}
+body:not(.swin) :is(.panel,.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.weather-widget,.chaos-widget,.media-hub-widget,.wk-widget)[data-wd][data-wd="7"]{background:linear-gradient(145deg,rgba(var(--a),.30),rgba(var(--p),.55));border:1px solid rgba(var(--a),.35);box-shadow:0 10px 28px rgba(0,0,0,.3);border-radius:16px}
+body:not(.swin) :is(.panel,.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.weather-widget,.chaos-widget,.media-hub-widget,.wk-widget)[data-wd][data-wd="8"]{--c:var(--accent);border:1px solid transparent;border-radius:0;box-shadow:none;background:linear-gradient(var(--c),var(--c)) 0 0/16px 2px no-repeat,linear-gradient(var(--c),var(--c)) 0 0/2px 16px no-repeat,linear-gradient(var(--c),var(--c)) 100% 0/16px 2px no-repeat,linear-gradient(var(--c),var(--c)) 100% 0/2px 16px no-repeat,linear-gradient(var(--c),var(--c)) 0 100%/16px 2px no-repeat,linear-gradient(var(--c),var(--c)) 0 100%/2px 16px no-repeat,linear-gradient(var(--c),var(--c)) 100% 100%/16px 2px no-repeat,linear-gradient(var(--c),var(--c)) 100% 100%/2px 16px no-repeat,rgba(var(--p),.18)}
+body:not(.swin) :is(.panel,.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.weather-widget,.chaos-widget,.media-hub-widget,.wk-widget)[data-wd][data-wd="9"]{background:rgba(0,0,0,.62);border:1px dashed var(--accent);border-radius:0;box-shadow:none;font-family:Consolas,"Courier New",monospace}
+body:not(.swin) :is(.panel,.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.weather-widget,.chaos-widget,.media-hub-widget,.wk-widget)[data-wd][data-wd="10"]{--t:28,34,42;--p:255,255,255;--a:35,95,149;--accent:#235f95;background:rgba(250,248,242,.94);border:1px solid rgba(0,0,0,.12);border-radius:8px;box-shadow:0 10px 26px rgba(0,0,0,.28);color:rgb(28,34,42)}
+body:not(.swin) :is(.panel,.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.weather-widget,.chaos-widget,.media-hub-widget,.wk-widget)[data-wd][data-wd="11"]{background:rgba(var(--p),.85);border:2px solid var(--accent);box-shadow:5px 5px 0 var(--accent);border-radius:0}
+body:not(.swin) :is(.panel,.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.weather-widget,.chaos-widget,.media-hub-widget,.wk-widget)[data-wd][data-wd="12"]{background:radial-gradient(120% 90% at 0% 0%,rgba(var(--a),.35),transparent 55%),radial-gradient(100% 90% at 100% 100%,rgba(120,220,170,.22),transparent 60%),rgba(var(--p),.55);border:1px solid rgba(var(--t),.12);border-radius:20px;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);box-shadow:0 10px 30px rgba(0,0,0,.3)}
+body:not(.swin) :is(.panel,.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.weather-widget,.chaos-widget,.media-hub-widget,.wk-widget)[data-wd][data-wd="13"]{background:rgba(var(--p),.3);border:1px solid transparent;border-left:3px solid var(--accent);border-radius:0;box-shadow:none}
 body [data-wd="9"] .panel-head,body [data-wd="9"].panel .panel-head{letter-spacing:.12em}
 body [data-wd="5"] .panel-head{border-bottom-color:transparent}
 .wd-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px;margin:6px 0 12px}
@@ -2459,22 +2467,22 @@ body .wd-prev.panel{width:100%;height:62px;flex:none;padding:10px 12px;display:f
 .wd-row:last-of-type{border-bottom:0}
 
 /* ===== Release 1.1 part 5: 16 more widget DESIGNS (14..29). Some bring their own colours on purpose, so they look different in every theme. ===== */
-body:not(.swin) :is(.panel,.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.weather-widget,.chaos-widget,.mining-widget)[data-wd][data-wd="14"]{--accent:#fcee0a;--a:252,238,10;--t:238,240,255;--p:10,6,24;background:rgba(10,6,24,.9);border:0;border-left:4px solid #fcee0a;border-bottom:2px solid #ff2a6d;border-radius:0;box-shadow:none;clip-path:polygon(0 0,calc(100% - 18px) 0,100% 18px,100% 100%,18px 100%,0 calc(100% - 18px))}
-body:not(.swin) :is(.panel,.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.weather-widget,.chaos-widget,.mining-widget)[data-wd][data-wd="15"]{--t:20,20,20;--p:255,255,255;--a:225,29,72;--accent:#e11d48;color:#141414;background:#ffe14d radial-gradient(rgba(0,0,0,.16) 1.3px,transparent 1.6px) 0 0/9px 9px;border:3px solid #141414;border-radius:14px;box-shadow:6px 6px 0 #141414}
-body:not(.swin) :is(.panel,.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.weather-widget,.chaos-widget,.mining-widget)[data-wd][data-wd="16"]{--t:0,0,0;--p:192,192,192;--a:0,0,128;--accent:#000080;color:#000;font-family:Tahoma,"MS Sans Serif",Verdana,sans-serif;background:#c0c0c0;border:0;border-radius:0;box-shadow:inset -1px -1px #0a0a0a,inset 1px 1px #fff,inset -2px -2px #808080,inset 2px 2px #dfdfdf,4px 4px 0 rgba(0,0,0,.35)}
-body:not(.swin) :is(.panel,.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.weather-widget,.chaos-widget,.mining-widget)[data-wd][data-wd="17"]{--t:214,232,255;--p:11,61,145;--a:155,209,255;--accent:#9bd1ff;background:linear-gradient(rgba(255,255,255,.16) 1px,transparent 1px) 0 0/18px 18px,linear-gradient(90deg,rgba(255,255,255,.16) 1px,transparent 1px) 0 0/18px 18px,#0b3d91;border:1px dashed rgba(255,255,255,.75);border-radius:2px;box-shadow:0 10px 26px rgba(0,0,0,.35)}
-body:not(.swin) :is(.panel,.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.weather-widget,.chaos-widget,.mining-widget)[data-wd][data-wd="18"]{background:linear-gradient(180deg,rgba(var(--a),.30),rgba(var(--p),.78));border:2px solid rgba(var(--a),.55);border-radius:36px;box-shadow:0 12px 30px rgba(0,0,0,.35),inset 0 2px 0 rgba(var(--t),.18)}
-body:not(.swin) :is(.panel,.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.weather-widget,.chaos-widget,.mining-widget)[data-wd][data-wd="19"]{background:radial-gradient(120% 120% at 18% 0%,rgba(255,255,255,.16),transparent 60%),rgba(0,0,0,.45);border:0;border-radius:30px;box-shadow:0 34px 70px rgba(0,0,0,.55);-webkit-backdrop-filter:blur(26px) saturate(1.2);backdrop-filter:blur(26px) saturate(1.2)}
-body:not(.swin) :is(.panel,.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.weather-widget,.chaos-widget,.mining-widget)[data-wd][data-wd="20"]{--accent:#e8c766;--a:232,199,102;--t:244,232,200;--p:27,20,8;background:linear-gradient(145deg,#1b1408,#2c200c);border:1px solid #d4af37;border-radius:4px;box-shadow:inset 0 0 0 3px #1b1408,inset 0 0 0 4px rgba(212,175,55,.65),0 14px 34px rgba(0,0,0,.55)}
-body:not(.swin) :is(.panel,.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.weather-widget,.chaos-widget,.mining-widget)[data-wd][data-wd="21"]{--t:18,40,62;--p:236,246,255;--a:29,111,184;--accent:#1d6fb8;color:#12283e;background:linear-gradient(160deg,rgba(255,255,255,.72),rgba(205,228,250,.5));border:1px solid rgba(255,255,255,.85);border-radius:18px;box-shadow:0 10px 34px rgba(110,160,215,.4),inset 0 1px 0 #fff;-webkit-backdrop-filter:blur(22px);backdrop-filter:blur(22px)}
-body:not(.swin) :is(.panel,.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.weather-widget,.chaos-widget,.mining-widget)[data-wd][data-wd="22"]{background:repeating-linear-gradient(0deg,rgba(var(--a),.08) 0 1px,transparent 1px 4px),rgba(var(--p),.82);border:1px solid rgba(var(--a),.28);border-top:3px solid var(--accent);border-radius:0;box-shadow:0 10px 26px rgba(0,0,0,.35)}
-body:not(.swin) :is(.panel,.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.weather-widget,.chaos-widget,.mining-widget)[data-wd][data-wd="23"]{background:rgba(var(--p),.86);border:1px solid var(--accent);outline:1px solid rgba(var(--a),.55);outline-offset:-8px;border-radius:0;box-shadow:0 12px 30px rgba(0,0,0,.4)}
-body:not(.swin) :is(.panel,.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.weather-widget,.chaos-widget,.mining-widget)[data-wd][data-wd="24"]{background:rgba(var(--p),.82);border:2px dashed rgba(var(--t),.38);border-radius:12px;box-shadow:none;-webkit-mask:radial-gradient(circle 11px at 0 50%,#0000 97%,#000) left/51% 100% no-repeat,radial-gradient(circle 11px at 100% 50%,#0000 97%,#000) right/51% 100% no-repeat;mask:radial-gradient(circle 11px at 0 50%,#0000 97%,#000) left/51% 100% no-repeat,radial-gradient(circle 11px at 100% 50%,#0000 97%,#000) right/51% 100% no-repeat}
-body:not(.swin) :is(.panel,.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.weather-widget,.chaos-widget,.mining-widget)[data-wd][data-wd="25"]{--accent:#ffa45c;--a:255,164,92;--t:255,236,220;--p:43,10,5;background:linear-gradient(160deg,#2b0a05,#4a1507 55%,#7a2a0c);border:1px solid #ff7a2f;border-radius:14px;box-shadow:0 0 26px rgba(255,90,20,.38),inset 0 -34px 52px rgba(255,120,30,.2)}
-body:not(.swin) :is(.panel,.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.weather-widget,.chaos-widget,.mining-widget)[data-wd][data-wd="26"]{--accent:#7ff5e6;--a:127,245,230;--t:225,255,252;--p:6,48,63;background:linear-gradient(180deg,#06303f,#0a5a6e 68%,#0d7d86);border:1px solid rgba(120,240,230,.45);border-radius:22px 22px 48px 22px;box-shadow:0 12px 30px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.25)}
-body:not(.swin) :is(.panel,.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.weather-widget,.chaos-widget,.mining-widget)[data-wd][data-wd="27"]{--accent:#ffcd75;--a:255,205,117;--t:244,244,244;--p:26,28,44;font-family:"Courier New",Consolas,monospace;background:#1a1c2c;border:0;border-radius:0;box-shadow:0 -4px 0 0 #f4f4f4,0 4px 0 0 #f4f4f4,-4px 0 0 0 #f4f4f4,4px 0 0 0 #f4f4f4,8px 8px 0 0 rgba(0,0,0,.5)}
-body:not(.swin) :is(.panel,.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.weather-widget,.chaos-widget,.mining-widget)[data-wd][data-wd="28"]{--accent:#00ff66;--a:0,255,102;--t:150,255,190;--p:0,12,2;font-family:Consolas,"Courier New",monospace;background:rgba(0,12,2,.84);border:1px solid #00ff66;border-radius:3px;box-shadow:0 0 14px rgba(0,255,102,.45),inset 0 0 22px rgba(0,255,102,.1);text-shadow:0 0 6px rgba(0,255,102,.55)}
-body:not(.swin) :is(.panel,.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.weather-widget,.chaos-widget,.mining-widget)[data-wd][data-wd="29"]{--t:255,255,255;--p:154,123,255;--a:255,255,255;--accent:#ffffff;color:#fff;background:linear-gradient(135deg,#ff9ac8,#b58cff 55%,#7aa8ff);border:2px solid #fff;border-radius:26px;box-shadow:0 12px 32px rgba(154,123,255,.5),inset 0 0 28px rgba(255,255,255,.22)}
+body:not(.swin) :is(.panel,.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.weather-widget,.chaos-widget,.media-hub-widget,.wk-widget)[data-wd][data-wd="14"]{--accent:#fcee0a;--a:252,238,10;--t:238,240,255;--p:10,6,24;background:rgba(10,6,24,.9);border:0;border-left:4px solid #fcee0a;border-bottom:2px solid #ff2a6d;border-radius:0;box-shadow:none;clip-path:polygon(0 0,calc(100% - 18px) 0,100% 18px,100% 100%,18px 100%,0 calc(100% - 18px))}
+body:not(.swin) :is(.panel,.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.weather-widget,.chaos-widget,.media-hub-widget,.wk-widget)[data-wd][data-wd="15"]{--t:20,20,20;--p:255,255,255;--a:225,29,72;--accent:#e11d48;color:#141414;background:#ffe14d radial-gradient(rgba(0,0,0,.16) 1.3px,transparent 1.6px) 0 0/9px 9px;border:3px solid #141414;border-radius:14px;box-shadow:6px 6px 0 #141414}
+body:not(.swin) :is(.panel,.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.weather-widget,.chaos-widget,.media-hub-widget,.wk-widget)[data-wd][data-wd="16"]{--t:0,0,0;--p:192,192,192;--a:0,0,128;--accent:#000080;color:#000;font-family:Tahoma,"MS Sans Serif",Verdana,sans-serif;background:#c0c0c0;border:0;border-radius:0;box-shadow:inset -1px -1px #0a0a0a,inset 1px 1px #fff,inset -2px -2px #808080,inset 2px 2px #dfdfdf,4px 4px 0 rgba(0,0,0,.35)}
+body:not(.swin) :is(.panel,.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.weather-widget,.chaos-widget,.media-hub-widget,.wk-widget)[data-wd][data-wd="17"]{--t:214,232,255;--p:11,61,145;--a:155,209,255;--accent:#9bd1ff;background:linear-gradient(rgba(255,255,255,.16) 1px,transparent 1px) 0 0/18px 18px,linear-gradient(90deg,rgba(255,255,255,.16) 1px,transparent 1px) 0 0/18px 18px,#0b3d91;border:1px dashed rgba(255,255,255,.75);border-radius:2px;box-shadow:0 10px 26px rgba(0,0,0,.35)}
+body:not(.swin) :is(.panel,.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.weather-widget,.chaos-widget,.media-hub-widget,.wk-widget)[data-wd][data-wd="18"]{background:linear-gradient(180deg,rgba(var(--a),.30),rgba(var(--p),.78));border:2px solid rgba(var(--a),.55);border-radius:36px;box-shadow:0 12px 30px rgba(0,0,0,.35),inset 0 2px 0 rgba(var(--t),.18)}
+body:not(.swin) :is(.panel,.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.weather-widget,.chaos-widget,.media-hub-widget,.wk-widget)[data-wd][data-wd="19"]{background:radial-gradient(120% 120% at 18% 0%,rgba(255,255,255,.16),transparent 60%),rgba(0,0,0,.45);border:0;border-radius:30px;box-shadow:0 34px 70px rgba(0,0,0,.55);-webkit-backdrop-filter:blur(26px) saturate(1.2);backdrop-filter:blur(26px) saturate(1.2)}
+body:not(.swin) :is(.panel,.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.weather-widget,.chaos-widget,.media-hub-widget,.wk-widget)[data-wd][data-wd="20"]{--accent:#e8c766;--a:232,199,102;--t:244,232,200;--p:27,20,8;background:linear-gradient(145deg,#1b1408,#2c200c);border:1px solid #d4af37;border-radius:4px;box-shadow:inset 0 0 0 3px #1b1408,inset 0 0 0 4px rgba(212,175,55,.65),0 14px 34px rgba(0,0,0,.55)}
+body:not(.swin) :is(.panel,.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.weather-widget,.chaos-widget,.media-hub-widget,.wk-widget)[data-wd][data-wd="21"]{--t:18,40,62;--p:236,246,255;--a:29,111,184;--accent:#1d6fb8;color:#12283e;background:linear-gradient(160deg,rgba(255,255,255,.72),rgba(205,228,250,.5));border:1px solid rgba(255,255,255,.85);border-radius:18px;box-shadow:0 10px 34px rgba(110,160,215,.4),inset 0 1px 0 #fff;-webkit-backdrop-filter:blur(22px);backdrop-filter:blur(22px)}
+body:not(.swin) :is(.panel,.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.weather-widget,.chaos-widget,.media-hub-widget,.wk-widget)[data-wd][data-wd="22"]{background:repeating-linear-gradient(0deg,rgba(var(--a),.08) 0 1px,transparent 1px 4px),rgba(var(--p),.82);border:1px solid rgba(var(--a),.28);border-top:3px solid var(--accent);border-radius:0;box-shadow:0 10px 26px rgba(0,0,0,.35)}
+body:not(.swin) :is(.panel,.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.weather-widget,.chaos-widget,.media-hub-widget,.wk-widget)[data-wd][data-wd="23"]{background:rgba(var(--p),.86);border:1px solid var(--accent);outline:1px solid rgba(var(--a),.55);outline-offset:-8px;border-radius:0;box-shadow:0 12px 30px rgba(0,0,0,.4)}
+body:not(.swin) :is(.panel,.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.weather-widget,.chaos-widget,.media-hub-widget,.wk-widget)[data-wd][data-wd="24"]{background:rgba(var(--p),.82);border:2px dashed rgba(var(--t),.38);border-radius:12px;box-shadow:none;-webkit-mask:radial-gradient(circle 11px at 0 50%,#0000 97%,#000) left/51% 100% no-repeat,radial-gradient(circle 11px at 100% 50%,#0000 97%,#000) right/51% 100% no-repeat;mask:radial-gradient(circle 11px at 0 50%,#0000 97%,#000) left/51% 100% no-repeat,radial-gradient(circle 11px at 100% 50%,#0000 97%,#000) right/51% 100% no-repeat}
+body:not(.swin) :is(.panel,.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.weather-widget,.chaos-widget,.media-hub-widget,.wk-widget)[data-wd][data-wd="25"]{--accent:#ffa45c;--a:255,164,92;--t:255,236,220;--p:43,10,5;background:linear-gradient(160deg,#2b0a05,#4a1507 55%,#7a2a0c);border:1px solid #ff7a2f;border-radius:14px;box-shadow:0 0 26px rgba(255,90,20,.38),inset 0 -34px 52px rgba(255,120,30,.2)}
+body:not(.swin) :is(.panel,.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.weather-widget,.chaos-widget,.media-hub-widget,.wk-widget)[data-wd][data-wd="26"]{--accent:#7ff5e6;--a:127,245,230;--t:225,255,252;--p:6,48,63;background:linear-gradient(180deg,#06303f,#0a5a6e 68%,#0d7d86);border:1px solid rgba(120,240,230,.45);border-radius:22px 22px 48px 22px;box-shadow:0 12px 30px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.25)}
+body:not(.swin) :is(.panel,.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.weather-widget,.chaos-widget,.media-hub-widget,.wk-widget)[data-wd][data-wd="27"]{--accent:#ffcd75;--a:255,205,117;--t:244,244,244;--p:26,28,44;font-family:"Courier New",Consolas,monospace;background:#1a1c2c;border:0;border-radius:0;box-shadow:0 -4px 0 0 #f4f4f4,0 4px 0 0 #f4f4f4,-4px 0 0 0 #f4f4f4,4px 0 0 0 #f4f4f4,8px 8px 0 0 rgba(0,0,0,.5)}
+body:not(.swin) :is(.panel,.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.weather-widget,.chaos-widget,.media-hub-widget,.wk-widget)[data-wd][data-wd="28"]{--accent:#00ff66;--a:0,255,102;--t:150,255,190;--p:0,12,2;font-family:Consolas,"Courier New",monospace;background:rgba(0,12,2,.84);border:1px solid #00ff66;border-radius:3px;box-shadow:0 0 14px rgba(0,255,102,.45),inset 0 0 22px rgba(0,255,102,.1);text-shadow:0 0 6px rgba(0,255,102,.55)}
+body:not(.swin) :is(.panel,.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.weather-widget,.chaos-widget,.media-hub-widget,.wk-widget)[data-wd][data-wd="29"]{--t:255,255,255;--p:154,123,255;--a:255,255,255;--accent:#ffffff;color:#fff;background:linear-gradient(135deg,#ff9ac8,#b58cff 55%,#7aa8ff);border:2px solid #fff;border-radius:26px;box-shadow:0 12px 32px rgba(154,123,255,.5),inset 0 0 28px rgba(255,255,255,.22)}
 body:not(.swin) [data-wd][data-wd="16"] .panel-head,body:not(.swin) [data-wd][data-wd="16"] .tw-head,body:not(.swin) [data-wd][data-wd="16"] .dw-head,body:not(.swin) [data-wd][data-wd="16"] .cl-head,body:not(.swin) [data-wd][data-wd="16"] .pw-head,body:not(.swin) [data-wd][data-wd="16"] .wt-head{background:linear-gradient(90deg,#000080,#1084d0);color:#fff!important;padding:4px 8px!important;border-bottom:0!important;margin:0 0 10px!important}
 body:not(.swin) [data-wd][data-wd="15"] :is(.panel-head,.tw-head,.dw-head,.cl-head,.pw-head,.wt-head,.ch-head){font-weight:700;border-bottom:3px solid #141414!important}
 body:not(.swin) [data-wd][data-wd="20"] :is(.panel-head,.tw-head,.dw-head,.cl-head,.pw-head,.wt-head,.ch-head){border-bottom:1px solid rgba(212,175,55,.5)!important;letter-spacing:.28em}
@@ -2664,8 +2672,6 @@ html body .note-preview{padding-right:8px}
 .toggle-grid .wide-btn:last-child:nth-child(odd){grid-column:1/-1}
 
 
-/* Release 1.3 part 23: MINING widget auto-height (toggle in WIDGETS): grows / shrinks with its content, no scroll bar, even with a custom width; off = the old fixed height + scroll */
-body:not(.swin) .mining-widget.mw-autoh{height:auto!important;max-height:none!important;overflow-y:visible!important}
 
 /* ===== Release 1.3 part 32: TASKS (daily / weekly / monthly / one-off) ===== */
 .dw-tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
@@ -2715,3 +2721,721 @@ body:not(.swin) .daily-widget .dw-row{padding-top:calc(5px*var(--dts,.85));paddi
 .edge-ui.eu-auto{opacity:0;padding:14px;margin:-14px;transition:opacity .22s ease}
 .edge-ui.eu-auto.eu-show,.edge-ui.eu-auto.eu-drag,.edge-ui.eu-auto:focus-within{opacity:1}
 .edge-ui.eu-auto:not(.eu-show):not(.eu-drag):not(:focus-within) *{pointer-events:none}
+
+/* ===== 1.4 Part 14: Widgets Edit Modal, Timeline Skip Buttons, and Music Tab ===== */
+.btn-edit-wg {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  padding: 9px 14px;
+  margin: 8px 0 12px 0;
+  background: linear-gradient(135deg, rgba(127, 184, 230, 0.16), rgba(169, 143, 230, 0.16));
+  border: 1px solid rgba(127, 184, 230, 0.4);
+  border-radius: 8px;
+  color: #e2effa;
+  font-weight: 600;
+  font-size: 11px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+.btn-edit-wg:hover {
+  background: linear-gradient(135deg, rgba(127, 184, 230, 0.28), rgba(169, 143, 230, 0.28));
+  border-color: rgba(127, 184, 230, 0.7);
+  box-shadow: 0 4px 14px rgba(127, 184, 230, 0.15);
+  transform: translateY(-1px);
+}
+.btn-edit-wg:active {
+  transform: translateY(0);
+}
+
+/* Timeline skip buttons (-10 and +10) */
+.mw-tl {
+  display: flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  margin-top: 10px !important;
+  font-size: 10px !important;
+  letter-spacing: .06em;
+  color: rgba(var(--t),.7);
+  font-variant-numeric: tabular-nums;
+  width: 100%;
+}
+.mw-tl input.mw-range {
+  flex: 1 1 auto;
+  min-width: 30px;
+}
+.mw-skip-btn {
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #c9d8e4;
+  border-radius: 6px;
+  padding: 2px 7px;
+  font-size: 10px;
+  line-height: 1.3;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  user-select: none;
+  flex: none;
+}
+.mw-skip-btn:hover {
+  background: rgba(127, 184, 230, 0.25);
+  border-color: rgba(127, 184, 230, 0.6);
+  color: #fff;
+}
+.mw-skip-btn:active {
+  transform: scale(0.92);
+}
+.mw-skip-btn .mw-sec {
+  letter-spacing: 0.02em;
+  font-size: 10px;
+  font-family: inherit;
+  font-weight: 700;
+}
+
+/* Explicit Mute button states */
+#mwMute {
+  width: 26px !important;
+  height: 26px !important;
+  border-radius: 50% !important;
+  border: 1px solid rgba(255, 255, 255, 0.16) !important;
+  background: rgba(255, 255, 255, 0.05) !important;
+  color: rgba(var(--t), 0.85) !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  cursor: pointer !important;
+  transition: all 0.15s ease !important;
+  padding: 0 !important;
+}
+#mwMute:hover {
+  background: rgba(255, 255, 255, 0.14) !important;
+  border-color: rgba(255, 255, 255, 0.35) !important;
+  color: #fff !important;
+  transform: scale(1.08) !important;
+}
+#mwMute:active {
+  transform: scale(0.92) !important;
+}
+#mwMute.is-muted {
+  background: rgba(244, 67, 54, 0.25) !important;
+  border-color: rgba(244, 67, 54, 0.7) !important;
+  color: #ff5252 !important;
+  box-shadow: 0 0 10px rgba(244, 67, 54, 0.4) !important;
+  transform: scale(1.05) !important;
+}
+#mwMute.is-muted:hover {
+  background: rgba(244, 67, 54, 0.38) !important;
+  border-color: #ff5252 !important;
+  color: #fff !important;
+}
+
+/* Widget Edit Modal */
+.wg-modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(8, 11, 16, 0.78);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  z-index: 10000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  animation: wgFadeIn .2s ease;
+}
+@keyframes wgFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.wg-modal-shell {
+  background: #141920;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 14px;
+  width: 520px;
+  max-width: 95vw;
+  max-height: 88vh;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.6);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  color: #e4ecf3;
+  animation: wgPopIn .2s ease;
+}
+@keyframes wgPopIn {
+  from { transform: scale(0.96); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+.wg-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 18px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.02);
+}
+.wg-modal-title {
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: .04em;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.wg-modal-close {
+  background: transparent;
+  border: none;
+  color: rgba(255, 255, 255, 0.6);
+  font-size: 16px;
+  cursor: pointer;
+  padding: 4px 8px;
+  border-radius: 6px;
+  transition: all .15s;
+}
+.wg-modal-close:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+}
+.wg-modal-body {
+  padding: 18px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.wg-modal-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.wg-sec-title {
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  color: #7fb8e6;
+}
+.wg-sec-sub {
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.55);
+  margin: 0;
+}
+.wg-presets-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.wg-preset-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 10px;
+  cursor: pointer;
+  text-align: left;
+  color: #d8e5f0;
+  transition: all .18s ease;
+}
+.wg-preset-card:hover {
+  background: rgba(127, 184, 230, 0.12);
+  border-color: rgba(127, 184, 230, 0.45);
+  transform: translateY(-1px);
+}
+.wg-preset-card:active {
+  transform: translateY(0);
+}
+.wg-pcard-icon {
+  font-size: 20px;
+  flex: none;
+}
+.wg-pcard-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.wg-pcard-info strong {
+  font-size: 12px;
+  color: #fff;
+}
+.wg-pcard-info small {
+  font-size: 10px;
+  color: rgba(255, 255, 255, 0.5);
+  line-height: 1.25;
+}
+.wg-comp-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.wg-comp-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 9px;
+  cursor: grab;
+  user-select: none;
+  transition: all .16s ease;
+}
+.wg-comp-row:hover {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.18);
+}
+.wg-comp-row:active {
+  cursor: grabbing;
+}
+.wg-comp-row.dragging {
+  opacity: 0.35;
+  border-style: dashed;
+  border-color: var(--ed-acc, #73a8d4);
+}
+.wg-comp-row.drag-over {
+  border-color: var(--ed-acc, #73a8d4);
+  background: color-mix(in srgb, var(--ed-acc, #73a8d4) 16%, transparent);
+  transform: translateY(-2px);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3);
+}
+.wg-comp-row.is-hidden {
+  opacity: 0.52;
+  background: rgba(0, 0, 0, 0.22);
+  border-color: rgba(255, 255, 255, 0.04);
+}
+.wg-comp-grip {
+  color: rgba(255, 255, 255, 0.38);
+  cursor: grab;
+  font-size: 16px;
+  letter-spacing: -2px;
+  user-select: none;
+}
+.wg-comp-name {
+  flex: 1;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #e4edf5;
+}
+.wg-comp-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.wg-btn-vis {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  padding: 6px 12px !important;
+  border-radius: 8px !important;
+  font-size: 11px !important;
+  font-weight: 700 !important;
+  cursor: pointer !important;
+  border: 1px solid transparent !important;
+  transition: all .15s ease !important;
+  user-select: none !important;
+}
+.wg-btn-vis.is-visible {
+  background: rgba(88, 214, 141, 0.18) !important;
+  border-color: rgba(88, 214, 141, 0.45) !important;
+  color: #79f0a8 !important;
+}
+.wg-btn-vis.is-visible:hover {
+  background: rgba(88, 214, 141, 0.32) !important;
+  color: #fff !important;
+  box-shadow: 0 0 10px rgba(88, 214, 141, 0.25) !important;
+}
+.wg-btn-vis.is-hidden {
+  background: rgba(255, 255, 255, 0.05) !important;
+  border-color: rgba(255, 255, 255, 0.14) !important;
+  color: rgba(255, 255, 255, 0.45) !important;
+}
+.wg-btn-vis.is-hidden:hover {
+  background: rgba(244, 67, 54, 0.22) !important;
+  border-color: rgba(244, 67, 54, 0.5) !important;
+  color: #ff7575 !important;
+}
+
+/* Music Tab */
+#musicTabRoot {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 16px 20px 40px 20px;
+  max-width: 900px;
+  margin: 0 auto;
+}
+.mus-card {
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.mus-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  padding-bottom: 10px;
+}
+.mus-card-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.mus-card-sub {
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.5);
+  margin-top: 2px;
+}
+.mus-mode-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 8px;
+  color: #c9dced;
+  font-size: 11px;
+  cursor: pointer;
+  transition: all .15s;
+}
+.mus-mode-toggle:hover {
+  background: rgba(127, 184, 230, 0.2);
+  border-color: rgba(127, 184, 230, 0.5);
+  color: #fff;
+}
+.mus-card .ex-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 4px;
+}
+.mus-card .ex-field>span {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.7);
+  letter-spacing: .04em;
+}
+.mus-card .seg {
+  display: flex;
+  gap: 6px;
+  background: rgba(0, 0, 0, 0.25);
+  padding: 4px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+.mus-card .seg .mini-btn {
+  flex: 1;
+  padding: 8px 12px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .04em;
+  border-radius: 7px;
+  white-space: nowrap;
+}
+/* Multiple Playlists & Add to Playlist Dropdown */
+.mus-pl-tabs-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 4px;
+}
+.mus-pl-tabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.mus-pl-tab {
+  padding: 6px 14px !important;
+  font-size: 11.5px !important;
+  font-weight: 600 !important;
+  border-radius: 8px !important;
+  background: rgba(255, 255, 255, 0.05) !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  color: #c9d8e6 !important;
+}
+.mus-pl-tab.active {
+  background: color-mix(in srgb, var(--ed-acc, #73a8d4) 22%, transparent) !important;
+  border-color: var(--ed-acc, #73a8d4) !important;
+  color: #fff !important;
+  box-shadow: 0 0 10px color-mix(in srgb, var(--ed-acc, #73a8d4) 25%, transparent) !important;
+}
+.mus-pl-new-btn {
+  padding: 6px 14px !important;
+  font-size: 11px !important;
+  font-weight: 700 !important;
+  border-radius: 8px !important;
+  background: rgba(88, 214, 141, 0.16) !important;
+  border: 1px solid rgba(88, 214, 141, 0.45) !important;
+  color: #79f0a8 !important;
+}
+.mus-pl-new-btn:hover {
+  background: rgba(88, 214, 141, 0.28) !important;
+  color: #fff !important;
+}
+.mus-pl-meta-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 8px;
+  margin-top: 6px;
+}
+.mus-pl-title strong {
+  font-size: 13px;
+  color: #fff;
+}
+.mus-pl-title small {
+  color: rgba(255, 255, 255, 0.45);
+  font-size: 11px;
+  margin-left: 4px;
+}
+.mus-add-pl-box {
+  position: relative;
+}
+.mus-btn-addpl {
+  background: rgba(169, 143, 230, 0.18) !important;
+  border-color: rgba(169, 143, 230, 0.45) !important;
+  color: #d1bfff !important;
+  font-size: 11px !important;
+  font-weight: 700 !important;
+}
+.mus-btn-addpl:hover {
+  background: rgba(169, 143, 230, 0.3) !important;
+  color: #fff !important;
+}
+.mus-pl-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 4px);
+  background: #171d24;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
+  z-index: 1000;
+  min-width: 170px;
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.mus-pl-menu-item {
+  width: 100%;
+  text-align: left;
+  padding: 7px 10px;
+  font-size: 11.5px;
+  border: none;
+  background: transparent;
+  color: #e4ecf3;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all .15s;
+}
+.mus-pl-menu-item:hover {
+  background: rgba(127, 184, 230, 0.2);
+  color: #fff;
+}
+.mus-in-row {
+  display: flex !important;
+  align-items: center !important;
+  gap: 10px !important;
+  width: 100% !important;
+  margin: 12px 0 16px 0 !important;
+}
+.mus-in-row .mus-in {
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  width: 100% !important;
+  height: 40px !important;
+  background: rgba(0, 0, 0, 0.35) !important;
+  border: 1px solid rgba(255, 255, 255, 0.16) !important;
+  border-radius: 8px !important;
+  padding: 0 14px !important;
+  color: #fff !important;
+  font-size: 13px !important;
+  font-family: inherit !important;
+  box-sizing: border-box !important;
+  outline: none !important;
+  transition: border-color .15s, box-shadow .15s !important;
+}
+.mus-in-row .mus-in:focus {
+  border-color: var(--ed-acc, #73a8d4) !important;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--ed-acc, #73a8d4) 25%, transparent) !important;
+}
+.mus-in-row .mus-add-btn {
+  flex: 0 0 auto !important;
+  width: auto !important;
+  height: 40px !important;
+  padding: 0 22px !important;
+  margin: 0 !important;
+  background: var(--ed-acc, #7fb8e6) !important;
+  color: #0d141b !important;
+  border: none !important;
+  border-radius: 8px !important;
+  font-size: 12px !important;
+  font-weight: 700 !important;
+  letter-spacing: .05em !important;
+  cursor: pointer !important;
+  white-space: nowrap !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  transition: filter .15s, transform .1s !important;
+}
+.mus-in-row .mus-add-btn:hover {
+  filter: brightness(1.15) !important;
+}
+.mus-in-row .mus-add-btn:active {
+  transform: scale(0.97) !important;
+}
+.mus-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.mus-item-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 8px;
+  transition: all .15s;
+}
+.mus-item-row:hover {
+  background: rgba(255, 255, 255, 0.05);
+  border-color: rgba(255, 255, 255, 0.12);
+}
+.mus-item-row.mus-item-active {
+  border-color: rgba(127, 184, 230, 0.6);
+  background: rgba(127, 184, 230, 0.1);
+}
+.mus-item-idx {
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.4);
+  width: 20px;
+  text-align: center;
+  flex: none;
+}
+.mus-plat-badge {
+  padding: 2px 7px;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .03em;
+  text-transform: uppercase;
+  flex: none;
+}
+.mus-plat-badge.plat-ytm {
+  background: rgba(255, 0, 0, 0.2);
+  border: 1px solid rgba(255, 0, 0, 0.4);
+  color: #ff6b6b;
+}
+.mus-plat-badge.plat-yt {
+  background: rgba(255, 50, 50, 0.15);
+  border: 1px solid rgba(255, 50, 50, 0.35);
+  color: #ff8585;
+}
+.mus-plat-badge.plat-sp {
+  background: rgba(29, 185, 84, 0.2);
+  border: 1px solid rgba(29, 185, 84, 0.4);
+  color: #1ed760;
+}
+.mus-plat-badge.plat-sc {
+  background: rgba(255, 119, 0, 0.2);
+  border: 1px solid rgba(255, 119, 0, 0.4);
+  color: #ff8833;
+}
+.mus-plat-badge.plat-web {
+  background: rgba(127, 184, 230, 0.15);
+  border: 1px solid rgba(127, 184, 230, 0.3);
+  color: #9ac7eb;
+}
+.mus-item-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.mus-item-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: #fff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mus-item-sub {
+  font-size: 10px;
+  color: rgba(255, 255, 255, 0.5);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mus-item-acts {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+.mus-act-btn {
+  padding: 4px 8px;
+  border-radius: 6px;
+  font-size: 11px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.05);
+  color: #c9d8e6;
+  cursor: pointer;
+  transition: all .15s;
+}
+.mus-act-btn:hover {
+  background: rgba(255, 255, 255, 0.15);
+  color: #fff;
+}
+.mus-act-btn.mus-act-del:hover {
+  background: rgba(244, 67, 54, 0.2);
+  border-color: rgba(244, 67, 54, 0.5);
+  color: #ff8585;
+}
+.mus-act-btn.mus-act-play {
+  background: rgba(127, 184, 230, 0.15);
+  border-color: rgba(127, 184, 230, 0.4);
+  color: #7fb8e6;
+}
+.mus-act-btn.mus-act-play:hover {
+  background: rgba(127, 184, 230, 0.3);
+  color: #fff;
+}
+.mus-empty {
+  text-align: center;
+  padding: 24px 16px;
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.35);
+  background: rgba(0, 0, 0, 0.1);
+  border-radius: 8px;
+  border: 1px dashed rgba(255, 255, 255, 0.08);
+}
+

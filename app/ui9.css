@@ -1,0 +1,67 @@
+/* ui9.css - Release 1.4 part 33: readability. Loads LAST (after wx.css).
+   1) Widgets were see-through: a glass of .32 with a light blur over a bright video / picture left the text hard to read. Now the picture BEHIND a widget is dimmed a little
+      (backdrop brightness, nothing is painted over the widget, so every design keeps its own look); a bit more over your own wallpaper (video / picture / YouTube), which can be any brightness.
+      Not touched: the outline-only design (data-wd 3), the wood designs (30-33, they have planks) and HIGHLIGHT mode (wx.css has its own, stronger one).
+   2) The side buttons (EDIT / HIGHLIGHT / HIDE / RESTART / LOCK / EXIT) were drawn at 48% opacity with a 38% fill: now solid, with a clear frame and a soft shadow.
+   3) The MY WALLPAPERS card: tabs instead of one very long column, picture cards for the ready videos (see mybg.js). */
+
+/* ---------- 1) widgets ---------- */
+html:not(.yd-wemph) body :is(.panel,.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.weather-widget,.chaos-widget,.ai-panel,.media-hub-widget,.wk-widget):not([data-wd="3"],[data-wd="30"],[data-wd="31"],[data-wd="32"],[data-wd="33"]){
+  -webkit-backdrop-filter:blur(8px) brightness(.86) saturate(1.05)!important;
+  backdrop-filter:blur(8px) brightness(.86) saturate(1.05)!important;
+}
+html:not(.yd-wemph) body.mybg-on :is(.panel,.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.weather-widget,.chaos-widget,.ai-panel,.media-hub-widget,.wk-widget):not([data-wd="3"],[data-wd="30"],[data-wd="31"],[data-wd="32"],[data-wd="33"]){
+  -webkit-backdrop-filter:blur(8px) brightness(.7) saturate(1.05)!important;
+  backdrop-filter:blur(8px) brightness(.7) saturate(1.05)!important;
+}
+
+/* ---------- 2) side buttons ---------- */
+.edge-ui .open-editor{
+  opacity:1;background:rgba(var(--p),.86);border-color:rgba(var(--a),.55);
+  -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);box-shadow:0 2px 12px rgba(0,0,0,.35);
+}
+.edge-ui .open-editor:hover,.edge-ui .open-editor:focus-visible{background:rgba(var(--p),.96);border-color:rgba(var(--a),.9);outline:none}
+.edge-ui .open-editor:focus-visible{box-shadow:0 0 0 2px rgba(var(--a),.7),0 2px 12px rgba(0,0,0,.35)}
+.edge-ui .lock-btn.on{opacity:1;background:rgba(var(--a),.3);border-color:rgba(var(--a),.85)}   /* LOCK on used to dim the button to 48% */
+.edge-ui .quit-btn{border-color:rgba(217,144,116,.6)}
+.edge-ui .host-hint{color:rgba(var(--t),.92);text-shadow:0 1px 6px rgba(0,0,0,.7)}
+
+/* ---------- 3) MY WALLPAPERS card ---------- */
+.mb-card .mb-tabs{position:sticky;top:0;z-index:5;display:flex;gap:6px;flex-wrap:wrap;margin:14px -4px 12px;padding:8px 4px;background:var(--ed-bg,rgba(var(--p),.92));border-bottom:1px solid rgba(var(--t),.12)}
+.mb-card .mb-tab{flex:1 1 auto;padding:9px 12px;border-radius:9px;border:1px solid rgba(var(--t),.18);background:rgba(var(--t),.05);color:inherit;font:inherit;font-size:11.5px;letter-spacing:.1em;cursor:pointer;white-space:nowrap}
+.mb-card .mb-tab:hover{background:rgba(var(--t),.12)}
+.mb-card .mb-tab.on{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 22%,transparent);color:var(--accent)}
+.mb-card .mb-tab:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.mb-card .mb-pane[hidden]{display:none}
+.mb-card .mb-pane>.mb-sec:first-child{margin-top:4px;padding-top:0;border-top:0}
+.mb-card .mb-gh{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:12px 0 7px;font-size:10.5px;letter-spacing:.12em;opacity:.8}
+.mb-card .mb-gh .mini-btn{margin:0}
+.mb-card .mb-yg{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.mb-card .mb-yc{position:relative;display:block;width:100%;padding:0;border-radius:11px;border:1px solid rgba(var(--t),.2);background:rgba(var(--t),.06);color:inherit;font:inherit;text-align:left;cursor:pointer;overflow:hidden}
+.mb-card .mb-yc:hover{border-color:var(--accent)}
+.mb-card .mb-yc:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.mb-card .mb-yc-i{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;background:rgba(var(--t),.1)}
+.mb-card .mb-yc-t{display:block;padding:6px 8px 7px;font-size:12px;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mb-card .mb-yc.base{border-style:dashed}
+.mb-card .mb-yc-in{position:absolute;top:6px;left:6px;padding:2px 7px;border-radius:99px;background:rgba(0,0,0,.72);color:#fff;font-size:10px;letter-spacing:.06em;display:none}
+.mb-card .mb-yc.inpl .mb-yc-in{display:block}
+.mb-card .mb-yc-add{position:absolute;top:6px;right:6px;width:26px;height:26px;border-radius:50%;border:1px solid rgba(255,255,255,.45);background:rgba(0,0,0,.72);color:#fff;font-size:16px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0}
+.mb-card .mb-yc-add:hover{background:var(--accent);color:#000}
+.mb-card .mb-yc.inpl .mb-yc-add{display:none}
+.mb-card .mb-yg.lock .mb-yc{opacity:.45;pointer-events:none}.mb-card .mb-yg.lock .mb-yc.busy{opacity:1;border-color:var(--accent)}
+.mb-card .mb-yc.busy::after{content:'';position:absolute;right:8px;bottom:30px;width:14px;height:14px;border-radius:50%;border:2px solid rgba(255,255,255,.4);border-top-color:var(--accent);animation:mbspin .8s linear infinite}
+@media (prefers-reduced-motion:reduce){.mb-card .mb-yc.busy::after{animation:none}}
+/* the ready-video card is a box with two buttons (play / add), not one button */
+.mb-card .mb-yc-main{display:block;width:100%;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.mb-card .mb-yc-main:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.mb-card .mb-pl-th{flex:none;width:64px;height:36px;border-radius:6px;object-fit:cover;background:rgba(var(--t),.1)}
+
+/* ---------- Media Hub: lower (part 33). The tile is 400 px by default (style.css / wresize.js), the list is shorter and the gaps smaller ---------- */
+.media-hub-widget .hub-list{max-height:104px;margin-top:8px}
+.media-hub-widget .hub-mode-row{margin-top:8px}
+.media-hub-widget .mw-row{margin-top:6px}
+
+/* part 34: the Media Hub always shows the seek bar and the volume bar; the seek bar is greyed out while nothing can be seeked */
+.media-hub-widget .hub-tl.off{opacity:.45}
+.media-hub-widget .hub-tl.off .mw-range,.media-hub-widget .hub-tl.off button{cursor:default}
+.media-hub-widget .hub-vol{opacity:1}

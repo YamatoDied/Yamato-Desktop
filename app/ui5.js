@@ -1,6 +1,5 @@
 /* ui5.js - Release 1.3 part 23 (loaded after ui4.js)
-   - "?" button in the head of the Edit window: show / hide ALL explanations (by default every hint is one line, see ui5.css)
-   - rarely used cards of the MINING tab start folded (once, the choice is remembered by ui2.js afterwards) */
+   - "?" button in the head of the Edit window: show / hide ALL explanations (by default every hint is one line, see ui5.css)*/
 (function () {
   'use strict';
   const OV = document.getElementById('editorOverlay');
@@ -30,19 +29,8 @@
     paintHints();
   }
 
-  const FOLD = ['mnInstallCard', 'mnGpuCard', 'mnAfkCard', 'mnApCard', 'mnAdvCard'];
-  function foldDefaults() {
-    FOLD.forEach(id => {
-      if (S.folded[id]) return;
-      const c = document.getElementById(id);
-      if (!c || !c.classList.contains('acc')) return;   // ui2.js has not made it foldable yet: try again later
-      S.folded[id] = 1; sv();
-      if (c.classList.contains('open')) { const t = c.firstElementChild; if (t) t.click(); }
-    });
-  }
-
   /* 1.3.36: tooltip with the full text + click to open one hint (no hover layout jumps, see ui5.css) */
-  const HSEL = '.ex-hint:not(.mn-err):not(.keep),.switch-text>small,.mx-hint,.page-heading p,.layout-card>p:not(.ex-hint):not(.mn-err):not(.keep)';
+  const HSEL = '.ex-hint:not(.keep),.switch-text>small,.mx-hint,.page-heading p,.layout-card>p:not(.ex-hint):not(.keep)';
   function tipHints() {
     const pg = OV.querySelector('.editor-page.active') || OV;
     pg.querySelectorAll(HSEL).forEach(h => {
@@ -57,7 +45,7 @@
     if (h && OV.contains(h) && h.classList.contains('ed-clamped')) h.classList.toggle('ed-open');
   });
   setInterval(() => {
-    try { if (!OV.classList.contains('open')) return; buildBtn(); paintHints(); foldDefaults(); tipHints(); } catch (_) {}
+    try { if (!OV.classList.contains('open')) return; buildBtn(); paintHints(); tipHints(); } catch (_) {}
   }, 1000);
   buildBtn(); paintHints();
 })();

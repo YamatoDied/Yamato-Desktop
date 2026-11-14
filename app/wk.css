@@ -1,0 +1,103 @@
+/* wk.css - Release 1.4 part 28: the WORKSHOP: the four slots on the desktop (.wk-widget, same look as the other widgets through the shared selector lists), the blocks, the editor tab. */
+body:not(.swin) #wkWidget1{position:absolute;left:calc(var(--wg-cell)*3);top:calc(110px + var(--wg-cy));z-index:6}
+body:not(.swin) #wkWidget2{position:absolute;left:calc(var(--wg-cell)*14);top:calc(110px + var(--wg-cy));z-index:6}
+body:not(.swin) #wkWidget3{position:absolute;left:calc(var(--wg-cell)*3);top:calc(330px + var(--wg-cy));z-index:6}
+body:not(.swin) #wkWidget4{position:absolute;left:calc(var(--wg-cell)*14);top:calc(330px + var(--wg-cy));z-index:6}
+body:not(.swin) .wk-widget{--wg-h:300px}
+.wk-widget .wk-inner{display:flex;flex-direction:column;height:100%;min-height:0}
+.wk-widget .wk-body{flex:1;min-height:0;overflow-x:hidden;overflow-y:auto;scrollbar-width:none;display:flex;flex-direction:column;gap:9px;padding-top:8px}
+.wk-widget .wk-frame{flex:1;min-height:0;width:100%;border:0;background:transparent;color-scheme:normal}
+.wk-b{min-width:0}
+.wk-text{line-height:1.35;word-break:break-word}
+.wk-lbl{font-size:10px;letter-spacing:.1em;opacity:.65;text-transform:uppercase}
+.wk-bigv{font-weight:600;line-height:1.1;font-variant-numeric:tabular-nums}
+.wk-barh{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:11px}
+.wk-barv{font-variant-numeric:tabular-nums;opacity:.9}
+.wk-track{height:6px;border-radius:3px;background:rgba(var(--t),.14);overflow:hidden;margin-top:3px}
+.wk-track i{display:block;height:100%;width:0;border-radius:3px;transition:width .5s ease}
+.wk-tone-norm{color:inherit}.wk-tone-dim{opacity:.6}.wk-tone-accent{color:var(--accent)}.wk-tone-warn{color:#e0a35c}.wk-tone-ok{color:#7cc794}
+.wk-track i.wk-tone-accent{background:var(--accent)}.wk-track i.wk-tone-warn{background:#e0a35c}.wk-track i.wk-tone-ok{background:#7cc794}.wk-track i.wk-tone-norm,.wk-track i.wk-tone-dim{background:rgba(var(--t),.6)}
+.wk-spark canvas{width:100%;height:44px;display:block}
+.wk-img img{display:block;width:100%}
+.wk-btnrow{display:flex}.wk-btn{width:100%}
+.wk-slider input{width:100%}
+.wk-sep{border:0;border-top:1px solid rgba(var(--t),.16);margin:2px 0;width:100%}
+.wk-empty{opacity:.6;font-size:12px}
+
+/* the tab. Colours come only from the editor window (--ed-acc, --ed-line and the shared .ex-input / .mini-btn / .switch), so every window design (0-12) fits;
+   everything may wrap and shrink (min-width:0), nothing sticks out of a card. */
+.editor-tab[data-tab="workshop"]{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.4 2.4-2.6-.6-.6-2.6z'/%3E%3C/svg%3E")}
+.wk-pri{font-weight:700}
+.wk-pri,.wk-navb.on{border-color:color-mix(in srgb,var(--ed-acc,#7fb3d8) 55%,transparent)!important;background:color-mix(in srgb,var(--ed-acc,#7fb3d8) 16%,transparent)!important;color:var(--ed-acc,#7fb3d8)!important}
+.wk-del:hover{border-color:rgba(224,120,100,.6)!important;color:#e89a8a!important}
+.wk-nav{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0 2px;padding:4px;border:1px solid var(--ed-line,rgba(255,255,255,.1));border-radius:11px;background:rgba(255,255,255,.025)}
+.wk-navb{flex:1 1 140px;min-width:0;padding:9px 10px;border:1px solid transparent;border-radius:8px;background:transparent;color:inherit;font:inherit;font-size:11.5px;font-weight:600;letter-spacing:.06em;cursor:pointer;opacity:.75;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wk-navb:hover{opacity:1;background:rgba(255,255,255,.05)}
+.wk-navb.on{opacity:1}
+.wk-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr));gap:8px;margin-top:8px}
+.wk-tpl{display:flex;flex-direction:column;gap:4px;align-items:flex-start;text-align:left;min-width:0;padding:11px 13px;border-radius:10px;border:1px solid var(--ed-line,rgba(255,255,255,.12));background:rgba(255,255,255,.03);color:inherit;cursor:pointer;font:inherit;transition:border-color .15s,background .15s}
+.wk-tpl:hover,.wk-tpl:focus-visible{border-color:color-mix(in srgb,var(--ed-acc,#7fb3d8) 60%,transparent);background:color-mix(in srgb,var(--ed-acc,#7fb3d8) 10%,transparent)}
+.wk-tpl b{font-size:12px;letter-spacing:.06em;overflow-wrap:anywhere}.wk-tpl small{opacity:.65;font-size:10.5px;line-height:1.4;overflow-wrap:anywhere}
+.wk-row{display:flex;flex-direction:column;gap:9px;padding:11px 12px;border:1px solid var(--ed-line,rgba(255,255,255,.12));border-radius:10px;margin-top:8px;background:rgba(255,255,255,.025);min-width:0}
+.wk-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-width:0}
+.wk-nm{flex:1 1 150px;min-width:0;display:flex;flex-direction:column;gap:3px}
+.wk-nm b{font-size:13px;overflow-wrap:anywhere}.wk-nm small{opacity:.6;font-size:10.5px;overflow-wrap:anywhere}
+.wk-sel{flex:0 1 170px;min-width:0;max-width:100%;padding:8px 10px;background:rgba(255,255,255,.04);color:inherit;border:1px solid var(--ed-line,rgba(255,255,255,.14));border-radius:7px;font:inherit;font-size:12px;outline:none}
+.wk-sel:focus{border-color:var(--ed-acc,#7fb3d8)}
+.wk-sel option,.ex-field select option{background:#151d26;color:#e3edf3}
+.wk-perm{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.wk-perm small{opacity:.6;font-size:10.5px}
+.wk-acts{display:flex;gap:6px;flex-wrap:wrap}.wk-acts .mini-btn{flex:0 1 auto;min-width:0;border-radius:7px}
+.wk-chips{display:flex;gap:4px;flex-wrap:wrap}
+.wk-chip{font-size:10px;letter-spacing:.08em;padding:3px 9px;border-radius:10px;border:1px solid var(--ed-line,rgba(255,255,255,.2));background:transparent;color:inherit;cursor:pointer;opacity:.6}
+.wk-chip.on{opacity:1;border-color:color-mix(in srgb,var(--ed-acc,#7fb3d8) 65%,transparent);background:color-mix(in srgb,var(--ed-acc,#7fb3d8) 16%,transparent);color:var(--ed-acc,#7fb3d8)}
+.wk-slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:8px;margin-top:8px}
+.wk-slot{display:flex;align-items:center;gap:10px;min-width:0;padding:11px 12px;border:1px solid var(--ed-line,rgba(255,255,255,.12));border-radius:10px;background:rgba(255,255,255,.025)}
+.wk-slot.on{border-color:color-mix(in srgb,var(--ed-acc,#7fb3d8) 50%,transparent)}.wk-slot.empty{opacity:.65}
+.wk-slot .switch{flex:none}
+/* text areas = .ex-input of the window design; only the shape is set here */
+.wk-ta{display:block;width:100%;box-sizing:border-box;min-height:70px;resize:vertical;font:12px ui-monospace,Consolas,monospace;line-height:1.45}
+.wk-ta.code{min-height:150px;white-space:pre;tab-size:2;overflow:auto}
+.wk-blk{border:1px solid var(--ed-line,rgba(255,255,255,.12));border-radius:10px;padding:9px 11px;margin-top:8px;background:rgba(255,255,255,.025);min-width:0}
+.wk-blk-h{display:flex;align-items:center;gap:6px;justify-content:space-between;flex-wrap:wrap}.wk-blk-h b{font-size:11px;letter-spacing:.12em;color:var(--ed-acc,#7fb3d8)}
+.wk-cols{display:flex;gap:8px;flex-wrap:wrap;min-width:0}.wk-cols>.ex-field{flex:1 1 150px;min-width:0}
+.wk-cols .ex-input,.wk-cols select,.wk-row select{width:100%;max-width:100%;box-sizing:border-box;min-width:0;text-overflow:ellipsis}
+.wk-row .wk-sel{width:auto}
+.wk-note{font-size:11px;opacity:.7;line-height:1.5;margin-top:8px;overflow-wrap:anywhere}
+.wk-warn{border-color:rgba(224,163,92,.5)!important;background:rgba(224,163,92,.08)!important}
+.wk-prevbox{display:flex;justify-content:center;padding:10px 0;overflow:hidden}.wk-prevbox .wk-widget{position:relative!important;left:auto!important;top:auto!important;width:320px;max-width:100%;height:340px}
+.wk-btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;min-width:0}.wk-btns .mini-btn{flex:0 1 auto;min-width:0;border-radius:7px;white-space:normal}
+#wkTabRoot details>summary{cursor:pointer}
+#wkTabRoot pre.wk-note{max-width:100%;overflow:auto}
+#wkTabRoot .switch-row{min-width:0}#wkTabRoot .switch-text{min-width:0;overflow-wrap:anywhere}
+.move-mode .wk-widget .wk-frame{pointer-events:none}   /* while moving a widget the frame must not eat the mouse */
+
+/* part 30: buttons stand in a row, the player block, picking / combining, a visible thin scrollbar in a full widget */
+.wk-widget .wk-body{scrollbar-width:thin;scrollbar-color:rgba(var(--t),.28) transparent}
+.wk-btnrow{display:flex;gap:6px;flex-wrap:wrap}.wk-btnrow .wk-btn{flex:1 1 auto;width:auto;min-width:0;padding:7px 10px}
+.wk-player{display:flex;flex-direction:column;min-width:0}
+.wk-player .mw-body{grid-template-columns:72px minmax(0,1fr);gap:12px;margin-top:0}.wk-player .mw-album{width:72px;height:72px}
+.wk-player .mw-tl{margin-top:12px!important}.wk-player .mw-ctl{margin-top:10px!important}.wk-player .mw-vol{margin-top:10px!important}
+.wk-player .mw-tl.wk-off{opacity:.35;pointer-events:none}
+.wk-player button:disabled,.wk-player input:disabled{opacity:.4;cursor:default}
+.wk-pickbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:8px 0 2px;padding:8px 10px;border:1px dashed var(--ed-line,rgba(255,255,255,.18));border-radius:10px;min-width:0}
+.wk-pickn{font-size:11px;opacity:.8;flex:1 1 180px;min-width:0;overflow-wrap:anywhere}
+.wk-btns .mini-btn:disabled{opacity:.4;cursor:default}
+.wk-tpl{position:relative}.wk-tpl em{font-style:normal;font-size:10px;opacity:.5}.wk-tpl em:empty{display:none}
+.wk-tpl.on{border-color:color-mix(in srgb,var(--ed-acc,#7fb3d8) 70%,transparent);background:color-mix(in srgb,var(--ed-acc,#7fb3d8) 14%,transparent)}
+.wk-tpl.on::after{content:'\2713';position:absolute;top:8px;right:11px;font-weight:700;color:var(--ed-acc,#7fb3d8)}
+.wk-cb{flex:none;width:16px;height:16px;accent-color:var(--ed-acc,#7fb3d8);cursor:pointer}
+
+/* ===== part 35: template tiles with a LIVE picture, one-press "to desktop", two-column editor ===== */
+.wk-grid{grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}
+.wk-tpl{cursor:pointer;gap:6px}
+.wk-tpl:focus-visible{outline:2px solid var(--ed-acc,#7fb3d8);outline-offset:2px}
+.wk-tpl-pv{width:100%;height:150px;flex:none;position:relative;overflow:hidden;border-radius:9px;border:1px solid var(--ed-line,rgba(255,255,255,.12));background:rgba(0,0,0,.28);pointer-events:none;margin-bottom:2px}
+.wk-tpl-pv .wk-widget.wk-pvw{position:absolute!important;left:50%!important;top:4px!important;right:auto!important;bottom:auto!important;width:300px;height:260px;margin:0;transform:translateX(-50%) scale(.6);transform-origin:top center;display:block!important;visibility:visible!important;opacity:1!important}
+.wk-tpl-code{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:700 26px ui-monospace,Consolas,monospace;color:var(--ed-acc,#7fb3d8);opacity:.8}
+.wk-tpl-go{margin-top:auto;align-self:stretch;text-align:center}
+.wk-tpl.on::after{top:8px;right:10px;background:rgba(0,0,0,.6);border-radius:50%;width:22px;height:22px;display:flex;align-items:center;justify-content:center}
+.wk-edgrid{display:grid;grid-template-columns:minmax(250px,330px) minmax(0,1fr);gap:12px;align-items:start;min-width:0}
+.wk-edl{position:sticky;top:0;min-width:0;z-index:2}
+.wk-edr{min-width:0}
+.wk-edl .wk-prevbox .wk-widget{width:100%;max-width:300px;height:330px}
+@media (max-width:1100px){.wk-edgrid{grid-template-columns:minmax(0,1fr)}.wk-edl{position:static}}

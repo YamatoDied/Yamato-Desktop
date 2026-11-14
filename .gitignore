@@ -1,5 +1,2 @@
-mining/xmrig.exe
-mining/xmrig-cuda.dll
-mining/*.log
 app/data/
 extras/*.exe

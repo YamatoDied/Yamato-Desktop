@@ -42,7 +42,6 @@
     ai: ['ШІ: провайдер, ключ, модель, голос, поведінка.', 'AI: provider, key, model, voice, behaviour.'],
     chat: ['Чат із ШІ-помічником.', 'Chat with the AI assistant.'],
     perf: ['Лагає? Тут усе про швидкість: графіка, процесор, пам’ять, другий монітор.', 'Lags? Everything about speed: graphics, CPU, memory, the second monitor.'],
-    mining: ['Майнінг: гаманець, потужність, автопауза, статистика.', 'Mining: wallet, power, auto-pause, statistics.'],
     system: ['Автозапуск з Windows, GPU, оновлення, панель EDIT / EXIT, вихід.', 'Start with Windows, GPU, updates, the EDIT / EXIT panel, quit.'],
     edwin: ['Вигляд самого вікна редагування: розмір, прозорість, тема.', 'Look of the Edit window itself: size, opacity, theme.'],
     about: ['Версія, автор, інформація про шпалери.', 'Version, author, info about the wallpaper.']
@@ -90,7 +89,6 @@
     ['ШІ: ключ, провайдер, модель', 'AI: key, provider, model', 'ші ии ai ключ api провайдер модель сервер gpt key provider model server', 'ai', ['ПРОВАЙДЕР', 'PROVIDER']],
     ['Голос і мікрофон для ШІ', 'Voice and microphone for the AI', 'голос мікрофон мікрофон мова voice microphone speech', 'ai', null],
     ['Поспілкуватись із ШІ', 'Chat with the AI', 'чат шi ші помічник написати chat assistant talk', 'chat', null],
-    ['Майнінг: гаманець і потужність', 'Mining: wallet and power', 'майнінг майнинг монеро xmr гаманець кошелек потужність процесор mining monero wallet power cpu gpu', 'mining', null],
     ['Змінити вигляд самого вікна налаштувань', 'Change the look of this settings window', 'вікно редактора налаштувань прозорість розмір тема window editor opacity size theme', 'edwin', null],
     ['Зробити меню більшим / меншим (A− A+)', 'Make the menu bigger / smaller (A− A+)', 'масштаб розмір меню шрифт а+ scale menu zoom size', 'about', null, '#uiScaleVal'],
     ['Змінити мову інтерфейсу (UA / EN)', 'Change the interface language (UA / EN)', 'мова язык language українська english англійська', 'about', null, '.language-switch'],
@@ -253,7 +251,7 @@
   function crumb(r) { return (r.g ? r.g + ' › ' : '') + r.tabName + (r.sub && r.kind !== 'tab' ? ' › ' + r.sub : ''); }
   function resRow(r) {
     const row = el('button', 'lost-row'); row.type = 'button';
-    const m = el('span', 'lost-main'); m.append(el('b', '', r.title), el('small', '', crumb(r)));
+    const m = el('span', 'lost-main'), tb = el('b'), sm = el('small'); tb.textContent = r.title; sm.textContent = crumb(r); m.append(tb, sm);   // part 27: the texts come from the page (a playlist name is one of them): text, never HTML
     row.append(m, el('span', 'lost-go', t('go') + ' →'));
     row.onclick = () => jump(r);
     return row;

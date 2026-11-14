@@ -1,0 +1,129 @@
+#!/usr/bin/env bash
+# Yamato Desktop launcher (Linux).
+#   yamato-desktop            Qt window under all other windows (falls back to browser mode if Qt cannot start)
+#   yamato-desktop --browser  no Qt: backend + page in your browser (add --kiosk for full screen)
+#   yamato-desktop --diag     print a report (distro, session, Qt, libraries) and exit
+#   yamato-desktop --safe on|off|status   safe mode = no GPU (also: YD_SAFE=1 for one run; YD_WINTYPE=desktop|normal)
+#   yamato-desktop --help
+# Every start is logged to ~/.local/share/YamatoDesktop/yd-launch.log
+HERE="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
+DATA="${XDG_DATA_HOME:-$HOME/.local/share}/YamatoDesktop"
+VENV="$DATA/venv"
+LOG="$DATA/yd-launch.log"
+mkdir -p "$DATA" 2>/dev/null
+[ -f "$LOG" ] && [ "$(stat -c %s "$LOG" 2>/dev/null || echo 0)" -gt 300000 ] && mv -f "$LOG" "$LOG.old"
+
+ARGS=("$@")
+PY=python3; [ -x "$VENV/bin/python" ] && PY="$VENV/bin/python"
+say()    { echo "$*" >&2; echo "$(date '+%F %T') $*" >> "$LOG"; }
+notify() { command -v notify-send >/dev/null 2>&1 && notify-send -a "Yamato Desktop" -i "$(dirname "$HERE")/extras/icon.png" "Yamato Desktop" "$1" 2>/dev/null; }
+distro() { . /etc/os-release 2>/dev/null; echo "${ID:-unknown} ${ID_LIKE:-}"; }
+
+# the command that installs the system libraries Qt needs, for this distribution
+libs_cmd() {
+  case " $(distro) " in
+    *" arch "*|*" manjaro "*|*" endeavouros "*|*" cachyos "*) echo "sudo pacman -S --needed xcb-util-cursor xcb-util-wm xcb-util-image xcb-util-keysyms xcb-util-renderutil libxkbcommon-x11 nss wmctrl ffmpeg" ;;
+    *" debian "*|*" ubuntu "*|*" linuxmint "*|*" pop "*) echo "sudo apt install libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-render-util0 libxcb-xinerama0 libxkbcommon-x11-0 libnss3 wmctrl ffmpeg" ;;
+    *" fedora "*|*" rhel "*|*" centos "*) echo "sudo dnf install xcb-util-cursor xcb-util-wm xcb-util-image xcb-util-keysyms xcb-util-renderutil libxkbcommon-x11 nss wmctrl ffmpeg-free" ;;
+    *" suse "*|*" opensuse"*) echo "sudo zypper install libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-render-util0 libxkbcommon-x11-0 mozilla-nss wmctrl ffmpeg" ;;
+    *) echo "" ;;
+  esac
+}
+
+diag() {
+  echo "== Yamato Desktop diagnostics =="
+  echo "distro:   $(distro)"
+  echo "desktop:  ${XDG_CURRENT_DESKTOP:-?}   session: ${XDG_SESSION_TYPE:-?}   DISPLAY=${DISPLAY:-}  WAYLAND_DISPLAY=${WAYLAND_DISPLAY:-}"
+  echo "python:   $($PY --version 2>&1)  ($PY)"
+  echo "venv:     $([ -x "$VENV/bin/python" ] && echo yes || echo 'NO (run install.sh)')"
+  local out; out="$("$PY" -c "import PySide6, PySide6.QtWebEngineWidgets as w; print('PySide6', PySide6.__version__)" 2>&1)"
+  echo "qt:       $(echo "$out" | tail -n 1)"
+  echo "wmctrl:   $(command -v wmctrl || echo 'not installed (optional)')"
+  echo "ffmpeg:   $(command -v ffmpeg || echo 'not installed (optional)')"
+  echo "browser:  $(command -v firefox firefox-esr chromium google-chrome-stable brave 2>/dev/null | head -n1 || true)"
+  local cmd; cmd="$(libs_cmd)"
+  if command -v ldconfig >/dev/null 2>&1; then
+    for l in libxcb-cursor.so.0 libxkbcommon-x11.so.0 libnss3.so libxcb-icccm.so.4; do
+      ldconfig -p 2>/dev/null | grep -q "$l" && echo "lib:      $l ok" || echo "lib:      $l MISSING"
+    done
+  fi
+  [ -n "$cmd" ] && echo "libs fix: $cmd"
+  echo "safe:     $("$PY" "$HERE/yd_safe.py" status 2>&1)"
+  echo "wintype:  ${YD_WINTYPE:-auto} (auto = desktop type everywhere except KDE)"
+  echo "log:      $LOG  (and $DATA/yd-diag.log)"
+}
+
+case "$1" in
+  --help|-h) sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+  --diag)    diag; exit 0 ;;
+  --safe)    "$PY" "$HERE/yd_safe.py" "${2:-status}"; exit $? ;;
+  --browser) shift; exec python3 "$HERE/yd_browser.py" "$@" ;;
+esac
+
+browser_fallback() {
+  # $1 = reason for the user. Browser mode needs only python3 (standard library).
+  local cmd; cmd="$(libs_cmd)"
+  say "Qt window did not start: $1"
+  [ -n "$cmd" ] && say "To fix the Qt window install the libraries:  $cmd   (then start again)"
+  say "Run '$HERE/yamato-desktop --diag' for a full report."
+  if [ "$YD_NO_FALLBACK" = "1" ]; then return 1; fi
+  notify "The wallpaper window could not start, opening it in the browser instead. Details: yd-launch.log"
+  say "Starting browser mode."
+  exec python3 "$HERE/yd_browser.py" "${ARGS[@]}"
+}
+
+command -v "$PY" >/dev/null 2>&1 || { say "python3 is not installed. Run $HERE/install.sh"; notify "python3 is missing, run install.sh"; exit 1; }
+
+# 1) can Qt be imported at all? (keep the real error instead of hiding it)
+IMPERR="$("$PY" -c "import PySide6.QtWebEngineWidgets" 2>&1)"
+if [ $? -ne 0 ]; then
+  if [ ! -x "$VENV/bin/python" ] && ! "$PY" -c "import PySide6" 2>/dev/null; then
+    browser_fallback "PySide6 is not installed (install.sh was not run)"
+  else
+    browser_fallback "PySide6 import failed: $(echo "$IMPERR" | tail -n 1)"
+  fi
+  exit $?
+fi
+
+# 2) start the Qt window as a child, keep its stderr, and look at how it ended.
+#    A crash (signal, or a non-zero exit after the window was running) is NOT fatal: wait a little (1, 2, 4 ... 30 s),
+#    start again; after 2 crashes in 10 minutes the window starts in safe mode (no GPU); after 6 we open the browser.
+while true; do
+  RUNLOG="$(mktemp "${TMPDIR:-/tmp}/yd-run.XXXXXX")"
+  echo "$(date '+%F %T') start: $PY yd_window.py $* (desktop=${XDG_CURRENT_DESKTOP:-?} session=${XDG_SESSION_TYPE:-?} $("$PY" "$HERE/yd_safe.py" status 2>&1 | head -c 60))" >> "$LOG"
+  START=$(date +%s)
+  "$PY" "$HERE/yd_window.py" "${ARGS[@]}" 2> >(tee "$RUNLOG" >&2) &
+  PID=$!
+  trap 'kill -TERM $PID 2>/dev/null; STOPPED=1' TERM INT HUP
+  wait $PID; RC=$?
+  # wait returns early when a trapped signal arrives: wait for the child itself
+  [ "$STOPPED" = "1" ] && { wait $PID 2>/dev/null; RC=143; }
+  trap - TERM INT HUP
+  sleep 0.3
+  cat "$RUNLOG" >> "$LOG" 2>/dev/null
+  ELAPSED=$(( $(date +%s) - START ))
+  if [ $RC -eq 0 ] || [ $RC -eq 129 ] || [ $RC -eq 130 ] || [ $RC -eq 143 ]; then rm -f "$RUNLOG"; exit $RC; fi   # normal exit, or we were stopped by HUP/INT/TERM
+  if grep -q "already running" "$RUNLOG"; then rm -f "$RUNLOG"; exit 0; fi
+  # MISSING = the program could not even start (library / package / display). Qt prints harmless "xcb" warnings all the time,
+  # so the word xcb alone is NOT enough: a GPU crash with such a warning above it must go through restart + safe mode.
+  MISSING="$(grep -m1 -i -E 'Could not load the Qt platform plugin|could not connect to display|cannot open shared object|error while loading shared libraries|ImportError|ModuleNotFoundError|PySide6 is missing' "$RUNLOG" | head -c 300)"
+  REASON="${MISSING:-$(grep -m1 -i -E 'xcb|platform plugin|libGL|Traceback|Error' "$RUNLOG" | head -c 300)}"
+  rm -f "$RUNLOG"
+  if [ $ELAPSED -lt 30 ] && [ "$CRASHES_THIS_RUN" != "1" ] && [ -n "$MISSING" ]; then
+    # it never got going because of a missing library / package (not a GPU crash). Open the browser version and show the real reason
+    browser_fallback "exit code $RC after ${ELAPSED}s: ${REASON:-no message}"
+    exit $?
+  fi
+  [ $ELAPSED -ge 120 ] && "$PY" "$HERE/yd_safe.py" ok          # it ran fine for a while: forget older crashes
+  read -r N WAIT SAFE GIVEUP < <("$PY" "$HERE/yd_safe.py" crash)
+  say "Yamato Desktop crashed (exit code $RC after ${ELAPSED}s, crash #${N:-?}): ${REASON:-no message}"
+  if [ "$GIVEUP" = "1" ]; then
+    notify "The window keeps crashing, opening it in the browser instead."
+    say "Too many crashes. Starting browser mode. Try 'yamato-desktop --safe on' and start again."
+    exec python3 "$HERE/yd_browser.py" "${ARGS[@]}"
+  fi
+  [ "$SAFE" = "1" ] && say "Safe mode is ON (no GPU). Turn it off with: yamato-desktop --safe off"
+  CRASHES_THIS_RUN=1
+  say "Starting again in ${WAIT:-2}s."
+  sleep "${WAIT:-2}"
+done

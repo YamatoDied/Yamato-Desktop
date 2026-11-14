@@ -5,9 +5,9 @@
    Alt = no snapping, double-click on a handle = default size, Esc = cancel. The top-left corner of the widget stays where it is. */
 (function () {
   if (typeof state === 'undefined' || typeof SECONDARY === 'undefined') return;
-  const SEL = {timer: '#timerWidget', daily: '#dailyWidget', calc: '#calcWidget', pct: '#pctWidget', musicw: '#mwWidget', aiPanel: '#aiPanel', weather: '#weatherWidget', notesPanel: '#notesPanel', progressPanel: '#progressPanel', sysPanel: '#sysPanel', mediaPanel: '#mediaPanel', chaos: '#chaosWidget', mining: '#miningWidget'};
+  const SEL = {timer: '#timerWidget', daily: '#dailyWidget', calc: '#calcWidget', pct: '#pctWidget', musicw: '#mwWidget', aiPanel: '#aiPanel', weather: '#weatherWidget', notesPanel: '#notesPanel', progressPanel: '#progressPanel', sysPanel: '#sysPanel', mediaPanel: '#mediaPanel', chaos: '#chaosWidget', mediaHub: '#mediaHubWidget', wk1: '#wkWidget1', wk2: '#wkWidget2', wk3: '#wkWidget3', wk4: '#wkWidget4'};
   const KEYS = Object.keys(SEL), ALL = KEYS.map(k => SEL[k]).join(',');
-  const DEF = [400, 240], DEFH = {calc: 262, timer: 208, daily: 216, pct: 200, weather: 224}, DEFC = {calc: 9, timer: 9, daily: 9, pct: 9, weather: 9}, PANELS = ['notesPanel', 'progressPanel', 'sysPanel', 'mediaPanel'], MIN = [180, 170], MAX = [900, 1000], STEP = 60, SNAP_PX = 18, NEAR = 130;
+  const DEF = [400, 240], DEFH = {calc: 262, timer: 208, daily: 216, pct: 200, weather: 224, mediaHub: 400, wk1: 300, wk2: 300, wk3: 300, wk4: 300}, DEFC = {calc: 9, timer: 9, daily: 9, pct: 9, weather: 9}, PANELS = ['notesPanel', 'progressPanel', 'sysPanel', 'mediaPanel'], MIN = [180, 170], MAX = [900, 1000], STEP = 60, SNAP_PX = 18, NEAR = 130;
   const el = k => document.querySelector(SEL[k]);
   const wgsNow = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--wgs')) || 1;
   const sizeOf = k => {
@@ -19,13 +19,7 @@
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
   
   const defUpd = () => { DEF[0] = Math.round(innerWidth / 48 * 10 / wgsNow()); DEF[1] = 240; };   // 10 cells wide (the same as --wg-dw in style.css)
-  const natH = k => {   // 1.3: the mining tile has no fixed default height: it is exactly as tall as its content (where the scroll bar disappears)
-    const e = el(k); if (!e || !e.offsetWidth) return DEF[1];
-    const o = e.style.getPropertyValue('height'), pr = e.style.getPropertyPriority('height');
-    e.style.setProperty('height', 'auto', 'important'); const h = Math.ceil(e.offsetHeight / wgsNow());
-    if (o) e.style.setProperty('height', o, pr); else e.style.removeProperty('height'); return Math.max(MIN[1], h);
-  };
-  const defOf = k => [DEFC[k] ? Math.round(DEF[0] * DEFC[k] / 10) : DEF[0], k === 'mining' ? natH(k) : (DEFH[k] || DEF[1])];   // same numbers as --wg-w / --wg-h in style.css
+  const defOf = k => [DEFC[k] ? Math.round(DEF[0] * DEFC[k] / 10) : DEF[0], DEFH[k] || DEF[1]];   // same numbers as --wg-w / --wg-h in style.css
   defUpd();
   let hov = null, hideT = 0, RZ = null;
 
@@ -42,7 +36,7 @@
   window.wzApply = apply;
   /* 4.2: lock - a locked widget cannot be moved (mouse or arrow keys) and its resize handles are off; sizes can still be typed in */
   const lang = () => state.uiLang === 'EN' ? 1 : 0;
-  const NAMES = {timer: ['Таймер', 'Timer'], daily: ['Задачі', 'Daily'], calc: ['Калькулятор', 'Calculator'], pct: ['Відсотки / заряд', 'Percent / battery'], musicw: ['Музика', 'Music'], aiPanel: ['ШІ-помічник', 'AI assistant'], weather: ['Погода', 'Weather'], notesPanel: ['Нотатки', 'Notes'], progressPanel: ['Прогрес', 'Progress'], sysPanel: ['Система', 'System'], mediaPanel: ['Плеєр (панель)', 'Player (panel)'], chaos: ['Хаос', 'Chaos'], mining: ['Майнінг', 'Mining']};
+  const NAMES = {timer: ['Таймер', 'Timer'], daily: ['Задачі', 'Daily'], calc: ['Калькулятор', 'Calculator'], pct: ['Відсотки / заряд', 'Percent / battery'], musicw: ['Музика', 'Music'], aiPanel: ['ШІ-помічник', 'AI assistant'], weather: ['Погода', 'Weather'], notesPanel: ['Нотатки', 'Notes'], progressPanel: ['Прогрес', 'Progress'], sysPanel: ['Система', 'System'], mediaPanel: ['Плеєр (панель)', 'Player (panel)'], chaos: ['Хаос', 'Chaos']};
   const T = {lock: ['Заблокувати віджет (не посунеш випадково)', 'Lock widget (cannot be moved by accident)'], unlock: ['Розблокувати віджет', 'Unlock widget'], same: ['= як у…', '= same as…'],
     locked: ['Заблоковано', 'Locked'], lockS: ['Заблокувати', 'Lock'], w: ['Ширина', 'Width'], h: ['Висота', 'Height'], def: ['Розмір за замовчуванням', 'Default size']};
   const tt = k => T[k][lang()], nm = k => NAMES[k][lang()];

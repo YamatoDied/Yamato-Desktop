@@ -156,16 +156,14 @@
     adLevel: () => AD.lv,
     chaosK: () => isOn() ? (v('chaos') || 1) * (AD.lv >= 2 ? .8 : 1) : 1,
     on: isOn, v: v, snap: avg,
-    mine: false,   // set by mining.js: mining runs and "mining first" is on -> the wallpaper draws at most 20 FPS and leaves the rest to the miner
-    dead: false, wake: false,   // part 32 'dead wallpaper' (set by mining.js): the picture is frozen while the miner runs; it wakes for 3 s every minute
     afk: false,   // set by mega.js: nobody at the PC -> the wallpaper is NOT frozen, it just redraws once per second
-    fpsMs: def => { if (PF.dead && !PF.wake) return 4000; if (PF.afk) return 1000; if (!isOn()) return PF.mine ? Math.max(def, 47) : def; let f = lite() ? v('fps2') : v('fps'); const d = deskF(); if (d) f = lite() ? Math.min(d, f) : d; if (PF.mine) f = Math.min(f, 20); return f >= 60 ? 1 : Math.max(8, 1000 / f - 3); },
+    fpsMs: def => { if (PF.afk) return 1000; if (!isOn()) return def; let f = lite() ? v('fps2') : v('fps'); const d = deskF(); if (d) f = lite() ? Math.min(d, f) : d; return f >= 60 ? 1 : Math.max(8, 1000 / f - 3); },
     edgeScale: () => (v('edgeRes') || 100) / 100,
     dprCap: def => isOn() ? v('dpr') : def,
     fxMs: def => isOn() ? v('fx') : def,
     audioMs: def => !isOn() ? def : (lite() ? Math.max(v('audio'), 120) : v('audio')),
     sceneQ: def => isOn() ? v('sceneQ') : def,
-    sceneFps: def => { if (PF.dead && !PF.wake) return 0.2; if (PF.afk) return 1; if (!isOn()) return PF.mine ? Math.min(def, 20) : def; const cap = Math.min(AD.lv >= 2 ? 15 : AD.lv >= 1 ? 20 : 99, PF.mine ? 20 : 99), d = deskF(); if (d) return Math.min(lite() ? Math.min(d, v('fps2')) : d, cap); return Math.min(def, lite() ? Math.min(v('sceneFps'), v('fps2')) : v('sceneFps'), cap); },
+    sceneFps: def => { if (PF.afk) return 1; if (!isOn()) return def; const cap = AD.lv >= 2 ? 15 : AD.lv >= 1 ? 20 : 99, d = deskF(); if (d) return Math.min(lite() ? Math.min(d, v('fps2')) : d, cap); return Math.min(def, lite() ? Math.min(v('sceneFps'), v('fps2')) : v('sceneFps'), cap); },
     still: () => isOn() && !!v('still'),
     statePollMs: def => (isOn() && v('poll2')) ? Math.max(def, 2500) : def,
     sysSkip: () => { if (!(isOn() && lite())) return false; PF._sy = (PF._sy || 0) + 1; return PF._sy % 3 !== 0; },

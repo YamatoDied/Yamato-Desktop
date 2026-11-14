@@ -1,0 +1,27 @@
+/* mons.css - Release 1.4 part 13: MONITORS card with smooth slide-out accordion */
+.mon-card .mon-rows{display:flex;flex-direction:column;gap:10px;margin-top:10px}
+.mon-card .mon-row{padding:0;overflow:hidden;border:1px solid rgba(var(--t),.14);border-radius:14px;background:rgba(var(--t),.04);transition:border-color .2s ease,box-shadow .2s ease,background-color .2s ease}
+.mon-card .mon-row:hover{border-color:rgba(var(--t),.28)}
+.mon-card .mon-row.open{border-color:var(--accent);background:rgba(var(--t),.06);box-shadow:0 4px 18px rgba(0,0,0,.15)}
+.mon-card .mon-row.paused{border-color:var(--accent);background:rgba(var(--t),.08)}
+
+.mon-card .mon-head-btn{all:unset;box-sizing:border-box;width:100%;padding:12px 14px;display:flex;align-items:center;justify-content:space-between;cursor:pointer;user-select:none;transition:background-color .15s ease}
+.mon-card .mon-head-btn:hover{background:rgba(var(--t),.05)}
+.mon-card .mon-name{display:flex;flex-direction:column;gap:2px;letter-spacing:.14em;font-size:12px}
+.mon-card .mon-name small{opacity:.65;letter-spacing:.02em;font-size:11px}
+
+.mon-card .mon-badge{font-size:10px;font-weight:600;padding:3px 9px;border-radius:6px;letter-spacing:.08em;background:rgba(var(--t),.08);color:rgb(var(--t));margin-left:auto;margin-right:12px}
+.mon-card .mon-st-snd{background:rgba(var(--a),.22);color:var(--accent);border:1px solid rgba(var(--a),.45)}
+.mon-card .mon-st-paused{background:rgba(255,80,80,.18);color:#ff7070;border:1px solid rgba(255,80,80,.4)}
+
+.mon-card .mon-chev{font-size:14px;opacity:.6;transition:transform .24s cubic-bezier(.2,.8,.2,1);color:rgb(var(--t))}
+.mon-card .mon-row.open .mon-chev{transform:rotate(180deg);opacity:1;color:var(--accent)}
+
+.mon-card .mon-body-collapse{display:none;padding:8px 14px 14px;border-top:1px solid rgba(var(--t),.08);animation:monSlide .22s cubic-bezier(.2,.8,.2,1)}
+.mon-card .mon-body-collapse.open{display:block}
+@keyframes monSlide{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:translateY(0)}}
+
+.mon-card .mon-snd,.mon-card .mon-sl{margin-top:10px}
+.mon-card .mon-v{opacity:.8}
+.mon-card .mon-rs{margin-top:4px;font-size:10px;padding:3px 8px}
+.mon-card .mb-lead,.mon-card .mb-hint{opacity:.75;font-size:12px;line-height:1.45;margin:6px 0}

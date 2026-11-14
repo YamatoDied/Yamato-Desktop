@@ -12,10 +12,10 @@
 
   /* ---------- 1) side bar ---------- */
   const GROUPS = [
-    {n: ['РОБОЧИЙ СТІЛ', 'DESKTOP'], t: ['layout', 'desk', 'hotkeys', 'widgets', 'clock']},
-    {n: ['ВИГЛЯД', 'LOOK'], t: ['style', 'effects', 'sound', 'edges', 'presets']},
+    {n: ['РОБОЧИЙ СТІЛ', 'DESKTOP'], t: ['layout', 'desk', 'hotkeys', 'widgets', 'workshop', 'music', 'clock']},
+    {n: ['ВИГЛЯД', 'LOOK'], t: ['style', 'effects', 'snow', 'sound', 'edges', 'presets']},
     {n: ['РОЗУМНЕ', 'SMART'], t: ['ai', 'chat', 'auto']},
-    {n: ['ПРОГРАМА', 'APP'], t: ['perf', 'mining', 'system', 'edwin', 'about']}
+    {n: ['ПРОГРАМА', 'APP'], t: ['perf', 'system', 'edwin', 'about']}
   ];
   const tabsEl = document.querySelector('.editor-tabs');
   const tabBtn = k => tabsEl.querySelector('.editor-tab[data-tab="' + k + '"]');
@@ -65,7 +65,9 @@
   /* ---------- 3) widget tiles: names + icons ---------- */
   const WN = {
     notesPanel: ['Нотатки', 'Notes', '✎'], aiPanel: ['ШІ-помічник', 'AI assistant', '✦'], progressPanel: ['Прогрес', 'Progress', '%'],
-    sysPanel: ['Система', 'System', '▤'], mediaPanel: ['Плеєр', 'Player', '▶'], musicw: ['Музика', 'Music', '♪'], pct: ['Заряд', 'Battery', '⚡'],
+    sysPanel: ['Система', 'System', '▤'], mediaPanel: ['Плеєр WE', 'WE Player', '▶'], musicw: ['Музика', 'Music', '♪'], pct: ['Заряд', 'Battery', '⚡'],
+    mediaHub: ['Медіа-хаб', 'Media Hub', '⏯'],
+    wk1: ['Мій віджет 1', 'My widget 1', '✚'], wk2: ['Мій віджет 2', 'My widget 2', '✚'], wk3: ['Мій віджет 3', 'My widget 3', '✚'], wk4: ['Мій віджет 4', 'My widget 4', '✚'],
     timer: ['Таймер', 'Timer', '⏱'], daily: ['Щоденні задачі', 'Daily tasks', '✓'], calc: ['Калькулятор', 'Calculator', '='], weather: ['Погода', 'Weather', '☀'], chaos: ['Хаос', 'Chaos', '☠']
   };
   const sentence = s => {

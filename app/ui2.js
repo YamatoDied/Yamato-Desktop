@@ -91,7 +91,7 @@
       if (!g2) { g2 = el('div', 'ed-group ed-g2'); root.append(g2); }
       let gx = root.querySelector(':scope > .ed-gx'); if (!gx) { gx = el('div', 'ed-group ed-gx'); root.append(gx); }   // 1.3: the standard widgets (bottom row) are a group of their own, the other widgets are below it
       if (gx.textContent !== L('gX')) gx.textContent = L('gX');
-      let gy = root.querySelector(':scope > .ed-gy'); if (!gy) { gy = el('div', 'ed-group ed-gy'); root.append(gy); }   // 1.3 part 46: the extra widgets are two groups: daily (timer, tasks, calculator, battery) and online / special (weather, AI, mining, chaos)
+      let gy = root.querySelector(':scope > .ed-gy'); if (!gy) { gy = el('div', 'ed-group ed-gy'); root.append(gy); }   // 1.3 part 46: the extra widgets are two groups: daily (timer, tasks, calculator, battery) and online / special (weather, AI, chaos)
       if (gy.textContent !== L('gY')) gy.textContent = L('gY');
       if (g1.textContent !== L('gW')) g1.textContent = L('gW');
       if (g2.textContent !== L('gL')) g2.textContent = L('gL');

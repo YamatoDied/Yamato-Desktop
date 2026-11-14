@@ -1,7 +1,7 @@
 // Run: node extras/tests/run-widgets-test.js   (part 46: arena winner wired in + the two extra-widget groups; real headless Chromium)
 const fs = require('fs'), path = require('path');
-const PPT = process.env.PUPPETEER || '/home/claude/.npm-global/lib/node_modules/@mermaid-js/mermaid-cli/node_modules/puppeteer';
-const CHROME = process.env.CHROME || '/home/claude/.cache/puppeteer/chrome/linux-131.0.6778.204/chrome-linux64/chrome';
+const PPT = process.env.PUPPETEER || '/opt/npm-tools/node_modules/puppeteer';
+const CHROME = process.env.CHROME || '/opt/pw-browsers/chromium-1243/chrome-linux64/chrome';
 const puppeteer = require(PPT), sleep = ms => new Promise(r => setTimeout(r, ms));
 const APP = 'file://' + path.join(__dirname, '..', '..', 'app', 'index.html').split(path.sep).map(encodeURIComponent).join('/').replace('%3A', ':');
 let fail = 0; const ok = (c, m) => { if (!c) fail++; console.log((c ? 'OK   ' : 'FAIL ') + m); };
@@ -35,7 +35,7 @@ let fail = 0; const ok = (c, m) => { if (!c) fail++; console.log((c ? 'OK   ' : 
   const pos = k => ks.indexOf(k), inOrder = a => { const p = a.map(pos).filter(i => i >= 0); return p.length >= 2 && p.every((v, i) => !i || v > p[i - 1]); };   // sysPanel / aiPanel exist only with the Windows host
   ok(inOrder(['g1', 'notesPanel', 'progressPanel', 'sysPanel', 'mediaPanel', 'musicw', 'gx']), 'standard group in order, before the daily group');
   ok(inOrder(['gx', 'timer', 'daily', 'calc', 'pct', 'gy']), 'DAILY group: timer, tasks, calculator, battery');
-  ok(inOrder(['gy', 'weather', 'aiPanel', 'mining', 'chaos', 'g2']), 'ONLINE & SPECIAL group: weather, AI, mining, chaos');
+  ok(inOrder(['gy', 'weather', 'aiPanel', 'chaos', 'g2']), 'ONLINE & SPECIAL group: weather, AI, chaos');
   const labels = (g || []).filter(x => x.tx).map(x => x.tx); console.log('     headings:', labels.join(' | '));
   ok(labels.some(l => /DAILY WIDGETS/.test(l)) && labels.some(l => /ONLINE & SPECIAL/.test(l)), 'EN headings of both groups');
   ok(errs.length === 0, 'no JS errors' + (errs.length ? ': ' + errs.slice(0, 3).join(' | ') : ''));

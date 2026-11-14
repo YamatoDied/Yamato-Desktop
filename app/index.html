@@ -17,7 +17,6 @@ document.title = "Yamato Desktop YD Release [YD" + YD_MON + "]";</script>
 <link rel="stylesheet" href="ui3.css">
 <link rel="stylesheet" href="ui4.css">
 <link rel="stylesheet" href="perf.css">
-<link rel="stylesheet" href="mining.css">
 <link rel="stylesheet" href="ui5.css">
 <link rel="stylesheet" href="ui6.css">
 <link rel="stylesheet" href="chaos.css">
@@ -29,6 +28,16 @@ document.title = "Yamato Desktop YD Release [YD" + YD_MON + "]";</script>
 <link rel="stylesheet" href="lost.css">
   <link rel="stylesheet" href="ui7.css">
   <link rel="stylesheet" href="clocks.css">
+  <link rel="stylesheet" href="mybg.css">
+  <link rel="stylesheet" href="mons.css">
+<link rel="stylesheet" href="weimport.css">
+  <link rel="stylesheet" href="tabnames.css">
+  <link rel="stylesheet" href="ui8.css">
+  <link rel="stylesheet" href="wx.css">
+  <link rel="stylesheet" href="ui9.css">
+  <link rel="stylesheet" href="ui10.css">   <!-- Release 1.4 part 34: settings window layouts -->   <!-- Release 1.4 part 33: readable widgets, solid side buttons, tabs in MY WALLPAPERS -->
+  <link rel="stylesheet" href="snow.css">
+  <link rel="stylesheet" href="wk.css">   <!-- Release 1.4 part 28: the WORKSHOP -->   <!-- Release 1.4 part 25: snow -->   <!-- Release 1.4 part 21: HIGHLIGHT / HIDE the widgets (one split button by EDIT) -->
 </head>
 <body>
 <div id="wallpaper" class="wallpaper">
@@ -120,67 +129,16 @@ document.title = "Yamato Desktop YD Release [YD" + YD_MON + "]";</script>
   <div id="pctWidget" class="pct-widget moveable battery-widget" data-key="pct" aria-label="Battery Widget"></div>
 
   <div id="weatherWidget" class="weather-widget moveable" data-key="weather" aria-label="Weather Widget"></div>
+  <div id="mediaHubWidget" class="media-hub-widget moveable" data-key="mediaHub" aria-label="Media Hub Widget"></div>
+  <div id="wkWidget1" class="wk-widget moveable" data-key="wk1" aria-label="Own widget 1"></div>
+  <div id="wkWidget2" class="wk-widget moveable" data-key="wk2" aria-label="Own widget 2"></div>
+  <div id="wkWidget3" class="wk-widget moveable" data-key="wk3" aria-label="Own widget 3"></div>
+  <div id="wkWidget4" class="wk-widget moveable" data-key="wk4" aria-label="Own widget 4"></div>
   <!-- (mixer widget removed in part 50) -->   <!-- Release 1.3: WEATHER (built by weather.js) -->
 
   <div id="chaosWidget" class="chaos-widget moveable" data-key="chaos"></div>   <!-- Release 1.2 part 3e: CHAOS (built by chaos.js) -->
 
-  <div id="miningWidget" class="mining-widget moveable" data-key="mining">
-    <div class="tw-head mw-head">
-      <span id="mwTitle">MINING</span>
-      <span id="mwState" class="panel-code">OFF</span>
-    </div>
-    <div class="mw-content">
-      <div class="mw-stat-line" data-mwel="hash">
-        <div class="mw-hash-col"><small class="mw-lbl" data-i18n="mwHash">ХЕШРЕЙТ</small><div class="mw-hash-wrap"><span id="mwHash" class="mw-hash">0.0</span><span class="mw-unit">H/s</span></div></div>
-        <span id="mwCpu" class="mw-cpu" data-mwel="cpu">CPU 0%</span>
-      </div>
-      <div class="bar tw-bar mw-bar" data-mwel="bar"><i id="mwBar" class="bar-fill" style="width:0%"></i></div>
-      <div class="mw-split" data-mwel="split"><span class="mw-chip"><i>CPU</i><b id="mwCpuH">0.0</b></span><span class="mw-chip"><i>GPU</i><b id="mwGpuH">0.0</b></span></div>
-      <div class="mw-chart-wrap" data-mwel="chart"><svg class="mw-chart" viewBox="0 0 100 26" preserveAspectRatio="none"><polyline id="mwChartH" class="mw-line-h" points=""/><polyline id="mwChartT" class="mw-line-t" points=""/></svg></div>
-      <div class="mw-sub-info mw-cards" data-mwel="sub">
-        <div class="mw-card mw-card-sh" data-mwel="shares">
-          <span class="mw-ico"><svg viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7"/></svg></span>
-          <span class="mw-card-body"><small class="mw-lbl" data-i18n="mwShares">ШАРИ</small><span class="mw-shares-box"><span id="mwShares">0</span><span id="mwSharesBad" class="mw-sh-bad mw-hidden"></span></span></span>
-        </div>
-        <div class="mw-card mw-card-up" data-mwel="uptime"><small class="mw-lbl" data-i18n="mwUp">ПРАЦЮЄ</small><span id="mwTime">—</span></div>
-      </div>
-      <div class="mw-pstats mw-hidden" data-mwel="pstats">
-        <div class="mw-ps-top"><span class="mw-lbl">SupportXMR</span><span id="mwPsNote" class="mw-ps-note"></span></div>
-        <div class="mw-ps-grid">
-          <div class="mw-ps-cell mw-ps-main"><small class="mw-lbl" id="mwPsLDue">ОЧІКУЄТЬСЯ</small><span><b id="mwPsDue">—</b><i>XMR</i></span><small id="mwPsFiat" class="mw-ps-fiat"></small></div>
-          <div class="mw-ps-cell"><small class="mw-lbl" id="mwPsLPaid">ВИПЛАЧЕНО</small><b id="mwPsPaid">—</b></div>
-          <div class="mw-ps-cell"><small class="mw-lbl" id="mwPsLHashes">ХЕШІ</small><b id="mwPsHashes">—</b></div>
-          <div class="mw-ps-cell"><small class="mw-lbl" id="mwPsLShares">ШАРИ</small><span><b id="mwPsShares">—</b><em id="mwPsBad" class="mw-sh-bad"></em></span></div>
-        </div>
-      </div>
-      <div class="mw-console" data-mwel="console"><div class="mw-con-head"><i></i><span>XMRig</span><b>LIVE</b></div><div class="mw-con-body" id="mwConsole"></div></div>
-      <div class="mw-extra-row" data-mwel="hashAvg">
-        <span data-i18n="mwAvg">Сер. 15хв:</span><span id="mwHashAvg" class="mw-el">0.0 H/s</span>
-      </div>
-      <div class="mw-extra-row" data-mwel="temp">
-        <span data-i18n="mwTempL">Температура:</span><span id="mwTemp" class="mw-el">-- °C</span>
-      </div>
-      <div class="mw-extra-row" data-mwel="gpuTemp"><span data-i18n="mwGpuTL">GPU темп.:</span><span id="mwGpuT" class="mw-el">-- °C</span></div>
-      <div class="mw-extra-row" data-mwel="gpuUtil"><span data-i18n="mwGpuUL">GPU навант.:</span><span id="mwGpuU" class="mw-el">-- %</span></div>
-      <div class="mw-extra-row" data-mwel="gpuPower"><span data-i18n="mwGpuPL">GPU потужн.:</span><span id="mwGpuP" class="mw-el">-- W</span></div>
-      <div class="mw-extra-row" data-mwel="ping">
-        <span data-i18n="mwPingL">Пінг пулу:</span><span id="mwPing" class="mw-el">-- ms</span>
-      </div>
-      <div class="mw-extra-row" data-mwel="pool">
-        <span data-i18n="mwPoolL">Пул:</span><span id="mwPool" class="mw-el" style="max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">--</span>
-      </div>
-      <div class="mw-presets-bar" data-mwel="presets">
-        <button id="mwPreQuiet" class="mw-pre-btn" type="button" title="Тихо (25%)">25%</button>
-        <button id="mwPreBal" class="mw-pre-btn" type="button" title="Баланс (50%)">50%</button>
-        <button id="mwPreHigh" class="mw-pre-btn" type="button" title="Сильно (75%)">75%</button>
-        <button id="mwPreMax" class="mw-pre-btn" type="button" title="Максимум (100%)">100%</button>
-      </div>
-      <div class="tw-row mw-btns">
-        <button id="mwBtnToggle" class="tw-btn tw-main mw-btn-start" type="button">▶</button>
-        <button id="mwBtnEdit" class="tw-btn mw-btn-cfg" type="button" title="Налаштування">⚙</button>
-      </div>
-    </div>
-  </div>
+  
 
   <article id="aiPanel" class="pct-widget ai-widget moveable" data-key="aiPanel">
     <div class="pw-head panel-head"><span>// AI</span><span id="aiStatus" class="panel-code">AI</span></div>
@@ -196,6 +154,7 @@ document.title = "Yamato Desktop YD Release [YD" + YD_MON + "]";</script>
   <div id="edgeUi" class="edge-ui">
     <div id="hostHint" class="host-hint host-only" data-i18n="hostHint"></div>
     <button id="openEditor" class="open-editor" type="button">⚙ EDIT</button>
+    <div id="wxSplit" class="wx-split" role="group"><button id="wxEmph" class="open-editor wx-half" type="button" aria-pressed="false"></button><button id="wxHide" class="open-editor wx-half" type="button" aria-pressed="false"></button></div>
     <button id="restartBtn" class="open-editor restart-btn host-only" type="button" data-i18n="restart">↻ RESTART</button>
     <button id="lockBtn" class="open-editor lock-btn host-only" type="button" aria-pressed="false">🔓 LOCK</button>
     <button id="quitBtn" class="open-editor quit-btn host-only" type="button">⏻ EXIT</button>
@@ -217,7 +176,10 @@ document.title = "Yamato Desktop YD Release [YD" + YD_MON + "]";</script>
         <button class="editor-tab host-tab" data-tab="desk" id="deskTab">СТІЛ І МИША</button>
         <button class="editor-tab host-tab" data-tab="hotkeys" id="hkTab" data-i18n="tabHotkeys">ГАРЯЧІ КЛАВІШІ</button>
         <button class="editor-tab" data-tab="widgets" data-i18n="tabWidgets">ВІДЖЕТИ</button>
+        <button class="editor-tab" data-tab="music" id="musicTab">МУЗИКА</button>
         <button class="editor-tab" data-tab="clock" data-i18n="tabClock">ГОДИННИК</button>
+        <button class="editor-tab" data-tab="snow" id="snowTab">СНІГ</button>
+        <button class="editor-tab" data-tab="workshop" id="wkTab">МАЙСТЕРНЯ</button>
         <button class="editor-tab host-tab" data-tab="sound" data-i18n="tabSound">ЗВУК</button>
         <button class="editor-tab host-tab" data-tab="edges" data-i18n="tabEdges">КРАЇ ЕКРАНА</button>
 <button class="editor-tab" data-tab="effects" data-i18n="tabFx">ЕФЕКТИ</button>
@@ -225,7 +187,6 @@ document.title = "Yamato Desktop YD Release [YD" + YD_MON + "]";</script>
         <button class="editor-tab" data-tab="presets" data-i18n="tabPresets">ПРЕСЕТИ</button>
         <button class="editor-tab" data-tab="auto" data-i18n="tabAuto">АВТО</button>
         <button class="editor-tab" data-tab="perf" id="perfTab">ОПТИМІЗАЦІЯ</button>
-        <button class="editor-tab host-tab" data-tab="mining" id="miningTab">МАЙНІНГ</button>
         <button class="editor-tab host-tab" data-tab="system" data-i18n="tabSystem">СИСТЕМА</button>
 <button class="editor-tab host-tab" data-tab="chat" data-i18n="tabChat">ЧАТ</button>
         <button class="editor-tab host-tab" data-tab="ai" data-i18n="tabAi">ШІ</button>
@@ -314,87 +275,6 @@ document.title = "Yamato Desktop YD Release [YD" + YD_MON + "]";</script>
               <p class="ex-hint" data-i18n="chaosHint"></p>
               <button id="chaosResetPts" class="wide-btn" type="button" data-i18n="chaosResetPts"></button>
             </div>
-          </div><div class="layout-card move-card mining-w2-card" data-wkey="mining">
-            <div class="card-title" data-i18n="mnW2T">// МАЙНІНГ (ВІДЖЕТ)</div>
-            <p data-i18n="mnW2D">Компактний віджет видобутку Monero на робочому столі з живим хешрейтом та детальним налаштуванням</p>
-            <div class="inst-bar">
-              <span id="mnW2Status" class="inst-status">НЕ ВСТАНОВЛЕНО</span>
-              <button id="mnW2InstallBtn" class="wide-btn primary inst-btn" type="button" data-i18n="mnW2Inst">ВСТАНОВИТИ ВІДЖЕТ</button>
-              <button id="mnW2UninstallBtn" class="wide-btn inst-btn uninst" type="button" style="display:none" data-i18n="mnW2Unin">ДЕІНСТАЛЮВАТИ ВІДЖЕТ</button>
-            </div>
-            <div id="mnW2EditBox" class="mn-w2-editbox">
-              <div class="size-row">
-                <span class="size-row-name" data-i18n="mnW2Size">Розмір віджета</span>
-                <div class="size-controls">
-                  <button id="mnW2SzDn" type="button" aria-label="Smaller">&minus;</button>
-                  <span id="mnW2SzVal" class="size-value">M</span>
-                  <button id="mnW2SzUp" type="button" aria-label="Larger">+</button>
-                </div>
-              </div>
-              <div class="mw2-section-title" data-i18n="mnW2SecEl">ВІДОБРАЖЕННЯ ЕЛЕМЕНТІВ</div>
-              <div class="mw-toggle-grid">
-                <div class="mw-tgl-row"><span data-i18n="mnW2Hash">Хешрейт</span><button id="mnW2TglHash" class="switch" type="button" role="switch"><i></i></button></div>
-                <div class="mw-tgl-row"><span data-i18n="mnW2HashAvg">Сер. хеш</span><button id="mnW2TglHashAvg" class="switch" type="button" role="switch"><i></i></button></div>
-                <div class="mw-tgl-row"><span>CPU %</span><button id="mnW2TglCpu" class="switch" type="button" role="switch"><i></i></button></div>
-                <div class="mw-tgl-row"><span data-i18n="mnW2Temp">Темп-ра</span><button id="mnW2TglTemp" class="switch" type="button" role="switch"><i></i></button></div>
-                <div class="mw-tgl-row"><span data-i18n="mnW2Shares">Шари</span><button id="mnW2TglShares" class="switch" type="button" role="switch"><i></i></button></div>
-                <div class="mw-tgl-row"><span data-i18n="mnW2Time">Час</span><button id="mnW2TglUptime" class="switch" type="button" role="switch"><i></i></button></div>
-                <div class="mw-tgl-row"><span data-i18n="mnW2Ping">Пінг пулу</span><button id="mnW2TglPing" class="switch" type="button" role="switch"><i></i></button></div>
-                <div class="mw-tgl-row"><span data-i18n="mnW2Pool">Назва пулу</span><button id="mnW2TglPool" class="switch" type="button" role="switch"><i></i></button></div>
-              </div>
-              <div class="mw-full-row">
-                <span data-i18n="mnW2Bar">Смужка прогресу</span>
-                <button id="mnW2TglBar" class="switch" type="button" role="switch"><i></i></button>
-              </div>
-              <div class="mw-full-row">
-                <span data-i18n="mnW2Pre">Гарячі кнопки 25 / 50 / 75 / 100 %</span>
-                <button id="mnW2TglPresets" class="switch" type="button" role="switch"><i></i></button>
-              </div>
-              <div class="mw-full-row">
-                <span data-i18n="mnW2AutoH">Авто-висота (вимк. = стара з прокруткою)</span>
-                <button id="mnW2TglAutoH" class="switch" type="button" role="switch"><i></i></button>
-              </div>
-              <div class="mw-full-row">
-                <span data-i18n="mnW2Compact">Компактний режим</span>
-                <button id="mnW2TglCompact" class="switch" type="button" role="switch"><i></i></button>
-              </div>
-              <div class="mw2-section-title" data-i18n="mnW2SecGpu">GPU ТА ГРАФІК</div>
-              <div class="mw-toggle-grid">
-                <div class="mw-tgl-row"><span data-i18n="mnW2Split">CPU / GPU окремо</span><button id="mnW2TglSplit" class="switch" type="button" role="switch"><i></i></button></div>
-                <div class="mw-tgl-row"><span data-i18n="mnW2Chart">Графік</span><button id="mnW2TglChart" class="switch" type="button" role="switch"><i></i></button></div>
-                <div class="mw-tgl-row"><span data-i18n="mnW2GpuT">GPU темп-ра</span><button id="mnW2TglGpuTemp" class="switch" type="button" role="switch"><i></i></button></div>
-                <div class="mw-tgl-row"><span data-i18n="mnW2GpuU">GPU навант.</span><button id="mnW2TglGpuUtil" class="switch" type="button" role="switch"><i></i></button></div>
-                <div class="mw-tgl-row"><span data-i18n="mnW2GpuP">GPU потужн.</span><button id="mnW2TglGpuPower" class="switch" type="button" role="switch"><i></i></button></div>
-                <div class="mw-tgl-row"><span data-i18n="mnW2StCol">Колір за станом</span><button id="mnW2TglStateCol" class="switch" type="button" role="switch"><i></i></button></div>
-                <div class="mw-tgl-row"><span data-i18n="mnW2Con">Консоль у віджеті</span><button id="mnW2TglConsole" class="switch" type="button" role="switch"><i></i></button></div>
-              </div>
-              <div class="mw2-section-title" data-i18n="mnW2SecStyle">СТИЛЬ</div>
-              <div class="size-row">
-                <span class="size-row-name" data-i18n="mnW2Theme">Тема</span>
-                <div class="seg tw-seg" id="mnW2ThemeSeg"><button class="mini-btn" type="button" data-th="auto" data-i18n="thAuto">Авто</button><button class="mini-btn" type="button" data-th="glass" data-i18n="thGlass">Скло</button><button class="mini-btn" type="button" data-th="neon" data-i18n="thNeon">Неон</button><button class="mini-btn" type="button" data-th="amber" data-i18n="thAmber">Бурштин</button><button class="mini-btn" type="button" data-th="ice" data-i18n="thIce">Лід</button><button class="mini-btn" type="button" data-th="mono" data-i18n="thMono">Моно</button></div>
-              </div>
-              <div class="size-row">
-                <span class="size-row-name" data-i18n="mnW2Acc">Акцент</span>
-                <div class="mw-swatches"><button type="button" class="mw-sw mw-sw-auto" data-acc="" title="Авто">A</button><span id="mnW2AccSeg" class="mw-swatches"><button type="button" class="mw-sw" data-acc="#3ecfff" style="background:#3ecfff" title="#3ecfff"></button><button type="button" class="mw-sw" data-acc="#b58cff" style="background:#b58cff" title="#b58cff"></button><button type="button" class="mw-sw" data-acc="#ff9b3c" style="background:#ff9b3c" title="#ff9b3c"></button><button type="button" class="mw-sw" data-acc="#5ee08a" style="background:#5ee08a" title="#5ee08a"></button><button type="button" class="mw-sw" data-acc="#ff6b8b" style="background:#ff6b8b" title="#ff6b8b"></button><button type="button" class="mw-sw" data-acc="#f2f2f2" style="background:#f2f2f2" title="#f2f2f2"></button></span><input id="mnW2AccCustom" class="mw-colorin" type="color" value="#3ecfff" title="Свій колір"></div>
-              </div>
-              <div class="mw-opacity-row">
-                <span><span data-i18n="mnW2ConL">Рядків консолі:</span> <b id="mnW2ConVal">5</b></span>
-                <input id="mnW2ConRange" type="range" min="2" max="12" step="1" value="5">
-              </div>
-              <div class="mw-opacity-row">
-                <span><span data-i18n="mnW2BlurL">Розмиття:</span> <b id="mnW2BlurVal">0px</b></span>
-                <input id="mnW2BlurRange" type="range" min="0" max="30" step="1" value="0">
-              </div>
-              <div class="mw-opacity-row">
-                <span><span data-i18n="mnW2RadL">Заокруглення:</span> <b id="mnW2RadiusVal">0px</b></span>
-                <input id="mnW2RadiusRange" type="range" min="0" max="28" step="1" value="0">
-              </div>
-              <div class="mw-opacity-row">
-                <span><span data-i18n="mnW2OpL">Прозорість фону:</span> <b id="mnW2OpacityVal">28%</b></span>
-                <input id="mnW2OpacityRange" type="range" min="10" max="95" step="1" value="28">
-              </div>
-              <button id="mnW2ResetBtn" class="wide-btn mw-reset-btn" type="button" data-i18n="mnW2Reset">Скинути вигляд віджета</button>
-            </div>
           </div><div class="layout-card move-card daily-card">
             <div class="card-title" data-i18n="dyTitle"></div>
             <p data-i18n="dyText"></p>
@@ -419,7 +299,10 @@ document.title = "Yamato Desktop YD Release [YD" + YD_MON + "]";</script>
               <p class="ex-hint" data-i18n="dyHint"></p>
             </div>
           </div></div></section>
+<section class="editor-page" data-page="music" id="musicPage"><div id="musicTabRoot"></div></section>
 <section class="editor-page" data-page="clock"><div id="w2Clk"></div></section>
+<section class="editor-page" data-page="snow" id="snowPage"><div id="snowTabRoot"></div></section>
+<section class="editor-page" data-page="workshop" id="wkPage"><div id="wkTabRoot"></div></section>
 <section class="editor-page" data-page="sound"><div class="page-heading"><div><h2 data-i18n="tabSound"></h2><p data-i18n="soundSub"></p></div></div>
 <div class="layout-card move-card host-only music-card">
             <div class="card-title" data-i18n="mxTitle">МУЗИКА</div>
@@ -504,9 +387,6 @@ document.title = "Yamato Desktop YD Release [YD" + YD_MON + "]";</script>
 <section class="editor-page" data-page="perf"><div class="page-heading"><div><h2 id="pfH">ОПТИМІЗАЦІЯ</h2><p id="pfP"></p></div></div>
 <div id="pfRoot"></div>
 </section>
-<section class="editor-page" data-page="mining"><div class="page-heading"><div><h2 id="mnH">МАЙНІНГ</h2><p id="mnP"></p></div></div>
-<div id="mnRoot"></div>
-</section>
 <section class="editor-page" data-page="system"><div class="page-heading"><div><h2 data-i18n="tabSystem"></h2><p data-i18n="systemSub"></p></div></div>
 <div class="layout-card move-card host-only sys-card">
             <div class="card-title" data-i18n="sysTitle">СИСТЕМА</div>
@@ -587,7 +467,8 @@ document.title = "Yamato Desktop YD Release [YD" + YD_MON + "]";</script>
           <div class="subtabs">
             <button class="subtab active" data-sub="tpl" type="button" data-i18n="subTpl">ШАБЛОНИ</button>
             <button class="subtab" data-sub="col" type="button" data-i18n="subCol">ПАЛІТРИ</button>
-            <button class="subtab" data-sub="scenes" type="button" data-i18n="subScenes">ШПАЛЕРИ (200+)</button>
+            <button class="subtab" data-sub="scenes" type="button" data-i18n="subScenes">ЖИВІ ШПАЛЕРИ (200+)</button>
+            <button class="subtab" data-sub="mybg" type="button" data-i18n="subMyBg">ВЛАСНІ ШПАЛЕРИ</button>
                       </div>
           <div class="subpage active" data-subpage="tpl">
             <div id="tplGrid" class="tpl-grid"></div>
@@ -606,6 +487,7 @@ document.title = "Yamato Desktop YD Release [YD" + YD_MON + "]";</script>
             <div id="sceneGrid" class="palette-grid dt-grid sc-grid4"></div>
             <div id="sceneBtns" class="sc-btns"></div>
           </div>
+          <div class="subpage" data-subpage="mybg"></div>
         </section>
 
         <section class="editor-page" data-page="presets">
@@ -775,7 +657,6 @@ document.title = "Yamato Desktop YD Release [YD" + YD_MON + "]";</script>
 </div>
 <script src="script.js"></script>
 <script src="consent.js"></script>
-<script src="mining.js"></script>
 <script src="scenes.js"></script>
 <script src="wallfx.js"></script>
 <script src="ai.js"></script>
@@ -798,12 +679,25 @@ document.title = "Yamato Desktop YD Release [YD" + YD_MON + "]";</script>
 <script src="notefmt.js"></script>
 <script src="aiwin.js"></script>
 <script src="deskclick.js"></script>
+<script src="mouseinj.js"></script>
 <script src="ui2.js"></script>
 <script src="ui3.js"></script>
 <script src="ui4.js"></script>
 <script src="ui5.js"></script>
 <script src="wopt.js"></script>
+<script src="icons.js"></script>
+<script src="mybg.js"></script>   <!-- Release 1.3 part 3: own picture / GIF / video as the background -->
+<script src="weimport.js"></script>   <!-- Release 1.4 part 5: Wallpaper Engine wallpapers (video / web) as the background -->
+<script src="mons.js"></script>   <!-- Release 1.4 part 11: pause and settings PER MONITOR -->
+<script src="tabnames.js"></script>   <!-- Release 1.3 part 3b: clearer tab names -->
 <script src="hkwin.js"></script>
 <script src="lost.js"></script>   <!-- Release 1.3 part 51: the "LOST?" button -->   <!-- Release 1.3 part 49: the separate HOTKEYS window -->
+<script src="musictab.js"></script>
+<script src="mediahub.js"></script>
+<script src="wx.js"></script>
+<script src="snow.js"></script>
+<script src="wk.js"></script>   <!-- Release 1.4 part 28 -->
+<script src="ui10.js"></script>   <!-- Release 1.4 part 34: settings window layouts -->
+<script src="wkui.js"></script>   <!-- Release 1.4 part 25 -->   <!-- Release 1.4 part 21 -->
 </body>
 </html>

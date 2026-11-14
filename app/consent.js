@@ -1,9 +1,6 @@
 /* consent.js - Release 1.2: FIRST-RUN NOTICE. Shown once, before anything else, on the primary monitor only.
-   Short, honest rules of use - and the optional XMR mining feature is named here IN THE SAME PLACE, at the
-   same size as everything else, not buried in fine print. Release 1.3 part 35: the language switch is on this screen, and when the button is pressed 'yd-consent-done' starts the quick start (qs.js).
-   Mining itself stays off until the user separately
-   goes to Edit -> МАЙНІНГ / MINING and types in their own wallet address; this screen only tells them it exists.
-   state.consentSeen is owned entirely by this file (same pattern as state.perf/state.mining: not in `defaults`). */
+   Short, honest rules of use. Release 1.3 part 35: the language switch is on this screen, and when the button is pressed 'yd-consent-done' starts the quick start (qs.js).
+   state.consentSeen is owned entirely by this file (same pattern as state.perf: not in `defaults`). */
 (function () {
   'use strict';
   if (typeof HOST === 'undefined' || SECONDARY) return;   // one notice for the whole app, shown on the primary monitor
@@ -17,11 +14,8 @@
     title: ['Перш ніж почати', 'Before you start'],
     p1: ['Yamato Desktop показує інтерактивні шпалери, віджети й панель редагування поверх робочого столу. Усі налаштування зберігаються лише на цьому комп’ютері.',
          'Yamato Desktop shows interactive wallpapers, widgets and an edit panel over the desktop. All settings are kept only on this computer.'],
-    p2: ['Не збирає й нікуди не надсилає особисті файли чи паролі. Автооновлення можна вимкнути в СИСТЕМА. Єдині запити в інтернет: перевірка оновлень на GitHub і, лише якщо ввімкнеш віджет погоди, визначення міста за IP (ipapi.co), пошук міста за назвою (Open-Meteo) та прогноз. Ще один запит: якщо сам ввімкнеш статистику пулу у вкладці МАЙНІНГ, адреса твого гаманця піде на supportxmr.com раз на 5 хв, а для перерахунку в гривні, долари тощо раз на 10 хв іде запит курсу Monero на api.coingecko.com (без жодних твоїх даних). І ще один: якщо в системі немає adb, програма один раз завантажить Android platform-tools з dl.google.com (без жодних твоїх даних), щоб показувати заряд телефона по USB.',
-         'It does not collect or send out personal files or passwords. Auto-update can be turned off in SYSTEM. The only internet requests are the update check on GitHub and, only if you turn the weather widget on, city lookup by IP (ipapi.co), city search by name (Open-Meteo) and the forecast. One more request: if you yourself turn on the pool stats in the MINING tab, your wallet address is sent to supportxmr.com every 5 minutes, and to convert into dollars, hryvnia etc. the Monero rate is requested from api.coingecko.com every 10 minutes (none of your data is sent). And one more: if the system has no adb, the program downloads Android platform-tools once from dl.google.com (none of your data is sent) to show the battery level of a phone over USB.'],
-    miningTitle: ['⚡ Опційний майнінг XMR — вимкнено за замовчуванням', '⚡ Optional XMR mining — off by default'],
-    miningBody: ['У програмі є окрема вкладка «МАЙНІНГ»: якщо захочеш, частина потужності процесора зможе добровільно майнити криптовалюту Monero (XMR) — на гаманець, який ти сам введеш там своїми руками (99% часу), плюс відкритий dev fee розробнику: 1 хв з кожних 100 хв майнінгу (1%), це видно в статусі й у вкладці. Без твоєї адреси майнінг ніколи не запуститься. Увімкнути/вимкнути можна в будь-який момент однією кнопкою.',
-         'There is a separate "MINING" tab: if you want, a slice of your CPU can voluntarily mine the cryptocurrency Monero (XMR) — to a wallet address you type in there yourself (99% of the time), plus an open developer fee: 1 minute out of every 100 minutes of mining (1%), shown in the status and in the tab. Without your own address mining never starts. You can turn it on or off at any moment with one button.'],
+    p2: ['Не збирає й нікуди не надсилає особисті файли чи паролі. Автооновлення можна вимкнути в СИСТЕМА. Єдині запити в інтернет: перевірка оновлень на GitHub і, лише якщо ввімкнеш віджет погоди, визначення міста за IP (ipapi.co), пошук міста за назвою (Open-Meteo) та прогноз. Ще один запит: якщо в системі немає adb, програма один раз завантажить Android platform-tools з dl.google.com (без жодних твоїх даних), щоб показувати заряд телефона по USB. Ще один запит (лише коли ти вставиш посилання YouTube у ВЛАСНІ ШПАЛЕРИ): програма один раз завантажить yt-dlp і ffmpeg з github.com (з перевіркою контрольної суми SHA-256), а yt-dlp візьме саме це відео з YouTube. Ще один запит (лише коли в Медіа-хабі є посилання YouTube, Spotify або SoundCloud): трек грає у віконці самого сервісу (youtube-nocookie.com, open.spotify.com, w.soundcloud.com), а назву й обкладинку програма бере один раз із youtube.com / open.spotify.com / soundcloud.com (oEmbed) і з i.ytimg.com, без жодних твоїх даних. Для треків зі ❤️ без посилання yt-dlp лише шукає відео на YouTube за назвою (нічого не завантажує). Власні віджети з МАЙСТЕРНІ ходять в інтернет лише якщо ти сам дозволив їм «net» (адреси видно в списку віджета), а помічник AI користується тим постачальником AI, якого ти налаштував.',
+         'It does not collect or send out personal files or passwords. Auto-update can be turned off in SYSTEM. The only internet requests are the update check on GitHub and, only if you turn the weather widget on, city lookup by IP (ipapi.co), city search by name (Open-Meteo) and the forecast. One more request: if the system has no adb, the program downloads Android platform-tools once from dl.google.com (none of your data is sent) to show the battery level of a phone over USB. One more request (only when you paste a YouTube link in MY WALLPAPERS): the program downloads yt-dlp and ffmpeg once from github.com (checked against their SHA-256 sums) and yt-dlp fetches that one video from YouTube. One more request (only when the Media Hub holds a YouTube, Spotify or SoundCloud link): the track plays in the own frame of the service (youtube-nocookie.com, open.spotify.com, w.soundcloud.com) and the program takes the name and cover once from youtube.com / open.spotify.com / soundcloud.com (oEmbed) and from i.ytimg.com, with none of your data. For a liked track without a link yt-dlp only looks the video up on YouTube by its name (nothing is downloaded). Own widgets from the WORKSHOP go to the internet only if you allowed them "net" (the addresses are listed with the widget) and the AI helper uses the AI provider you set up.'],
     btn: ['ЗРОЗУМІЛО, ПРОДОВЖИТИ', 'GOT IT, CONTINUE']
   };
   const t = k => TXT[k][lang()];
@@ -35,9 +29,6 @@
       'border-radius:18px;box-shadow:0 25px 80px rgba(0,0,0,.5);padding:28px 26px}' +
       '#ydConsent h2{margin:0 0 14px;font-size:16px;letter-spacing:.04em}' +
       '#ydConsent p{margin:0 0 12px;color:rgba(234,240,244,.82)}' +
-      '#ydConsent .yc-mining{margin:18px 0;padding:14px 16px;border-radius:12px;background:rgba(115,168,212,.08);border:1px solid rgba(115,168,212,.3)}' +
-      '#ydConsent .yc-mining b{display:block;margin-bottom:6px;color:#bfe0f3;font-size:13px}' +
-      '#ydConsent .yc-mining p{margin:0;color:rgba(234,240,244,.82)}' +
       '#ydConsent button{width:100%;margin-top:6px;padding:14px;border-radius:10px;border:1px solid rgba(115,168,212,.5);' +
       'background:rgba(115,168,212,.18);color:#eaf0f4;font:600 12px var(--font,system-ui,sans-serif);letter-spacing:.08em;cursor:pointer}' +
       '#ydConsent button:hover{background:rgba(115,168,212,.28)}';
@@ -60,7 +51,6 @@
         '<button type="button" data-lang="EN" class="' + (state.uiLang === 'EN' ? 'on' : '') + '">EN</button></div></div>' +
         '<p>' + t('p1') + '</p>' +
         '<p>' + t('p2') + '</p>' +
-        '<div class="yc-mining"><b>' + t('miningTitle') + '</b><p>' + t('miningBody') + '</p></div>' +
         '<button type="button" id="ydConsentBtn">' + t('btn') + '</button>' +
         '</div>';
       box.querySelectorAll('[data-lang]').forEach(b => b.addEventListener('click', () => {
