@@ -320,7 +320,7 @@ body.host #mediaPanel{display:none}
 .quit-sys{color:#e0a28d;border-color:rgba(217,144,116,.28)}
 
 /* 2.5: extra monitors show only the wallpaper - no edit/exit buttons, hints or editor */
-body.secondary #hostHint, body.secondary #openEditor, body.secondary #quitBtn, body.secondary #editorOverlay{display:none!important}
+body.secondary #hostHint, body.secondary #openEditor, body.secondary #quitBtn, body.secondary #editorOverlay, body.secondary .edge-ui{display:none!important}   /* part 36: the whole control column (EDIT, HIGHLIGHT / HIDE, RESTART, LOCK, QUIT) is only on the main monitor */
 body.secondary, body.secondary *{cursor:none}
 
 /* ===================== YD 2.7: AI helper ===================== */

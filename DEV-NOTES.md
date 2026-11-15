@@ -311,3 +311,10 @@
 - `DdcBri` (dxva2): Get/Set яскравості зовнішніх моніторів; `SysCtl.Brightness` пробує WMI (ноутбук), потім DDC/CI; `briMode` 1=WMI 2=DDC -1=немає. C# компілятором не перевірено (немає csc у середовищі): при першій збірці дивись Build.bat.
 - `wk.js`: `hs`/`hsOf`/`hsText` - причина відмови хоста для повзунків; `preview(container, item, key)` - кілька живих прев'ю одночасно (ключі `tp0..`), `stopPreviews(prefix)`.
 - `wkui.js`: живі прев'ю шаблонів лише коли `wkOpen()`; `quick(t)` - "На стіл"; редактор `.wk-edgrid` (ліва колонка липка).
+
+## Release 1.4 Part 36 (повзунки, блоки, look, другий монітор)
+- Повзунок: CSS читає `--pn` (0..1), а не `--p`; хто виставляє значення програмно, мусить виставити й `--pn` (wk.js `fillR`).
+- Нові блоки `gauge/stat/switch` + `join` у `cleanBlock`/`needOf`/`drawBlocks` (wk.js), форми в `blockForm` (wkui.js). `SLIDERS` - таблиця повзунків (канал, межі, дія); `ORIG[канал]` - значення "як було".
+- `look` віджета: `cleanLook` (wk.js) і ДУБЛЬ перевірки в `sanitizeWk` (script.js, бо script.js вантажиться раніше): додаючи поле, правити ОБИДВА місця, інакше збереження його стирає. `applyLook` малює на зовнішній `.wk-widget` (там скло).
+- `mirror.js`: `window.mirrorLive(txt)` викликається з `handle()` у script.js до перезавантаження. Список `LIVE` = ключі, які можна малювати наживо; `OWN` - ключі зі своїми live-обробниками. Новий ключ стану, якого нема в `LIVE`, перезавантажує дзеркало (безпечне значення за замовчуванням). Додаєш ключ - додай його в `LIVE`, якщо `applyVisual()`/`yd-state` його підхоплюють.
+- Другий монітор: `body.secondary .edge-ui{display:none}` (style.css).

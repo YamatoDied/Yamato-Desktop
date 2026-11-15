@@ -155,7 +155,9 @@
   /* ---------------- the cleaner: whatever comes (the editor, an import, the AI, a hand-edited file) becomes a spec that is safe to draw ---------------- */
   const S = (v, n) => typeof v === 'string' ? v.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').slice(0, n) : '';
   const NUM = (v, lo, hi, d) => { v = Number(v); return Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : d; };
-  const TONES = ['norm', 'dim', 'accent', 'warn', 'ok'], BT = ['text', 'big', 'bar', 'spark', 'img', 'btn', 'slider', 'count', 'sep', 'player'];
+  const TONES = ['norm', 'dim', 'accent', 'warn', 'ok'], BT = ['text', 'big', 'bar', 'spark', 'img', 'btn', 'slider', 'count', 'sep', 'player', 'gauge', 'stat', 'switch'];   // part 36: gauge (ring), stat (a line: name ... value), switch (a toggle for an action)
+  const SLIDERS = {'display.brightness': {ch: 'display.brightness', min: 0, max: 100, fmt: 'pct', act: 'display.set'}, 'mouse.speed': {ch: 'mouse.speed', min: 1, max: 20, fmt: '0', act: 'mouse.set'}, 'media.volume': {ch: 'media.vol', min: 0, max: 100, fmt: 'pct', act: 'media.vol'}};   // part 36: the player volume is a slider too
+  const ORIG = {};   // part 36: the value a control had when we first saw it = what the round button "back as it was" returns to
   const chOk = c => typeof c === 'string' && chInfo(c) ? c : '';
   const urlOk = u => typeof u === 'string' && /^https:\/\/[^\s"'<>]{3,300}$/.test(u) ? u : '';
   function cleanBlock(b) {
@@ -167,9 +169,13 @@
     else if (b.t === 'spark') { o.src = chOk(b.src); o.n = Math.round(NUM(b.n, 10, 120, 60)); o.label = S(b.label, 30); o.tone = TONES.includes(b.tone) ? b.tone : 'accent'; }
     else if (b.t === 'img') { o.src = chOk(b.src) || ''; o.url = o.src ? '' : urlOk(b.url); o.h = Math.round(NUM(b.h, 30, 320, 120)); o.fit = b.fit === 'contain' ? 'contain' : 'cover'; o.round = b.round ? 1 : 0; }
     else if (b.t === 'btn') { o.label = S(b.label, 30); o.act = ACT[b.act] ? b.act : ''; o.arg = Number.isFinite(Number(b.arg)) && b.arg !== '' && b.arg !== null ? Number(b.arg) : null; }
-    else if (b.t === 'slider') { o.label = S(b.label, 30); o.ctl = b.ctl === 'display.brightness' ? 'display.brightness' : 'mouse.speed'; o.min = o.ctl === 'mouse.speed' ? 1 : 0; o.max = o.ctl === 'mouse.speed' ? 20 : 100; }
+    else if (b.t === 'slider') { o.label = S(b.label, 30); o.ctl = SLIDERS[b.ctl] ? b.ctl : 'mouse.speed'; o.min = SLIDERS[o.ctl].min; o.max = SLIDERS[o.ctl].max; }
+    else if (b.t === 'gauge') { o.src = chOk(b.src); o.max = NUM(b.max, 1, 1e9, 100); o.label = S(b.label, 30); o.fmt = FMTS.includes(b.fmt) ? b.fmt : ''; o.size = Math.round(NUM(b.size, 60, 170, 96)); o.tone = TONES.includes(b.tone) ? b.tone : 'accent'; }
+    else if (b.t === 'stat') { o.src = chOk(b.src); o.label = S(b.label, 30); o.fmt = FMTS.includes(b.fmt) ? b.fmt : ''; o.unit = S(b.unit, 8); o.tone = TONES.includes(b.tone) ? b.tone : 'norm'; }
+    else if (b.t === 'switch') { o.label = S(b.label, 30); o.act = ACT[b.act] ? b.act : ''; o.arg = Number.isFinite(Number(b.arg)) && b.arg !== '' && b.arg !== null ? Number(b.arg) : null; o.st = chOk(b.st); }
     else if (b.t === 'player') { o.cover = b.cover === 0 || b.cover === false ? 0 : 1; o.skip = b.skip === 0 || b.skip === false ? 0 : 1; o.fav = b.fav === 0 || b.fav === false ? 0 : 1; o.vol = b.vol === 0 || b.vol === false ? 0 : 1; }
     else if (b.t === 'count') { o.to = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2})?$/.test(b.to) ? b.to : ''; o.label = S(b.label, 30); }
+    if (b.join && b.t !== 'btn' && b.t !== 'sep') o.join = 1;   // part 36: stands in ONE row with the block above
     return o;
   }
   function cleanSpec(sp) {
@@ -191,7 +197,8 @@
     sp.blocks.forEach(b => {
       if (b.t === 'text') tokens(b.v).forEach(add); add(b.src);
       if (b.t === 'player') { need.add('media'); need.add('ctl'); }
-      if (b.t === 'btn' && b.act) need.add('ctl'); if (b.t === 'slider') { need.add('ctl'); add(b.ctl); }
+      if (b.t === 'btn' && b.act) need.add('ctl'); if (b.t === 'slider') { need.add('ctl'); add(SLIDERS[b.ctl] ? SLIDERS[b.ctl].ch : b.ctl); }
+      if (b.t === 'switch') { if (b.act) need.add('ctl'); add(b.st); }
       if (b.t === 'img' && b.url) { need.add('net'); try { hosts.add(new URL(b.url).hostname); } catch (_) {} }
     });
     return {need: PERMS.filter(p => need.has(p)), hosts: [...hosts]};
@@ -221,6 +228,7 @@
     const valOf = c => !c ? null : c.startsWith('web.') ? (web[c.slice(4)] === undefined ? null : web[c.slice(4)]) : get(c);
     const gate = c => { const i = c && chInfo(c); return !i || granted(item, i.perm) ? '' : i.perm; };
     const toneCls = t => 'wk-tone-' + t;
+    let prevEl = null, jrow = null;
     sp.blocks.forEach(b => {
       let el, lock = ''; if (b.t !== 'btn') btnRow = null;
       if (b.t === 'text') {
@@ -245,17 +253,35 @@
         if (!btnRow) { btnRow = mk('div', 'wk-b wk-btnrow'); root.append(btnRow); } const bt = mk('button', 'mini-btn wk-btn', b.label || (b.act && ACT[b.act] ? ACT[b.act].name[UA() ? 0 : 1] : '')); bt.type = 'button'; btnRow.append(bt); el = null;   // neighbouring buttons stand in ONE row
         if (!b.act) bt.disabled = true; else if (!granted(item, 'ctl')) { bt.disabled = true; bt.title = lockTxt('ctl'); } else bt.onclick = e => { e.stopPropagation(); try { ACT[b.act].fn(b.arg); } catch (_) {} };
       } else if (b.t === 'slider') {
-        el = mk('div', 'wk-b wk-slider'); const top = mk('div', 'wk-barh'), l = mk('span', 'wk-lbl', b.label), v = mk('span', 'wk-barv'), r = mk('input', 'tw-range'); r.type = 'range'; r.min = b.min; r.max = b.max; top.append(l, v); el.append(top, r);
-        const need = !granted(item, 'ctl') ? 'ctl' : gate(b.ctl); const f = () => { const x = get(b.ctl); if (need) { v.textContent = lockTxt(need); r.disabled = true; return; } if (document.activeElement !== r && Number.isFinite(x)) r.value = x; v.textContent = Number.isFinite(x) ? fmt(x, b.ctl === 'display.brightness' ? 'pct' : '0') : (hostOn() ? hsText(b.ctl) : L('лише в програмі', 'in the program only')); r.disabled = !Number.isFinite(x); };
-        let lastSend = 0; r.oninput = () => { v.textContent = fmt(+r.value, b.ctl === 'display.brightness' ? 'pct' : '0'); if (b.ctl === 'mouse.speed' && Date.now() - lastSend > 250) { lastSend = Date.now(); try { ACT['mouse.set'].fn(+r.value); } catch (_) {} } }; r.onchange = () => { try { ACT[b.ctl === 'display.brightness' ? 'display.set' : 'mouse.set'].fn(+r.value); } catch (_) {} r.blur(); };
-        bind([b.ctl], f); f();
+        const SL = SLIDERS[b.ctl] || SLIDERS['mouse.speed'], pctF = SL.fmt;
+        el = mk('div', 'wk-b wk-slider'); const top = mk('div', 'wk-barh'), l = mk('span', 'wk-lbl', b.label), rv = mk('span', 'wk-rv'), v = mk('span', 'wk-barv'), rs = mk('button', 'wk-rst', '\u21BA'), r = mk('input', 'tw-range'); rs.type = 'button'; rs.title = L('Повернути як було', 'Back to how it was'); r.type = 'range'; r.min = b.min; r.max = b.max; rv.append(rs, v); top.append(l, rv); el.append(top, r);
+        const fillR = () => { const p = (Number(r.value) - b.min) / (b.max - b.min); r.style.setProperty('--pn', String(Math.max(0, Math.min(1, p)))); r.style.setProperty('--p', Math.max(0, Math.min(1, p)) * 100 + '%'); };   // the filled part follows the thumb exactly (also while the editor is closed)
+        const need = !granted(item, 'ctl') ? 'ctl' : gate(SL.ch); let lastSend = 0;
+        const send = (x, fin) => { try { ACT[SL.act].fn(x); } catch (_) {} };
+        const f = () => { const x = get(SL.ch); if (need) { v.textContent = lockTxt(need); r.disabled = true; rs.disabled = true; fillR(); return; } if (Number.isFinite(x) && ORIG[SL.ch] === undefined) ORIG[SL.ch] = x; if (document.activeElement !== r && Number.isFinite(x)) r.value = x; fillR(); v.textContent = Number.isFinite(x) ? fmt(x, pctF) : (SL.ch === 'media.vol' ? L('нічого не грає', 'nothing plays') : hostOn() ? hsText(b.ctl) : L('лише в програмі', 'in the program only')); r.disabled = !Number.isFinite(x); rs.disabled = !Number.isFinite(x) || ORIG[SL.ch] === undefined || Math.abs(x - ORIG[SL.ch]) < 0.5; };
+        r.oninput = () => { v.textContent = fmt(+r.value, pctF); fillR(); if (b.ctl !== 'display.brightness' && Date.now() - lastSend > (b.ctl === 'media.volume' ? 110 : 250)) { lastSend = Date.now(); send(+r.value); } };
+        r.onchange = () => { send(+r.value, true); r.blur(); };
+        rs.onclick = e => { e.stopPropagation(); if (ORIG[SL.ch] === undefined) return; r.value = ORIG[SL.ch]; fillR(); v.textContent = fmt(ORIG[SL.ch], pctF); send(ORIG[SL.ch], true); setTimeout(f, 400); };
+        bind([SL.ch], f); f();
+      } else if (b.t === 'gauge') {
+        el = mk('div', 'wk-b wk-gauge'); const gb = mk('div', 'wk-gbox'), ring = mk('div', 'wk-ring ' + toneCls(b.tone)), v = mk('div', 'wk-ringv'), l = mk('div', 'wk-lbl', b.label); gb.style.setProperty('--sz', b.size + 'px'); gb.append(ring, v); el.append(gb, l);
+        lock = gate(b.src); const f = () => { const x = valOf(b.src); if (lock) { v.textContent = lockTxt(lock); ring.style.setProperty('--g', '0'); return; } v.textContent = fmt(x, b.fmt || (chInfo(b.src) || {}).fmt); ring.style.setProperty('--g', String(Number.isFinite(x) ? Math.max(0, Math.min(100, x / b.max * 100)) : 0)); }; bind([b.src], f); f();
+      } else if (b.t === 'stat') {
+        el = mk('div', 'wk-b wk-stat'); const l = mk('span', 'wk-lbl', b.label), v = mk('span', 'wk-statv ' + toneCls(b.tone)); el.append(l, v);
+        lock = gate(b.src); const f = () => { const x = valOf(b.src); v.textContent = lock ? lockTxt(lock) : fmt(x, b.fmt || (chInfo(b.src) || {}).fmt) + (b.unit && x !== null ? ' ' + b.unit : ''); }; bind([b.src], f); f();
+      } else if (b.t === 'switch') {
+        el = mk('div', 'wk-b wk-switch'); const l = mk('span', 'wk-lbl', b.label || (ACT[b.act] ? ACT[b.act].name[UA() ? 0 : 1] : '')), sw = mk('button', 'switch'); sw.type = 'button'; sw.append(mk('i')); sw.setAttribute('role', 'switch'); el.append(l, sw);
+        const can = !!b.act && granted(item, 'ctl'), gs = b.st ? gate(b.st) : '';
+        const f = () => { const on = b.st && !gs ? !!valOf(b.st) : !!sw._on; sw.classList.toggle('on', on); sw.setAttribute('aria-checked', String(on)); };
+        if (!can) { sw.disabled = true; sw.title = b.act ? lockTxt('ctl') : ''; } else sw.onclick = e => { e.stopPropagation(); try { ACT[b.act].fn(b.arg); } catch (_) {} if (!b.st || gs) { sw._on = !sw._on; f(); } };
+        if (b.st) bind([b.st], f); f();
       } else if (b.t === 'count') {
         el = mk('div', 'wk-b wk-count'); const l = mk('div', 'wk-lbl', b.label), v = mk('div', 'wk-bigv wk-tone-accent'); el.append(l, v);
         const f = () => { const t = b.to ? new Date(b.to).getTime() : NaN; if (!Number.isFinite(t)) { v.textContent = '—'; return; } let s = Math.max(0, Math.floor((t - Date.now()) / 1000)); const d = Math.floor(s / 86400); s %= 86400; v.textContent = (d ? d + L('д ', 'd ') : '') + p2(Math.floor(s / 3600)) + ':' + p2(Math.floor(s % 3600 / 60)) + ':' + p2(s % 60); };
         bind(['time.s'], f); f();
       } else if (b.t === 'player') { el = drawPlayer(item, b, I, sub);
       } else el = mk('hr', 'wk-b wk-sep');
-      if (el) root.append(el);
+      if (el) { if (b.join && prevEl) { if (!jrow) { jrow = mk('div', 'wk-b wk-jrow'); root.insertBefore(jrow, prevEl); jrow.append(prevEl); } jrow.append(el); } else { jrow = null; root.append(el); prevEl = el; } } else if (b.t === 'btn') { prevEl = null; jrow = null; }
     });
     if (!sp.blocks.length) root.append(mk('div', 'wk-empty', L('Порожній віджет: додай блоки в МАЙСТЕРНІ', 'An empty widget: add blocks in the WORKSHOP')));
     upd.forEach(f => { try { f(); } catch (_) {} });
@@ -353,23 +379,48 @@
 
   /* mounting: a slot shows its widget only while the widget is ON the desktop; unmounted widgets cost nothing (no polling, no iframe) */
   function unmount(k) { const I = inst[k]; if (!I) return; I.offs.forEach(o => { try { o(); } catch (_) {} }); I.timers.forEach(clearInterval); if (I.el) I.el.innerHTML = ''; delete inst[k]; }
-  function sigOf(k) { const it = libItem(state.wk.slots[k]); return it ? [it.id, it.name, (it.ok || []).join(), state.uiLang].join('|') : ''; }   // cheap on purpose: it runs every second (an edited widget is a NEW object in the library, see I.ref)
+  function sigOf(k) { const it = libItem(state.wk.slots[k]); return it ? [it.id, it.name, (it.ok || []).join(), state.uiLang, it.look ? JSON.stringify(it.look) : ''].join('|') : ''; }   // cheap on purpose: it runs every second (an edited widget is a NEW object in the library, see I.ref)
+  /* part 36: the LOOK of a widget: skin 0-6, own accent colour, corner radius, background strength, header on/off. Drawn on the outer glass element (the same on the desktop and in every preview). */
+  const cleanLook = l => { l = l && typeof l === 'object' ? l : {}; const o = {}; const sk = Math.round(Number(l.sk)); if (sk >= 1 && sk <= 6) o.sk = sk; if (typeof l.ac === 'string' && /^#[0-9a-fA-F]{6}$/.test(l.ac)) o.ac = l.ac.toLowerCase(); const r = Number(l.r); if (l.r !== undefined && l.r !== '' && l.r !== null && Number.isFinite(r) && r >= 0 && r <= 44) o.r = Math.round(r); const op = Number(l.op); if (Number.isFinite(op) && op >= 15 && op < 100) o.op = Math.round(op); if (l.hd === 0 || l.hd === false) o.hd = 0; const sc = Number(l.sc); if (Number.isFinite(sc) && sc >= 80 && sc <= 140 && sc !== 100) o.sc = Math.round(sc); return o; };
+  function applyLook(el, item) {
+    ['data-sk', 'data-wop'].forEach(a => el.removeAttribute(a)); ['--accent', '--wk-ac', '--wk-op', '--wk-sc'].forEach(p => el.style.removeProperty(p)); el.style.borderRadius = ''; el.classList.remove('wk-nohead');
+    const lk = cleanLook(item && item.look); if (lk.sk) el.setAttribute('data-sk', String(lk.sk)); if (lk.ac) { el.style.setProperty('--accent', lk.ac); el.style.setProperty('--wk-ac', lk.ac); }
+    if (lk.r !== undefined) el.style.borderRadius = lk.r + 'px'; if (lk.op) { el.setAttribute('data-wop', '1'); el.style.setProperty('--wk-op', String(lk.op / 100)); } if (lk.hd === 0) el.classList.add('wk-nohead'); if (lk.sc) el.style.setProperty('--wk-sc', String(lk.sc / 100));
+  }
   function mount(k) {
     const el = $('wkWidget' + k.slice(2)); if (!el) return; const item = libItem(state.wk.slots[k]);
     unmount(k); if (!item) { el.innerHTML = ''; return; }
     inst[k] = {el, offs: [], timers: [], sig: sigOf(k), ref: item};
     const w = mk('div', 'w2-inner wk-inner'), head = mk('div', 'pw-head panel-head'); head.append(mk('span', '', '// ' + item.name.toUpperCase()), mk('span', 'panel-code', item.kind === 'code' ? 'CODE' : 'BLOCKS'));
-    const body = mk('div', 'wk-body'); w.append(head, body); el.innerHTML = ''; el.append(w);
+    const body = mk('div', 'wk-body'); w.append(head, body); el.innerHTML = ''; el.append(w); applyLook(el, item);
     if (item.kind === 'code') drawCode(k, item, body); else drawBlocks(k, item, body);
   }
   function preview(container, item, key) {   // the editor: the same drawing as on the desktop, into any element (null = stop). part 35: key = one of several previews at once (template gallery)
     key = key || 'prev'; unmount(key); if (!container || !item) return;
     inst[key] = {el: container, offs: [], timers: [], sig: ''};
     const w = mk('div', 'w2-inner wk-inner'), head = mk('div', 'pw-head panel-head'); head.append(mk('span', '', '// ' + String(item.name || '').toUpperCase()), mk('span', 'panel-code', item.kind === 'code' ? 'CODE' : 'BLOCKS'));
-    const body = mk('div', 'wk-body'); w.append(head, body); container.innerHTML = ''; container.append(w);
+    const body = mk('div', 'wk-body'); w.append(head, body); container.innerHTML = ''; container.append(w); applyLook(container, item);
     if (item.kind === 'code') drawCode(key, item, body); else drawBlocks(key, item, body);
   }
   function stopPreviews(prefix) { Object.keys(inst).filter(k => k.startsWith(prefix)).forEach(unmount); }
+  /* part 37: put the Workshop slots into the four corners (two left, two right of the clock) by MEASURING where they really are: the fixed numbers of part 34 depended on the screen and sometimes landed on the clock.
+     only = true: only a slot that still has its factory place is moved (a widget the user placed himself stays where he put it) */
+  const FACTORY = {wk1: [-5, -4], wk2: [5, -4], wk3: [-5, -1], wk4: [5, -1]};
+  function tidy(keys, only) {
+    const W_ = innerWidth, H_ = innerHeight; let n = 0;
+    (keys || SLOTS).forEach(k => {
+      const el = $('wkWidget' + k.slice(2)), o = state.offsets && state.offsets[k]; if (!el || !Array.isArray(o)) return;
+      if (only && !(o[0] === FACTORY[k][0] && o[1] === FACTORY[k][1])) return;
+      const was = el.classList.contains('hidden-element'); if (was) el.classList.remove('hidden-element');
+      const r = el.getBoundingClientRect(); if (was) el.classList.add('hidden-element'); if (!r.width || !r.height) return;
+      const i = SLOTS.indexOf(k), right = i % 2 === 1, row = i >> 1, gap = Math.max(8, H_ * 0.012), g = $('bottomGrid'), gr = g && g.getBoundingClientRect(), floor = gr && gr.height > 20 && gr.top > H_ * 0.4 ? gr.top - 8 : H_ - 12;   // the two rows must end above the bottom row of panels
+      const top0 = Math.max(H_ * 0.03, Math.min(H_ * 0.075, floor - 2 * r.height - gap));
+      const tx = right ? W_ - W_ * 0.025 - r.width : W_ * 0.025, ty = top0 + row * (r.height + gap);
+      state.offsets[k] = [Math.round((o[0] + (tx - r.left) / W_ * 100) * 10) / 10, Math.round((o[1] + (ty - r.top) / H_ * 100) * 10) / 10]; n++;
+    });
+    if (n) { try { if (typeof applyOffsets === 'function') applyOffsets(); } catch (_) {} }
+    return n;
+  }
   function syncAll() {
     if (!state.wk) return;
     SLOTS.forEach(k => {
@@ -390,18 +441,19 @@
     const o = {id: typeof it.id === 'string' && /^[A-Za-z0-9_-]{1,24}$/.test(it.id) ? it.id : newId(), name: S(it.name, 40).trim() || L('Мій віджет', 'My widget'), kind: it.kind === 'code' ? 'code' : 'blocks', au: it.au ? 1 : 0, ok: keepOk && Array.isArray(it.ok) ? it.ok.filter(p => PERMS.includes(p)) : []};   // au = made by the user himself: what it needs is granted by itself
     if (o.kind === 'code') { const c = it.code && typeof it.code === 'object' ? it.code : {}; o.code = {html: S(c.html, 60000), css: S(c.css, 60000), js: S(c.js, 60000)}; o.need = (Array.isArray(it.need) ? it.need : []).filter(p => PERMS.includes(p)).filter((p, i, a) => a.indexOf(p) === i); }
     else o.spec = cleanSpec(it.spec);
+    const lk = cleanLook(it.look); if (Object.keys(lk).length) o.look = lk;
     return o;
   }
-  const exportText = item => 'YDW1:' + b64(JSON.stringify({v: 1, name: item.name, kind: item.kind, spec: item.kind === 'blocks' ? cleanSpec(item.spec) : undefined, code: item.kind === 'code' ? item.code : undefined, need: item.kind === 'code' ? item.need || needOf(item).need : undefined}));
+  const exportText = item => 'YDW1:' + b64(JSON.stringify({v: 1, name: item.name, kind: item.kind, spec: item.kind === 'blocks' ? cleanSpec(item.spec) : undefined, look: item.look && Object.keys(cleanLook(item.look)).length ? cleanLook(item.look) : undefined, code: item.kind === 'code' ? item.code : undefined, need: item.kind === 'code' ? item.need || needOf(item).need : undefined}));
   function importText(text) {   // -> {item} (nothing granted yet) or {err}
     try {
       let t = String(text || '').trim(); if (t.length > 300000) return {err: 'big'};
       if (t.startsWith('YDW1:')) t = unb64(t.slice(5).replace(/\s+/g, '')); else if (!t.startsWith('{')) return {err: 'format'};
       const j = JSON.parse(t); if (!j || typeof j !== 'object' || (j.kind !== 'blocks' && j.kind !== 'code')) return {err: 'format'};
-      const item = cleanItem({name: j.name, kind: j.kind, spec: j.spec, code: j.code, need: j.need}, false); item.id = newId();
+      const item = cleanItem({name: j.name, kind: j.kind, spec: j.spec, code: j.code, need: j.need, look: j.look}, false); item.id = newId();
       return {item, info: needOf(item)};
     } catch (_) { return {err: 'format'}; }
   }
 
-  window.ydWk = {stopPreviews, hs, mergeSpecs, wkSeek, wkVol, CH, CHM, ACT, PERMS, PERM_NAME, FMTS, SLOTS, BT, TONES, cleanSpec, cleanItem, cleanBlock, needOf, granted, exportText, importText, newId, mount, unmount, preview, syncAll, fmt, tokens, get, sub, setV, chInfo, instances: inst, frames, users: () => Object.assign({}, users)};
+  window.ydWk = {tidy, cleanLook, applyLook, SLIDERS, stopPreviews, hs, mergeSpecs, wkSeek, wkVol, CH, CHM, ACT, PERMS, PERM_NAME, FMTS, SLOTS, BT, TONES, cleanSpec, cleanItem, cleanBlock, needOf, granted, exportText, importText, newId, mount, unmount, preview, syncAll, fmt, tokens, get, sub, setV, chInfo, instances: inst, frames, users: () => Object.assign({}, users)};
 })();

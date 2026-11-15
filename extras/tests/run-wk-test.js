@@ -126,7 +126,7 @@ let fail = 0; const ok = (c, m) => { if (!c) fail++; console.log((c ? 'OK   ' : 
   await ev(() => { state.wk = {v: 1, lib: [], slots: {wk1: '', wk2: '', wk3: '', wk4: ''}}; state.hidden.wk1 = state.hidden.wk2 = state.hidden.wk3 = true; applyOffsets(); ydWk.syncAll(); document.getElementById('openEditor').click(); }); await sleep(600);
   await ev(() => document.querySelector('.editor-tab[data-tab="workshop"]').click()); await sleep(500);
   const tab = await ev(() => ({prev: document.querySelector('.editor-tab[data-tab="workshop"]').previousElementSibling.dataset.tab, tpl: document.querySelectorAll('.wk-tpl').length, h: (document.querySelector('#wkTabRoot h2') || {}).textContent}));
-  ok(tab.prev === 'widgets' && tab.tpl === 12 && /МАЙСТЕРНЯ/.test(tab.h), 'the WORKSHOP tab stands after WIDGETS and offers 12 templates');
+  ok(tab.prev === 'widgets' && tab.tpl === 16 && /МАЙСТЕРНЯ/.test(tab.h), 'the WORKSHOP tab stands after WIDGETS and offers 16 templates');
   const allTpl = await ev(() => { const U = ydWkUi, W = ydWk, res = []; U.TPL.forEach(t => { const it = W.cleanItem(Object.assign(JSON.parse(JSON.stringify(t.item)), {id: 't'}), false); const n0 = t.item.kind === 'blocks' ? t.item.spec.blocks.length : 1, n1 = it.kind === 'blocks' ? it.spec.blocks.length : 1; res.push(t.id + ':' + (n0 === n1 ? 'same' : 'LOST ' + (n0 - n1))); }); return res.join(' '); });
   ok(!/LOST/.test(allTpl), 'every template survives the cleaner untouched (' + allTpl + ')');
   for (let i = 0; i < 12; i++) await ev(i => document.querySelectorAll('.wk-tpl')[i].click(), i);   // part 30: a click MARKS a template

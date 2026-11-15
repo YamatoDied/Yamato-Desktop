@@ -96,7 +96,7 @@
   /* ---------- 4) sliders: filled part of the track ---------- */
   function fillRange(i) {
     const mn = +i.min || 0, mx = i.max === '' ? 100 : +i.max, v = +i.value, p = mx > mn ? Math.max(0, Math.min(100, (v - mn) / (mx - mn) * 100)) : 0, t = p.toFixed(1) + '%';
-    if (i._p3 !== t) { i._p3 = t; i.style.setProperty('--p', t); }
+    if (i._p3 !== t) { i._p3 = t; i.style.setProperty('--p', t); i.style.setProperty('--pn', String(p / 100)); }
   }
   const fillAll = () => document.querySelectorAll('input[type=range]:not(.mw-range)').forEach(fillRange);
   document.addEventListener('input', e => { const t = e.target; if (t && t.type === 'range' && !t.classList.contains('mw-range')) fillRange(t); }, true);

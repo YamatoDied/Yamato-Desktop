@@ -115,3 +115,6 @@ html .editor-shell[data-edlay="8"]>.editor-tabs{position:absolute;left:-9999px;t
 .ed-ly .ly-pv i.t{background:color-mix(in srgb,var(--ed-acc,#7fb3d8) 75%,transparent)}
 .ed-ly .ly-pv i.h{left:4px;right:4px;top:4px;height:6px;background:rgba(255,255,255,.12)}
 .ed-ly .ly-pv i.p{background:rgba(255,255,255,.07)}
+
+/* part 37: a long unbroken text (a GPU name, a path) never pushes a settings page sideways */
+.editor-page b,.editor-page small,.editor-page .card-title,.editor-page p{overflow-wrap:anywhere}

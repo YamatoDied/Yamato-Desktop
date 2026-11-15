@@ -201,6 +201,7 @@ function sanitizeWk(w) {
     const o = {id, name: str(it.name, 40) || 'Widget', kind: it.kind === 'code' ? 'code' : 'blocks', au: it.au ? 1 : 0, ok: (Array.isArray(it.ok) ? it.ok : []).filter(p => ['sys', 'media', 'net', 'ctl'].includes(p)).filter((p, i, a) => a.indexOf(p) === i)};
     if (o.kind === 'code') { const c = (it.code && typeof it.code === 'object') ? it.code : {}; o.code = {html: str(c.html, 60000), css: str(c.css, 60000), js: str(c.js, 60000)}; o.need = (Array.isArray(it.need) ? it.need : []).filter(p => ['sys', 'media', 'net', 'ctl'].includes(p)).filter((p, i, a) => a.indexOf(p) === i); }
     else { let j = '{}'; try { j = JSON.stringify(it.spec); } catch (_) {} o.spec = (it.spec && typeof it.spec === 'object' && !Array.isArray(it.spec) && j.length < 80000) ? JSON.parse(j) : {}; }
+    if (it.look && typeof it.look === 'object') { const l = it.look, k = {}, n = Number; if (n.isInteger(n(l.sk)) && n(l.sk) >= 1 && n(l.sk) <= 6) k.sk = n(l.sk); if (typeof l.ac === 'string' && /^#[0-9a-fA-F]{6}$/.test(l.ac)) k.ac = l.ac.toLowerCase(); if (l.r !== '' && l.r !== null && l.r !== undefined && n.isFinite(n(l.r)) && n(l.r) >= 0 && n(l.r) <= 44) k.r = Math.round(n(l.r)); if (n.isFinite(n(l.op)) && n(l.op) >= 15 && n(l.op) < 100) k.op = Math.round(n(l.op)); if (l.hd === 0 || l.hd === false) k.hd = 0; if (n.isFinite(n(l.sc)) && n(l.sc) >= 80 && n(l.sc) <= 140 && n(l.sc) !== 100) k.sc = Math.round(n(l.sc)); if (Object.keys(k).length) o.look = k; }   // part 36: the look of a Workshop widget survives saving
     lib.push(o);
   });
   const slots = {}; ['wk1', 'wk2', 'wk3', 'wk4'].forEach(k => { const v = w.slots && w.slots[k]; slots[k] = (typeof v === 'string' && seen.has(v)) ? v : ''; });
@@ -1375,6 +1376,7 @@ if (SECONDARY) {
     if (!txt || txt === stateRaw) { pending = null; return; }
     // 3.1: only timer/calc/tasks changed -> apply live, no reload
     if (typeof window.twLive === 'function' && noTimer(txt) === noTimer(stateRaw) && window.twLive(txt) && (typeof window.dyLive !== 'function' || window.dyLive(txt)) && (typeof window.calcLive !== 'function' || window.calcLive(txt)) && (typeof window.monLive !== 'function' || window.monLive(txt)) && (typeof window.wxLive !== 'function' || window.wxLive(txt)) && (typeof window.snowLive !== 'function' || window.snowLive(txt))) { stateRaw = txt; pending = null; return; }
+    if (typeof window.mirrorLive === 'function' && window.mirrorLive(txt)) { stateRaw = txt; pending = null; return; }   // part 36: look / layout changes are drawn live, no reload
     if (txt === pending) { ydNote('settings changed by the main monitor (not timer / tasks / calc) -> mirror page reload'); location.reload(); }      // changed and stable for one more poll -> reload with the new settings
     else pending = txt;
   };

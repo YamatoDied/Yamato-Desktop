@@ -137,7 +137,7 @@
     obs.observe(pagesEl, {subtree: true, childList: true, characterData: true});
   }
   /* sliders: the filled part of the track follows the value (CSS variable --p) */
-  function fillRange(i) { const mn = +i.min || 0, mx = i.max === '' ? 100 : +i.max, v = +i.value, p = mx > mn ? Math.max(0, Math.min(100, (v - mn) / (mx - mn) * 100)) : 0, t = p.toFixed(1) + '%'; if (i._p !== t) { i._p = t; i.style.setProperty('--p', t); } }
+  function fillRange(i) { const mn = +i.min || 0, mx = i.max === '' ? 100 : +i.max, v = +i.value, p = mx > mn ? Math.max(0, Math.min(100, (v - mn) / (mx - mn) * 100)) : 0, t = p.toFixed(1) + '%'; if (i._p !== t) { i._p = t; i.style.setProperty('--p', t); i.style.setProperty('--pn', String(p / 100)); } }
   const fillAll = () => document.querySelectorAll('.tw-range').forEach(fillRange);
   document.addEventListener('input', e => { if (e.target && e.target.classList && e.target.classList.contains('tw-range')) fillRange(e.target); }, true);
   setInterval(() => { if (OV.classList.contains('open')) { refreshPills(); applyEd(); fillAll(); } }, 700);
