@@ -7,6 +7,7 @@
 [![Release](https://img.shields.io/badge/Release-1.4-blue.svg?style=for-the-badge)](https://github.com/YamatoDied/Yamato-Desktop/releases)
 [![Platform](https://img.shields.io/badge/Platform-Windows%2010%20%7C%2011-0078D6.svg?style=for-the-badge&logo=windows)](https://microsoft.com/windows)
 [![Build](https://img.shields.io/badge/.NET%20Framework-4.0%2B-512BD4.svg?style=for-the-badge&logo=dotnet)](https://dotnet.microsoft.com)
+[![License](https://img.shields.io/badge/license-GPL--3.0-2ea44f.svg?style=for-the-badge)](LICENSE)
 
 [English](README.md) • [Опис](#-про-проєкт) • [Що нового в 1.4](#-що-нового-в-release-14) • [Швидкий старт](#-швидкий-старт) • [Можливості](#️-головні-можливості) • [Гарячі клавіші](#️-гарячі-клавіші)
 

@@ -7,6 +7,7 @@
 [![Release](https://img.shields.io/github/v/release/YamatoDied/Yamato-Desktop?style=for-the-badge&label=release)](https://github.com/YamatoDied/Yamato-Desktop/releases/latest)
 [![Platform](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6.svg?style=for-the-badge&logo=windows)](https://github.com/YamatoDied/Yamato-Desktop/releases/latest)
 [![Size](https://img.shields.io/badge/installer-~3%20MB-8a5cf6.svg?style=for-the-badge)](https://github.com/YamatoDied/Yamato-Desktop/releases/latest)
+[![License](https://img.shields.io/badge/license-GPL--3.0-2ea44f.svg?style=for-the-badge)](LICENSE)
 [![Donate](https://img.shields.io/badge/support-donatik-ff7eb6.svg?style=for-the-badge)](https://yamatodied.donatik.ua)
 
 [**Download**](https://github.com/YamatoDied/Yamato-Desktop/releases/latest) • [Features](#features) • [Install](#install) • [Linux](#linux-beta) • [Privacy](#privacy) • [Українською](README.uk.md)
@@ -87,6 +88,12 @@ Build.bat setup    :: also builds the installer (Inno Setup 6)
 ```
 
 No Visual Studio needed. Developer notes are in [`DEV-NOTES.md`](DEV-NOTES.md) (Ukrainian), version rules in [`extras/VERSIONING.md`](extras/VERSIONING.md).
+
+## License and how it was made
+
+Free and open source under the [GNU GPL v3.0](LICENSE): you can use, study, change and share it, and anything built from this code must stay open under the same license.
+
+Made by **YamatoDied**. Honest disclosure: the code was written with AI assistance (AI vibe-coded); the idea, design, testing and direction are mine.
 
 ## Feedback and support
 
