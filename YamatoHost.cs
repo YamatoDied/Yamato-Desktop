@@ -1618,6 +1618,32 @@ class HostContext : ApplicationContext
             if (freed > 0) LogRestart("cleanup: " + (freed / 1048576) + " MB of old browser leftovers removed from " + dataDir);
         }
         catch (Exception) { }
+        CleanOldMiner();
+    }
+    // Release 1.4: the XMR miner of 1.2 / 1.3 is gone. The installer deletes its files, but the in-app UPDATE (zip) only copies app\, YamatoHost.cs and Build.bat,
+    // so after such an update xmrig.exe and its files would stay. Here they are removed: only OUR old folders / files, and only an xmrig process started from our own mining folder is stopped.
+    void CleanOldMiner()
+    {
+        try
+        {
+            string exeDir = Path.GetDirectoryName(appDir), mdir = Path.Combine(exeDir, "mining");
+            if (Directory.Exists(mdir))
+            {
+                string full = Path.GetFullPath(mdir).TrimEnd('\\') + "\\";
+                foreach (Process p in Process.GetProcessesByName("xmrig"))
+                {
+                    try { string f = p.MainModule.FileName; if (f != null && f.StartsWith(full, StringComparison.OrdinalIgnoreCase)) { p.Kill(); p.WaitForExit(3000); } }
+                    catch (Exception) { }
+                    finally { p.Dispose(); }
+                }
+            }
+            long freed = DeletePath(mdir);
+            freed += DeletePath(Path.Combine(Path.Combine(exeDir, "extras"), "get-xmrig.ps1"));
+            freed += DeletePath(Path.Combine(appDir, "mining.js"));
+            freed += DeletePath(Path.Combine(appDir, "mining.css"));   // the user's own mining-settings.json in the data folder is NOT touched (it is their data)
+            if (freed > 0) LogRestart("cleanup: files of the old miner (removed in Release 1.4) deleted");
+        }
+        catch (Exception) { }
     }
     // removes a file or a folder, returns the bytes freed (0 if it did not exist or is locked: it is simply tried again at the next start)
     static long DeletePath(string path)
