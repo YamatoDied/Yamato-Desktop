@@ -7,10 +7,13 @@
 [![Release](https://img.shields.io/github/v/release/YamatoDied/Yamato-Desktop?style=for-the-badge&label=release)](https://github.com/YamatoDied/Yamato-Desktop/releases/latest)
 [![Platform](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6.svg?style=for-the-badge&logo=windows)](https://github.com/YamatoDied/Yamato-Desktop/releases/latest)
 [![Size](https://img.shields.io/badge/installer-~3%20MB-8a5cf6.svg?style=for-the-badge)](https://github.com/YamatoDied/Yamato-Desktop/releases/latest)
+[![Donate](https://img.shields.io/badge/support-donatik-ff7eb6.svg?style=for-the-badge)](https://yamatodied.donatik.ua)
 
 [**Download**](https://github.com/YamatoDied/Yamato-Desktop/releases/latest) • [Features](#features) • [Install](#install) • [Linux](#linux-beta) • [Privacy](#privacy) • [Українською](README.uk.md)
 
 </div>
+
+![Yamato Desktop: aurora wallpaper with snow piling up on the widgets](docs/screenshot-snow.jpg)
 
 ---
 
@@ -41,6 +44,8 @@ It is a small native host written in C# (.NET Framework, already part of Windows
 - Multi-monitor support, per-monitor pause, automatic pause under full-screen apps and games
 - Ukrainian and English interface
 - Optional AI assistant (local Ollama, or your own Gemini / Groq / OpenAI key)
+
+![Clock, notes, media player, progress and system widgets on a live aurora wallpaper](docs/screenshot-aurora.jpg)
 
 ## Install
 
@@ -83,9 +88,11 @@ Build.bat setup    :: also builds the installer (Inno Setup 6)
 
 No Visual Studio needed. Developer notes are in [`DEV-NOTES.md`](DEV-NOTES.md) (Ukrainian), version rules in [`extras/VERSIONING.md`](extras/VERSIONING.md).
 
-## Feedback
+## Feedback and support
 
 Found a bug or have an idea? [Open an issue](https://github.com/YamatoDied/Yamato-Desktop/issues). Tested so far on a small number of PCs, so reports from other setups help a lot.
+
+Yamato Desktop is free. If you like it, you can support the author here: **[yamatodied.donatik.ua](https://yamatodied.donatik.ua)** (the same link is in the app, Edit → About).
 
 <div align="center">
 Made in Ukraine by YamatoDied
