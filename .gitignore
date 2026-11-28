@@ -1,2 +1,17 @@
 app/data/
-extras/*.exe
+# built by Build.bat / Build.bat setup: never commit binaries
+*.exe
+*.dll
+*.pdb
+# Linux runtime / Python caches
+__pycache__/
+*.pyc
+.venv/
+# tests
+node_modules/
+# editor / OS junk
+.vs/
+.vscode/
+Thumbs.db
+desktop.ini
+*.zip
