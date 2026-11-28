@@ -219,7 +219,7 @@ const mwFill = (el, pct) => el.style.setProperty('--v', Math.max(0, Math.min(100
 let mwVolTimer = 0;
 function mwBuild() {
   const el = $('mwWidget'); if (mwBuilt) return; mwBuilt = true;
-  el.innerHTML = `<div class="w2-inner" id="mwInner"><div class="pw-head panel-head"><span>// PLAYER</span><span id="mwSt" class="panel-code">AUDIO</span></div>
+  el.innerHTML = `<div class="w2-inner" id="mwInner"><div class="pw-head panel-head"><span data-i18n="hPlayer">${t('hPlayer')}</span><span id="mwSt" class="panel-code">AUDIO</span></div>
     <div class="mw-body"><div id="mwAlbum" class="mw-album">&#9835;</div><div class="mw-main"><div id="mwTrack" class="mw-track"></div><div id="mwArtist" class="mw-artist"></div><div id="mwApp" class="mw-app"></div></div></div>
     <div id="mwTl" class="mw-tl">
       <button type="button" id="mwRew10" class="mw-skip-btn" title="Перемотати назад на 10 сек" aria-label="-10s"><span class="mw-sec">-10</span></button>

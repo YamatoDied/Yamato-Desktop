@@ -182,7 +182,7 @@
   };
   window.ckTime = function (now) {
     const K = state.clk, e = document.getElementById('anDate'); if (!K || !K.adate || !e) return;
-    const v = weekdays[now.getDay()].slice(0, 3).toUpperCase() + ' ' + String(now.getDate()).padStart(2, '0');
+    const v = (window.ydWdShort ? ydWdShort(now.getDay()) : weekdays[now.getDay()].slice(0, 3).toUpperCase()) + ' ' + String(now.getDate()).padStart(2, '0');
     if (e._v !== v) { e._v = v; e.textContent = v; }
   };
   ckApply();

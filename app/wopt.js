@@ -29,7 +29,7 @@
         const v = Math.max(0, Math.min(100, p[i])), n = NM[i];
         if (setTextChanged(E[n + 'Pct'], p[i].toFixed(2) + '%')) E[n + 'Bar'].style[bars ? 'transform' : 'width'] = bars ? 'scaleX(' + v / 100 + ')' : v + '%';
       }
-      setText(E.dayCounter, 'DAY ' + (Math.round((b.dS - b.yS) / 86400000) + 1) + ' / ' + Math.round((b.yE - b.yS) / 86400000));
+      setText(E.dayCounter, t('dayWord') + ' ' + (Math.round((b.dS - b.yS) / 86400000) + 1) + ' / ' + Math.round((b.yE - b.yS) / 86400000));
       next = Math.min(nextChange(t, b.dS, b.dE), nextChange(t, b.wS, b.wE), nextChange(t, b.mS, b.mE), nextChange(t, b.yS, b.yE), b.dE, b.wE, b.mE, b.yE);
     }
     const setTextChanged = (el, v) => { if (el._v !== v) { el._v = v; el.textContent = v; return true; } return false; };

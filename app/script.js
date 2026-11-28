@@ -24,6 +24,12 @@ const tplDef = i => ({analog: !!TPL_DEF[i][0], clock: true, date: true, code: fa
 
 const weekdays = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
 const months = ['JANUARY','FEBRUARY','MARCH','APRIL','MAY','JUNE','JULY','AUGUST','SEPTEMBER','OCTOBER','NOVEMBER','DECEMBER'];
+// 1.4: the date follows the interface language (months in the genitive: "28 ЛИСТОПАДА")
+const weekdaysUA = ['Неділя','Понеділок','Вівторок','Середа','Четвер','Пʼятниця','Субота'];
+const wdShortUA = ['НД','ПН','ВТ','СР','ЧТ','ПТ','СБ'];
+const monthsUA = ['СІЧНЯ','ЛЮТОГО','БЕРЕЗНЯ','КВІТНЯ','ТРАВНЯ','ЧЕРВНЯ','ЛИПНЯ','СЕРПНЯ','ВЕРЕСНЯ','ЖОВТНЯ','ЛИСТОПАДА','ГРУДНЯ'];
+const ydUA = () => typeof state !== 'undefined' && state.uiLang === 'UA';
+window.ydWdShort = i => ydUA() ? wdShortUA[i] : weekdays[i].slice(0, 3).toUpperCase();
 
 /* ---------- palettes ---------- */
 const palettes = [   /* ARENA part 42: 48 palettes (was 30), see extras/arena/ARENA-REPORT.md. The first 30 are the old ones in the old order */
@@ -109,7 +115,8 @@ const i18n = {
     moveHint:'Drag an element or its tag · double-click resets it · arrows nudge · Esc finishes',
     notePlaceholder:'Write your note in the editor.', noteField:'Write a note...',
     elBrand:'Top-left text', elHero:'Clock & date', elAnalog:'Analog clock', elGrid:'All panels', elNotes:'Notes', elProgress:'Progress', elPlayer:'Player',
-    elCustom1:'Custom 01', elCustom2:'Custom 02', elCustom3:'Custom 03', elSys:'System', elMediaHub:'Media Hub', elWk1:'My widget 1', elWk2:'My widget 2', elWk3:'My widget 3', elWk4:'My widget 4'
+    elCustom1:'Custom 01', elCustom2:'Custom 02', elCustom3:'Custom 03', elSys:'System', elMediaHub:'Media Hub', elWk1:'My widget 1', elWk2:'My widget 2', elWk3:'My widget 3', elWk4:'My widget 4',
+    hNotes:'// NOTES', hProgress:'// PROGRESS', hSystem:'// SYSTEM', hPlayer:'// PLAYER', mDay:'DAY', mWeek:'WEEK', mMonth:'MONTH', mYear:'YEAR', dayWord:'DAY'
   },
   UA: {
     editorTitle:'Редактор робочого столу', tabContent:'ВМІСТ', tabLayout:'РОЗКЛАДКА', tabColors:'КОЛЬОРИ', tabAbout:'ПРО ШПАЛЕРУ',
@@ -129,7 +136,8 @@ const i18n = {
     moveHint:'Тягни елемент або його мітку · подвійний клік скидає · стрілки зсувають · Esc завершує',
     notePlaceholder:'Напиши нотатку в редакторі.', noteField:'Напиши нотатку...',
     elBrand:'Верхній напис', elHero:'Годинник і дата', elAnalog:'Стрілковий годинник', elGrid:'Усі панелі', elNotes:'Нотатки', elProgress:'Прогрес', elPlayer:'Плеєр',
-    elCustom1:'Власний напис 01', elCustom2:'Власний напис 02', elCustom3:'Власний напис 03', elSys:'Система', elMediaHub:'Медіа-хаб', elWk1:'Мій віджет 1', elWk2:'Мій віджет 2', elWk3:'Мій віджет 3', elWk4:'Мій віджет 4'
+    elCustom1:'Власний напис 01', elCustom2:'Власний напис 02', elCustom3:'Власний напис 03', elSys:'Система', elMediaHub:'Медіа-хаб', elWk1:'Мій віджет 1', elWk2:'Мій віджет 2', elWk3:'Мій віджет 3', elWk4:'Мій віджет 4',
+    hNotes:'// НОТАТКИ', hProgress:'// ПРОГРЕС', hSystem:'// СИСТЕМА', hPlayer:'// ПЛЕЄР', mDay:'ДЕНЬ', mWeek:'ТИЖДЕНЬ', mMonth:'МІСЯЦЬ', mYear:'РІК', dayWord:'ДЕНЬ'
   }
 };
 
@@ -717,13 +725,14 @@ const pad2 = n => String(n).padStart(2, '0');
 let lastStamp = -1;
 const clkHour = h => (state.clk && state.clk.h12) ? (h % 12 || 12) : h;
 function fmtDate(now) {
-  const f = state.clk ? state.clk.dfmt : 0, d = pad2(now.getDate()), m = now.getMonth(), y = now.getFullYear(), wd = weekdays[now.getDay()].toUpperCase();
-  if (f === 1) return `${wd.slice(0, 3)} · ${d} ${months[m].slice(0, 3)}`;
+  const f = state.clk ? state.clk.dfmt : 0, d = pad2(now.getDate()), m = now.getMonth(), y = now.getFullYear(), ua = ydUA();
+  const wd = (ua ? weekdaysUA : weekdays)[now.getDay()].toUpperCase(), mn = (ua ? monthsUA : months)[m];
+  if (f === 1) return `${ydWdShort(now.getDay())} · ${d} ${mn.slice(0, 3)}`;
   if (f === 2) return `${d}.${pad2(m + 1)}.${y}`;
   if (f === 4) return `${y}-${pad2(m + 1)}-${d}`;
   if (f === 5) return wd;
-  if (f === 6) return `${d} ${months[m]}`;
-  return `${wd} · ${d} ${months[m]} ${y}`;
+  if (f === 6) return `${d} ${mn}`;
+  return `${wd} · ${d} ${mn} ${y}`;
 }
 function renderTime(now) {
   const y = now.getFullYear(), m = now.getMonth(), d = now.getDate(), h = now.getHours(), mi = now.getMinutes(), s = now.getSeconds();
@@ -739,7 +748,7 @@ function renderTime(now) {
     setText(clockEls[a], v.toFixed(2) + '%');
     clockEls[b].style.width = Math.max(0, Math.min(100, v)) + '%';
   });
-  setText(clockEls.dayCounter, `DAY ${day} / ${total}`);
+  setText(clockEls.dayCounter, `${t('dayWord')} ${day} / ${total}`);
   if (window.ckTime) ckTime(now);
 }
 window.forceClockUpdate = function() {
@@ -950,6 +959,11 @@ function setNoteText() {
 function applyTranslations() {
   document.querySelectorAll('[data-i18n]').forEach(e => e.textContent = t(e.dataset.i18n));
   document.documentElement.lang = state.uiLang === 'UA' ? 'uk' : 'en';
+  if (applyTranslations._lang !== state.uiLang) {   // 1.4: language changed -> the date and "DAY n / 365" are drawn again on the next tick
+    applyTranslations._lang = state.uiLang;
+    Object.values(clockEls).forEach(el => { if (el) el._v = null; });
+    const ad = $('anDate'); if (ad) ad._v = null;
+  }
   $('uiEN').classList.toggle('active', state.uiLang === 'EN'); $('uiUA').classList.toggle('active', state.uiLang === 'UA');
   setNoteText();
   renderPalettes(); renderTemplates(); renderAuto(); renderGpu(); renderMega(); renderHotkeys(); quitLabels(); if (sheetOpen) refreshSheet();
