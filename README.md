@@ -1,115 +1,90 @@
-# ⚡ Yamato Desktop — Release 1.4
+# Yamato Desktop
 
 <div align="center">
 
-![Yamato Desktop Banner](https://raw.githubusercontent.com/YamatoDied/Yamato-Desktop/main/banner.png)
+**A living desktop for Windows 10 / 11 (and Linux, beta): animated wallpapers, glassy widgets, a media hub and notes, right under your desktop icons.**
 
-**Сучасний, кастомізований та оптимізований інтерактивний робочий стіл для Windows 10 / 11**
+[![Release](https://img.shields.io/github/v/release/YamatoDied/Yamato-Desktop?style=for-the-badge&label=release)](https://github.com/YamatoDied/Yamato-Desktop/releases/latest)
+[![Platform](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6.svg?style=for-the-badge&logo=windows)](https://github.com/YamatoDied/Yamato-Desktop/releases/latest)
+[![Size](https://img.shields.io/badge/installer-~3%20MB-8a5cf6.svg?style=for-the-badge)](https://github.com/YamatoDied/Yamato-Desktop/releases/latest)
 
-[![Release](https://img.shields.io/badge/Release-1.4-blue.svg?style=for-the-badge)](https://github.com/YamatoDied/Yamato-Desktop/releases)
-[![Platform](https://img.shields.io/badge/Platform-Windows%2010%20%7C%2011-0078D6.svg?style=for-the-badge&logo=windows)](https://microsoft.com/windows)
-[![License](https://img.shields.io/badge/License-MIT%20%2F%20Custom-green.svg?style=for-the-badge)](LICENSE)
-[![Build](https://img.shields.io/badge/.NET%20Framework-4.0%2B-512BD4.svg?style=for-the-badge&logo=dotnet)](https://dotnet.microsoft.com)
-
-[Опис](#-про-проєкт) • [Що нового в 1.4](#-що-нового-в-release-14) • [Швидкий старт](#-швидкий-старт) • [Можливості](#-головні-можливості) • [Оптимізація](#-система-оптимізації-та-стрес-тест) • [Гарячі клавіші](#-гарячі-клавіші)
+[**Download**](https://github.com/YamatoDied/Yamato-Desktop/releases/latest) • [Features](#features) • [Install](#install) • [Linux](#linux-beta) • [Privacy](#privacy) • [Українською](README.uk.md)
 
 </div>
 
 ---
 
-## 🌟 Про проєкт
+## What it is
 
-**Yamato Desktop** — це автономний робочий простір нового покоління, який безшовно інтегрується під іконки Windows (`Progman / WorkerW`). Він перетворює робочий стіл на функціональний центр керування: інтерактивні живі шпалери, віджети з живою фізикою, розумний медіаплеєр Windows, нотатки, вбудований ШІ-асистент, моніторинг системних ресурсів у реальному часі та просунута система оптимізації.
+Yamato Desktop puts an interactive page **under your desktop icons** (the same layer Windows uses for the wallpaper). Your icons stay where they are, and behind them you get live wallpapers and widgets you can actually click.
 
-На відміну від звичайних шпалер, Yamato Desktop працює через легкий нативний хост на **C# (.NET Framework)** без перевантажених важких залежностей.
+It is a small native host written in C# (.NET Framework, already part of Windows) plus a WebView2 page. No Electron, no heavy runtime: the installer is about 3 MB.
 
----
+## Features
 
-## 🖼 Що нового в Release 1.4
+**Wallpapers**
+- 216 built-in live wallpapers and 48 colour palettes; only a handful redraw every frame, the rest are almost free for your GPU
+- Your own photo, GIF or video as the wallpaper
+- **Wallpaper Engine wallpapers**: finds your Steam library (video and web wallpapers work, with their settings and audio spectrum)
+- **YouTube video as a wallpaper**: paste a link, pick the quality
+- Snow on the desktop, with drifts that pile up on top of the widgets
 
-**Шпалери з Wallpaper Engine.** У ВЛАСНІ ШПАЛЕРИ є картка «Шпалери з Wallpaper Engine»: програма сама знаходить твої шпалери в бібліотеках Steam (кнопка) або приймає папку шпалер, перетягнуту на картку.
+**Widgets**
+- Digital and analog clocks (28 + 12 designs), date, year progress
+- Notes with formatting, tasks with repeats, timer, calculator, weather, battery (incl. Bluetooth devices and phones over USB), CPU / GPU / RAM / disk
+- **Media hub**: what is playing on Windows (Spotify, YouTube, any app) with cover art and controls, plus your own playlists
+- **Widget workshop**: build your own widgets from blocks or code, with templates; imported widgets start with no permissions
 
-- **Працюють:** відео-шпалери (mp4, webm) і веб-шпалери (html) з налаштуваннями та звуковим спектром. **Сцени** (`scene.pkg`) малює власний рушій Wallpaper Engine, тут можлива лише картинка-превʼю; програми (exe) не підтримуються.
-- **Безпека:** шпалера копіюється в `%LOCALAPPDATA%\YamatoDesktop\we`, веб-шпалера працює в ізольованому `iframe` (без доступу до сторінки програми й до хоста), exe / dll / bat не копіюються й не віддаються.
-- Потрібне перезбирання `Build.bat` (оновлений `YamatoHost.cs`).
+**Comfort**
+- Quick start on first launch: a few questions and a ready layout
+- "Lost?" button: search every setting in plain words
+- Multi-monitor support, per-monitor pause, automatic pause under full-screen apps and games
+- Ukrainian and English interface
+- Optional AI assistant (local Ollama, or your own Gemini / Groq / OpenAI key)
 
-**YouTube як шпалери (тепер і в Windows).** ВЛАСНІ ШПАЛЕРИ -> «Відео з YouTube»: встав посилання, обери якість (480 / 720 / 1080 / 1440p). Хост один раз завантажує `yt-dlp.exe` і `ffmpeg.exe` з github.com (з перевіркою SHA-256) у `%LOCALAPPDATA%\YamatoDesktop\bin`, качає відео в `media` і воно грає як власний файл. Є кнопка «Скасувати». Для частини відео yt-dlp потрібен JavaScript-рушій: якщо встановлено Deno або Node.js, програма їх використає.
+## Install
 
-**Шпалери Wallpaper Engine більше не розтягуються криво.** «Заповнити» не викривлює, «Цілком» підкладає розмиту копію картинки замість чорних смуг, «Розтягнути» працює і для веб-шпалер. Вікно ВЛАСНІ ШПАЛЕРИ показує, що зараз увімкнено, і приймає файл, перетягнутий на картку.
+1. Download **`YamatoDesktop-Release-1.4-Setup.exe`** from the [latest release](https://github.com/YamatoDied/Yamato-Desktop/releases/latest) and run it. No admin rights needed.
+2. Or download **`YD_Release_1.4.zip`**, unzip it anywhere and double-click **`Build.bat`**: Windows' own compiler builds the exe in a few seconds.
 
-## 🚀 Що нового в Release 1.3
+Updates arrive inside the app (Edit → Layout → Update); every update is checked with SHA-256 before it is installed.
 
-**Надійність, чистота, зручність.**
+**Requirements:** Windows 10 (1903+) or 11, Microsoft Edge WebView2 (preinstalled on Windows 11), .NET Framework 4 (part of Windows).
 
-- **🔧 Налаштування більше не губляться.** Виправлено скидання позицій віджетів, шпалер і розмірів при кожному запуску. Заморозка шпалер більше не лишає порожніх вкладок.
-- **🖼 216 шпалер** (було 162): шпалер, що малюються кожен кадр, лише 7 (було 52). 48 палітр, 13 стилів вікна редактора, сортування, «Улюблені», значки ECO / LOW / MID.
-- **🧩 Віджети:** оптимізовані Нотатки, Прогрес, Система й Музика; нові Погода (прогноз до 5 днів) і Задачі з повтором; Батарея бачить Bluetooth-пристрої й телефон по USB.
-- **🚀 Зручність:** Швидкий старт із 6 розкладками, кнопка «Загубився?» з пошуком по налаштуваннях, вкладка гарячих клавіш, панель EDIT / EXIT можна ховати, мова UA / EN з першого екрана, ШІ відповідає мовою, якою ти пишеш.
-- **🧹 Чистота:** автоочищення `%LocalAppData%\YamatoDesktop`, чистий вихід без завислих процесів, логотип в exe та інсталяторі.
-- **🔒 Безпека:** локальні адреси `/__*` потребують заголовок і локальний Host, оновлення без SHA-256 відхиляється.
+**Hotkeys:** `Ctrl + Alt + E` edit mode · `Ctrl + Alt + A` AI assistant · `Ctrl + Z` undo · `Shift + drag` snap to grid.
 
-Обмеження: заряд Logitech G435 і Legion по радіоканалу (2.4 ГГц) поки не відображається. Повна історія: `extras/CHANGELOG-full.txt`.
+## Linux (beta)
 
----
+The same page runs on Linux with a small Python host and a Qt6 WebEngine window that sits under your other windows. Media (MPRIS), audio spectrum (PipeWire / PulseAudio), battery (UPower), global hotkeys, Wallpaper Engine import and YouTube wallpapers all work.
 
-## 📥 Швидкий старт
-
-### Варіант 1: Запуск із вихідного коду (найшвидший, 1 клік)
-1. Завантажте архів **`YD_Release_1.4.zip`** зі [сторінки релізів](https://github.com/YamatoDied/Yamato-Desktop/releases).
-2. Розпакуйте архів у будь-яку зручну папку.
-3. Запустіть файл **`Build.bat`** (двічі клікніть).
-   - Вбудований компілятор Windows збере `YamatoDesktop.exe` за 2 секунди й автоматично запустить програму.
-4. Надалі просто запускайте `YamatoDesktop.exe`.
-
-### Варіант 2: Готовий інсталятор
-- Завантажте та запустіть **`YamatoDesktop-Release-1.4-Setup.exe`**. Інсталятор створить ярлики на робочому столі та в меню «Пуск».
-
----
-
-## ⚙️ Головні можливості
-
-| Модуль | Опис можливостей |
-| :--- | :--- |
-| **Живі сцени** | 200+ шпалер: зоряне небо, дощ, матриця, неонові хвилі, аудіо-реактивні ефекти. |
-| **Медіаплеєр** | Інтеграція з Windows SMTC (Spotify, YouTube, AIMP тощо) з показом обкладинок та керуванням сесією. |
-| **Віджети** | Годинник, таймер, задачі з повтором, нотатки, калькулятор, погода, батарея, система, плеєр. |
-| **Багатомоніторність** | Повноцінна підтримка 2+ моніторів з окремим полегшеним режимом для додаткового екрана. |
-| **ШІ-Асистент** | Вбудоване вікно ШІ з підтримкою локального Ollama та хмарних моделей (Gemini, Groq, OpenAI). |
-| **Пресет-система** | Збереження цілісних конфігурацій робочого столу, автозміна («Випадкова») та історія дій (Undo). |
-
----
-
-## 🎛️ Гарячі клавіші
-
-- `Ctrl + Alt + E` — відкрити / закрити режим редагування (**Edit Mode**).
-- `Ctrl + Alt + A` — відкрити / закрити вікно ШІ-асистента (**AI Assistant**).
-- `Ctrl + Z` — скасувати останню дію (Undo).
-- `Shift + Drag` — переміщення віджетів із прив'язкою до сітки.
-
----
-
-## 🛠️ Вимоги до системи
-
-- **ОС**: Windows 10 (1903+) або Windows 11 (64-bit / 32-bit).
-- **Платформа**: .NET Framework 4.0 або вище (вбудований у Windows 10/11 за замовчуванням).
-- **Браузерне ядро**: Microsoft Edge WebView2 / Evergreen Runtime.
-
----
-
-## 👨‍💻 Розробка та контриб'юція
-
-Збірка не потребує Visual Studio:
-```cmd
-Build.bat
+```bash
+# unzip YD_Release_1.4.zip, then:
+bash linux/install.sh      # detects Arch/Manjaro, Debian/Ubuntu/Mint, Fedora, openSUSE
+linux/yamato-desktop       # or "Yamato Desktop" in your app menu
 ```
-Інсталятор (Inno Setup 6):
-```cmd
-Build.bat setup
-```
-Порядок версій і публікації релізів: `extras/VERSIONING.md`. Нотатки для розробників: `DEV-NOTES.md`.
 
----
+Best tested on **KDE Plasma (X11 / XWayland)**. GNOME, XFCE and Cinnamon should work but have not been checked on a real desktop yet, so reports are very welcome. If the window does not start, `linux/yamato-desktop --diag` prints what is missing, and `--browser` runs it in Firefox / Chromium instead. Details: [`linux/README-LINUX.md`](linux/README-LINUX.md) (Ukrainian).
+
+## Privacy
+
+Nothing is sent anywhere unless you turn the matching feature on, and the first screen lists every address the app may contact:
+GitHub (updates; yt-dlp and FFmpeg for YouTube wallpapers), YouTube / Spotify / SoundCloud (titles and covers in the media hub), Open-Meteo and ipapi.co (weather), dl.google.com (Android platform-tools, only for phone battery over USB).
+
+The local web server listens on `127.0.0.1` only and rejects requests from web pages. Third-party web wallpapers run in an isolated frame with no access to the app.
+
+## Build from source
+
+```cmd
+Build.bat          :: builds YamatoDesktop.exe and starts it
+Build.bat setup    :: also builds the installer (Inno Setup 6)
+```
+
+No Visual Studio needed. Developer notes are in [`DEV-NOTES.md`](DEV-NOTES.md) (Ukrainian), version rules in [`extras/VERSIONING.md`](extras/VERSIONING.md).
+
+## Feedback
+
+Found a bug or have an idea? [Open an issue](https://github.com/YamatoDied/Yamato-Desktop/issues). Tested so far on a small number of PCs, so reports from other setups help a lot.
 
 <div align="center">
-  Розроблено з ❤️ YamatoDied • 2026
+Made in Ukraine by YamatoDied
 </div>
