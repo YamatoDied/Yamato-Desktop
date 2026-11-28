@@ -53,9 +53,11 @@ Updates arrive inside the app (Edit → Layout → Update); every update is chec
 
 **Hotkeys:** `Ctrl + Alt + E` edit mode · `Ctrl + Alt + A` AI assistant · `Ctrl + Z` undo · `Shift + drag` snap to grid.
 
-## Linux (beta)
+## Linux (beta, testers wanted)
 
-The same page runs on Linux with a small Python host and a Qt6 WebEngine window that sits under your other windows. Media (MPRIS), audio spectrum (PipeWire / PulseAudio), battery (UPower), global hotkeys, Wallpaper Engine import and YouTube wallpapers all work.
+The same page runs on Linux with a small Python host and a Qt6 WebEngine window that sits under your other windows. The host supports media (MPRIS), audio spectrum (PipeWire / PulseAudio), battery (UPower), global hotkeys, Wallpaper Engine import and YouTube wallpapers.
+
+**Honest status:** the host has automated tests (including a real X11 session in Xvfb), but the app has **not been tried on a real Linux desktop yet**. If you run it, please [open an issue](https://github.com/YamatoDied/Yamato-Desktop/issues) with your distro, desktop (KDE / GNOME / ...) and what worked or broke: it helps a lot.
 
 ```bash
 # unzip YD_Release_1.4.zip, then:
@@ -63,7 +65,7 @@ bash linux/install.sh      # detects Arch/Manjaro, Debian/Ubuntu/Mint, Fedora, o
 linux/yamato-desktop       # or "Yamato Desktop" in your app menu
 ```
 
-Best tested on **KDE Plasma (X11 / XWayland)**. GNOME, XFCE and Cinnamon should work but have not been checked on a real desktop yet, so reports are very welcome. If the window does not start, `linux/yamato-desktop --diag` prints what is missing, and `--browser` runs it in Firefox / Chromium instead. Details: [`linux/README-LINUX.md`](linux/README-LINUX.md) (Ukrainian).
+It was written with **KDE Plasma (X11 / XWayland)** in mind; GNOME, XFCE and Cinnamon should work too. If the window does not start, `linux/yamato-desktop --diag` prints what is missing, and `--browser` runs it in Firefox / Chromium instead. Details: [`linux/README-LINUX.md`](linux/README-LINUX.md) (Ukrainian).
 
 ## Privacy
 
