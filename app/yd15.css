@@ -15,6 +15,10 @@ body.mybg-on :is(.panel,.timer-widget,.daily-widget,.calculator-widget,.pct-widg
 html[data-ys] body :is(.panel,.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.weather-widget,.chaos-widget,.ai-panel,.media-hub-widget,.wk-widget){
   outline:none!important;transition:background-color .35s ease,border-radius .35s ease,box-shadow .35s ease}
 html[data-ys] body :is(.panel-head,.tw-head,.dw-head,.cl-head,.pw-head,.wt-head,.ch-head){border-bottom:0!important;padding-bottom:6px!important}
+/* 2.0: every family draws DARK surfaces, so the text inside the widgets is always light - even with a light wallpaper / palette
+   (a light theme made the text dark: on Pixel the numbers, notes and buttons simply disappeared) */
+html[data-ys] body :is(.panel,.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.weather-widget,.chaos-widget,.ai-panel,.media-hub-widget,.wk-widget){
+  --t:238,236,242;--text:#eeecf2;--muted:rgba(238,236,242,.62);color:#eeecf2}
 html[data-ys] body :is(.panel-head,.tw-head,.dw-head,.cl-head,.pw-head,.wt-head,.ch-head) .panel-code{display:none!important}
 
 /* iOS, Pixel and Yamato 2.0 write titles and labels in sentence case: "NOTES" -> "Notes" */
@@ -140,6 +144,20 @@ html[data-ys="3"] body :is(.mw-widget,.media-hub-widget) button{border-radius:99
 .eq-card.eq-off .eq-bands{opacity:.4}
 
 /* ---------- the picker card in WIDGETS ---------- */
+/* 2.0: the Pixel clock like Android's lock screen: hours ABOVE minutes, very big and round, in two tones of the accent, the date small under them */
+html[data-ys="2"] body #heroCopy{background:none!important;border-color:transparent!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+  display:flex!important;flex-direction:column;align-items:center;gap:10px}
+html[data-ys="2"] body #heroCopy::before,html[data-ys="2"] body #heroCopy::after{display:none!important}
+html[data-ys="2"] body #clock{display:flex!important;flex-direction:column;align-items:center;font-family:var(--ys-font)!important;font-weight:500!important;
+  font-size:clamp(80px,7.4vw,150px)!important;line-height:.86!important;letter-spacing:-.02em!important;font-variant-numeric:tabular-nums;text-shadow:none!important}
+html[data-ys="2"] body #clock i,html[data-ys="2"] body #clock #cs,html[data-ys="2"] body #clock #clkAp{display:none!important}
+/* the tones come from the accent mixed with the theme's own text colour: light on a dark wallpaper, dark on a light one */
+html[data-ys="2"] body #clock #ch{color:color-mix(in srgb,var(--accent) 78%,rgb(var(--t)))!important}
+html[data-ys="2"] body #clock #cm{color:color-mix(in srgb,var(--accent) 30%,rgb(var(--t)))!important}
+html[data-ys="2"] body #date{font-family:var(--ys-font)!important;font-size:clamp(14px,1.1vw,20px)!important;font-weight:600!important;letter-spacing:.01em!important;
+  text-transform:lowercase!important;color:color-mix(in srgb,var(--accent) 35%,rgb(var(--t)))!important;text-shadow:none!important}
+html[data-ys="2"] body #date::first-letter{text-transform:uppercase}
+
 /* 2.0: LOOKS card (looks2.js) */
 .lk-card,.ys-card{flex:none!important}   /* the editor pages are flex columns: without this the card was squeezed to 58 px and its tiles spilled over the next settings */
 .lk-card .lk-head{display:flex;align-items:center;gap:12px}
