@@ -11,7 +11,14 @@
     ['Голос', 'Vocal', [-2, -1, 0, 2, 4, 4, 3, 1, 0, -1]],
     ['Високі', 'Treble', [0, 0, 0, 0, 0, 1, 2, 4, 5, 6]],
     ['Гучність', 'Loudness', [5, 4, 2, 0, -1, -1, 0, 2, 4, 5]],
-    ['Ніч', 'Night', [-3, -2, -1, 0, 1, 1, 1, 0, -2, -4]]
+    ['Ніч', 'Night', [-3, -2, -1, 0, 1, 1, 1, 0, -2, -4]],
+    // 2.0
+    ['Ігри', 'Gaming', [-2, -1, 0, 1, 3, 4, 4, 3, 1, 0]],       // steps and voices in front, the boom a little back
+    ['Кіно', 'Cinema', [4, 3, 1, 0, -1, 0, 1, 2, 3, 2]],
+    ['Подкаст', 'Podcast', [-4, -3, -1, 1, 3, 4, 3, 1, -1, -3]],
+    ['Електро', 'Electronic', [5, 4, 1, 0, -2, 0, 1, 3, 4, 5]],
+    ['Акустика', 'Acoustic', [2, 2, 1, 0, 1, 2, 2, 2, 1, 1]],
+    ['Супербас', 'Bass boost', [9, 7, 5, 2, 0, -1, 0, 0, 0, 0]]
   ];
   let cur = {installed: false, writable: false, on: false, g: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]}, card = null, tm = 0;
 
@@ -43,6 +50,11 @@
       const wrap = el('span', 'eq-rw'); wrap.append(r);   // a normal horizontal slider turned by 90 degrees (the app styles every range input)
       col.append(val, wrap, el('span', 'eq-hz', hz)); bands.append(col);
     });
+    // 2.0: the curve of the sound (a smooth line through the knobs, glowing, with a soft fill) and the 0 dB line, behind the sliders
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.setAttribute('class', 'eq-curve'); svg.setAttribute('aria-hidden', 'true');
+    svg.innerHTML = '<defs><linearGradient id="eqFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--accent)" stop-opacity=".32"/><stop offset="1" stop-color="var(--accent)" stop-opacity="0"/></linearGradient></defs>'
+      + '<line class="eq-zero"/><path class="eq-area" fill="url(#eqFill)"/><path class="eq-line"/>';
+    bands.prepend(svg);
     card.append(bands);
     const heading = page.querySelector('.page-heading');
     if (heading && heading.nextSibling) page.insertBefore(card, heading.nextSibling); else page.prepend(card);
@@ -66,10 +78,40 @@
     card.querySelectorAll('.eq-band').forEach((b, i) => {
       const r = b.querySelector('input'), v = cur.g[i] || 0;
       if (document.activeElement !== r) r.value = String(v);
-      r.disabled = !ok; r.style.setProperty('--pn', ((v + 12) / 24).toFixed(3));
+      const pn = (v + 12) / 24;
+      r.disabled = !ok; r.style.setProperty('--pn', pn.toFixed(3));
+      r.style.setProperty('--lo', (Math.min(.5, pn) * 100).toFixed(1) + '%'); r.style.setProperty('--hi', (Math.max(.5, pn) * 100).toFixed(1) + '%');   // the fill goes from 0 dB to the knob
       b.querySelector('.eq-v').textContent = (v > 0 ? '+' : '') + v;
+      b.classList.toggle('pos', v > 0); b.classList.toggle('neg', v < 0);
     });
+    card.querySelectorAll('.eq-pr button').forEach((b, i) => b.classList.toggle('active', cur.on && PRESETS[i][2].every((x, k) => x === (cur.g[k] || 0))));
+    curve();
   }
+  // a smooth line (Catmull-Rom -> cubic Bezier) through the middle of every knob
+  function curve() {
+    if (!card) return; const bands = card.querySelector('.eq-bands'), svg = card.querySelector('.eq-curve'); if (!bands || !svg) return;
+    const B = bands.getBoundingClientRect(); if (!B.width) return;   // the Sound page is not open: drawn when it opens (see below)
+    const pts = [...card.querySelectorAll('.eq-rw')].map((w, i) => {
+      const r = w.getBoundingClientRect(), v = cur.g[i] || 0, pn = (v + 12) / 24;
+      return [r.left + r.width / 2 - B.left, r.top + 9 + (r.height - 18) * (1 - pn) - B.top];   // 9 = half of the knob: the knob centre never reaches the very ends
+    });
+    if (pts.length < 2) return;
+    svg.setAttribute('viewBox', '0 0 ' + B.width.toFixed(1) + ' ' + B.height.toFixed(1));
+    const w0 = card.querySelector('.eq-rw').getBoundingClientRect(), zy = w0.top + w0.height / 2 - B.top;
+    const z = svg.querySelector('.eq-zero'); z.setAttribute('x1', pts[0][0] - 10); z.setAttribute('x2', pts[pts.length - 1][0] + 10); z.setAttribute('y1', zy); z.setAttribute('y2', zy);
+    let d = 'M' + pts[0][0].toFixed(1) + ' ' + pts[0][1].toFixed(1);
+    for (let i = 0; i < pts.length - 1; i++) {
+      const p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(pts.length - 1, i + 2)];
+      const c1 = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6], c2 = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
+      d += ' C' + c1[0].toFixed(1) + ' ' + c1[1].toFixed(1) + ' ' + c2[0].toFixed(1) + ' ' + c2[1].toFixed(1) + ' ' + p2[0].toFixed(1) + ' ' + p2[1].toFixed(1);
+    }
+    svg.querySelector('.eq-line').setAttribute('d', d);
+    const bottom = (w0.bottom - B.top).toFixed(1);
+    svg.querySelector('.eq-area').setAttribute('d', d + ' L' + pts[pts.length - 1][0].toFixed(1) + ' ' + bottom + ' L' + pts[0][0].toFixed(1) + ' ' + bottom + ' Z');
+  }
+  addEventListener('resize', () => curve());
+  document.addEventListener('click', e => { if (e.target.closest && e.target.closest('.editor-tab[data-tab="sound"]')) setTimeout(curve, 60); }, true);
+  let lastW = 0; setInterval(() => { const b = card && card.querySelector('.eq-bands'); const w = b ? b.getBoundingClientRect().width : 0; if (w && w !== lastW) curve(); lastW = w; }, 700);   // opened / resized by other means
 
   function start() { build(); call('GET').then(j => { if (j) { cur = j; paint(); } }); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();

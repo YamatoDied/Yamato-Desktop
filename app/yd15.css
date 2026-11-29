@@ -142,6 +142,18 @@ html[data-ys="3"] body :is(.mw-widget,.media-hub-widget) button{border-radius:99
 .eq-card .eq-rw{position:relative;display:block;width:24px;height:130px}
 .eq-card .eq-rw .eq-r{position:absolute;left:50%;top:50%;width:130px!important;margin:0!important;transform:translate(-50%,-50%) rotate(-90deg)}
 .eq-card.eq-off .eq-bands{opacity:.4}
+/* 2.0: the curve of the sound behind the sliders, the 0 dB line, fills that start at 0 dB, the chosen preset lit */
+.eq-card .eq-bands{position:relative;padding:16px 10px 8px;background:linear-gradient(180deg,rgba(var(--t),.05),rgba(var(--t),.02));border:1px solid rgba(var(--t),.06)}
+.eq-card .eq-curve{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+.eq-card .eq-line{fill:none;stroke:var(--accent);stroke-width:2.2;stroke-linecap:round;filter:drop-shadow(0 0 6px var(--accent));transition:d .18s ease}
+.eq-card .eq-area{transition:d .18s ease}
+.eq-card .eq-zero{stroke:rgba(var(--t),.16);stroke-width:1;stroke-dasharray:3 5}
+.eq-card .eq-band{position:relative;z-index:1}
+.eq-card .eq-v{font-weight:600;color:rgba(var(--t),.55)}
+.eq-card .eq-band.pos .eq-v,.eq-card .eq-band.neg .eq-v{color:var(--accent)}
+html .eq-card input.eq-r::-webkit-slider-runnable-track,html .editor-shell[data-edlay="9"] .eq-card input.eq-r::-webkit-slider-runnable-track{
+  height:4px!important;box-shadow:none!important;background:linear-gradient(90deg,rgba(var(--t),.1) 0,rgba(var(--t),.1) var(--lo,50%),var(--accent) var(--lo,50%),var(--accent) var(--hi,50%),rgba(var(--t),.1) var(--hi,50%))!important}
+.eq-card .eq-pr .mini-btn.active{background:color-mix(in srgb,var(--accent) 24%,transparent)!important;border-color:color-mix(in srgb,var(--accent) 60%,transparent)!important;color:#fff!important}
 
 /* ---------- the picker card in WIDGETS ---------- */
 /* 2.0: the Pixel clock like Android's lock screen: hours ABOVE minutes, very big and round, in two tones of the accent, the date small under them */

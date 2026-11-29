@@ -4,7 +4,7 @@
   'use strict';
   const OV = document.getElementById('editorOverlay'); if (!OV || typeof state === 'undefined') return;
   const SH = OV.querySelector('.editor-shell'), TABS = SH && SH.querySelector('.editor-tabs'), HEAD = SH && SH.querySelector('.editor-head'); if (!SH || !TABS || !HEAD) return;
-  const UA = () => !(state.uiLang === 'EN'), L = (u, e) => UA() ? u : e, N = 9;
+  const UA = () => !(state.uiLang === 'EN'), L = (u, e) => UA() ? u : e, N = 10;   // 2.0: layout 9 = "Yamato 2.0" (editor2.css), the default
   const ed = () => (state.ed && typeof state.ed === 'object') ? state.ed : (state.ed = {});
   const cur = () => { const v = ed().ly | 0; return v >= 0 && v < N ? v : 0; };
   const mk = (t, c, h) => { const e = document.createElement(t); if (c) e.className = c; if (h != null) e.innerHTML = h; return e; };
@@ -28,6 +28,11 @@
     [['h', 4, 4, 92, 8], ['t', 4, 18, 18, 74], ['p', 26, 18, 70, 74]],
     [['h', 4, 4, 92, 6], ['t', 4, 14, 24, 8], ['p', 4, 26, 92, 66], ['t', 4, 26, 10, 10], ['t', 16, 26, 10, 10], ['t', 28, 26, 10, 10], ['t', 40, 26, 10, 10]],
     [['h', 4, 4, 92, 6], ['t', 30, 14, 8, 8], ['t', 40, 14, 20, 8], ['t', 62, 14, 8, 8], ['p', 4, 26, 92, 66]]];
+
+  // 2.0: the new default look of the settings (editor2.css): a side bar like Windows 11 / macOS settings, big page titles, calm cards
+  NAMES.push(['YAMATO 2.0', 'YAMATO 2.0', 'Нові налаштування: бічна панель, великі заголовки, спокійні картки', 'The new settings: side bar, big titles, calm cards']);
+  PV.push([['t', 4, 4, 24, 88], ['h', 32, 8, 40, 8], ['p', 32, 24, 64, 30], ['p', 32, 58, 64, 30]]);
+  if (!ed().v2) { ed().v2 = 1; ed().ly = 9; try { if (typeof save === 'function') save(); } catch (_) {} }   // everybody moves to the new look once (can be changed back in EDITOR WINDOW)
 
   /* ---- the extra controls: [<] [ current tab v ] [>] in the title ---- */
   const nav = mk('div', 'ed-nav'), bp = mk('button', 'ed-np', '\u2039'), bc = mk('button', 'ed-cur'), bn = mk('button', 'ed-np', '\u203A');

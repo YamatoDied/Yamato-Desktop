@@ -14,7 +14,13 @@
     ['g2nebula', 4, 'Глибокий космос|Deep space', 'Туманність і зорі · Yamato 2.0|Nebula and stars · Yamato 2.0'],
     ['g2ocean', 1, 'Океан|Ocean', 'Сонце за справжнім часом · iOS|The sun follows the real time · iOS'],
     ['sakurashrine', 1, 'Сакура|Sakura', 'Храм і пелюстки · iOS|Shrine and petals · iOS'],
-    ['softblobs', 2, 'Material|Material', 'М’які кольори · Pixel|Soft colours · Pixel']
+    ['softblobs', 2, 'Material|Material', 'М’які кольори · Pixel|Soft colours · Pixel'],
+    ['neoncity', 4, 'Неонове місто|Neon city', 'Нічні вогні · Yamato 2.0|Night lights · Yamato 2.0'],
+    ['vaporwave', 2, 'Vaporwave|Vaporwave', 'Ретро-захід · Pixel|Retro sunset · Pixel'],
+    ['rainynight', 1, 'Дощова ніч|Rainy night', 'Краплі на склі · iOS|Drops on the glass · iOS'],
+    ['milkyway', 3, 'Чумацький шлях|Milky Way', 'Зорі й тиша · Nothing|Stars and silence · Nothing'],
+    ['winternight', 1, 'Зимова ніч|Winter night', 'Сніг і тепле світло · iOS|Snow and warm light · iOS'],
+    ['eclipse', 4, 'Затемнення|Eclipse', 'Чорне сонце · Yamato 2.0|A black sun · Yamato 2.0']
   ];
   const nm = s => s.split('|')[UA() ? 0 : 1];
   const sceneIdx = id => (window.ydSceneList || []).findIndex(s => s[0] === id);
@@ -36,8 +42,9 @@
       t.classList.toggle('on', i >= 0 && (state.scene | 0) === i + 1 && (state.ys | 0) === L[1]);
     });
   }
-  function card() {
-    const page = document.querySelector('.editor-page[data-page="style"]'); if (!page || page.querySelector('.lk-card')) return;
+  function card() { ['style', 'presets'].forEach(cardIn); }   // the same ready looks at the top of STYLE and of MY PRESETS
+  function cardIn(pageName) {
+    const page = document.querySelector('.editor-page[data-page="' + pageName + '"]'); if (!page || page.querySelector('.lk-card')) return;
     const c = document.createElement('div'); c.className = 'layout-card lk-card';
     const head = document.createElement('div'); head.className = 'lk-head';
     const tt = document.createElement('div'); tt.className = 'card-title'; tt.textContent = UA() ? '// ОБРАЗИ В ОДИН КЛІК' : '// LOOKS IN ONE CLICK';
@@ -58,10 +65,11 @@
       grid.append(b);
     });
     c.append(head, p, grid);
-    page.prepend(c);
+    const ph = page.querySelector(':scope > .page-heading');   // under the page title, above everything else
+    if (ph) ph.after(c); else page.prepend(c);
     mark();
   }
   function start() { card(); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
-  setInterval(() => { if (!document.querySelector('.lk-card')) card(); else mark(); }, 2000);
+  setInterval(() => { if (document.querySelectorAll('.lk-card').length < 2) card(); mark(); }, 2000);
 })();
