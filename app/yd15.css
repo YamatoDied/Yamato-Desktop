@@ -70,6 +70,10 @@ html[data-ys="3"] body :is(.panel-head,.tw-head,.dw-head,.cl-head,.pw-head,.wt-h
 html[data-ys="3"] .clock{font-family:"Bahnschrift","Segoe UI",sans-serif!important;font-weight:700!important;--ls:.02em!important;
   background:var(--ys-dots);-webkit-background-clip:text;background-clip:text;color:transparent!important;filter:none!important}
 html[data-ys="3"] .clock *{color:transparent!important}
+/* the timer digits are dot-matrix too; when the time is up they glow red (the Nothing accent) */
+html[data-ys="3"] body .tw-time{font-family:"Bahnschrift","Segoe UI",sans-serif!important;font-weight:700!important;
+  background:var(--ys-dots);-webkit-background-clip:text;background-clip:text;color:transparent!important}
+html[data-ys="3"] body .timer-widget.is-done .tw-time{background:radial-gradient(circle at 50% 50%,var(--ys-red) 0 42%,transparent 46%) 0 0/calc(1em/11) calc(1em/11);-webkit-background-clip:text;background-clip:text}
 html[data-ys="3"] .date{font-family:var(--ys-font);font-weight:500;--ls:.3em;color:rgba(255,255,255,.7);white-space:nowrap}
 /* Nothing is monochrome: inside the widgets the accent (sliders, bars, icons) is white */
 html[data-ys="3"] body :is(.panel,.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.weather-widget,.chaos-widget,.ai-panel,.media-hub-widget,.wk-widget){--accent:#f2f2f2;--a:242,242,242}
