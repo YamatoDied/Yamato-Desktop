@@ -2202,6 +2202,13 @@ class HostContext : ApplicationContext
                     Send(r, 200, "application/json", Encoding.UTF8.GetBytes(IslModeJson()));
                     return;
                 }
+                if (path == "/__island/typing")   // on=1: the user types in the Island (it may take the keyboard); on=0: give the keyboard back
+                {
+                    if (!post) { SendText(r, 405, "post only"); return; }
+                    Native.PostMessage(msg.Handle, WM_APP_ISLHK + 2, new IntPtr(c.Request.QueryString["on"] == "1" ? 1 : 0), IntPtr.Zero);
+                    SendText(r, 200, "ok");
+                    return;
+                }
                 if (path == "/__island/hk")   // GET: which hotkeys work; POST: "mods vk action" lines (checked here and again when registered)
                 {
                     if (post)
@@ -4131,7 +4138,7 @@ while($true){
         int pyNow; lock (islLock) pyNow = islPy;
         if (Native.GetWindowRect(islHwnd, out wr) && (wr.Top != pb.Top - pyNow || wr.Right - wr.Left != want || Math.Abs(wr.Left - (pb.Left + (pb.Width - want) / 2)) > 1)) { IslPlace(); return; }
         int exNow = Native.GetWindowLong(islHwnd, GWL_EXSTYLE);
-        if ((exNow & WS_EX_TOOLWINDOW) == 0 || (exNow & WS_EX_APPWINDOW) != 0 || Native.GetWindowLong(islHwnd, -8) == 0) IslStyle();   // the browser put its own style back
+        if ((exNow & WS_EX_TOOLWINDOW) == 0 || (exNow & WS_EX_APPWINDOW) != 0 || ((exNow & WS_EX_NOACTIVATE) != 0) == islTyping || Native.GetWindowLong(islHwnd, -8) == 0) IslStyle();   // the browser put its own style back
         if (!IslFullscreenCheck()) Native.SetWindowPos(islHwnd, HWND_TOPMOST, 0, 0, 0, 0, 0x1 | 0x2 | SWP_NOACTIVATE);   // stays above windows that were made topmost later
     }
     ITaskbarList taskbarList;
@@ -4160,6 +4167,21 @@ while($true){
     {
         lock (islFlags) islFlags[name] = on ? 1 : 0;
         try { using (RegistryKey k = Registry.CurrentUser.CreateSubKey(@"Software\YamatoDesktop")) k.SetValue(name, on ? 1 : 0); } catch (Exception) { }
+    }
+    // 2.0: typing mode. Normally the Island is a "no-activate" window: clicks work but the keyboard stays with the game. When the user clicks into its search /
+    // a name field / a hotkey field, the page asks for the keyboard (on=1); when it is done (or the Island closes) it gives it back (on=0).
+    volatile bool islTyping = false;
+    void IslTyping(bool on)
+    {
+        islTyping = on;
+        if (islHwnd == IntPtr.Zero || !Native.IsWindow(islHwnd)) return;
+        IslStyle();
+        if (on)
+        {
+            try { uint pid; Native.GetWindowThreadProcessId(islHwnd, out pid); Native.AllowSetForegroundWindow(pid); } catch (Exception) { }
+            Native.keybd_event(0x12, 0, 0, UIntPtr.Zero); Native.keybd_event(0x12, 0, 2, UIntPtr.Zero);   // a tap of Alt lets Windows hand the keyboard over
+            Native.SetForegroundWindow(islHwnd);
+        }
     }
     string IslModeJson() { return "{\"top\":" + (IslRegFlag("IslandTop") ? "true" : "false") + ",\"hide\":" + (IslRegFlag("IslandHide") ? "true" : "false") + "}"; }
 
@@ -4198,10 +4220,7 @@ while($true){
             if (IslRegFlag("IslandHide")) IslSetFlag("IslandHide", false);
             if (islHwnd == IntPtr.Zero) return;
             if (islHidden) { islHidden = false; Native.ShowWindow(islHwnd, 8); }
-            islOpenSeq++;   // the page opens (or closes) itself on its next poll
-            try { uint pid; Native.GetWindowThreadProcessId(islHwnd, out pid); Native.AllowSetForegroundWindow(pid); } catch (Exception) { }
-            Native.keybd_event(0x12, 0, 0, UIntPtr.Zero); Native.keybd_event(0x12, 0, 2, UIntPtr.Zero);   // a tap of Alt lets Windows hand the keyboard to the Island
-            Native.SetForegroundWindow(islHwnd);
+            islOpenSeq++;   // the page opens (or closes) itself on its next poll; it asks for the keyboard itself when it opens with the search
         }
     }
     // a game / video player covers the WHOLE primary monitor (a maximized window leaves the taskbar, so it does not count)
@@ -4225,6 +4244,7 @@ while($true){
         Native.SetWindowLong(islHwnd, GWL_STYLE, style);
         int ex = Native.GetWindowLong(islHwnd, GWL_EXSTYLE);
         ex |= WS_EX_TOOLWINDOW; ex &= ~WS_EX_APPWINDOW;   // not in the taskbar / Alt+Tab
+        if (islTyping) ex &= ~WS_EX_NOACTIVATE; else ex |= WS_EX_NOACTIVATE;   // a click never takes the keyboard from the game / program in front, unless the user types in the Island
         Native.SetWindowLong(islHwnd, GWL_EXSTYLE, ex);
         try { Native.SetWindowLong(islHwnd, -8, msg.Handle.ToInt32()); } catch (Exception) { }   // GWL_HWNDPARENT: an OWNED window never gets a taskbar button (the browser gives its window one when it is clicked)
         try { if (taskbarList == null) { taskbarList = (ITaskbarList)Activator.CreateInstance(Type.GetTypeFromCLSID(new Guid("56FDF344-FD6D-11d0-958A-006097C9A090"))); taskbarList.HrInit(); } taskbarList.DeleteTab(islHwnd); } catch (Exception) { }
@@ -4302,6 +4322,7 @@ while($true){
         if (m.Msg == 0x0312 && m.WParam.ToInt32() >= HK_ISL0 && m.WParam.ToInt32() < HK_ISL0 + HK_ISLN) { try { IslHkFire(m.WParam.ToInt32() - HK_ISL0); } catch (Exception) { } return; }   // 2.0: the user's own Island hotkeys
         if (m.Msg == WM_APP_ISLHK) { try { IslHkRegister(); } catch (Exception) { } islHkDone.Set(); return; }
         if (m.Msg == WM_APP_ISLHK + 1) { try { IslFullscreenCheck(); } catch (Exception) { } return; }
+        if (m.Msg == WM_APP_ISLHK + 2) { try { IslTyping(m.WParam.ToInt32() == 1); } catch (Exception) { } return; }
         if (m.Msg == 0x0312 && m.WParam.ToInt32() == HK_EDIT) ToggleEdit(true);                 // WM_HOTKEY: Edit (default Ctrl+Alt+E)
         else if (m.Msg == 0x0312 && m.WParam.ToInt32() == HK_ASSIST) SetAssist(!assistMode);   // WM_HOTKEY: AI chat (default Ctrl+Alt+A)
         else if (m.Msg == 0x0312 && m.WParam.ToInt32() == HK_MEDIA)  { Native.keybd_event(0xB3, 0, 0, UIntPtr.Zero); Native.keybd_event(0xB3, 0, 2, UIntPtr.Zero); }  // 1.2: Play/Pause media key (VK_MEDIA_PLAY_PAUSE)

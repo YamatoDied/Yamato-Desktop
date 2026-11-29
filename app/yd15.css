@@ -121,6 +121,7 @@ html[data-ys="3"] body :is(.mw-widget,.media-hub-widget) button{border-radius:99
 
 /* ---------- the picker card in WIDGETS ---------- */
 /* 2.0: LOOKS card (looks2.js) */
+.lk-card,.ys-card{flex:none!important}   /* the editor pages are flex columns: without this the card was squeezed to 58 px and its tiles spilled over the next settings */
 .lk-card .lk-head{display:flex;align-items:center;gap:12px}
 .lk-card .lk-head .card-title{flex:1}
 .lk-rnd{all:unset;box-sizing:border-box;cursor:pointer;padding:8px 14px;border-radius:99px;background:rgba(var(--t),.08);border:1px solid rgba(var(--t),.14);font-size:12px;font-weight:600;transition:background-color .2s,transform .15s}

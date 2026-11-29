@@ -73,9 +73,9 @@
       isl.classList.add('open'); size(OPEN_W, panelH());
       mdPoll(); if (appsEl.querySelector('.ic.none')) renderApps();   // an icon that failed before is asked for again
       requestAnimationFrame(() => requestAnimationFrame(() => { if (open) post2(OPEN_W, panelH(), OPEN_R); }));   // drawn first, revealed next
-      if (focus) setTimeout(() => q.focus(), 30);
+      if (focus) { typing(true); setTimeout(() => { window.focus(); q.focus(); }, 60); }   // opened by the user's hotkey: straight into the search
     } else {
-      isl.classList.add('closing'); post2(pillW(), PILL.h, PILL.r);
+      isl.classList.add('closing'); post2(pillW(), PILL.h, PILL.r); typing(false);
       swapT = setTimeout(() => {
         swapT = 0; isl.classList.remove('open', 'closing', 'q'); q.value = ''; q.blur(); texts(); edit(false);
         size(pillW(), PILL.h);
@@ -315,6 +315,24 @@
       return loadApps(true).then(() => { if (BYID[j.id] && !CFG.pins.includes(j.id)) { CFG.pins.push(j.id); saveCfg(); } renderEd(); });
     }).catch(() => {}).then(() => { picking = false; window.focus(); });
   });
+
+  // ---------------- the keyboard: the Island takes it ONLY while you type in it ----------------
+  // The window is "no-activate" (a click on music, an app or a button leaves the keyboard with the game). A click into a text field or a hotkey field
+  // asks the host for the keyboard; leaving the field, closing the Island or switching away gives it back.
+  let typingOn = false;
+  function typing(on) {
+    if (on === typingOn) return; typingOn = on;
+    post('/__island/typing?on=' + (on ? 1 : 0));
+  }
+  const editable = el => !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || (el.classList && el.classList.contains('hk')));
+  document.addEventListener('mousedown', e => {
+    const el = e.target.closest ? e.target.closest('input,textarea,.hk') : null;
+    if (!editable(el)) return;
+    typing(true);
+    if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') setTimeout(() => { window.focus(); el.focus(); }, 60);   // the window became active a moment later
+  }, true);
+  document.addEventListener('focusout', () => setTimeout(() => { if (!editable(document.activeElement) && !rec) typing(false); }, 80));
+  window.addEventListener('blur', () => typing(false));
 
   // ---------------- keep over games / hide (host switches) ----------------
   function mode(q) {
