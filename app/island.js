@@ -15,11 +15,18 @@
     hintQ: ['Enter — відкрити · ☆ — закріпити', 'Enter to open · ☆ to pin'], none: ['Нічого не знайдено', 'Nothing found'],
     noPins: ['Знайди програму в пошуку й натисни ☆, щоб закріпити її тут', 'Find an app in the search and press ☆ to pin it here'],
     bat: ['Батарея', 'Battery'], charging: ['заряджається', 'charging'],
+    edT: ['Мої програми', 'My apps'], edS: ['до 16 · назву можна змінити', 'up to 16 · names can be changed'],
+    edAdd: ['+ Додати свою програму…', '+ Add your own app…'], edDone: ['Готово', 'Done'],
+    edEmpty: ['Поки порожньо. Додай програму кнопкою нижче або знайди в пошуку й натисни ☆.', 'Empty for now. Add an app below, or find one in the search and press ☆.'],
+    up: ['Вище', 'Up'], down: ['Нижче', 'Down'], del: ['Прибрати', 'Remove'], own: ['своя', 'own'], full: ['Уже 16 програм — прибери якусь', 'Already 16 apps — remove one first'],
     days: [['неділя', 'понеділок', 'вівторок', 'середа', 'четвер', 'пʼятниця', 'субота'], ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']],
     months: [['січня', 'лютого', 'березня', 'квітня', 'травня', 'червня', 'липня', 'серпня', 'вересня', 'жовтня', 'листопада', 'грудня'], ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']]
   };
   const tr = k => T[k][UA ? 0 : 1];
-  function texts() { q.placeholder = tr('q'); $('hint').textContent = isl.classList.contains('q') ? tr('hintQ') : tr('hint'); document.documentElement.lang = UA ? 'uk' : 'en'; }
+  function texts() {
+    q.placeholder = tr('q'); $('hint').textContent = isl.classList.contains('q') ? tr('hintQ') : tr('hint'); document.documentElement.lang = UA ? 'uk' : 'en';
+    $('edT').textContent = tr('edT'); $('edS').textContent = tr('edS'); $('edAdd').textContent = tr('edAdd'); $('edDone').textContent = tr('edDone');
+  }
   function readState() {
     api('/__state').then(r => r.ok ? r.json() : null).then(s => {
       if (!s) return;
@@ -29,29 +36,45 @@
   }
 
   // ---------------- shape ----------------
-  let open = false, cur = '';
-  function shape(w, h, r) {
-    w = Math.round(w); h = Math.round(h);
-    isl.style.width = w + 'px'; isl.style.height = h + 'px';
+  // How it moves: the PAGE switches its layout at once (nothing is animated in size here), and the HOST reveals / hides it by animating the window's
+  // shape over pixels that are already drawn. So no frame ever shows a half-drawn page (that was the "rough" opening and the light edge).
+  let open = false, cur = '', swapT = 0;
+  const CLOSE_MS = 150;   // must match the host's closing time
+  function post2(w, h, r) {
     // where the page sits inside the browser window: the browser keeps a title strip of its own above the page, so the host must know the offset
     const oy = Math.max(0, outerHeight - innerHeight), cx = Math.max(0, (outerWidth - innerWidth) / 2) + innerWidth / 2;
     const key = w + 'x' + h + 'x' + r + 'x' + oy + 'x' + cx; if (key === cur) return; cur = key;
     post('/__island/shape?w=' + w + '&h=' + h + '&r=' + r + '&oy=' + oy + '&cx=' + cx);
   }
-  function fit() { if (open) shape(OPEN_W, Math.min(530, panel.offsetHeight), OPEN_R); else shape(PILL.w + (isl.classList.contains('music') ? 40 : 0), PILL.h, PILL.r); }
+  function size(w, h) { isl.style.width = Math.round(w) + 'px'; isl.style.height = Math.round(h) + 'px'; }
+  const pillW = () => PILL.w + (isl.classList.contains('music') ? 40 : 0);
+  const panelH = () => Math.min(530, panel.offsetHeight);
+  function fit() {
+    if (swapT) return;   // closing: the layout changes when the shape has shrunk
+    if (open) { size(OPEN_W, panelH()); post2(OPEN_W, panelH(), OPEN_R); } else { size(pillW(), PILL.h); post2(pillW(), PILL.h, PILL.r); }
+  }
   function setOpen(v, focus) {
     clearTimeout(openT); clearTimeout(closeT);
     if (v === open) { if (v && focus) q.focus(); return; }
-    open = v; isl.classList.toggle('open', v);
-    if (!v) { q.value = ''; isl.classList.remove('q'); q.blur(); texts(); }
-    else { mdPoll(); if (appsEl.querySelector('.ic.none')) renderApps(); }   // an icon that failed before is asked for again
-    fit();
-    if (v && focus) setTimeout(() => q.focus(), 30);
+    open = v;
+    if (v) {
+      if (swapT) { clearTimeout(swapT); swapT = 0; }
+      isl.classList.add('open'); size(OPEN_W, panelH());
+      mdPoll(); if (appsEl.querySelector('.ic.none')) renderApps();   // an icon that failed before is asked for again
+      requestAnimationFrame(() => requestAnimationFrame(() => { if (open) post2(OPEN_W, panelH(), OPEN_R); }));   // drawn first, revealed next
+      if (focus) setTimeout(() => q.focus(), 30);
+    } else {
+      isl.classList.add('closing'); post2(pillW(), PILL.h, PILL.r);
+      swapT = setTimeout(() => {
+        swapT = 0; isl.classList.remove('open', 'closing', 'q'); q.value = ''; q.blur(); texts(); edit(false);
+        size(pillW(), PILL.h);
+      }, CLOSE_MS);
+    }
   }
   let openT = 0, closeT = 0;
-  isl.addEventListener('mouseenter', () => { clearTimeout(closeT); if (!open) openT = setTimeout(() => setOpen(true), 70); });   // just hovering opens it (a very short wait so a mouse passing by does not)
-  isl.addEventListener('mouseleave', () => { clearTimeout(openT); if (open && !(q.value && document.activeElement === q)) closeT = setTimeout(() => setOpen(false), 380); });
-  window.addEventListener('blur', () => setTimeout(() => { if (!document.hasFocus()) setOpen(false); }, 120));
+  isl.addEventListener('mouseenter', () => { clearTimeout(closeT); if (!open) openT = setTimeout(() => setOpen(true), 40); });   // just hovering opens it (a tiny wait so a mouse passing by does not)
+  isl.addEventListener('mouseleave', () => { clearTimeout(openT); if (open && !picking && !isl.classList.contains('edit') && !(q.value && document.activeElement === q)) closeT = setTimeout(() => setOpen(false), 160); });
+  window.addEventListener('blur', () => setTimeout(() => { if (!document.hasFocus() && !picking) setOpen(false); }, 120));
   new ResizeObserver(() => { if (open) fit(); }).observe(panel);
   addEventListener('resize', () => { cur = ''; fit(); });   // the host changed the window: the offset is sent again
 
@@ -95,7 +118,8 @@
   setInterval(() => { if (!open && !MD.ok) mdPoll(); }, 3000);
 
   // ---------------- programs ----------------
-  let APPS = [], BYID = {}, CFG = {pins: [], uses: {}};
+  let APPS = [], BYID = {}, CFG = {pins: [], uses: {}, names: {}};
+  const nm = a => (CFG.names[a.id] || a.n);   // the user's own name for an app (editor), else the shortcut's name
   const ICON = {};
   const DEFAULT_PINS = [/^file explorer$|^провідник$/i, /^google chrome$|^microsoft edge$|^firefox$|^opera/i, /^telegram/i, /^discord$/i, /^spotify$/i, /^steam$/i, /^obs studio$/i, /^settings$/i];
   function saveCfg() { api('/__island/cfg', {method: 'POST', body: JSON.stringify(CFG)}).catch(() => {}); }
@@ -106,7 +130,11 @@
   }
   function loadCfg() {
     return api('/__island/cfg').then(r => r.ok ? r.json() : null).then(c => {
-      if (c && Array.isArray(c.pins)) { CFG.pins = c.pins.filter(x => typeof x === 'string').slice(0, 16); CFG.uses = c.uses && typeof c.uses === 'object' ? c.uses : {}; return; }
+      if (c && Array.isArray(c.pins)) {
+        CFG.pins = c.pins.filter(x => typeof x === 'string').slice(0, 16); CFG.uses = c.uses && typeof c.uses === 'object' ? c.uses : {};
+        CFG.names = {}; if (c.names && typeof c.names === 'object') for (const k in c.names) if (typeof c.names[k] === 'string') CFG.names[k] = c.names[k].slice(0, 40);
+        return;
+      }
       CFG.pins = [];   // first start: a few programs most people have
       for (const re of DEFAULT_PINS) { const a = APPS.find(x => re.test(x.n) && !CFG.pins.includes(x.id)); if (a) CFG.pins.push(a.id); }
       saveCfg();
@@ -139,9 +167,9 @@
     const pins = CFG.pins.filter(id => BYID[id]);
     if (!pins.length) { const e = document.createElement('div'); e.className = 'empty'; e.textContent = tr('noPins'); appsEl.appendChild(e); return; }
     for (const id of pins) {
-      const a = BYID[id], b = document.createElement('button'); b.className = 'app'; b.title = a.n;
-      const ic = document.createElement('div'); ic.className = 'ic'; const s = document.createElement('span'); s.textContent = a.n;
-      b.append(ic, s); appsEl.appendChild(b); icon(id, ic, a.n.charAt(0).toUpperCase());
+      const a = BYID[id], b = document.createElement('button'); b.className = 'app'; b.title = nm(a);
+      const ic = document.createElement('div'); ic.className = 'ic'; const s = document.createElement('span'); s.textContent = nm(a);
+      b.append(ic, s); appsEl.appendChild(b); icon(id, ic, nm(a).charAt(0).toUpperCase());
       b.addEventListener('click', () => run(id));
       b.addEventListener('contextmenu', e => { e.preventDefault(); togglePin(id); });
     }
@@ -150,7 +178,7 @@
   // ---------------- search ----------------
   let sel = 0, hits = [];
   function score(a, s) {
-    const n = a.n.toLowerCase(); let v = 0;
+    const n = (nm(a) + (CFG.names[a.id] ? ' ' + a.n : '')).toLowerCase(); let v = 0;   // a renamed app is found by both names
     if (n.startsWith(s)) v = 30; else if (n.split(/[\s\-_.()]+/).some(w => w.startsWith(s))) v = 20; else if (n.includes(s)) v = 10; else return 0;
     return v + Math.min(15, (CFG.uses[a.id] || 0)) + (CFG.pins.includes(a.id) ? 3 : 0) - n.length / 100;
   }
@@ -163,7 +191,7 @@
     if (!hits.length) { const e = document.createElement('div'); e.className = 'none-found'; e.textContent = tr('none'); listEl.appendChild(e); }
     hits.forEach((a, i) => {
       const row = document.createElement('div'); row.className = 'row' + (i === 0 ? ' sel' : ''); row.setAttribute('role', 'button');
-      const ic = document.createElement('div'); ic.className = 'ic'; const b = document.createElement('b'); b.textContent = a.n;
+      const ic = document.createElement('div'); ic.className = 'ic'; const b = document.createElement('b'); b.textContent = nm(a);
       const pin = document.createElement('button'); pin.className = 'pin' + (CFG.pins.includes(a.id) ? ' on' : '');
       pin.innerHTML = CFG.pins.includes(a.id) ? '<svg viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg>' : '<svg viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9zm0 4.5l-1.4 2.9-3.2.5 2.3 2.2-.5 3.2 2.8-1.5 2.8 1.5-.5-3.2 2.3-2.2-3.2-.5z"/></svg>';
       pin.addEventListener('click', e => { e.stopPropagation(); togglePin(a.id); });
@@ -180,8 +208,55 @@
     else if (e.key === 'ArrowUp' && hits.length) { sel = (sel - 1 + hits.length) % hits.length; mark(); e.preventDefault(); }
     else if (e.key === 'Enter' && hits[sel]) run(hits[sel].id);
   });
-  document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (q.value) { q.value = ''; search(); } else setOpen(false); } });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (isl.classList.contains('edit')) edit(false); else if (q.value) { q.value = ''; search(); } else setOpen(false); } });
   isl.addEventListener('mousedown', e => { if (open && e.target === panel) q.focus(); });
+
+  // ---------------- the editor (gear): order, own names, remove, add a program of your own ----------------
+  let picking = false;   // a Windows file dialog is open: the Island must not close meanwhile
+  const SVG = {
+    up: '<svg viewBox="0 0 24 24"><path d="M12 7l6 6-1.4 1.4L12 9.8l-4.6 4.6L6 13z"/></svg>',
+    down: '<svg viewBox="0 0 24 24"><path d="M12 17l-6-6 1.4-1.4 4.6 4.6 4.6-4.6L18 11z"/></svg>',
+    del: '<svg viewBox="0 0 24 24"><path d="M6.4 5L12 10.6 17.6 5 19 6.4 13.4 12l5.6 5.6-1.4 1.4-5.6-5.6L6.4 19 5 17.6l5.6-5.6L5 6.4z"/></svg>'
+  };
+  function edit(v) {
+    isl.classList.toggle('edit', v);
+    if (v) { isl.classList.remove('q'); q.value = ''; renderEd(); }
+    else { renderApps(); }
+    if (open) fit();
+  }
+  function renderEd() {
+    const L = $('edList'); L.textContent = '';
+    const pins = CFG.pins.filter(id => BYID[id]);
+    if (!pins.length) { const e = document.createElement('div'); e.className = 'empty'; e.style.cssText = 'color:var(--ink-3);font-size:13px;padding:8px'; e.textContent = tr('edEmpty'); L.appendChild(e); }
+    pins.forEach((id, i) => {
+      const a = BYID[id], row = document.createElement('div'); row.className = 'ed-row';
+      const ic = document.createElement('div'); ic.className = 'ic';
+      const inp = document.createElement('input'); inp.value = nm(a); inp.maxLength = 40; inp.spellcheck = false; inp.placeholder = a.n;
+      inp.addEventListener('change', () => { const v = inp.value.trim(); if (!v || v === a.n) delete CFG.names[id]; else CFG.names[id] = v; inp.value = nm(a); saveCfg(); });
+      inp.addEventListener('keydown', e => { if (e.key === 'Enter') inp.blur(); });
+      const mk = (k, dis, fn) => { const b = document.createElement('button'); b.innerHTML = SVG[k]; b.title = tr(k); b.className = k; b.disabled = dis; b.addEventListener('click', fn); return b; };
+      const move = d => { const j = CFG.pins.indexOf(id), k = j + d; if (k < 0 || k >= CFG.pins.length) return; CFG.pins.splice(j, 1); CFG.pins.splice(k, 0, id); saveCfg(); renderEd(); };
+      row.append(ic, inp);
+      if (a.k === 'custom') { const em = document.createElement('em'); em.textContent = tr('own'); row.append(em); }
+      row.append(mk('up', i === 0, () => move(-1)), mk('down', i === pins.length - 1, () => move(1)), mk('del', false, () => {
+        CFG.pins.splice(CFG.pins.indexOf(id), 1); delete CFG.names[id]; saveCfg();
+        if (a.k === 'custom') post('/__apps/remove?id=' + id).then(() => loadApps());   // an app the user added himself goes away completely
+        renderEd();
+      }));
+      L.appendChild(row); icon(id, ic, nm(a).charAt(0).toUpperCase());
+    });
+    if (open) fit();
+  }
+  $('gear').addEventListener('click', () => edit(true));
+  $('edDone').addEventListener('click', () => edit(false));
+  $('edAdd').addEventListener('click', () => {
+    if (CFG.pins.length >= 16) { $('edS').textContent = tr('full'); return; }
+    picking = true;
+    api('/__apps/add', {method: 'POST'}).then(r => r.json()).then(j => {
+      if (!j || !j.id) return;
+      return loadApps(true).then(() => { if (BYID[j.id] && !CFG.pins.includes(j.id)) { CFG.pins.push(j.id); saveCfg(); } renderEd(); });
+    }).catch(() => {}).then(() => { picking = false; window.focus(); });
+  });
 
   // ---------------- battery ----------------
   function bat() {

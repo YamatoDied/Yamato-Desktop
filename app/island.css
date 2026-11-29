@@ -8,13 +8,14 @@ svg { width: 100%; height: 100%; fill: currentColor; display: block; }
 .isl {
   position: absolute; top: 8px; left: 50%; transform: translateX(-50%);
   width: 210px; height: 38px; border-radius: 19px; background: #000; overflow: hidden;
-  transition: width 320ms cubic-bezier(.32, 1.18, .4, 1), height 320ms cubic-bezier(.32, 1.18, .4, 1), border-radius 320ms var(--ease);   /* the host's region uses these exact numbers */
+  /* no size transition here: the page takes its new layout at once and the host's window shape does the moving (island.js, "How it moves") */
 }
 .isl.open { border-radius: var(--r-xl); }
+.isl.closing { border-radius: var(--r-xl); }
 
 /* ---- the pill ---- */
 .pill { position: absolute; inset: 0; display: flex; align-items: center; gap: 10px; padding: 0 14px 0 9px; transition: opacity var(--d-fast) var(--ease); }
-.isl.open .pill { opacity: 0; pointer-events: none; }
+.isl.open .pill { opacity: 0; visibility: hidden; pointer-events: none; transition: none; }
 .p-time { flex: 1; text-align: center; font: 600 var(--t-3)/1 var(--f-display); letter-spacing: .01em; font-variant-numeric: tabular-nums; }
 .p-art { width: 22px; height: 22px; border-radius: 6px; object-fit: cover; display: none; }
 .p-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); opacity: .9; }
@@ -31,10 +32,11 @@ svg { width: 100%; height: 100%; fill: currentColor; display: block; }
 
 /* ---- the panel ---- */
 .panel { position: absolute; top: 0; left: 0; width: 620px; padding: var(--s5); display: flex; flex-direction: column; gap: var(--s4);
-  opacity: 0; transform: scale(.94) translateY(-10px); filter: blur(6px); transform-origin: 50% 0; will-change: transform, opacity;
-  transition: opacity 160ms var(--ease), transform 320ms cubic-bezier(.32, 1.18, .4, 1), filter 200ms var(--ease); pointer-events: none; }
-.isl.open .panel { opacity: 1; transform: none; filter: none; pointer-events: auto; transition-delay: 70ms, 0ms, 40ms; }
-.pill { will-change: opacity; }
+  opacity: 0; transform: scale(.97); transform-origin: 50% 0; will-change: transform, opacity;
+  transition: opacity 140ms var(--ease), transform 240ms cubic-bezier(.32, 1.18, .4, 1); pointer-events: none; }
+.isl.open .panel { opacity: 1; transform: none; pointer-events: auto; }
+.isl.closing .panel { opacity: 0; transform: scale(.98); transition-duration: 110ms; pointer-events: none; }
+.pill { will-change: opacity; transition: opacity 120ms var(--ease); }
 
 .hello { display: flex; align-items: baseline; gap: var(--s3); padding: 0 var(--s1); }
 .hello b { font: 600 var(--t-6)/1 var(--f-display); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
@@ -88,8 +90,39 @@ svg { width: 100%; height: 100%; fill: currentColor; display: block; }
 .row.sel, .row:hover { background: var(--fill); }
 .list .none-found { color: var(--ink-3); font-size: var(--t-2); padding: var(--s3); }
 
-.foot { display: flex; align-items: center; gap: var(--s3); color: var(--ink-3); font-size: var(--t-1); padding: 0 var(--s1); }
-.foot .sp { flex: 1; }
+.foot { display: flex; align-items: center; gap: var(--s3); color: var(--ink-3); font-size: var(--t-1); padding: 0 var(--s1); min-height: 28px; }
+.foot .sp, .ed-btns .sp { flex: 1; }
+.gear { width: 28px; height: 28px; padding: 6px; border-radius: 8px; color: var(--ink-3); transition: background var(--d-fast) var(--ease), color var(--d-fast) var(--ease), transform var(--d) var(--spring); }
+.gear:hover { background: var(--fill-2); color: var(--ink); transform: rotate(45deg); }
+
+/* ---- the editor (gear button): order, names, remove, add your own ---- */
+.ed { display: none; flex-direction: column; gap: var(--s3); }
+.isl.edit .ed { display: flex; }
+.isl.edit .apps, .isl.edit .np, .isl.edit .hello, .isl.edit .search, .isl.edit .list, .isl.edit .foot { display: none; }
+.ed-head { display: flex; align-items: baseline; gap: var(--s3); padding: 0 var(--s1); }
+.ed-head b { font: 600 var(--t-5)/1.1 var(--f-display); }
+.ed-head span { color: var(--ink-3); font-size: var(--t-2); }
+.ed-list { display: flex; flex-direction: column; gap: 2px; max-height: 360px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--fill-2) transparent; }
+.ed-row { display: flex; align-items: center; gap: var(--s2); height: 46px; padding: 0 var(--s2); border-radius: var(--r-s); transition: background var(--d-fast) var(--ease); }
+.ed-row:hover { background: var(--fill); }
+.ed-row .ic { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 8px; flex: none; }
+.ed-row .ic img { width: 30px; height: 30px; object-fit: contain; }
+.ed-row .ic.none { background: var(--fill-2); font: 600 14px/1 var(--f-display); color: var(--ink-2); }
+.ed-row input { flex: 1; min-width: 0; height: 32px; padding: 0 var(--s2); border-radius: 8px; border: 1px solid transparent; background: none; color: var(--ink); font: 500 var(--t-3) var(--f-ui); outline: 0; transition: border-color var(--d-fast) var(--ease), background var(--d-fast) var(--ease); }
+.ed-row input:hover { border-color: var(--line); }
+.ed-row input:focus { border-color: var(--accent); background: var(--fill); }
+.ed-row em { font-style: normal; font-size: 11px; color: var(--ink-3); padding: 2px 6px; border-radius: 6px; background: var(--fill); }
+.ed-row button { width: 30px; height: 30px; padding: 7px; border-radius: 8px; color: var(--ink-2); flex: none; transition: background var(--d-fast) var(--ease), color var(--d-fast) var(--ease); }
+.ed-row button:hover { background: var(--fill-2); color: var(--ink); }
+.ed-row button.del:hover { color: var(--red); }
+.ed-row button:disabled { opacity: .25; pointer-events: none; }
+.ed-btns { display: flex; align-items: center; gap: var(--s2); }
+.ed-btns button { height: 40px; padding: 0 var(--s4); border-radius: var(--r-s); font-weight: 600; font-size: var(--t-2); transition: background var(--d-fast) var(--ease), transform var(--d-fast) var(--ease); }
+.ed-btns button:active { transform: scale(.96); }
+.ed-add { background: var(--fill); }
+.ed-add:hover { background: var(--fill-2); }
+.ed-done { background: var(--ink); color: #000; }
+.ed-done:hover { background: #fff; }
 
 /* ---- the widget style of the desktop (state.ys) carries over ---- */
 html[data-ys="1"] .isl { --accent: #0a84ff; }                                                     /* iOS */

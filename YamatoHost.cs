@@ -226,6 +226,7 @@ class HostContext : ApplicationContext
         KillStaleBrowser(profileDir, false);     // leftovers of ALL our profiles (profile, profile_m1, ...) after a crash
         CleanOldData();                          // Release 1.3: leftovers in %LocalAppData%\YamatoDesktop (old browser components, crash dumps, metrics) are removed
         Reconcile();                             // opens one wallpaper window per monitor
+        AppList.CustomFile = Path.Combine(dataDir, "apps-custom.txt");
         StartIsland();                           // 2.0: the Island at the top of the screen
         started = true;
         if (first) tray.ShowBalloonTip(7000, "Yamato Desktop", "\u0410\u0432\u0442\u043e\u0437\u0430\u043f\u0443\u0441\u043a \u0437 Windows \u0443\u0432\u0456\u043c\u043a\u043d\u0435\u043d\u043e. \u0420\u0435\u0436\u0438\u043c \u0440\u0435\u0434\u0430\u0433\u0443\u0432\u0430\u043d\u043d\u044f (Edit): Ctrl+Alt+E. \u0412\u0438\u043c\u043a\u043d\u0443\u0442\u0438 \u0430\u0432\u0442\u043e\u0437\u0430\u043f\u0443\u0441\u043a: Edit \u2192 \u0420\u043e\u0437\u043a\u043b\u0430\u0434\u043a\u0430 \u2192 \u0421\u0438\u0441\u0442\u0435\u043c\u0430.", ToolTipIcon.Info);
@@ -2200,6 +2201,18 @@ class HostContext : ApplicationContext
                 }
                 if (path == "/__apps/list") { Send(r, 200, "application/json; charset=utf-8", Encoding.UTF8.GetBytes(AppList.Json(c.Request.QueryString["force"] == "1"))); return; }
                 if (path == "/__apps/icon") { SendText(r, 200, AppList.Icon(c.Request.QueryString["id"] ?? "", Path.Combine(dataDir, "icons"))); return; }
+                if (path == "/__apps/add")   // the Island's editor: a Windows file dialog (the page never sends a path itself)
+                {
+                    if (!post) { SendText(r, 405, "post only"); return; }
+                    Send(r, 200, "application/json; charset=utf-8", Encoding.UTF8.GetBytes(AppList.PickAndAdd(islHwnd)));
+                    return;
+                }
+                if (path == "/__apps/remove")
+                {
+                    if (!post) { SendText(r, 405, "post only"); return; }
+                    SendText(r, AppList.RemoveCustom(c.Request.QueryString["id"] ?? "") ? 200 : 404, "ok");
+                    return;
+                }
                 if (path == "/__apps/run")   // only a program from the list can be started (by its id), never a path sent by the page
                 {
                     if (!post) { SendText(r, 405, "post only"); return; }
@@ -4130,15 +4143,16 @@ while($true){
         lock (islLock) { w0 = islDw; h0 = islDh; r0 = islDr; islCw = w; islCh = h; islCr = r; me = ++islAnim; }   // starts from where the shape IS (a new target in the middle of a move does not jump)
         Thread t = new Thread(delegate()
         {
-            // driven by the clock, not by a number of steps: every frame shows where the page's own CSS transition is at that moment
-            // (island.css: 320 ms, cubic-bezier(.32,1.18,.4,1) for the size, (.3,.7,.2,1) for the corners)
+            // driven by the clock, not by a number of steps; the page has already drawn its new layout, the shape only reveals / hides it
+            // opening: 220 ms with a small spring overshoot; closing: 150 ms, quick and clean (island.js CLOSE_MS uses the same number)
             Stopwatch sw = Stopwatch.StartNew();
-            const double DUR = 320;
+            bool grow = w * h > w0 * h0;
+            double DUR = grow ? 220 : 150;
             while (true)
             {
                 lock (islLock) { if (me != islAnim) return; }
                 double p = Math.Min(1, sw.Elapsed.TotalMilliseconds / DUR);
-                double e = Bezier(.32, 1.18, .4, 1, p), er = Bezier(.3, .7, .2, 1, p);
+                double e = grow ? Bezier(.3, 1.25, .45, 1, p) : Bezier(.4, 0, .2, 1, p), er = Bezier(.3, .7, .2, 1, p);
                 double cw = w0 + (w - w0) * e, ch = h0 + (h - h0) * e, cr = Math.Max(0, r0 + (r - r0) * er);
                 lock (islLock) { if (me != islAnim) return; islDw = cw; islDh = ch; islDr = cr; }
                 IslRegion(cw, ch, cr);
@@ -4800,6 +4814,20 @@ static class AppList
             Sys(seen, "Settings", "ms-settings:", Path.Combine(win, @"ImmersiveControlPanel\SystemSettings.exe"));
             Sys(seen, "Task Manager", Path.Combine(sys32, "taskmgr.exe"), Path.Combine(sys32, "taskmgr.exe"));
             Sys(seen, "Calculator", Path.Combine(sys32, "calc.exe"), Path.Combine(sys32, "calc.exe"));
+            // programs the user added himself in the Island's editor (a file chosen in a normal Windows file dialog): "path<TAB>name" per line
+            try
+            {
+                if (CustomFile != null && File.Exists(CustomFile))
+                    foreach (string line in File.ReadAllLines(CustomFile, Encoding.UTF8))
+                    {
+                        string[] pp = line.Split('\t'); if (pp.Length < 2 || pp[0].Trim().Length == 0) continue;
+                        Item it = new Item(); it.Path = pp[0].Trim(); it.Name = pp[1].Trim().Length > 0 ? pp[1].Trim() : Path.GetFileNameWithoutExtension(it.Path);
+                        it.IconPath = File.Exists(it.Path) || Directory.Exists(it.Path) ? it.Path : Path.Combine(win, "explorer.exe");
+                        it.Kind = "custom"; it.Id = Hash("custom:" + it.Path);
+                        seen["custom:" + it.Id] = it;
+                    }
+            }
+            catch (Exception) { }
             List<Item> l = new List<Item>(seen.Values);
             l.Sort(delegate(Item a, Item b) { return string.Compare(a.Name, b.Name, StringComparison.CurrentCultureIgnoreCase); });
             items = l; at = DateTime.UtcNow;
@@ -4825,6 +4853,64 @@ static class AppList
         foreach (Item it in Get(true)) if (it.Id == id) return it;   // the list may be older than a program installed a minute ago
         return null;
     }
+    public static string CustomFile;   // %LocalAppData%\YamatoDesktop\apps-custom.txt (set by the host at start)
+    // the user picks a program / shortcut / any file in a Windows file dialog; it joins the list as a "custom" item. Answer: {"id":..,"n":..} or {"cancel":true}
+    public static string PickAndAdd(IntPtr owner)
+    {
+        string picked = null;
+        Thread t = new Thread(delegate()
+        {
+            try
+            {
+                using (OpenFileDialog d = new OpenFileDialog())
+                {
+                    d.Title = "Yamato Island";
+                    d.Filter = "Programs and shortcuts|*.exe;*.lnk;*.url;*.appref-ms;*.bat;*.cmd|All files|*.*";
+                    d.InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
+                    d.DereferenceLinks = false;   // a chosen shortcut stays a shortcut (it keeps its own icon and arguments)
+                    if (d.ShowDialog(new Owner(owner)) == DialogResult.OK) picked = d.FileName;
+                }
+            }
+            catch (Exception) { }
+        });
+        t.SetApartmentState(ApartmentState.STA); t.IsBackground = true; t.Start(); t.Join();
+        if (string.IsNullOrEmpty(picked)) return "{\"cancel\":true}";
+        string name = Path.GetFileNameWithoutExtension(picked);
+        try
+        {
+            if (picked.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) { FileVersionInfo fv = FileVersionInfo.GetVersionInfo(picked); if (!string.IsNullOrEmpty(fv.FileDescription) && fv.FileDescription.Trim().Length < 40) name = fv.FileDescription.Trim(); }
+        }
+        catch (Exception) { }
+        lock (lk)
+        {
+            try
+            {
+                List<string> lines = File.Exists(CustomFile) ? new List<string>(File.ReadAllLines(CustomFile, Encoding.UTF8)) : new List<string>();
+                bool have = false; foreach (string ln in lines) if (ln.Split('\t')[0].Trim().Equals(picked, StringComparison.OrdinalIgnoreCase)) have = true;
+                if (!have) { lines.Add(picked + "\t" + name.Replace("\t", " ")); File.WriteAllLines(CustomFile, lines.ToArray(), new UTF8Encoding(false)); }
+            }
+            catch (Exception) { return "{\"cancel\":true}"; }
+            at = DateTime.MinValue;   // the list is read again
+        }
+        return "{\"id\":\"" + Hash("custom:" + picked) + "\",\"n\":\"" + Esc(name) + "\"}";
+    }
+    public static bool RemoveCustom(string id)
+    {
+        Item it = Find(id); if (it == null || it.Kind != "custom") return false;
+        lock (lk)
+        {
+            try
+            {
+                List<string> keep = new List<string>();
+                foreach (string ln in File.ReadAllLines(CustomFile, Encoding.UTF8)) if (!ln.Split('\t')[0].Trim().Equals(it.Path, StringComparison.OrdinalIgnoreCase)) keep.Add(ln);
+                File.WriteAllLines(CustomFile, keep.ToArray(), new UTF8Encoding(false));
+            }
+            catch (Exception) { return false; }
+            at = DateTime.MinValue;
+        }
+        return true;
+    }
+    class Owner : IWin32Window { readonly IntPtr h; public Owner(IntPtr x) { h = x; } public IntPtr Handle { get { return h; } } }
     public static bool Run(string id)
     {
         Item it = Find(id); if (it == null) return false;
