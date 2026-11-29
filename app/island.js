@@ -33,8 +33,10 @@
   function shape(w, h, r) {
     w = Math.round(w); h = Math.round(h);
     isl.style.width = w + 'px'; isl.style.height = h + 'px';
-    const key = w + 'x' + h + 'x' + r; if (key === cur) return; cur = key;
-    post('/__island/shape?w=' + w + '&h=' + h + '&r=' + r);
+    // where the page sits inside the browser window: the browser keeps a title strip of its own above the page, so the host must know the offset
+    const oy = Math.max(0, outerHeight - innerHeight), cx = Math.max(0, (outerWidth - innerWidth) / 2) + innerWidth / 2;
+    const key = w + 'x' + h + 'x' + r + 'x' + oy + 'x' + cx; if (key === cur) return; cur = key;
+    post('/__island/shape?w=' + w + '&h=' + h + '&r=' + r + '&oy=' + oy + '&cx=' + cx);
   }
   function fit() { if (open) shape(OPEN_W, Math.min(530, panel.offsetHeight), OPEN_R); else shape(PILL.w + (isl.classList.contains('music') ? 40 : 0), PILL.h, PILL.r); }
   function setOpen(v, focus) {
@@ -47,10 +49,11 @@
     if (v && focus) setTimeout(() => q.focus(), 30);
   }
   let openT = 0, closeT = 0;
-  isl.addEventListener('mouseenter', () => { clearTimeout(closeT); if (!open) openT = setTimeout(() => setOpen(true), 160); });
+  isl.addEventListener('mouseenter', () => { clearTimeout(closeT); if (!open) openT = setTimeout(() => setOpen(true), 70); });   // just hovering opens it (a very short wait so a mouse passing by does not)
   isl.addEventListener('mouseleave', () => { clearTimeout(openT); if (open && !(q.value && document.activeElement === q)) closeT = setTimeout(() => setOpen(false), 380); });
   window.addEventListener('blur', () => setTimeout(() => { if (!document.hasFocus()) setOpen(false); }, 120));
   new ResizeObserver(() => { if (open) fit(); }).observe(panel);
+  addEventListener('resize', () => { cur = ''; fit(); });   // the host changed the window: the offset is sent again
 
   // ---------------- clock + date ----------------
   const two = n => (n < 10 ? '0' : '') + n;

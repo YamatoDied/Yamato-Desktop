@@ -8,7 +8,7 @@ svg { width: 100%; height: 100%; fill: currentColor; display: block; }
 .isl {
   position: absolute; top: 8px; left: 50%; transform: translateX(-50%);
   width: 210px; height: 38px; border-radius: 19px; background: #000; overflow: hidden;
-  transition: width var(--d) var(--spring), height var(--d) var(--spring), border-radius var(--d) var(--ease);
+  transition: width 320ms cubic-bezier(.32, 1.18, .4, 1), height 320ms cubic-bezier(.32, 1.18, .4, 1), border-radius 320ms var(--ease);   /* the host's region uses these exact numbers */
 }
 .isl.open { border-radius: var(--r-xl); }
 
@@ -31,8 +31,10 @@ svg { width: 100%; height: 100%; fill: currentColor; display: block; }
 
 /* ---- the panel ---- */
 .panel { position: absolute; top: 0; left: 0; width: 620px; padding: var(--s5); display: flex; flex-direction: column; gap: var(--s4);
-  opacity: 0; transform: scale(.96) translateY(-6px); transform-origin: 50% 0; transition: opacity var(--d-fast) var(--ease), transform var(--d) var(--spring); pointer-events: none; }
-.isl.open .panel { opacity: 1; transform: none; pointer-events: auto; transition-delay: 60ms, 0ms; }
+  opacity: 0; transform: scale(.94) translateY(-10px); filter: blur(6px); transform-origin: 50% 0; will-change: transform, opacity;
+  transition: opacity 160ms var(--ease), transform 320ms cubic-bezier(.32, 1.18, .4, 1), filter 200ms var(--ease); pointer-events: none; }
+.isl.open .panel { opacity: 1; transform: none; filter: none; pointer-events: auto; transition-delay: 70ms, 0ms, 40ms; }
+.pill { will-change: opacity; }
 
 .hello { display: flex; align-items: baseline; gap: var(--s3); padding: 0 var(--s1); }
 .hello b { font: 600 var(--t-6)/1 var(--f-display); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }

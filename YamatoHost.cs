@@ -2174,6 +2174,10 @@ class HostContext : ApplicationContext
                     if (!double.TryParse(c.Request.QueryString["w"], System.Globalization.NumberStyles.Float, ic, out w) || !double.TryParse(c.Request.QueryString["h"], System.Globalization.NumberStyles.Float, ic, out h)
                         || !double.TryParse(c.Request.QueryString["r"], System.Globalization.NumberStyles.Float, ic, out rr)) { SendText(r, 400, "bad"); return; }
                     w = Math.Max(40, Math.Min(ISL_W, w)); h = Math.Max(20, Math.Min(ISL_H - ISL_TOP, h)); rr = Math.Max(0, Math.Min(Math.Min(w, h) / 2, rr));
+                    double oy, cx;   // the page inside the browser window: the height of the browser's own top strip, the middle of the page
+                    if (double.TryParse(c.Request.QueryString["oy"], System.Globalization.NumberStyles.Float, ic, out oy) && oy >= 0 && oy < 120
+                        && double.TryParse(c.Request.QueryString["cx"], System.Globalization.NumberStyles.Float, ic, out cx) && cx > 0 && cx < ISL_W * 2)
+                        lock (islLock) { islOy = oy; islCx = cx; }
                     IslShape(w, h, rr);
                     SendText(r, 200, "ok");
                     return;
@@ -3967,7 +3971,9 @@ while($true){
     Process islProc; IntPtr islHwnd = IntPtr.Zero; int islLaunches = 0; bool islHidden = false;
     System.Windows.Forms.Timer islTimer;
     readonly object islLock = new object();
-    double islCw = 210, islCh = 38, islCr = 19;   // the current shape (CSS px of the page)
+    double islCw = 210, islCh = 38, islCr = 19;   // the target shape (CSS px of the page)
+    double islDw = 210, islDh = 38, islDr = 19;   // the shape on screen right now (during a move)
+    double islOy = 0, islCx = ISL_W / 2.0;        // where the page sits in the window (sent by the page)
     int islAnim = 0;                              // a newer animation cancels the older one
     volatile int islOpenSeq = 0;                  // Ctrl+Alt+Space: the page opens with the search
     const int HK_ISLAND = 9;
@@ -4019,7 +4025,8 @@ while($true){
             + " --no-first-run --no-default-browser-check --disable-session-crashed-bubble --noerrdialogs --disable-infobars"
             + " --disable-features=Translate,TranslateUI,CalculateNativeWinOcclusion,OptimizationHints,MediaRouter,AutofillServerCommunication --overscroll-history-navigation=0"
             + " --disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows"
-            + " --disable-extensions --disable-sync --disable-component-update --disable-default-apps --disable-breakpad --disable-domain-reliability --no-pings --disable-background-mode" + GpuFlags();
+            + " --disable-extensions --disable-sync --disable-component-update --disable-default-apps --disable-breakpad --disable-domain-reliability --no-pings --disable-background-mode"
+            + " --disable-direct-composition";   // with DirectComposition the browser draws past the window region (the whole 760x540 window showed as a grey square)
         try { ProcessStartInfo psi = new ProcessStartInfo(exe, args); psi.UseShellExecute = false; psi.CreateNoWindow = true; islProc = Process.Start(psi); islLaunches++; }
         catch (Exception) { }
     }
@@ -4055,6 +4062,11 @@ while($true){
             if (dead && islLaunches < 6) LaunchIsland();   // a browser that keeps dying is not started forever
             return;
         }
+        // Win+D / "show desktop" / a game can minimize or move the window (a minimized one sits at the bottom of the screen as a dark bar): it is put back
+        if (Native.IsIconic(islHwnd)) { Native.ShowWindow(islHwnd, 4); IslPlace(); return; }   // SW_SHOWNOACTIVATE
+        Native.RECT wr; Rectangle pb = GetMonitors()[0].Bounds; int want = (int)Math.Round(ISL_W * IslDpr());
+        double oyNow; lock (islLock) oyNow = islOy;
+        if (Native.GetWindowRect(islHwnd, out wr) && (wr.Top != pb.Top - (int)Math.Round(oyNow * IslDpr()) || wr.Right - wr.Left != want || Math.Abs(wr.Left - (pb.Left + (pb.Width - want) / 2)) > 1)) { IslPlace(); return; }
         if (!IslFullscreenCheck()) Native.SetWindowPos(islHwnd, HWND_TOPMOST, 0, 0, 0, 0, 0x1 | 0x2 | SWP_NOACTIVATE);   // stays above windows that were made topmost later
     }
     // hides / shows the Island; true = something fullscreen is in front
@@ -4094,20 +4106,20 @@ while($true){
         double d = IslDpr();
         Rectangle b = GetMonitors()[0].Bounds;
         int ww = (int)Math.Round(ISL_W * d), wh = (int)Math.Round(ISL_H * d);
-        double w, h, r; lock (islLock) { w = islCw; h = islCh; r = islCr; }
+        double w, h, r, oy; lock (islLock) { w = islCw; h = islCh; r = islCr; oy = islOy; }
+        int top = b.Top - (int)Math.Round(oy * d);   // the browser's own top strip goes above the screen edge, so the pill sits 8 px from the top
         IslRegion(w, h, r);   // the shape first, then the window comes on screen (it was started far outside it), so the full grey window is never seen
         islHidden = FullscreenInFront();
-        Native.SetWindowPos(islHwnd, HWND_TOPMOST, b.Left + (b.Width - ww) / 2, b.Top, ww, wh, SWP_FRAMECHANGED | SWP_NOACTIVATE | (islHidden ? 0 : SWP_SHOWWINDOW));
+        Native.SetWindowPos(islHwnd, HWND_TOPMOST, b.Left + (b.Width - ww) / 2, top, ww, wh, SWP_FRAMECHANGED | SWP_NOACTIVATE | (islHidden ? 0 : SWP_SHOWWINDOW));
         if (islHidden) Native.ShowWindow(islHwnd, 0);
         IslRegion(w, h, r);
     }
     void IslRegion(double w, double h, double r)
     {
         IntPtr hw = islHwnd; if (hw == IntPtr.Zero) return;
-        double d = IslDpr();
-        int ww = (int)Math.Round(ISL_W * d);
+        double d = IslDpr(), oy, cx; lock (islLock) { oy = islOy; cx = islCx; }
         int pw = (int)Math.Round(w * d), ph = (int)Math.Round(h * d), pr = (int)Math.Round(r * d * 2);
-        int x0 = (ww - pw) / 2, y0 = (int)Math.Round(ISL_TOP * d);
+        int x0 = (int)Math.Round(cx * d - pw / 2.0), y0 = (int)Math.Round((oy + ISL_TOP) * d);
         IntPtr rgn = Native.CreateRoundRectRgn(x0, y0, x0 + pw + 1, y0 + ph + 1, pr, pr);
         if (Native.SetWindowRgn(hw, rgn, true) == 0) Native.DeleteObject(rgn);   // on success the system owns the region
     }
@@ -4115,21 +4127,40 @@ while($true){
     void IslShape(double w, double h, double r)
     {
         double w0, h0, r0; int me;
-        lock (islLock) { w0 = islCw; h0 = islCh; r0 = islCr; islCw = w; islCh = h; islCr = r; me = ++islAnim; }
+        lock (islLock) { w0 = islDw; h0 = islDh; r0 = islDr; islCw = w; islCh = h; islCr = r; me = ++islAnim; }   // starts from where the shape IS (a new target in the middle of a move does not jump)
         Thread t = new Thread(delegate()
         {
-            const int N = 15;
-            for (int i = 1; i <= N; i++)
+            // driven by the clock, not by a number of steps: every frame shows where the page's own CSS transition is at that moment
+            // (island.css: 320 ms, cubic-bezier(.32,1.18,.4,1) for the size, (.3,.7,.2,1) for the corners)
+            Stopwatch sw = Stopwatch.StartNew();
+            const double DUR = 320;
+            while (true)
             {
                 lock (islLock) { if (me != islAnim) return; }
-                double p = (double)i / N, e = 1 - Math.Pow(1 - p, 3);   // ease-out cubic
-                double grow = (w > w0 || h > h0) ? Math.Max(0, (1 - p) * p * 0.10) : 0;   // a small overshoot while opening (the "spring")
-                IslRegion(w0 + (w - w0) * (e + grow), h0 + (h - h0) * (e + grow), r0 + (r - r0) * e);
-                Thread.Sleep(16);
+                double p = Math.Min(1, sw.Elapsed.TotalMilliseconds / DUR);
+                double e = Bezier(.32, 1.18, .4, 1, p), er = Bezier(.3, .7, .2, 1, p);
+                double cw = w0 + (w - w0) * e, ch = h0 + (h - h0) * e, cr = Math.Max(0, r0 + (r - r0) * er);
+                lock (islLock) { if (me != islAnim) return; islDw = cw; islDh = ch; islDr = cr; }
+                IslRegion(cw, ch, cr);
+                if (p >= 1) break;
+                Thread.Sleep(7);
             }
-            IslRegion(w, h, r);
         });
-        t.IsBackground = true; t.Start();
+        t.IsBackground = true; t.Priority = ThreadPriority.AboveNormal; t.Start();
+    }
+    // CSS cubic-bezier(x1,y1,x2,y2) at time x (0..1): the same curve the browser uses for the page
+    static double Bezier(double x1, double y1, double x2, double y2, double x)
+    {
+        if (x <= 0) return 0; if (x >= 1) return 1;
+        double t = x;
+        for (int i = 0; i < 8; i++)   // Newton: find t where bx(t) = x
+        {
+            double bx = 3 * (1 - t) * (1 - t) * t * x1 + 3 * (1 - t) * t * t * x2 + t * t * t - x;
+            double d = 3 * (1 - t) * (1 - t) * x1 + 6 * (1 - t) * t * (x2 - x1) + 3 * t * t * (1 - x2);
+            if (Math.Abs(bx) < 1e-5 || Math.Abs(d) < 1e-6) break;
+            t -= bx / d; if (t < 0) t = 0; if (t > 1) t = 1;
+        }
+        return 3 * (1 - t) * (1 - t) * t * y1 + 3 * (1 - t) * t * t * y2 + t * t * t;
     }
 
     void OnMessage(Message m)
