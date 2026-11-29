@@ -42,7 +42,7 @@
       t.classList.toggle('on', i >= 0 && (state.scene | 0) === i + 1 && (state.ys | 0) === L[1]);
     });
   }
-  function card() { ['style', 'presets'].forEach(cardIn); }   // the same ready looks at the top of STYLE and of MY PRESETS
+  function card() { ['home', 'style', 'presets'].forEach(cardIn); }   // the same ready looks on HOME (simple2.js), at the top of STYLE and of MY PRESETS
   function cardIn(pageName) {
     const page = document.querySelector('.editor-page[data-page="' + pageName + '"]'); if (!page || page.querySelector('.lk-card')) return;
     const c = document.createElement('div'); c.className = 'layout-card lk-card';
@@ -71,5 +71,5 @@
   }
   function start() { card(); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
-  setInterval(() => { if (document.querySelectorAll('.lk-card').length < 2) card(); mark(); }, 2000);
+  setInterval(() => { if (document.querySelectorAll('.lk-card').length < 3) card(); mark(); }, 1000);
 })();
