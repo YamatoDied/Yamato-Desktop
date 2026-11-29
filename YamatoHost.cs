@@ -94,6 +94,7 @@ static class Native
     [DllImport("user32.dll")] public static extern bool DestroyIcon(IntPtr h);
     // 2.0: the Island (a shaped always-on-top window) and the icons of the programs it starts
     [DllImport("user32.dll")] public static extern int GetDpiForWindow(IntPtr h);
+    [DllImport("user32.dll")] public static extern bool AllowSetForegroundWindow(uint pid);
     public delegate void WinEventProc(IntPtr hook, uint ev, IntPtr hwnd, int idObject, int idChild, uint thread, uint time);
     [DllImport("user32.dll")] public static extern IntPtr SetWinEventHook(uint evMin, uint evMax, IntPtr mod, WinEventProc proc, uint pid, uint tid, uint flags);
     [DllImport("user32.dll")] public static extern bool UnhookWinEvent(IntPtr hook);
@@ -253,8 +254,11 @@ class HostContext : ApplicationContext
         ToolStripMenuItem quit = new ToolStripMenuItem("\u0412\u0438\u0439\u0442\u0438"); quit.Click += delegate { Quit(); };
         aiItem = new ToolStripMenuItem(AiText(false)); aiItem.Click += delegate { SetAssist(!assistMode); };
         menu.Items.Add(editItem); menu.Items.Add(aiItem); menu.Items.Add(restart); menu.Items.Add(new ToolStripSeparator());
+        ToolStripMenuItem islItem = new ToolStripMenuItem("Острів угорі екрана");   // 2.0: "Острів угорі екрана" - ticked = shown; untick = hidden
+        islItem.Click += delegate { if (!IsIslandOn()) { SetIslandOn(true); IslSetFlag("IslandHide", false); } else IslSetFlag("IslandHide", !IslRegFlag("IslandHide")); IslFullscreenCheck(); };
+        menu.Items.Add(islItem);
         menu.Items.Add(monItem); menu.Items.Add(autoItem); menu.Items.Add(gpuItem); menu.Items.Add(megaItem); menu.Items.Add(folder); menu.Items.Add(new ToolStripSeparator()); menu.Items.Add(quit);
-        menu.Opening += delegate { megaItem.Checked = IsMegaOn(); gpuItem.Checked = IsGpuOn(); autoItem.Checked = IsAutostart(); monItem.Checked = allMonitors; };
+        menu.Opening += delegate { megaItem.Checked = IsMegaOn(); gpuItem.Checked = IsGpuOn(); autoItem.Checked = IsAutostart(); monItem.Checked = allMonitors; islItem.Checked = IsIslandOn() && !IslRegFlag("IslandHide"); };
 
         tray = new NotifyIcon();
         tray.Icon = MakeIcon();
@@ -2186,6 +2190,31 @@ class HostContext : ApplicationContext
                     return;
                 }
                 if (path == "/__island/poll") { Send(r, 200, "application/json", Encoding.UTF8.GetBytes("{\"open\":" + islOpenSeq + ",\"on\":" + (IsIslandOn() ? "true" : "false") + "}")); return; }
+                if (path == "/__island/mode")   // top=1: stays even over fullscreen games; hide=1: hidden (a hotkey, the tray or the settings card bring it back)
+                {
+                    if (post)
+                    {
+                        string tq = c.Request.QueryString["top"], hq = c.Request.QueryString["hide"];
+                        if (tq == "0" || tq == "1") IslSetFlag("IslandTop", tq == "1");
+                        if (hq == "0" || hq == "1") IslSetFlag("IslandHide", hq == "1");
+                        Native.PostMessage(msg.Handle, WM_APP_ISLHK + 1, IntPtr.Zero, IntPtr.Zero);   // the show / hide itself happens on the tray thread
+                    }
+                    Send(r, 200, "application/json", Encoding.UTF8.GetBytes(IslModeJson()));
+                    return;
+                }
+                if (path == "/__island/hk")   // GET: which hotkeys work; POST: "mods vk action" lines (checked here and again when registered)
+                {
+                    if (post)
+                    {
+                        string body = Encoding.UTF8.GetString(ReadBody(c.Request, 8192) ?? new byte[0]);
+                        List<string> good = new List<string>();
+                        foreach (string ln in body.Split('\n')) { string s = ln.Trim(); if (IslHkLine.IsMatch(s) && good.Count < HK_ISLN) good.Add(s); }
+                        try { File.WriteAllLines(Path.Combine(dataDir, "island-hk.txt"), good.ToArray()); } catch (Exception) { }
+                        islHkDone.Reset(); Native.PostMessage(msg.Handle, WM_APP_ISLHK, IntPtr.Zero, IntPtr.Zero); islHkDone.WaitOne(2000);
+                    }
+                    Send(r, 200, "application/json", Encoding.UTF8.GetBytes(islHkResult));
+                    return;
+                }
                 if (path == "/__island/on")
                 {
                     if (post) SetIslandOn(c.Request.QueryString["v"] == "1");
@@ -4045,7 +4074,8 @@ while($true){
             islLocHook = Native.SetWinEventHook(0x800B, 0x800B, IntPtr.Zero, islFgProc, 0, 0, 0x0002);   // EVENT_OBJECT_LOCATIONCHANGE
         }
         catch (Exception) { }
-        try { Native.RegisterHotKey(msg.Handle, HK_ISLAND, 0x3 | 0x4000, 0x20); } catch (Exception) { }   // Ctrl+Alt+Space (MOD_NOREPEAT)
+        // 2.0: no fixed hotkey for the Island (Ctrl+Alt+Space did not work for the user); the user picks his own in the Island's editor
+        try { IslHkRegister(); } catch (Exception) { }
     }
     void LaunchIsland()
     {
@@ -4111,9 +4141,68 @@ while($true){
     bool IslFullscreenCheck()
     {
         if (islHwnd == IntPtr.Zero || !Native.IsWindow(islHwnd)) return false;
-        bool fs = FullscreenInFront();
-        if (fs != islHidden) { islHidden = fs; Native.ShowWindow(islHwnd, fs ? 0 : 8); }   // SW_HIDE / SW_SHOWNA
-        return fs;
+        bool hide = IslRegFlag("IslandHide") || (!IslRegFlag("IslandTop") && FullscreenInFront());   // hidden by the user, or a game in front (unless "keep over games" is on)
+        if (hide != islHidden) { islHidden = hide; Native.ShowWindow(islHwnd, hide ? 0 : 8); }   // SW_HIDE / SW_SHOWNA
+        return hide;
+    }
+    // 2.0: two switches of the Island kept in the registry: IslandTop = stays even over fullscreen games, IslandHide = hidden by the user (hotkey / tray / settings bring it back)
+    readonly Dictionary<string, int> islFlags = new Dictionary<string, int>();
+    bool IslRegFlag(string name)
+    {
+        lock (islFlags)
+        {
+            int v; if (islFlags.TryGetValue(name, out v)) return v == 1;
+            try { using (RegistryKey k = Registry.CurrentUser.OpenSubKey(@"Software\YamatoDesktop")) { object o = k == null ? null : k.GetValue(name); v = (o != null && Convert.ToInt32(o) != 0) ? 1 : 0; } } catch (Exception) { v = 0; }
+            islFlags[name] = v; return v == 1;
+        }
+    }
+    void IslSetFlag(string name, bool on)
+    {
+        lock (islFlags) islFlags[name] = on ? 1 : 0;
+        try { using (RegistryKey k = Registry.CurrentUser.CreateSubKey(@"Software\YamatoDesktop")) k.SetValue(name, on ? 1 : 0); } catch (Exception) { }
+    }
+    string IslModeJson() { return "{\"top\":" + (IslRegFlag("IslandTop") ? "true" : "false") + ",\"hide\":" + (IslRegFlag("IslandHide") ? "true" : "false") + "}"; }
+
+    // 2.0: the user's own hotkeys for the Island (set in its editor): "mods vk action" per line in island-hk.txt; action = toggle (open / close the Island),
+    // hide (hide / show it), run:<id> (start that program). Ids 200.. on the tray's message window, registered on its thread.
+    const int HK_ISL0 = 200, HK_ISLN = 32, WM_APP_ISLHK = 0x8011;
+    readonly List<string> islHkAct = new List<string>();
+    string islHkResult = "[]"; readonly ManualResetEvent islHkDone = new ManualResetEvent(false);
+    static readonly Regex IslHkLine = new Regex(@"^(\d{1,2}) (\d{1,3}) (toggle|hide|run:[0-9a-f]{12})$");
+    void IslHkRegister()
+    {
+        for (int i = 0; i < HK_ISLN; i++) try { Native.UnregisterHotKey(msg.Handle, HK_ISL0 + i); } catch (Exception) { }
+        islHkAct.Clear();
+        StringBuilder res = new StringBuilder("[");
+        string f = Path.Combine(dataDir, "island-hk.txt");
+        string[] lines = new string[0]; try { if (File.Exists(f)) lines = File.ReadAllLines(f); } catch (Exception) { }
+        foreach (string ln in lines)
+        {
+            Match m = IslHkLine.Match(ln.Trim()); if (!m.Success || islHkAct.Count >= HK_ISLN) continue;
+            uint mods = uint.Parse(m.Groups[1].Value) & 0xF, vk = uint.Parse(m.Groups[2].Value);
+            bool ok = mods != 0 && vk > 0 && vk < 255 && Native.RegisterHotKey(msg.Handle, HK_ISL0 + islHkAct.Count, mods | 0x4000, vk);
+            islHkAct.Add(ok ? m.Groups[3].Value : "");
+            if (res.Length > 1) res.Append(',');
+            res.Append("{\"a\":\"").Append(m.Groups[3].Value).Append("\",\"ok\":").Append(ok ? "true" : "false").Append('}');
+        }
+        islHkResult = res.Append(']').ToString();
+    }
+    void IslHkFire(int i)
+    {
+        if (i < 0 || i >= islHkAct.Count) return;
+        string a = islHkAct[i];
+        if (a == "hide") { IslSetFlag("IslandHide", !IslRegFlag("IslandHide")); IslFullscreenCheck(); return; }
+        if (a.StartsWith("run:")) { AppList.Run(a.Substring(4)); return; }
+        if (a == "toggle")
+        {
+            if (IslRegFlag("IslandHide")) IslSetFlag("IslandHide", false);
+            if (islHwnd == IntPtr.Zero) return;
+            if (islHidden) { islHidden = false; Native.ShowWindow(islHwnd, 8); }
+            islOpenSeq++;   // the page opens (or closes) itself on its next poll
+            try { uint pid; Native.GetWindowThreadProcessId(islHwnd, out pid); Native.AllowSetForegroundWindow(pid); } catch (Exception) { }
+            Native.keybd_event(0x12, 0, 0, UIntPtr.Zero); Native.keybd_event(0x12, 0, 2, UIntPtr.Zero);   // a tap of Alt lets Windows hand the keyboard to the Island
+            Native.SetForegroundWindow(islHwnd);
+        }
     }
     // a game / video player covers the WHOLE primary monitor (a maximized window leaves the taskbar, so it does not count)
     bool FullscreenInFront()
@@ -4210,7 +4299,9 @@ while($true){
 
     void OnMessage(Message m)
     {
-        if (m.Msg == 0x0312 && m.WParam.ToInt32() == HK_ISLAND) { islOpenSeq++; if (islHwnd != IntPtr.Zero) { if (islHidden) { islHidden = false; Native.ShowWindow(islHwnd, 8); } Native.SetForegroundWindow(islHwnd); } }   // 2.0: Ctrl+Alt+Space opens the Island with the search
+        if (m.Msg == 0x0312 && m.WParam.ToInt32() >= HK_ISL0 && m.WParam.ToInt32() < HK_ISL0 + HK_ISLN) { try { IslHkFire(m.WParam.ToInt32() - HK_ISL0); } catch (Exception) { } return; }   // 2.0: the user's own Island hotkeys
+        if (m.Msg == WM_APP_ISLHK) { try { IslHkRegister(); } catch (Exception) { } islHkDone.Set(); return; }
+        if (m.Msg == WM_APP_ISLHK + 1) { try { IslFullscreenCheck(); } catch (Exception) { } return; }
         if (m.Msg == 0x0312 && m.WParam.ToInt32() == HK_EDIT) ToggleEdit(true);                 // WM_HOTKEY: Edit (default Ctrl+Alt+E)
         else if (m.Msg == 0x0312 && m.WParam.ToInt32() == HK_ASSIST) SetAssist(!assistMode);   // WM_HOTKEY: AI chat (default Ctrl+Alt+A)
         else if (m.Msg == 0x0312 && m.WParam.ToInt32() == HK_MEDIA)  { Native.keybd_event(0xB3, 0, 0, UIntPtr.Zero); Native.keybd_event(0xB3, 0, 2, UIntPtr.Zero); }  // 1.2: Play/Pause media key (VK_MEDIA_PLAY_PAUSE)

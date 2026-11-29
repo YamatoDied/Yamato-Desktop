@@ -19,6 +19,11 @@
     edAdd: ['+ Додати свою програму…', '+ Add your own app…'], edDone: ['Готово', 'Done'],
     edEmpty: ['Поки порожньо. Додай програму кнопкою нижче або знайди в пошуку й натисни ☆.', 'Empty for now. Add an app below, or find one in the search and press ☆.'],
     labels: ['Назви під іконками', 'Names under the icons'],
+    hkToggle: ['Відкрити / закрити острів', 'Open / close the Island'], hkHide: ['Сховати / показати острів', 'Hide / show the Island'],
+    hkNone: ['+ гаряча клавіша', '+ hotkey'], hkRec: ['Натисни клавіші…', 'Press the keys…'], hkBad: ['зайнято', 'taken'],
+    hkNote: ['Клікни й натисни комбінацію з Ctrl, Alt, Shift або Win. Esc — скасувати, Backspace — прибрати.', 'Click, then press a combo with Ctrl, Alt, Shift or Win. Esc cancels, Backspace removes it.'],
+    pinOn: ['Закріплено: острів видно навіть поверх ігор', 'Pinned: the Island stays even over games'], pinOff: ['Закріпити поверх ігор (зараз ховається в іграх)', 'Keep over games (now it hides in games)'],
+    hideT: ['Сховати острів. Повернути: значок Yamato в треї або твоя гаряча клавіша', 'Hide the Island. Bring it back: the Yamato tray icon or your hotkey'],
     up: ['Вище', 'Up'], down: ['Нижче', 'Down'], del: ['Прибрати', 'Remove'], own: ['своя', 'own'], full: ['Уже 16 програм — прибери якусь', 'Already 16 apps — remove one first'],
     days: [['неділя', 'понеділок', 'вівторок', 'середа', 'четвер', 'пʼятниця', 'субота'], ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']],
     months: [['січня', 'лютого', 'березня', 'квітня', 'травня', 'червня', 'липня', 'серпня', 'вересня', 'жовтня', 'листопада', 'грудня'], ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']]
@@ -28,6 +33,8 @@
     q.placeholder = tr('q'); $('hint').textContent = isl.classList.contains('q') ? tr('hintQ') : tr('hint'); document.documentElement.lang = UA ? 'uk' : 'en';
     $('edT').textContent = tr('edT'); $('edS').textContent = tr('edS'); $('edAdd').textContent = tr('edAdd'); $('edDone').textContent = tr('edDone');
     $('edLabelsT').textContent = tr('labels');
+    $('hkToggleT').textContent = tr('hkToggle'); $('hkHideT').textContent = tr('hkHide'); $('hkNote').textContent = tr('hkNote');
+    $('hideIsl').title = tr('hideT'); $('pinTop').title = $('pinTop').classList.contains('on') ? tr('pinOn') : tr('pinOff');
     if (!isl.classList.contains('q')) tick();   // the footer shows the time and date (while music hides the big clock); the "right-click to unpin" tip lives in each icon's tooltip
   }
   function labels() { const on = CFG.labels !== false; isl.classList.toggle('nolabels', !on); $('edLabelsSw').classList.toggle('on', on); $('edLabels').setAttribute('aria-checked', String(on)); }
@@ -89,7 +96,7 @@
     const d = new Date(), hm = two(d.getHours()) + ':' + two(d.getMinutes());
     $('pTime').textContent = hm; $('hTime').textContent = hm;
     $('hDate').textContent = dateText();
-    if (!isl.classList.contains('q')) $('hint').textContent = isl.classList.contains('music') ? hm + ' · ' + dateText() : '';
+    if (!isl.classList.contains('q')) $('hint').textContent = '';   // the clock is always at the top of the panel now
   }
   setInterval(tick, 1000);
 
@@ -120,7 +127,11 @@
       const ok = !!(j && j.ok && j.t);
       const was = isl.classList.contains('music');
       isl.classList.toggle('music', ok); isl.classList.toggle('paused', ok && j.st !== 4);
-      if (!ok) { MD.ok = false; if (was) { fit(); tick(); } return; }
+      if (!ok) {
+        if (was && performance.now() - MD.lastOk < 4000) return;   // a player switching tracks reports "nothing" for a moment: the music stays on screen
+        MD.ok = false; if (was) { fit(); tick(); } return;
+      }
+      MD.lastOk = performance.now();
       const now = performance.now(), np = j.pos | 0, changed = j.t !== MD.t || j.st !== MD.st || (j.len | 0) !== MD.len;
       MD.ok = true; MD.t = j.t; MD.len = j.len | 0;
       if (now > MD.hold) {
@@ -179,6 +190,7 @@
         CFG.pins = c.pins.filter(x => typeof x === 'string').slice(0, 16); CFG.uses = c.uses && typeof c.uses === 'object' ? c.uses : {};
         CFG.names = {}; if (c.names && typeof c.names === 'object') for (const k in c.names) if (typeof c.names[k] === 'string') CFG.names[k] = c.names[k].slice(0, 40);
         CFG.labels = c.labels !== false; labels();
+        CFG.hk = {}; if (c.hk && typeof c.hk === 'object') for (const k in c.hk) { const h = c.hk[k]; if (h && (h.m | 0) > 0 && (h.vk | 0) > 0 && /^(toggle|hide|run:[0-9a-f]{12})$/.test(k)) CFG.hk[k] = {m: h.m | 0, vk: h.vk | 0, l: label(h.m | 0, h.vk | 0)}; }
         return;
       }
       CFG.pins = [];   // first start: a few programs most people have
@@ -284,6 +296,7 @@
       const move = d => { const j = CFG.pins.indexOf(id), k = j + d; if (k < 0 || k >= CFG.pins.length) return; CFG.pins.splice(j, 1); CFG.pins.splice(k, 0, id); saveCfg(); renderEd(); };
       row.append(ic, inp);
       if (a.k === 'custom') { const em = document.createElement('em'); em.textContent = tr('own'); row.append(em); }
+      row.append(hkBtn('run:' + id));   // a hotkey that starts this program from anywhere
       row.append(mk('up', i === 0, () => move(-1)), mk('down', i === pins.length - 1, () => move(1)), mk('del', false, () => {
         CFG.pins.splice(CFG.pins.indexOf(id), 1); delete CFG.names[id]; saveCfg();
         if (a.k === 'custom') post('/__apps/remove?id=' + id).then(() => loadApps());   // an app the user added himself goes away completely
@@ -305,6 +318,57 @@
     }).catch(() => {}).then(() => { picking = false; window.focus(); });
   });
 
+  // ---------------- keep over games / hide (host switches) ----------------
+  function mode(q) {
+    api('/__island/mode' + (q ? '?' + q : ''), q ? {method: 'POST'} : undefined).then(r => r.json()).then(j => { $('pinTop').classList.toggle('on', !!j.top); texts(); }).catch(() => {});
+  }
+  $('pinTop').addEventListener('click', () => mode('top=' + ($('pinTop').classList.contains('on') ? 0 : 1)));
+  $('hideIsl').addEventListener('click', () => { setOpen(false); setTimeout(() => mode('hide=1'), CLOSE_MS + 40); });
+
+  // ---------------- the user's hotkeys: open / close, hide / show, and one per pinned app ----------------
+  // CFG.hk = {action: {m: mods (Alt 1, Ctrl 2, Shift 4, Win 8), vk, l: label}}, action = toggle | hide | run:<id>. The host registers them (island-hk.txt).
+  let rec = null, HKBAD = new Set();
+  const KEYV = {Space: 32, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40, Home: 36, End: 35, PageUp: 33, PageDown: 34, Insert: 45, Backquote: 192, Minus: 189, Equal: 187, BracketLeft: 219, BracketRight: 221, Backslash: 220, Semicolon: 186, Quote: 222, Comma: 188, Period: 190, Slash: 191, Tab: 9, Enter: 13};
+  const KEYN = {32: 'Space', 37: '←', 38: '↑', 39: '→', 40: '↓', 36: 'Home', 35: 'End', 33: 'PgUp', 34: 'PgDn', 45: 'Ins', 192: '`', 189: '-', 187: '=', 219: '[', 221: ']', 220: '\\', 186: ';', 222: "'", 188: ',', 190: '.', 191: '/', 9: 'Tab', 13: 'Enter'};
+  function vkOf(code) {
+    let m;
+    if ((m = /^Key([A-Z])$/.exec(code))) return m[1].charCodeAt(0);
+    if ((m = /^Digit(\d)$/.exec(code))) return 48 + +m[1];
+    if ((m = /^Numpad(\d)$/.exec(code))) return 96 + +m[1];
+    if ((m = /^F(\d{1,2})$/.exec(code)) && +m[1] >= 1 && +m[1] <= 24) return 111 + +m[1];
+    return KEYV[code] || 0;
+  }
+  function keyName(vk) { return vk >= 65 && vk <= 90 || vk >= 48 && vk <= 57 ? String.fromCharCode(vk) : vk >= 96 && vk <= 105 ? 'Num' + (vk - 96) : vk >= 112 && vk <= 135 ? 'F' + (vk - 111) : KEYN[vk] || '?'; }
+  function label(m, vk) { return (m & 2 ? 'Ctrl+' : '') + (m & 1 ? 'Alt+' : '') + (m & 4 ? 'Shift+' : '') + (m & 8 ? 'Win+' : '') + keyName(vk); }
+  function hkShow(btn) {
+    const a = btn.dataset.hk, h = CFG.hk && CFG.hk[a];
+    btn.classList.toggle('set', !!h); btn.classList.toggle('rec', rec && rec.btn === btn); btn.classList.toggle('bad', !!h && HKBAD.has(a));
+    btn.textContent = rec && rec.btn === btn ? tr('hkRec') : h ? h.l + (HKBAD.has(a) ? ' · ' + tr('hkBad') : '') : tr('hkNone');
+  }
+  const hkAll = () => document.querySelectorAll('.hk').forEach(hkShow);
+  function hkSend() {
+    const lines = Object.keys(CFG.hk || {}).filter(a => a === 'toggle' || a === 'hide' || (/^run:[0-9a-f]{12}$/.test(a) && BYID[a.slice(4)])).map(a => CFG.hk[a].m + ' ' + CFG.hk[a].vk + ' ' + a);
+    api('/__island/hk', {method: 'POST', body: lines.join('\n')}).then(r => r.json()).then(res => { HKBAD = new Set((res || []).filter(x => !x.ok).map(x => x.a)); hkAll(); }).catch(() => {});
+  }
+  function hkBtn(action) { const b = document.createElement('button'); b.className = 'hk'; b.dataset.hk = action; hkShow(b); return b; }
+  document.addEventListener('click', e => {
+    const b = e.target.closest && e.target.closest('.hk'); if (!b) return;
+    e.stopPropagation(); rec = rec && rec.btn === b ? null : {btn: b}; window.focus(); hkAll();
+  }, true);
+  document.addEventListener('keydown', e => {
+    if (!rec) return;
+    e.preventDefault(); e.stopPropagation();
+    const a = rec.btn.dataset.hk;
+    if (e.key === 'Escape') { rec = null; hkAll(); return; }
+    if (e.key === 'Backspace' || e.key === 'Delete') { if (CFG.hk) delete CFG.hk[a]; rec = null; saveCfg(); hkSend(); hkAll(); return; }
+    if (/^(Control|Alt|Shift|Meta|OS)/.test(e.key)) return;   // still holding the modifiers
+    const m = (e.altKey ? 1 : 0) | (e.ctrlKey ? 2 : 0) | (e.shiftKey ? 4 : 0) | (e.metaKey ? 8 : 0), vk = vkOf(e.code);
+    if (!m || !vk) return;   // a combo needs Ctrl / Alt / Shift / Win and a normal key
+    CFG.hk = CFG.hk || {};
+    for (const k in CFG.hk) if (CFG.hk[k].m === m && CFG.hk[k].vk === vk) delete CFG.hk[k];   // one combo, one action
+    CFG.hk[a] = {m, vk, l: label(m, vk)}; rec = null; saveCfg(); hkSend(); hkAll();
+  }, true);
+
   // ---------------- battery ----------------
   function bat() {
     api('/__battery').then(r => r.ok ? r.json() : null).then(j => {
@@ -316,14 +380,18 @@
   let seq = -1;
   setInterval(() => {
     api('/__island/poll').then(r => r.json()).then(j => {
-      if (seq >= 0 && j.open !== seq) { window.focus(); setOpen(true, true); }
+      if (seq >= 0 && j.open !== seq) { if (open && !isl.classList.contains('edit')) setOpen(false); else { window.focus(); setOpen(true, true); } }   // the user's hotkey: open / close
       seq = j.open;
     }).catch(() => {});
   }, 400);
 
   // ---------------- start ----------------
   texts(); tick(); readState(); setInterval(readState, 15000);
-  loadApps().then(loadCfg).then(() => { renderApps(); if (MD.ok) srcIcon(); });
+  loadApps().then(loadCfg).then(() => {
+    renderApps(); if (MD.ok) srcIcon();
+    api('/__island/hk').then(r => r.json()).then(res => { HKBAD = new Set((res || []).filter(x => !x.ok).map(x => x.a)); hkAll(); }).catch(() => {});
+  });
+  mode();
   setInterval(() => loadApps().then(renderApps), 300000);
   mdPoll(); bat(); setInterval(bat, 60000);
   fit();

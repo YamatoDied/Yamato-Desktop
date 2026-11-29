@@ -38,13 +38,13 @@ svg { width: 100%; height: 100%; fill: currentColor; display: block; }
 .isl.closing .panel { opacity: 0; transform: scale(.98); transition-duration: 110ms; pointer-events: none; }
 .pill { will-change: opacity; transition: opacity 120ms var(--ease); }
 
-.hello { display: flex; align-items: baseline; gap: var(--s3); padding: 0 var(--s1); }
+.hello { display: flex; align-items: baseline; gap: var(--s3); padding: 0 var(--s1); order: -1; }   /* the clock is always the first line */
 .hello b { font: 600 var(--t-6)/1 var(--f-display); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 .hello span { color: var(--ink-2); font-size: var(--t-3); }
 
 .np { display: none; align-items: center; gap: var(--s4); }
 .isl.music .np { display: flex; }
-.isl.music .hello { display: none; }
+.isl.music .hello b { font-size: var(--t-5); }   /* the clock stays while music plays, a little smaller */
 .np-cover { position: relative; width: 72px; height: 72px; flex: none; }
 .np-art { width: 72px; height: 72px; border-radius: var(--r-m); object-fit: cover; background: var(--fill-2); display: block; }
 .np-art.app { object-fit: contain; padding: 14px; background: linear-gradient(135deg, rgba(255,255,255,.14), rgba(255,255,255,.04)); }   /* no cover: the playing app's own icon */
@@ -117,7 +117,7 @@ svg { width: 100%; height: 100%; fill: currentColor; display: block; }
 .ed-head { display: flex; align-items: baseline; gap: var(--s3); padding: 0 var(--s1); }
 .ed-head b { font: 600 var(--t-5)/1.1 var(--f-display); }
 .ed-head span { color: var(--ink-3); font-size: var(--t-2); }
-.ed-list { display: flex; flex-direction: column; gap: 2px; max-height: 360px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--fill-2) transparent; }
+.ed-list { display: flex; flex-direction: column; gap: 2px; max-height: 290px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--fill-2) transparent; }
 .ed-row { display: flex; align-items: center; gap: var(--s2); height: 46px; padding: 0 var(--s2); border-radius: var(--r-s); transition: background var(--d-fast) var(--ease); }
 .ed-row:hover { background: var(--fill); }
 .ed-row .ic { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 8px; flex: none; }
@@ -137,6 +137,18 @@ svg { width: 100%; height: 100%; fill: currentColor; display: block; }
 .sw::after { content: ""; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform var(--d) var(--spring); }
 .sw.on { background: var(--green); }
 .sw.on::after { transform: translateX(16px); }
+.gear.fb { transform: none !important; }
+.gear.fb.on { color: var(--accent); background: var(--fill); }
+.ed-hk { display: flex; flex-direction: column; gap: 2px; padding: var(--s2) var(--s3); border-radius: var(--r-s); background: var(--fill); }
+.ed-hk-row { display: flex; align-items: center; gap: var(--s3); height: 38px; font-size: var(--t-2); }
+.ed-hk-row span { flex: 1; }
+.ed-hk small { color: var(--ink-3); font-size: 11px; padding: 2px 0 4px; }
+.hk { min-width: 110px; height: 30px; padding: 0 var(--s3); border-radius: 8px; border: 1px solid var(--line); background: rgba(0,0,0,.3); color: var(--ink-2); font: 600 12px/1 var(--f-ui); white-space: nowrap; transition: border-color var(--d-fast) var(--ease), color var(--d-fast) var(--ease); }
+.hk:hover { border-color: var(--fill-2); color: var(--ink); }
+.hk.set { color: var(--ink); }
+.hk.rec { border-color: var(--accent); color: var(--accent); }
+.hk.bad { border-color: var(--red); color: var(--red); }
+.ed-row .hk { min-width: 92px; height: 28px; font-size: 11px; }
 .ed-btns { display: flex; align-items: center; gap: var(--s2); }
 .ed-btns button { height: 40px; padding: 0 var(--s4); border-radius: var(--r-s); font-weight: 600; font-size: var(--t-2); transition: background var(--d-fast) var(--ease), transform var(--d-fast) var(--ease); }
 .ed-btns button:active { transform: scale(.96); }
