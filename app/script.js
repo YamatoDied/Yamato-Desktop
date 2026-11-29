@@ -348,6 +348,7 @@ function sanitize(s) {
   s.scfav = Array.isArray(s.scfav) ? [...new Set(s.scfav.filter(x => typeof x === 'string' && /^[a-z0-9]{1,24}$/.test(x)))].slice(0, 80) : [];   // 3.96: favourite scenes (ids)
   if (![0,1,5,15,30,60].includes(s.scrot)) s.scrot = 0;   // 3.96: auto-change of the scene, minutes (0 = off)
   if (!(s.tpl >= 0 && s.tpl < TPL_COUNT)) s.tpl = 0;
+  if (![0, 1, 2, 3].includes(s.ys)) s.ys = 0;   // 1.5: widget family (yd15.js / yd15.css): 0 classic, 1 iOS, 2 Material You, 3 Nothing
   if (!(Number.isInteger(s.uiScale) && s.uiScale >= 0 && s.uiScale < SCALES.length)) s.uiScale = 2;
   const sh = {};
   for (const k in (s.show || {})) {

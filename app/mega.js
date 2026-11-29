@@ -32,7 +32,13 @@
   try { Object.defineProperty(document, 'hidden', {configurable: true, get() { return paused || realHidden.call(document); }}); } catch (e) {}
   window.YD_PAUSED = () => paused;
   window.YD_AFK = false;   // Release 1.3 part 6: the host says nobody touched the keyboard / mouse for the AFK time -> the wallpaper sleeps exactly like under a fullscreen window
+  /* 1.5: the widgets appear with a fade-in from opacity 0 (style.css: .panel / .clock / ... "fade", "rise"). A page that started while its monitor was already covered
+     froze those animations at the very start: half-transparent "ghost" widgets (seen on the second monitor). The first ENTER ms after loading the pause waits. */
+  const ENTER = 4000; let want = false, wait = 0;
   function set(v) {
+    want = v;
+    const left = ENTER - performance.now();
+    if (v && left > 0) { if (!wait) wait = setTimeout(function () { wait = 0; set(want); }, left); return; }
     if (v === paused) return;
     paused = v;
     document.documentElement.classList.toggle('yd-paused', v);

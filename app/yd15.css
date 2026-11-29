@@ -1,0 +1,97 @@
+/* yd15.css - Release 1.5: the NEW design layer. Loaded LAST (after every older ui*.css), so it is the one place to look for 1.5 looks.
+   1. readability on bright wallpapers (videos, photos)
+   2. widget FAMILIES: html[data-ys] = 1 iOS, 2 Material You (Pixel), 3 Nothing. A family changes shape, type, bars and buttons of EVERY widget
+      (it wins over the per-widget designs data-wd, which only change colours). 0 / no attribute = the classic look, nothing here applies.
+   The widget containers are the same list as in wx.css: add a new widget there AND in the W list below. */
+
+/* ---------- 1. readability ---------- */
+.date{text-shadow:0 1px 2px rgba(0,0,0,.55),0 0 14px rgba(0,0,0,.45)}
+.clock{filter:drop-shadow(0 2px 3px rgba(0,0,0,.35)) drop-shadow(0 3px 14px rgba(0,0,0,.4))}
+body.mybg-on :is(.panel-head,.tw-head,.dw-head,.cl-head,.pw-head,.wt-head,.ch-head){text-shadow:0 1px 2px rgba(0,0,0,.6)}
+body.mybg-on :is(.panel,.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.weather-widget,.chaos-widget,.ai-panel,.media-hub-widget,.wk-widget){
+  -webkit-backdrop-filter:blur(min(var(--w2bl,8px),14px)) brightness(.62);backdrop-filter:blur(min(var(--w2bl,8px),14px)) brightness(.62)}
+
+/* ---------- 2. families: shared ---------- */
+html[data-ys] body :is(.panel,.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.weather-widget,.chaos-widget,.ai-panel,.media-hub-widget,.wk-widget){
+  outline:none!important;transition:background-color .35s ease,border-radius .35s ease,box-shadow .35s ease}
+html[data-ys] body :is(.panel-head,.tw-head,.dw-head,.cl-head,.pw-head,.wt-head,.ch-head){border-bottom:0!important;padding-bottom:6px!important}
+html[data-ys] body :is(.panel-head,.tw-head,.dw-head,.cl-head,.pw-head,.wt-head,.ch-head) .panel-code{display:none!important}
+
+/* iOS and Pixel write titles and labels in sentence case: "NOTES" -> "Notes" */
+html:is([data-ys="1"],[data-ys="2"]) body :is(.panel-head,.tw-head,.dw-head,.cl-head,.pw-head,.wt-head,.ch-head)>span:first-child,
+html:is([data-ys="1"],[data-ys="2"]) body #progressPanel .metric span{display:inline-block;text-transform:lowercase!important}
+html:is([data-ys="1"],[data-ys="2"]) body :is(.panel-head,.tw-head,.dw-head,.cl-head,.pw-head,.wt-head,.ch-head)>span:first-child::first-letter,
+html:is([data-ys="1"],[data-ys="2"]) body #progressPanel .metric span::first-letter{text-transform:uppercase}
+
+/* ---------- iOS (1): dark frosted glass, big radius, tight SF-like type, round pills ---------- */
+html[data-ys="1"]{--ys-r:26px;--ys-font:"SF Pro Display","Segoe UI Variable Display","Segoe UI",system-ui,sans-serif}
+html[data-ys="1"] body :is(.panel,.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.weather-widget,.chaos-widget,.ai-panel,.media-hub-widget,.wk-widget){
+  border-radius:var(--ys-r)!important;border:.5px solid rgba(255,255,255,.14)!important;
+  background:rgba(28,28,34,.52)!important;box-shadow:0 1px 0 rgba(255,255,255,.06) inset,0 10px 30px -12px rgba(0,0,0,.55)!important;
+  -webkit-backdrop-filter:blur(14px) saturate(1.7)!important;backdrop-filter:blur(14px) saturate(1.7)!important;font-family:var(--ys-font)}
+html[data-ys="1"] body :is(.panel-head,.tw-head,.dw-head,.cl-head,.pw-head,.wt-head,.ch-head){
+  font-family:var(--ys-font)!important;font-size:13px!important;font-weight:600!important;letter-spacing:0!important;text-transform:none!important;color:rgba(255,255,255,.62)!important}
+html[data-ys="1"] .clock{font-family:var(--ys-font)!important;font-weight:600!important;--ls:-.02em!important}
+html[data-ys="1"] .date{font-family:var(--ys-font);font-weight:600;--ls:.02em;text-transform:none}
+html[data-ys="1"] body .bar{height:6px!important;border-radius:99px!important;background:rgba(255,255,255,.14)!important;overflow:hidden}
+html[data-ys="1"] body .bar i{border-radius:99px!important;background:var(--accent)!important;box-shadow:none!important}
+html[data-ys="1"] body .metric span{font-family:var(--ys-font);letter-spacing:0;text-transform:none;font-weight:500}
+html[data-ys="1"] body .metric b{font-family:var(--ys-font);font-weight:700;letter-spacing:-.01em}
+html[data-ys="1"] body :is(.mw-widget,.media-hub-widget) button{border-radius:99px!important}
+
+/* ---------- Material You / Pixel (2): flat tonal surfaces from the accent, pills, chunky bars, no glass ---------- */
+html[data-ys="2"]{--ys-r:28px;--ys-font:"Google Sans","Product Sans","Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;
+  --ys-surf:color-mix(in srgb,var(--accent) 16%,#141218);--ys-surf2:color-mix(in srgb,var(--accent) 28%,#1d1b20);--ys-on:color-mix(in srgb,var(--accent) 35%,#ffffff)}
+html[data-ys="2"] body :is(.panel,.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.weather-widget,.chaos-widget,.ai-panel,.media-hub-widget,.wk-widget){
+  border-radius:var(--ys-r)!important;border:0!important;background:var(--ys-surf)!important;
+  box-shadow:0 6px 20px -10px rgba(0,0,0,.6)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;font-family:var(--ys-font)}
+html[data-ys="2"] body :is(.panel-head,.tw-head,.dw-head,.cl-head,.pw-head,.wt-head,.ch-head){
+  font-family:var(--ys-font)!important;font-size:14px!important;font-weight:500!important;letter-spacing:.01em!important;text-transform:none!important;color:var(--ys-on)!important}
+html[data-ys="2"] .clock{font-family:var(--ys-font)!important;font-weight:400!important;--ls:-.01em!important;color:var(--ys-on)!important}
+html[data-ys="2"] .date{font-family:var(--ys-font);font-weight:500;color:var(--ys-on);--ls:.04em}
+html[data-ys="2"] #heroCopy{background:var(--ys-surf);border-radius:36px;padding:18px 34px 20px;border:0}
+html[data-ys="2"] body .bar{height:10px!important;border-radius:99px!important;background:var(--ys-surf2)!important;overflow:hidden}
+html[data-ys="2"] body .bar i{border-radius:99px!important;background:var(--accent)!important;box-shadow:none!important}
+html[data-ys="2"] body .metric span{font-family:var(--ys-font);letter-spacing:0;text-transform:none;font-weight:500;color:var(--ys-on)}
+html[data-ys="2"] body .metric b{font-family:var(--ys-font);font-weight:500}
+html[data-ys="2"] body :is(.mw-widget,.media-hub-widget) button{border-radius:99px!important;background:var(--ys-surf2)!important;border:0!important}
+
+/* ---------- Nothing (3): black, mono, dot-matrix numbers, one red dot ---------- */
+html[data-ys="3"]{--ys-r:22px;--ys-font:"Cascadia Mono","Consolas",ui-monospace,monospace;--ys-red:#ff2b2b;
+  --ys-dots:radial-gradient(circle at 50% 50%,#fff 0 42%,transparent 46%) 0 0/calc(1em/11) calc(1em/11)}
+html[data-ys="3"] body :is(.panel,.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.weather-widget,.chaos-widget,.ai-panel,.media-hub-widget,.wk-widget){
+  border-radius:var(--ys-r)!important;border:1px solid rgba(255,255,255,.13)!important;background:rgba(8,8,8,.86)!important;
+  box-shadow:none!important;-webkit-backdrop-filter:blur(6px)!important;backdrop-filter:blur(6px)!important;font-family:var(--ys-font)}
+html[data-ys="3"] body :is(.panel-head,.tw-head,.dw-head,.cl-head,.pw-head,.wt-head,.ch-head){
+  font-family:var(--ys-font)!important;font-size:11px!important;font-weight:500!important;letter-spacing:.16em!important;text-transform:uppercase!important;color:rgba(255,255,255,.72)!important}
+html[data-ys="3"] body :is(.panel-head,.tw-head,.dw-head,.cl-head,.pw-head,.wt-head,.ch-head)>span:first-child::before{
+  content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--ys-red);margin-right:9px;vertical-align:1px;box-shadow:0 0 8px rgba(255,43,43,.65)}
+/* dot-matrix: the digits are filled with a dot grid instead of a solid colour */
+html[data-ys="3"] .clock{font-family:"Bahnschrift","Segoe UI",sans-serif!important;font-weight:700!important;--ls:.02em!important;
+  background:var(--ys-dots);-webkit-background-clip:text;background-clip:text;color:transparent!important;filter:none!important}
+html[data-ys="3"] .clock *{color:transparent!important}
+html[data-ys="3"] .date{font-family:var(--ys-font);font-weight:500;--ls:.3em;color:rgba(255,255,255,.7);white-space:nowrap}
+/* Nothing is monochrome: inside the widgets the accent (sliders, bars, icons) is white */
+html[data-ys="3"] body :is(.panel,.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.weather-widget,.chaos-widget,.ai-panel,.media-hub-widget,.wk-widget){--accent:#f2f2f2;--a:242,242,242}
+html[data-ys="3"] .date::after{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--ys-red);margin-left:12px;vertical-align:2px}
+html[data-ys="3"] body .metric b{font-family:var(--ys-font);font-weight:600}
+html[data-ys="3"] body .metric span{font-family:var(--ys-font);letter-spacing:.12em}
+/* segmented bars, like the Nothing glyph lights */
+html[data-ys="3"] body .bar{height:8px!important;border-radius:0!important;background:repeating-linear-gradient(90deg,rgba(255,255,255,.13) 0 5px,transparent 5px 7px)!important}
+html[data-ys="3"] body .bar i{border-radius:0!important;box-shadow:none!important;background:repeating-linear-gradient(90deg,#fff 0 5px,transparent 5px 7px)!important}
+html[data-ys="3"] body :is(.mw-widget,.media-hub-widget) button{border-radius:99px!important;border:1px solid rgba(255,255,255,.22)!important;background:transparent!important}
+
+/* ---------- the picker card in WIDGETS ---------- */
+.ys-card .ys-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:10px}
+.ys-card .ys-opt{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;gap:8px;padding:10px;border-radius:14px;border:1px solid rgba(var(--t),.14);background:rgba(var(--t),.04);transition:border-color .2s,background-color .2s}
+.ys-card .ys-opt:hover{border-color:rgba(var(--t),.3)}
+.ys-card .ys-opt.on{border-color:var(--accent);background:rgba(var(--a),.12)}
+.ys-card .ys-pv{height:54px;border-radius:10px;position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:600;color:#fff}
+.ys-card .ys-opt b{font-size:12px;letter-spacing:.06em}
+.ys-card .ys-opt small{font-size:11px;opacity:.65;line-height:1.3}
+.ys-pv.p0{background:rgba(var(--p),.5);border:1px solid rgba(var(--t),.18);border-radius:4px;font-family:var(--font-mono);font-weight:300}
+.ys-pv.p1{background:rgba(40,40,48,.75);border-radius:16px!important;font-family:"Segoe UI Variable Display","Segoe UI",sans-serif}
+.ys-pv.p2{background:color-mix(in srgb,var(--accent) 22%,#141218);border-radius:20px!important;font-family:"Segoe UI Variable Text","Segoe UI",sans-serif;font-weight:400}
+.ys-pv.p3{background:#080808;border:1px solid rgba(255,255,255,.14);font-family:"Bahnschrift",sans-serif;font-weight:700}
+.ys-pv.p3 span{background:radial-gradient(circle,#fff 0 42%,transparent 46%) 0 0/3px 3px;-webkit-background-clip:text;background-clip:text;color:transparent}
+.ys-pv.p3::after{content:"";position:absolute;right:9px;top:9px;width:6px;height:6px;border-radius:50%;background:#ff2b2b}
