@@ -10,7 +10,8 @@
     ['Класичний', 'Classic', 'Скло і рамки, як було', 'Glass and frames, as before', '12:30'],
     ['iOS', 'iOS', 'Матове скло, великі заокруглення', 'Frosted glass, big round corners', '12:30'],
     ['Pixel', 'Pixel', 'Material You: кольори від акценту', 'Material You: tones from the accent', '12:30'],
-    ['Nothing', 'Nothing', 'Чорний, моно, крапкові цифри', 'Black, mono, dot-matrix digits', '12:30']
+    ['Nothing', 'Nothing', 'Чорний, моно, крапкові цифри', 'Black, mono, dot-matrix digits', '12:30'],
+    ['Yamato 2.0', 'Yamato 2.0', 'Як острів: глибоке скло, тонкі смужки', 'Like the Island: deep glass, thin glowing bars', '12:30']
   ];
   const HEADS = '.panel-head>span:first-child,.tw-head>span:first-child,.dw-head>span:first-child,.cl-head>span:first-child,.pw-head>span:first-child,.wt-head>span:first-child,.ch-head>span:first-child';
 

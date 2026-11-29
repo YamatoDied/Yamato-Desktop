@@ -17,11 +17,30 @@ html[data-ys] body :is(.panel,.timer-widget,.daily-widget,.calculator-widget,.pc
 html[data-ys] body :is(.panel-head,.tw-head,.dw-head,.cl-head,.pw-head,.wt-head,.ch-head){border-bottom:0!important;padding-bottom:6px!important}
 html[data-ys] body :is(.panel-head,.tw-head,.dw-head,.cl-head,.pw-head,.wt-head,.ch-head) .panel-code{display:none!important}
 
-/* iOS and Pixel write titles and labels in sentence case: "NOTES" -> "Notes" */
-html:is([data-ys="1"],[data-ys="2"]) body :is(.panel-head,.tw-head,.dw-head,.cl-head,.pw-head,.wt-head,.ch-head)>span:first-child,
-html:is([data-ys="1"],[data-ys="2"]) body #progressPanel .metric span{display:inline-block;text-transform:lowercase!important}
-html:is([data-ys="1"],[data-ys="2"]) body :is(.panel-head,.tw-head,.dw-head,.cl-head,.pw-head,.wt-head,.ch-head)>span:first-child::first-letter,
-html:is([data-ys="1"],[data-ys="2"]) body #progressPanel .metric span::first-letter{text-transform:uppercase}
+/* iOS, Pixel and Yamato 2.0 write titles and labels in sentence case: "NOTES" -> "Notes" */
+html:is([data-ys="1"],[data-ys="2"],[data-ys="4"]) body :is(.panel-head,.tw-head,.dw-head,.cl-head,.pw-head,.wt-head,.ch-head)>span:first-child,
+html:is([data-ys="1"],[data-ys="2"],[data-ys="4"]) body #progressPanel .metric span{display:inline-block;text-transform:lowercase!important}
+html:is([data-ys="1"],[data-ys="2"],[data-ys="4"]) body :is(.panel-head,.tw-head,.dw-head,.cl-head,.pw-head,.wt-head,.ch-head)>span:first-child::first-letter,
+html:is([data-ys="1"],[data-ys="2"],[data-ys="4"]) body #progressPanel .metric span::first-letter{text-transform:uppercase}
+
+/* ---------- Yamato 2.0 (4): the same language as the Island (ds2.css): deep black glass, hairline edge, quiet small titles,
+   big tight numbers, thin pill bars with a soft glow of the accent. One radius (24), one blur, one shadow. ---------- */
+html[data-ys="4"]{--ys-r:24px;--ys-font:"Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;--ys-txt:"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif}
+html[data-ys="4"] body :is(.panel,.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.weather-widget,.chaos-widget,.ai-panel,.media-hub-widget,.wk-widget){
+  border-radius:var(--ys-r)!important;border:1px solid rgba(255,255,255,.07)!important;
+  background:linear-gradient(180deg,rgba(18,18,22,.72),rgba(8,8,10,.78))!important;
+  box-shadow:0 1px 0 rgba(255,255,255,.05) inset,0 18px 40px -18px rgba(0,0,0,.7)!important;
+  -webkit-backdrop-filter:blur(20px) saturate(1.5)!important;backdrop-filter:blur(20px) saturate(1.5)!important;font-family:var(--ys-txt)}
+html[data-ys="4"] body :is(.panel-head,.tw-head,.dw-head,.cl-head,.pw-head,.wt-head,.ch-head){
+  font-family:var(--ys-txt)!important;font-size:12px!important;font-weight:600!important;letter-spacing:.01em!important;text-transform:none!important;color:rgba(245,245,247,.48)!important}
+html[data-ys="4"] .clock{font-family:var(--ys-font)!important;font-weight:600!important;--ls:-.035em!important;font-variant-numeric:tabular-nums}
+html[data-ys="4"] .date{font-family:var(--ys-txt);font-weight:500;--ls:.01em;text-transform:none;opacity:.7}
+html[data-ys="4"] body .bar{height:4px!important;border-radius:99px!important;background:rgba(255,255,255,.09)!important;overflow:visible}
+html[data-ys="4"] body .bar i{border-radius:99px!important;background:var(--accent)!important;box-shadow:0 0 10px rgba(var(--a),.55)!important}
+html[data-ys="4"] body .metric span{font-family:var(--ys-txt);letter-spacing:0;text-transform:none;font-weight:500;color:rgba(245,245,247,.55)}
+html[data-ys="4"] body .metric b{font-family:var(--ys-font);font-weight:650;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+html[data-ys="4"] body :is(.mw-widget,.media-hub-widget,.timer-widget,.calculator-widget) button{border-radius:99px!important}
+html[data-ys="4"] body .tw-time{font-family:var(--ys-font)!important;font-weight:600!important;letter-spacing:-.03em!important;font-variant-numeric:tabular-nums}
 
 /* ---------- iOS (1): dark frosted glass, big radius, tight SF-like type, round pills ---------- */
 html[data-ys="1"]{--ys-r:26px;--ys-font:"SF Pro Display","Segoe UI Variable Display","Segoe UI",system-ui,sans-serif}
@@ -101,7 +120,29 @@ html[data-ys="3"] body :is(.mw-widget,.media-hub-widget) button{border-radius:99
 .eq-card.eq-off .eq-bands{opacity:.4}
 
 /* ---------- the picker card in WIDGETS ---------- */
-.ys-card .ys-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:10px}
+/* 2.0: LOOKS card (looks2.js) */
+.lk-card .lk-head{display:flex;align-items:center;gap:12px}
+.lk-card .lk-head .card-title{flex:1}
+.lk-rnd{all:unset;box-sizing:border-box;cursor:pointer;padding:8px 14px;border-radius:99px;background:rgba(var(--t),.08);border:1px solid rgba(var(--t),.14);font-size:12px;font-weight:600;transition:background-color .2s,transform .15s}
+.lk-rnd:hover{background:rgba(var(--t),.14)}
+.lk-rnd:active{transform:scale(.96)}
+.lk-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin-top:12px}
+.lk-tile{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;gap:6px;padding:8px;border-radius:16px;border:1px solid rgba(var(--t),.1);background:rgba(var(--t),.03);transition:border-color .2s,background-color .2s,transform .2s}
+.lk-tile:hover{border-color:rgba(var(--t),.28);transform:translateY(-2px)}
+.lk-tile.on{border-color:var(--accent);background:rgba(var(--a),.1)}
+.lk-tile b{font-size:13px;font-weight:600;letter-spacing:.01em;padding:0 2px}
+.lk-tile small{font-size:11px;opacity:.6;line-height:1.3;padding:0 2px}
+.lk-pv{position:relative;height:86px;border-radius:11px;overflow:hidden;background-size:cover!important}
+/* a tiny widget in the look's own style */
+.lk-w{position:absolute;left:12%;right:38%;top:22%;bottom:22%;border-radius:10px;background:rgba(20,20,26,.6);border:1px solid rgba(255,255,255,.12);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.lk-w::before{content:"";position:absolute;left:12%;top:24%;width:38%;height:16%;border-radius:4px;background:rgba(255,255,255,.85)}
+.lk-w::after{content:"";position:absolute;left:12%;right:12%;bottom:22%;height:4px;border-radius:4px;background:linear-gradient(90deg,var(--lk-a) 60%,rgba(255,255,255,.16) 60%)}
+.ys2 .lk-w{border:0;border-radius:14px;background:color-mix(in srgb,var(--lk-a) 22%,#141218)}
+.ys3 .lk-w{border-radius:4px;background:#050505;border-color:rgba(255,255,255,.16)}
+.ys3 .lk-w::after{background:repeating-linear-gradient(90deg,#f2f2f2 0 4px,transparent 4px 6px);clip-path:inset(0 40% 0 0)}
+.ys4 .lk-w{background:linear-gradient(180deg,rgba(18,18,22,.78),rgba(8,8,10,.85));border-color:rgba(255,255,255,.08)}
+.ys4 .lk-w::after{height:3px;box-shadow:0 0 6px var(--lk-a)}
+.ys-card .ys-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px;margin-top:10px}
 .ys-card .ys-opt{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;gap:8px;padding:10px;border-radius:14px;border:1px solid rgba(var(--t),.14);background:rgba(var(--t),.04);transition:border-color .2s,background-color .2s}
 .ys-card .ys-opt:hover{border-color:rgba(var(--t),.3)}
 .ys-card .ys-opt.on{border-color:var(--accent);background:rgba(var(--a),.12)}
@@ -114,4 +155,6 @@ html[data-ys="3"] body :is(.mw-widget,.media-hub-widget) button{border-radius:99
 .ys-pv.p2{background:color-mix(in srgb,var(--accent) 22%,#141218);border-radius:20px!important;font-family:"Segoe UI Variable Text","Segoe UI",sans-serif;font-weight:400}
 .ys-pv.p3{background:#080808;border:1px solid rgba(255,255,255,.14);font-family:"Bahnschrift",sans-serif;font-weight:700}
 .ys-pv.p3 span{background:radial-gradient(circle,#fff 0 42%,transparent 46%) 0 0/3px 3px;-webkit-background-clip:text;background-clip:text;color:transparent}
+.ys-pv.p4{background:linear-gradient(180deg,#141418,#08080a);border:1px solid rgba(255,255,255,.08);border-radius:14px!important;font-family:"Segoe UI Variable Display","Segoe UI",sans-serif;font-weight:600;letter-spacing:-.03em}
+.ys-pv.p4::after{content:"";position:absolute;left:18%;right:18%;bottom:9px;height:3px;border-radius:3px;background:linear-gradient(90deg,var(--accent) 62%,rgba(255,255,255,.12) 62%);box-shadow:0 0 8px var(--accent)}
 .ys-pv.p3::after{content:"";position:absolute;right:9px;top:9px;width:6px;height:6px;border-radius:50%;background:#ff2b2b}

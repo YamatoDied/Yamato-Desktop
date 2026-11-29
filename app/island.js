@@ -42,7 +42,7 @@
     api('/__state').then(r => r.ok ? r.json() : null).then(s => {
       if (!s) return;
       const ua = s.uiLang !== 'EN'; if (ua !== UA) { UA = ua; texts(); tick(); renderApps(); if (q.value) search(); }
-      document.documentElement.dataset.ys = String([0, 1, 2, 3].includes(s.ys) ? s.ys : 0);
+      document.documentElement.dataset.ys = String([0, 1, 2, 3, 4].includes(s.ys) ? s.ys : 0);
     }).catch(() => {});
   }
 

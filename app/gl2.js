@@ -236,7 +236,7 @@ function compile(gl, type, src) { const s = gl.createShader(type); gl.shaderSour
 function ydGL(box, key, o) {
   o = o || {};
   const src = SH[key]; if (!src) return false;
-  const cn = document.createElement('canvas'); cn.className = 'sc-gl'; cn.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block';
+  const cn = document.createElement('canvas'); cn.className = 'sc-webgl'; cn.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block';   // not "sc-gl": that is the round, breathing glow layer of scenes.js
   box.appendChild(cn);
   const gl = cn.getContext('webgl', {antialias: false, depth: false, stencil: false, alpha: false, premultipliedAlpha: false, preserveDrawingBuffer: false, powerPreference: 'low-power'});
   if (!gl) { cn.remove(); return false; }
