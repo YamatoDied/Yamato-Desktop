@@ -1,0 +1,110 @@
+/* yd2x.css - Yamato 2.0 "AURORA": the user did not like "every widget is a one-colour rectangle, the settings and buttons are pure squares".
+   1. widgets (style Yamato 2.0, html[data-ys="4"]): big soft radius, deep glass, TWO coloured glows inside (every widget has its own pair of colours),
+      a gradient hairline edge (light from the top-left into the colours), a coloured halo, a small lift under the mouse. No pseudo-elements are used
+      (many widgets already use ::before / ::after): the edge is the "padding-box / border-box" background trick.
+   2. the buttons on the desktop edge (EDIT, HIGHLIGHT / HIDE, RESTART ...): glass pills, in every style.
+   3. the settings window (layout 9): an aurora behind the glass, round cards with a gradient edge, pill buttons and tabs, a gradient main button.
+   Loaded LAST. */
+
+/* ---------- colours ---------- */
+:root{--yd-g:var(--accent,#8b7bff);--yd-g2:color-mix(in oklch,var(--accent,#8b7bff),#ff4f9a 60%)}
+#notesPanel{--yd-g:#ffb347;--yd-g2:var(--accent)}
+:is(#mwWidget,#mediaPanel,#nowpWidget,#mediaHubWidget){--yd-g:#ff4f9a;--yd-g2:#7c5cff}
+:is(#progressPanel,#ringsWidget){--yd-g:var(--accent);--yd-g2:#3ddc84}
+:is(#sysPanel,#aiPanel){--yd-g:#5ac8fa;--yd-g2:#7c5cff}
+:is(#weatherWidget,#wxsqWidget){--yd-g:#5ac8fa;--yd-g2:#ffd76a}
+#timerWidget{--yd-g:#ff7a59;--yd-g2:var(--accent)}
+:is(#dailyWidget,#remWidget){--yd-g:#3ddc84;--yd-g2:var(--accent)}
+#calcWidget{--yd-g:#a78bfa;--yd-g2:#5ac8fa}
+#calWidget{--yd-g:var(--accent);--yd-g2:#ff4f9a}
+#faceWidget{--yd-g:var(--accent);--yd-g2:#5ac8fa}
+#pctWidget{--yd-g:#3ddc84;--yd-g2:#ffd76a}
+#chaosWidget{--yd-g:#ff3b30;--yd-g2:#ff9f0a}
+
+/* ---------- 1. widgets ---------- */
+html[data-ys="4"] body :is(.panel,.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.weather-widget,.chaos-widget,.ai-panel,.media-hub-widget,.wk-widget,.sq-widget){
+  --ys-r:30px;border-radius:var(--ys-r)!important;border:1px solid transparent!important;
+  background:
+    radial-gradient(120% 95% at 0% 0%,color-mix(in oklch,var(--yd-g) 34%,transparent),transparent 58%) padding-box,
+    radial-gradient(95% 85% at 100% 100%,color-mix(in oklch,var(--yd-g2) 26%,transparent),transparent 62%) padding-box,
+    linear-gradient(165deg,rgba(28,28,38,.58),rgba(9,9,13,.74)) padding-box,
+    linear-gradient(140deg,rgba(255,255,255,.42),color-mix(in oklch,var(--yd-g) 60%,transparent) 28%,rgba(255,255,255,.05) 52%,color-mix(in oklch,var(--yd-g2) 50%,transparent) 100%) border-box!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.10),0 26px 50px -22px rgba(0,0,0,.75),0 0 46px -14px color-mix(in oklch,var(--yd-g) 45%,transparent)!important;
+  -webkit-backdrop-filter:blur(26px) saturate(1.8)!important;backdrop-filter:blur(26px) saturate(1.8)!important;
+  transition:scale .45s cubic-bezier(.2,.8,.2,1),box-shadow .45s ease!important}
+html[data-ys="4"] body:not(.move-mode) :is(.panel,.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.weather-widget,.chaos-widget,.ai-panel,.media-hub-widget,.wk-widget,.sq-widget):hover{
+  scale:1.015;box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 34px 60px -24px rgba(0,0,0,.8),0 0 60px -10px color-mix(in oklch,var(--yd-g) 60%,transparent)!important}
+/* titles: white, with a little two-colour dot */
+html[data-ys="4"] body :is(.panel-head,.tw-head,.dw-head,.cl-head,.pw-head,.wt-head,.ch-head,.sq-head){color:rgba(255,255,255,.9)!important;font-weight:650!important;font-size:12.5px!important}
+html[data-ys="4"] body :is(.panel-head,.tw-head,.dw-head,.cl-head,.pw-head,.wt-head,.ch-head,.sq-head)>span:first-child::before{
+  content:"";display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:8px;vertical-align:1px;
+  background:linear-gradient(135deg,var(--yd-g),var(--yd-g2));box-shadow:0 0 8px color-mix(in oklch,var(--yd-g) 70%,transparent)}
+/* bars: a gradient of the two colours with a glow */
+html[data-ys="4"] body .bar{height:5px!important;background:rgba(255,255,255,.08)!important}
+html[data-ys="4"] body .bar i{background:linear-gradient(90deg,var(--yd-g),var(--yd-g2))!important;box-shadow:0 0 12px color-mix(in oklch,var(--yd-g) 60%,transparent)!important}
+/* square widgets: today / the ring icon in the two colours */
+html[data-ys="4"] .sq-day.sq-today,html[data-ys="4"] .sq-ric{background:linear-gradient(135deg,var(--yd-g),var(--yd-g2))!important}
+html[data-ys="4"] .sq-sh line{stroke:var(--yd-g2)}html[data-ys="4"] .sq-sh circle{fill:var(--yd-g2)}
+/* buttons inside widgets: soft pills */
+html[data-ys="4"] body :is(.panel,.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.weather-widget,.ai-panel,.media-hub-widget) button:not(.switch){border-radius:99px!important}
+
+/* ---------- 2. the desktop edge buttons: glass pills (every style) ---------- */
+.edge-ui{gap:10px}
+.edge-ui .open-editor{border-radius:99px!important;padding:10px 17px!important;font:600 11.5px/1 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif!important;letter-spacing:.07em!important;color:rgba(255,255,255,.92)!important;
+  border:1px solid transparent!important;
+  background:linear-gradient(165deg,rgba(30,30,40,.62),rgba(12,12,16,.74)) padding-box,linear-gradient(140deg,rgba(255,255,255,.4),color-mix(in oklch,var(--accent) 55%,transparent) 40%,rgba(255,255,255,.06)) border-box!important;
+  -webkit-backdrop-filter:blur(18px) saturate(1.6)!important;backdrop-filter:blur(18px) saturate(1.6)!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.1),0 10px 26px -10px rgba(0,0,0,.6)!important;
+  transition:transform .25s cubic-bezier(.2,.8,.2,1),box-shadow .25s ease,opacity .3s ease!important}
+.edge-ui .open-editor:hover,.edge-ui .open-editor:focus-visible{transform:translateY(-1px)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 14px 30px -10px rgba(0,0,0,.65),0 0 26px -6px color-mix(in oklch,var(--accent) 60%,transparent)!important}
+.edge-ui #openEditor{color:#0b0b0e!important;background:linear-gradient(135deg,var(--accent),var(--yd-g2)) padding-box,linear-gradient(135deg,rgba(255,255,255,.6),rgba(255,255,255,.1)) border-box!important;box-shadow:0 10px 30px -8px color-mix(in oklch,var(--accent) 70%,transparent)!important}
+.edge-ui .wx-split{gap:4px}
+.edge-ui .wx-split .wx-half,.edge-ui .wx-split .wx-half:first-child,.edge-ui .wx-split .wx-half:last-child{border-radius:99px!important;margin-left:0!important;padding:10px 12px!important}
+.edge-ui .wx-split .wx-half.on,.edge-ui .lock-btn.on{background:linear-gradient(135deg,color-mix(in oklch,var(--accent) 55%,#111),color-mix(in oklch,var(--yd-g2) 45%,#111)) padding-box,linear-gradient(140deg,rgba(255,255,255,.5),rgba(255,255,255,.08)) border-box!important}
+.edge-ui .quit-btn{background:linear-gradient(165deg,rgba(60,22,22,.62),rgba(20,10,10,.74)) padding-box,linear-gradient(140deg,rgba(255,160,140,.55),rgba(255,90,70,.25) 40%,rgba(255,255,255,.05)) border-box!important}
+
+/* ---------- 3. the settings window (layout 9) ---------- */
+html .editor-shell[data-edlay="9"]{
+  --e2-r:30px;--e2-fill:rgba(255,255,255,.055);--e2-fill2:rgba(255,255,255,.1);
+  border-radius:var(--e2-r)!important;border:1px solid transparent!important;
+  background:
+    radial-gradient(60% 50% at 0% 0%,color-mix(in oklch,var(--accent) 26%,transparent),transparent 70%) padding-box,
+    radial-gradient(55% 55% at 100% 100%,color-mix(in oklch,var(--yd-g2) 20%,transparent),transparent 70%) padding-box,
+    linear-gradient(180deg,rgba(20,20,27,.94),rgba(12,12,16,.96)) padding-box,
+    linear-gradient(140deg,rgba(255,255,255,.3),color-mix(in oklch,var(--accent) 45%,transparent) 30%,rgba(255,255,255,.04) 60%,color-mix(in oklch,var(--yd-g2) 35%,transparent)) border-box!important;
+  box-shadow:0 50px 120px -30px rgba(0,0,0,.8),0 0 80px -30px color-mix(in oklch,var(--accent) 50%,transparent)!important}
+html .editor-shell[data-edlay="9"]>.editor-tabs{background:rgba(255,255,255,.02)!important;border-right:1px solid rgba(255,255,255,.06)!important}
+/* side tabs: pills, the open one glows */
+html .editor-shell[data-edlay="9"] .editor-tabs .editor-tab{border-radius:99px!important;height:38px!important;padding:0 14px!important}
+html .editor-shell[data-edlay="9"] .editor-tabs .editor-tab.active{background:linear-gradient(90deg,color-mix(in oklch,var(--accent) 30%,transparent),color-mix(in oklch,var(--yd-g2) 14%,transparent))!important;
+  box-shadow:inset 0 0 0 1px color-mix(in oklch,var(--accent) 40%,transparent),0 6px 20px -10px color-mix(in oklch,var(--accent) 70%,transparent)!important}
+html .editor-shell[data-edlay="9"] .editor-tabs .editor-tab.active::before{display:none!important}
+/* cards: round glass with a gradient edge */
+html .editor-shell[data-edlay="9"] .layout-card{border-radius:24px!important;border:1px solid transparent!important;padding:20px 22px!important;
+  background:linear-gradient(165deg,rgba(255,255,255,.05),rgba(255,255,255,.02)) padding-box,
+    linear-gradient(140deg,rgba(255,255,255,.16),rgba(255,255,255,.03) 45%,color-mix(in oklch,var(--accent) 22%,transparent)) border-box!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.05)!important}
+html .editor-shell[data-edlay="9"] .layout-card.w2-on,html .editor-shell[data-edlay="9"] .layout-card.acc.open{
+  background:linear-gradient(165deg,color-mix(in oklch,var(--accent) 9%,transparent),rgba(255,255,255,.02)) padding-box,
+    linear-gradient(140deg,rgba(255,255,255,.2),color-mix(in oklch,var(--accent) 40%,transparent) 50%,rgba(255,255,255,.04)) border-box!important}
+/* buttons: pills; the main one is a gradient that glows */
+html .editor-shell[data-edlay="9"] .wide-btn{border-radius:99px!important;height:42px!important}
+html .editor-shell[data-edlay="9"] .wide-btn.primary{border:0!important;color:#0b0b0e!important;background:linear-gradient(135deg,var(--accent),var(--yd-g2))!important;
+  box-shadow:0 10px 28px -10px color-mix(in oklch,var(--accent) 75%,transparent),inset 0 1px 0 rgba(255,255,255,.35)!important;transition:transform .2s ease,box-shadow .2s ease!important}
+html .editor-shell[data-edlay="9"] .wide-btn.primary:hover{transform:translateY(-1px);filter:none;box-shadow:0 14px 34px -10px color-mix(in oklch,var(--accent) 85%,transparent),inset 0 1px 0 rgba(255,255,255,.4)!important}
+html .editor-shell[data-edlay="9"] :is(.mini-btn,.header-actions button,.header-actions .ui-scale,.w2-devref,.copy-btn,.mb-tab){border-radius:99px!important}
+html .editor-shell[data-edlay="9"] :is(.seg,.tw-seg,.mx-seg,.pf-segrow,.subtabs){border-radius:99px!important}
+html .editor-shell[data-edlay="9"] :is(.seg,.tw-seg,.mx-seg,.pf-segrow) :is(button,.mini-btn),html .editor-shell[data-edlay="9"] .subtab{border-radius:99px!important}
+html .editor-shell[data-edlay="9"] :is(.seg,.tw-seg,.mx-seg,.pf-segrow) :is(button.active,button.on,.mini-btn.active),html .editor-shell[data-edlay="9"] .subtab.active{
+  background:linear-gradient(135deg,color-mix(in oklch,var(--accent) 45%,#222),color-mix(in oklch,var(--yd-g2) 30%,#222))!important;color:#fff!important}
+html .editor-shell[data-edlay="9"] .switch.on{background:linear-gradient(135deg,var(--accent),var(--yd-g2))!important;box-shadow:0 0 14px -2px color-mix(in oklch,var(--accent) 70%,transparent)!important}
+html .editor-shell[data-edlay="9"] :is(input[type=text],input[type=number],input[type=url],input[type=time],input[type=date],input[type=password],select,textarea){border-radius:14px!important}
+html .editor-shell[data-edlay="9"] :is(.w2-card,.tpl-card,.palette-card,.dt-card,.sc-card,.wd-card,.pf-card,.lk-tile,.ys-opt){border-radius:20px!important}
+html .editor-shell[data-edlay="9"] input[type=range]:not(.mw-range)::-webkit-slider-runnable-track{border-radius:99px!important;
+  background:linear-gradient(90deg,var(--accent) 0,var(--yd-g2) calc(9px + (100% - 18px) * var(--pn,.5)),rgba(255,255,255,.12) calc(9px + (100% - 18px) * var(--pn,.5)),rgba(255,255,255,.12) 100%)!important}
+/* HOME page tiles in the same language */
+.s2-ys-b,.s2-link,.sq-hb{border-radius:20px!important}
+.s2-ys-b.on,.sq-hb.on{background:linear-gradient(135deg,color-mix(in oklch,var(--accent) 22%,transparent),color-mix(in oklch,var(--yd-g2) 12%,transparent))!important;box-shadow:0 8px 24px -12px color-mix(in oklch,var(--accent) 70%,transparent)}
+.s2-link:hover{background:linear-gradient(135deg,color-mix(in oklch,var(--accent) 12%,transparent),rgba(255,255,255,.03))!important}
+.ys4 .s2-ys-pv i{border-radius:12px;background:radial-gradient(90% 90% at 0 0,color-mix(in oklch,var(--accent) 40%,transparent),transparent 60%),linear-gradient(165deg,rgba(28,28,38,.8),rgba(9,9,13,.9));border:1px solid rgba(255,255,255,.2)}
+.ys4 .s2-ys-pv i::after{background:linear-gradient(90deg,var(--accent),var(--yd-g2) 60%,rgba(255,255,255,.15) 60%)}

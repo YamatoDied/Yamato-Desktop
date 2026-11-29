@@ -66,7 +66,7 @@
   const WN = {
     notesPanel: ['Нотатки', 'Notes', '✎'], aiPanel: ['ШІ-помічник', 'AI assistant', '✦'], progressPanel: ['Прогрес', 'Progress', '%'],
     sysPanel: ['Система', 'System', '▤'], mediaPanel: ['Плеєр WE', 'WE Player', '▶'], musicw: ['Музика', 'Music', '♪'], pct: ['Заряд', 'Battery', '⚡'],
-    mediaHub: ['Медіа-хаб', 'Media Hub', '⏯'], cal: ['Календар', 'Calendar', '▦'], rem: ['Нагадування', 'Reminders', '◉'],
+    mediaHub: ['Медіа-хаб', 'Media Hub', '⏯'], cal: ['Календар', 'Calendar', '▦'], rem: ['Нагадування', 'Reminders', '◉'], face: ['Циферблат', 'Clock face', '◷'], rings: ['Кільця', 'Rings', '◎'], nowp: ['Зараз грає', 'Now playing', '♫'], wxsq: ['Погода (квадрат)', 'Weather (square)', '☁'],
     wk1: ['Мій віджет 1', 'My widget 1', '✚'], wk2: ['Мій віджет 2', 'My widget 2', '✚'], wk3: ['Мій віджет 3', 'My widget 3', '✚'], wk4: ['Мій віджет 4', 'My widget 4', '✚'],
     timer: ['Таймер', 'Timer', '⏱'], daily: ['Щоденні задачі', 'Daily tasks', '✓'], calc: ['Калькулятор', 'Calculator', '='], weather: ['Погода', 'Weather', '☀'], chaos: ['Хаос', 'Chaos', '☠']
   };

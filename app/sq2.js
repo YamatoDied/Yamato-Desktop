@@ -1,112 +1,333 @@
-/* sq2.js - Yamato 2.0: the small SQUARE widgets (agreed idea: "like Familiar").
-   - CALENDAR (#calWidget, key cal): the month, today in an accent circle, a dot on days that have an open reminder; ‹ › show other months
-     (back to today by itself after a minute, or a click on the year). state.sq.cal = {mon: week from Monday, dot: show the dots}
-   - REMINDERS (#remWidget, key rem): open count + a short list; a click on the ring marks it done. Added / removed in the WIDGETS tab.
-     state.sq.rem = {items: [{id, t, d: 'YYYY-MM-DD' | '', done}], hd: hide the done ones}. Cleaned by sanitizeSq() in script.js.
-   Both are normal widgets of the program: they move, resize (wresize.js), hide, tidy (simple2.js) and follow the widget family (yd15.css). */
+/* sq2.js - Yamato 2.0: the small SQUARE widgets (agreed idea: "like Familiar"). Six of them, all 200 x 200 by default:
+   - cal   CALENDAR: the month, today in an accent circle, a dot on days with an open reminder; ‹ › other months (back to today after a minute / click on the year)
+   - rem   REMINDERS: open count + a short list, the ring ticks one off. Added / removed in Settings -> Widgets
+   - face  CLOCK FACE: a round analog dial (numerals, smooth second hand, date window)
+   - rings RINGS: day / week / month / year as four activity rings, the day % in the middle
+   - nowp  NOW PLAYING: the cover fills the tile, title / artist, a thin progress line, prev / play / next (the host's media session)
+   - wxsq  WEATHER: big temperature, icon, the sky as the background (sun, night, clouds, rain, snow, storm). Data from weather.js
+   state.sq = {cal, rem, face, v2} (sanitizeSq in script.js). They are normal widgets: move, resize (wresize.js), hide, tidy (simple2.js), widget family (yd15.css).
+   HOME gets a card "Square widgets": switch each one + "Arrange" (a neat grid right of the big clock). */
 (function () {
   'use strict';
   if (typeof state === 'undefined') return;
   const $ = id => document.getElementById(id), UA = () => state.uiLang !== 'EN', L = (u, e) => UA() ? u : e;
-  const SEC = typeof SECONDARY !== 'undefined' && SECONDARY;
+  const SEC = typeof SECONDARY !== 'undefined' && SECONDARY, HOST_ON = typeof HOST !== 'undefined' && !!HOST;
+  const KEYS = ['face', 'cal', 'rings', 'wxsq', 'nowp', 'rem'];
+  const NAME = {face: ['Циферблат', 'Clock face'], cal: ['Календар', 'Calendar'], rings: ['Кільця', 'Rings'], wxsq: ['Погода', 'Weather'], nowp: ['Зараз грає', 'Now playing'], rem: ['Нагадування', 'Reminders']};
+  const EL = {}; KEYS.forEach(k => { EL[k] = $(k + 'Widget'); });
   const esc = s => String(s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
-  const sq = () => { if (!state.sq || typeof state.sq !== 'object') state.sq = {cal: {mon: 1, dot: 1}, rem: {items: [], hd: 0}}; return state.sq; };
+  const sq = () => { if (!state.sq || typeof state.sq !== 'object') state.sq = {}; const q = state.sq;
+    if (!q.cal) q.cal = {mon: 1, dot: 1}; if (!q.rem) q.rem = {items: [], hd: 0}; if (!q.face) q.face = {num: 1, sec: 1, date: 1}; return q; };
   const pad = n => (n < 10 ? '0' : '') + n;
   const dkey = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
   const loc = () => UA() ? 'uk-UA' : 'en-GB';
-  const busy = () => document.body.classList.contains('move-mode');   // while moving widgets a click must not tick anything
+  const fmt = (o, d) => { try { return new Intl.DateTimeFormat(loc(), o).format(d); } catch (_) { return ''; } };
+  const busy = () => document.body.classList.contains('move-mode');   // while moving widgets a click must not do anything
+  const shown = k => EL[k] && !(state.hidden && state.hidden[k]);
+  const wgs = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--wgs')) || 1;
   function commit() { if (SEC) return; try { save(); } catch (_) {} sig = ''; tick(); if (typeof W2S !== 'undefined') W2S.forEach(f => { try { f(); } catch (_) {} }); }
+  const SVG = 'http://www.w3.org/2000/svg';
 
-  /* ---------- CALENDAR ---------- */
+  /* ================= CALENDAR ================= */
   let calOff = 0, calT = 0;
-  const calEl = $('calWidget');
   function calNav(d) { calOff = d ? calOff + d : 0; clearTimeout(calT); if (calOff) calT = setTimeout(() => { calOff = 0; sig = ''; tick(); }, 60000); sig = ''; tick(); }
-  function calRender() {
-    if (!calEl) return;
+  function calRender(el) {
     const C = sq().cal, now = new Date(), base = new Date(now.getFullYear(), now.getMonth() + calOff, 1), y = base.getFullYear(), m = base.getMonth();
     const mon = C.mon !== 0, first = (base.getDay() + (mon ? 6 : 0)) % 7, days = new Date(y, m + 1, 0).getDate(), today = calOff ? -1 : now.getDate();
     const dots = {}; if (C.dot !== 0) sq().rem.items.forEach(r => { if (!r.done && r.d && r.d.slice(0, 7) === y + '-' + pad(m + 1)) dots[+r.d.slice(8)] = 1; });
-    let mName = ''; try { mName = new Intl.DateTimeFormat(loc(), {month: 'long'}).format(base); } catch (_) { mName = String(m + 1); }
-    let h = '<div class="sq-in"><div class="sq-head"><span>' + esc(mName) + '</span><span class="sq-nav"><button type="button" data-nav="-1" aria-label="' + L('Попередній місяць', 'Previous month') + '">‹</button>' +
+    let h = '<div class="sq-in"><div class="sq-head"><span>' + esc(fmt({month: 'long'}, base) || String(m + 1)) + '</span><span class="sq-nav"><button type="button" data-nav="-1" aria-label="' + L('Попередній місяць', 'Previous month') + '">‹</button>' +
       '<span class="sq-sub sq-yr" data-nav="0">' + y + '</span><button type="button" data-nav="1" aria-label="' + L('Наступний місяць', 'Next month') + '">›</button></span></div><div class="sq-grid">';
     for (let i = 0; i < 7; i++) {
       const wd = new Date(2024, 0, (mon ? 1 : 7) + i);   // 1 Jan 2024 was a Monday, 7 Jan a Sunday
-      let n = ''; try { n = new Intl.DateTimeFormat(loc(), {weekday: 'narrow'}).format(wd); } catch (_) { n = '·'; }
-      const we = wd.getDay() === 0 || wd.getDay() === 6; h += '<span class="sq-wd' + (we ? ' sq-we' : '') + '">' + esc(n) + '</span>';
+      h += '<span class="sq-wd' + (wd.getDay() % 6 === 0 ? ' sq-we' : '') + '">' + esc(fmt({weekday: 'narrow'}, wd) || '·') + '</span>';
     }
     for (let i = 0; i < first; i++) h += '<span></span>';
     for (let d = 1; d <= days; d++) {
-      const dw = new Date(y, m, d).getDay(), cls = 'sq-day' + (dw === 0 || dw === 6 ? ' sq-we' : '') + (d === today ? ' sq-today' : '') + (dots[d] ? ' sq-dot' : '');   // own prefix: .dot / .we already exist elsewhere
-      h += '<span class="' + cls + '">' + d + '</span>';
+      const dw = new Date(y, m, d).getDay();
+      h += '<span class="sq-day' + (dw % 6 === 0 ? ' sq-we' : '') + (d === today ? ' sq-today' : '') + (dots[d] ? ' sq-dot' : '') + '">' + d + '</span>';   // own prefix: .dot / .we already exist elsewhere
     }
     for (let i = first + days; i < 42; i++) h += '<span></span>';   // always 6 rows: the tile never jumps
-    calEl.innerHTML = h + '</div></div>';
-    calEl.classList.toggle('sq-away', !!calOff);
+    el.innerHTML = h + '</div></div>';
+    el.classList.toggle('sq-away', !!calOff);
   }
-  if (calEl) calEl.addEventListener('click', e => {
-    const b = e.target.closest('[data-nav]'); if (!b || busy()) return;
-    e.stopPropagation(); calNav(+b.dataset.nav);
-  });
+  if (EL.cal) EL.cal.addEventListener('click', e => { const b = e.target.closest('[data-nav]'); if (!b || busy()) return; e.stopPropagation(); calNav(+b.dataset.nav); });
 
-  /* ---------- REMINDERS ---------- */
-  const remEl = $('remWidget');
+  /* ================= REMINDERS ================= */
   function due(d) {
     if (!d) return ['', ''];
     const t = dkey(new Date()), tm = new Date(); tm.setDate(tm.getDate() + 1);
     if (d === t) return [L('сьогодні', 'today'), 'sq-now'];
     if (d === dkey(tm)) return [L('завтра', 'tomorrow'), ''];
-    let s = d; try { s = new Intl.DateTimeFormat(loc(), {day: 'numeric', month: 'short'}).format(new Date(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8))); } catch (_) {}
+    const s = fmt({day: 'numeric', month: 'short'}, new Date(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8))) || d;
     return [s.replace(/\.$/, ''), d < t ? 'sq-late' : ''];
   }
-  function sorted() {
+  function remRender(el) {
     const R = sq().rem, k = r => (r.done ? 2 : 0) + (r.d ? 0 : 1);
-    return R.items.filter(r => !(R.hd && r.done)).slice().sort((a, b) => k(a) - k(b) || (a.d < b.d ? -1 : a.d > b.d ? 1 : 0));
-  }
-  function remRender() {
-    if (!remEl) return;
-    const list = sorted(), open = sq().rem.items.filter(r => !r.done).length;
-    const g = wgs(), k = +remEl.style.getPropertyValue('--sq-k') || 1;
-    const room = Math.max(1, Math.floor(((remEl.clientHeight - 28 * g) / (g * k) - 30 - 36) / 19));   // how many rows fit (padding, the header, the count row)
+    const list = R.items.filter(r => !(R.hd && r.done)).slice().sort((a, b) => k(a) - k(b) || (a.d < b.d ? -1 : a.d > b.d ? 1 : 0)), open = R.items.filter(r => !r.done).length;
+    const g = wgs(), kk = +el.style.getPropertyValue('--sq-k') || 1;
+    const room = Math.max(1, Math.floor(((el.clientHeight - 28 * g) / (g * kk) - 30 - 36) / 19));   // how many rows fit (padding, the header, the count row)
     let h = '<div class="sq-in"><div class="sq-head"><span>' + L('Нагадування', 'Reminders') + '</span></div><div class="sq-rtop"><span class="sq-ric"><i></i></span><b class="sq-rn">' + open + '</b></div><div class="sq-list">';
-    if (!list.length) h += '<div class="sq-empty">' + (sq().rem.items.length ? L('Усе зроблено ✓', 'All done ✓') : L('Додай у налаштуваннях → Віджети', 'Add some in Settings → Widgets')) + '</div>';
+    if (!list.length) h += '<div class="sq-empty">' + (R.items.length ? L('Усе зроблено ✓', 'All done ✓') : L('Додай у налаштуваннях → Віджети', 'Add some in Settings → Widgets')) + '</div>';
     const show = list.length > room ? list.slice(0, room - 1) : list;
     show.forEach(r => {
       const [dt, dc] = due(r.done ? '' : r.d);
       h += '<div class="sq-it' + (r.done ? ' sq-done' : '') + '" data-id="' + esc(r.id) + '"><button type="button" class="sq-ck" aria-label="' + L('Готово', 'Done') + '"></button><span class="sq-tx">' + esc(r.t) + '</span>' + (dt ? '<span class="sq-due ' + dc + '">' + esc(dt) + '</span>' : '') + '</div>';
     });
     if (list.length > show.length) h += '<div class="sq-more">+ ' + (list.length - show.length) + ' ' + L('ще', 'more') + '</div>';
-    remEl.innerHTML = h + '</div></div>';
+    el.innerHTML = h + '</div></div>';
   }
-  if (remEl) remEl.addEventListener('click', e => {
+  if (EL.rem) EL.rem.addEventListener('click', e => {
     const b = e.target.closest('.sq-ck'); if (!b || busy() || SEC) return;
     const it = b.closest('.sq-it'), r = it && sq().rem.items.find(x => x.id === it.dataset.id); if (!r) return;
-    e.stopPropagation(); r.done = !r.done; commit();
+    e.stopPropagation(); r.done = !r.done;
+    if (r.done) { it.classList.add('sq-done', 'sq-pulse'); setTimeout(commit, 380); } else commit();   // let the tick animation play before the list is redrawn
   });
 
-  /* ---------- draw only when something changed (the day, the settings, the language, the size) ---------- */
-  /* the content grows with the tile: a tile made bigger by dragging its corner gets bigger text, not just more empty space (k = 1 at 200 x 200) */
-  const wgs = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--wgs')) || 1;
-  function scale(el) { if (!el || !el.clientWidth) return ''; const k = Math.max(.8, Math.min(2.6, Math.min(el.clientWidth, el.clientHeight) / (200 * wgs()))).toFixed(2); if (el.style.getPropertyValue('--sq-k') !== k) el.style.setProperty('--sq-k', k); return k; }
-  let sig = '';
-  function tick() {
-    const H = state.hidden || {}, s = dkey(new Date()) + '|' + state.uiLang + '|' + calOff + '|' + JSON.stringify(sq()) + '|' + H.cal + H.rem + '|' + scale(calEl) + scale(remEl) + '|' + (remEl ? remEl.clientHeight : 0) + '|' + (state.ys | 0);
-    if (s === sig) return; sig = s;
-    if (!H.cal) calRender();
-    if (!H.rem) remRender();
+  /* ================= CLOCK FACE ================= */
+  const FACE = {};
+  function faceBuild(el) {
+    const F = sq().face;
+    let s = '<svg class="sq-dial" viewBox="0 0 100 100" aria-hidden="true"><circle class="sq-fc" cx="50" cy="50" r="48"/>';
+    for (let i = 0; i < 60; i++) { const big = i % 5 === 0; if (F.num && big) continue; s += '<line class="' + (big ? 'sq-tk5' : 'sq-tk') + '" x1="50" y1="' + (big ? 5.5 : 4.5) + '" x2="50" y2="' + (big ? 11 : 7.5) + '" transform="rotate(' + i * 6 + ' 50 50)"/>'; }
+    if (F.num) for (let i = 1; i <= 12; i++) { const a = i * Math.PI / 6, x = 50 + Math.sin(a) * 38.5, y = 50 - Math.cos(a) * 38.5; s += '<text class="sq-num' + (i % 3 === 0 ? ' sq-num3' : '') + '" x="' + x.toFixed(2) + '" y="' + y.toFixed(2) + '">' + i + '</text>'; }
+    if (F.date) s += '<g class="sq-dw"><rect x="58" y="45.2" width="18" height="9.6" rx="2.6"/><text class="sq-dtx" x="67" y="50.2"></text></g>';
+    s += '<g class="sq-hh"><line x1="50" y1="54" x2="50" y2="27"/></g><g class="sq-mh"><line x1="50" y1="56" x2="50" y2="13"/></g>' +
+      (F.sec ? '<g class="sq-sh"><line x1="50" y1="60" x2="50" y2="9"/><circle cx="50" cy="50" r="2.4"/></g>' : '') + '<circle class="sq-hub" cx="50" cy="50" r="1.6"/></svg>';
+    el.innerHTML = '<div class="sq-in sq-face-in">' + s + '</div>';
+    FACE.h = el.querySelector('.sq-hh'); FACE.m = el.querySelector('.sq-mh'); FACE.s = el.querySelector('.sq-sh'); FACE.d = el.querySelector('.sq-dtx'); FACE.dd = '';
   }
-  setInterval(() => { if (!document.hidden) tick(); }, 1000);
-  tick();
+  function faceTick() {
+    if (!FACE.h) return;
+    const n = new Date(), sec = n.getHours() * 3600 + n.getMinutes() * 60 + n.getSeconds();   // seconds since midnight: the angle only grows, so the CSS turn never spins backwards
+    FACE.h.setAttribute('transform', 'rotate(' + (sec / 120).toFixed(2) + ' 50 50)');
+    FACE.m.setAttribute('transform', 'rotate(' + (sec / 10).toFixed(2) + ' 50 50)');
+    if (FACE.s) FACE.s.style.transform = 'rotate(' + sec * 6 + 'deg)';
+    const d = String(n.getDate()); if (FACE.d && FACE.dd !== d) { FACE.dd = d; FACE.d.textContent = d; }
+  }
+
+  /* ================= RINGS ================= */
+  const RG = {}, RG_R = [44, 34.5, 25, 15.5];
+  function ringsBuild(el) {
+    let s = '<svg class="sq-rg" viewBox="0 0 100 100" aria-hidden="true">';
+    RG_R.forEach((r, i) => { s += '<circle class="sq-rt sq-c' + i + '" cx="50" cy="50" r="' + r + '"/><circle class="sq-rv sq-c' + i + '" cx="50" cy="50" r="' + r + '" pathLength="100" stroke-dasharray="0 100"/>'; });
+    s += '</svg>';
+    const lab = [L('День', 'Day'), L('Тиждень', 'Week'), L('Місяць', 'Month'), L('Рік', 'Year')];
+    el.innerHTML = '<div class="sq-in sq-rings-in"><div class="sq-rbox">' + s + '<div class="sq-rc"><b></b><small>' + L('дня', 'of day') + '</small></div></div><div class="sq-leg">' +
+      lab.map((n, i) => '<span class="sq-c' + i + '" title="' + esc(n) + '"><i></i><em>' + esc(n.slice(0, 1)) + '</em><b></b></span>').join('') + '</div></div>';
+    RG.v = [...el.querySelectorAll('.sq-rv')]; RG.c = el.querySelector('.sq-rc b'); RG.l = [...el.querySelectorAll('.sq-leg b')]; RG.last = '';
+  }
+  function ringsVals() {
+    const n = new Date(), t = n.getTime(), d0 = new Date(n.getFullYear(), n.getMonth(), n.getDate()), mon = sq().cal.mon !== 0;
+    const w0 = new Date(d0); w0.setDate(w0.getDate() - ((n.getDay() + (mon ? 6 : 0)) % 7));
+    const m0 = new Date(n.getFullYear(), n.getMonth(), 1), m1 = new Date(n.getFullYear(), n.getMonth() + 1, 1), y0 = new Date(n.getFullYear(), 0, 1), y1 = new Date(n.getFullYear() + 1, 0, 1);
+    return [(t - d0) / 864e5, (t - w0) / (7 * 864e5), (t - m0) / (m1 - m0), (t - y0) / (y1 - y0)].map(v => Math.max(0, Math.min(1, v)) * 100);
+  }
+  function ringsTick() {
+    if (!RG.v) return;
+    const v = ringsVals(), k = v.map(x => x.toFixed(1)).join(); if (k === RG.last) return; RG.last = k;
+    v.forEach((p, i) => { RG.v[i].setAttribute('stroke-dasharray', Math.max(.01, p).toFixed(2) + ' 100'); RG.l[i].textContent = Math.floor(p); });
+    RG.c.textContent = Math.floor(v[0]) + '%';
+  }
+
+  /* ================= NOW PLAYING ================= */
+  const NP = {};
+  const mdOn = () => typeof MD !== 'undefined';
+  function npBuild(el) {
+    el.innerHTML = '<div class="sq-np-bg"></div><div class="sq-in sq-np-in"><div class="sq-np-top"><span class="sq-np-art"><i>♪</i></span><span class="sq-np-eq" aria-hidden="true"><i></i><i></i><i></i></span></div>' +
+      '<div class="sq-np-meta"><b class="sq-np-t"></b><span class="sq-np-a"></span></div><div class="sq-np-bar"><i></i></div>' +
+      '<div class="sq-np-ctl"><button type="button" data-k="prev" aria-label="' + L('Попередній', 'Previous') + '"><svg viewBox="0 0 24 24"><path d="M7 6v12M18 6l-8 6 8 6z"/></svg></button>' +
+      '<button type="button" data-k="play" class="sq-np-pp" aria-label="' + L('Грати / пауза', 'Play / pause') + '"><svg viewBox="0 0 24 24"><path class="sq-pl" d="M8 5.5v13l11-6.5z"/><path class="sq-pa" d="M8 5.5v13M16 5.5v13"/></svg></button>' +
+      '<button type="button" data-k="next" aria-label="' + L('Наступний', 'Next') + '"><svg viewBox="0 0 24 24"><path d="M17 6v12M6 6l8 6-8 6z"/></svg></button></div></div>';
+    NP.bg = el.querySelector('.sq-np-bg'); NP.art = el.querySelector('.sq-np-art'); NP.t = el.querySelector('.sq-np-t'); NP.a = el.querySelector('.sq-np-a'); NP.bar = el.querySelector('.sq-np-bar i'); NP.src = null; NP.tt = null;
+  }
+  function npTick() {
+    const el = EL.nowp; if (!NP.t || !el) return;
+    const ok = mdOn() && MD.ok && (MD.t || MD.a), play = ok && MD.st === 4;
+    const src = ok ? (MD.art || MD.web || '') : '';
+    if (src !== NP.src) {
+      NP.src = src; const u = src ? 'url("' + src.replace(/["\\\n\r]/g, '') + '")' : '';
+      NP.bg.style.backgroundImage = u; NP.art.style.backgroundImage = u; el.classList.toggle('sq-np-has', !!src);
+    }
+    const tt = ok ? (MD.t || '') + '\n' + (MD.a || MD.app || '') : '';
+    if (tt !== NP.tt) {
+      NP.tt = tt;
+      NP.t.textContent = ok ? (MD.t || MD.app || '') : L('Нічого не грає', 'Nothing playing');
+      NP.a.textContent = ok ? (MD.a || MD.app || '') : (HOST_ON ? L('Увімкни музику в будь-якому плеєрі', 'Play music in any player') : L('Потрібна програма YamatoDesktop.exe', 'Needs YamatoDesktop.exe'));
+    }
+    let p = 0; if (ok && MD.len > 0) { const pos = (+MD.pos0 || 0) + (MD.st === 4 && MD.at ? (performance.now() - MD.at) / 1000 : 0); p = Math.max(0, Math.min(100, pos / MD.len * 100)); }
+    NP.bar.style.width = p.toFixed(2) + '%';
+    el.classList.toggle('sq-np-play', !!play); el.classList.toggle('sq-np-idle', !ok);
+  }
+  if (EL.nowp) EL.nowp.addEventListener('click', e => {
+    const b = e.target.closest('[data-k]'); if (!b || busy() || SEC) return; e.stopPropagation();
+    if (typeof mwKey === 'function') mwKey(b.dataset.k); if (typeof mdBurst === 'function') mdBurst();
+    b.classList.remove('sq-tap'); void b.offsetWidth; b.classList.add('sq-tap');
+  });
+  let mdWant = false;
+  function npPoll() {   // the host is asked for "now playing" even while the big player widget is hidden (same trick as the Workshop, wk.js)
+    const want = shown('nowp') && HOST_ON && !SEC;
+    if (want !== mdWant) { mdWant = want; window.ydMdWant = Math.max(0, (window.ydMdWant || 0) + (want ? 1 : -1)); }
+    if (want && state.hidden.musicw && typeof mdPoll === 'function' && !document.hidden) mdPoll();
+  }
+
+  /* ================= WEATHER ================= */
+  function wxKind(code, night) {
+    if (code >= 95) return 'storm'; if (code >= 71 && code <= 86 && !(code >= 80 && code <= 82)) return 'snow';
+    if (code >= 51) return 'rain'; if (code === 45 || code === 48) return 'fog'; if (code >= 2) return night ? 'night' : 'cloud';
+    return night ? 'night' : 'clear';
+  }
+  function wxRender(el) {
+    const d = window.wtData ? wtData() : null, W = state.weather || {};
+    let h;
+    if (!d || d.error || !d.current) {
+      const msg = !d ? L('Завантажую погоду…', 'Loading weather…') : L('Немає погоди. Обери місто: Віджети → Погода.', 'No weather. Pick a city: Widgets → Weather.');
+      h = '<div class="sq-in sq-wx-in"><div class="sq-head"><span>' + L('Погода', 'Weather') + '</span></div><div class="sq-empty">' + msg + '</div></div>';
+      el.dataset.sky = 'cloud';
+    } else {
+      const c = d.current, dy = d.daily || {}, hr = new Date().getHours(), night = hr < 6 || hr >= 20, T = v => window.wtTemp ? wtTemp(v) : Math.round(v);
+      const hi = dy.temperature_2m_max ? T(dy.temperature_2m_max[0]) : '', lo = dy.temperature_2m_min ? T(dy.temperature_2m_min[0]) : '';
+      el.dataset.sky = wxKind(c.weather_code | 0, night);
+      h = '<div class="sq-in sq-wx-in"><div class="sq-wx-top"><span class="sq-wx-city">' + esc(d.city || W.city || '') + '</span><span class="sq-wx-ic">' + (window.wtIcon ? wtIcon(c.weather_code) : '') + '</span></div>' +
+        '<div class="sq-wx-t">' + T(c.temperature_2m) + '°</div><div class="sq-wx-bot"><span class="sq-wx-d">' + esc(window.wtDesc ? wtDesc(c.weather_code) : '') + '</span>' +
+        (hi !== '' ? '<span class="sq-wx-hl">↑' + hi + '° ↓' + lo + '°</span>' : '') + '</div></div>';
+    }
+    el.innerHTML = h;
+  }
+
+  /* ================= drawing ================= */
+  /* the content grows with the tile: a tile made bigger by its corner gets bigger content, not empty space (k = 1 at 200 x 200) */
+  function scale(el) { if (!el || !el.clientWidth) return ''; const k = Math.max(.8, Math.min(2.6, Math.min(el.clientWidth, el.clientHeight) / (200 * wgs()))).toFixed(2); if (el.style.getPropertyValue('--sq-k') !== k) el.style.setProperty('--sq-k', k); return k; }
+  const wasShown = {};
+  let sig = '', slow = 0;
+  function tick() {
+    const H = state.hidden || {};
+    KEYS.forEach(k => {   // a widget that was just switched on plays its entrance
+      const on = shown(k); if (on && wasShown[k] === false && EL[k]) { EL[k].classList.remove('sq-pop'); void EL[k].offsetWidth; EL[k].classList.add('sq-pop'); setTimeout(() => EL[k].classList.remove('sq-pop'), 900); }
+      wasShown[k] = on;
+    });
+    const wd = window.wtData ? wtData() : null;
+    const s = dkey(new Date()) + '|' + new Date().getHours() + '|' + state.uiLang + '|' + calOff + '|' + JSON.stringify(sq()) + '|' + KEYS.map(k => H[k] ? 0 : 1).join('') + '|' + KEYS.map(k => scale(EL[k])).join() +
+      '|' + (EL.rem ? EL.rem.clientHeight : 0) + '|' + (state.weather && state.weather.unit) + '|' + (wd ? (wd.error ? 'e' : JSON.stringify(wd.current)) : '-');
+    if (s !== sig) {
+      sig = s; NP.tt = null;
+      if (shown('cal')) calRender(EL.cal);
+      if (shown('rem')) remRender(EL.rem);
+      if (shown('face')) faceBuild(EL.face);
+      if (shown('rings')) ringsBuild(EL.rings);
+      if (shown('nowp') && !NP.t) npBuild(EL.nowp);
+      if (shown('wxsq')) wxRender(EL.wxsq);
+      if (EL.nowp && !NP.t) npBuild(EL.nowp);
+    }
+    if (shown('face')) faceTick();
+    if (shown('rings')) ringsTick();
+    if (shown('nowp')) npTick();
+  }
+  setInterval(() => { if (document.hidden) return; tick(); if (++slow % 2 === 0) npPoll(); }, 1000);
+  tick(); npPoll();
   window.sqTick = () => { sig = ''; tick(); };
 
-  /* ---------- the cards in the WIDGETS tab (widgets2.js w2Build calls this) ---------- */
+  /* the weather data: weather.js loads it while the big weather OR this square one is on */
+  let wxWas = false;
+  setInterval(() => { const on = shown('wxsq'); if (on && !wxWas && window.wtLoad) wtLoad(true); wxWas = on; }, 1500);
+
+  /* ================= ARRANGE: a neat grid of the squares to the right of the big clock ================= */
+  function arrange(keys) {
+    if (SEC || !state.offsets) return false;
+    keys = (keys || KEYS).filter(k => shown(k)); if (!keys.length) return false;
+    const W = innerWidth, H = innerHeight, GAP = Math.round(14 * wgs()), TOP = 64, M = Math.round(W / 48 * 2);
+    const sz = k => { const r = EL[k].getBoundingClientRect(); return [r.width, r.height]; };
+    const cw = Math.max(...keys.map(k => sz(k)[0])), ch = Math.max(...keys.map(k => sz(k)[1]));
+    const hero = $('heroCopy'), hr = hero && !(state.hidden && state.hidden.heroGroup) && hero.offsetWidth ? hero.getBoundingClientRect() : null;
+    const edge = $('edgeUi'), er = edge && edge.offsetWidth ? edge.getBoundingClientRect() : null;
+    let right = W - M; if (er && er.left > W * .6 && er.top < TOP + ch * 3) right = Math.min(right, er.left - GAP);   // keep clear of the EDIT buttons
+    const left = hr ? hr.right + GAP * 2 : W * .55;
+    let cols = Math.max(1, Math.floor((right - left + GAP) / (cw + GAP))); cols = Math.min(cols, 3, keys.length);
+    const rowsMax = Math.max(1, Math.floor((H - TOP - 64 + GAP) / (ch + GAP)));
+    if (Math.ceil(keys.length / cols) > rowsMax) cols = Math.min(keys.length, Math.ceil(keys.length / rowsMax));
+    const x0 = right - cols * cw - (cols - 1) * GAP;
+    keys.forEach((k, i) => {
+      const c = i % cols, r = Math.floor(i / cols), x = x0 + c * (cw + GAP), y = TOP + r * (ch + GAP), b = EL[k].getBoundingClientRect(), off = state.offsets[k] || [0, 0];
+      state.offsets[k] = [Math.round((off[0] + (x - b.left) / W * 100) * 1000) / 1000, Math.round((off[1] + (y - b.top) / H * 100) * 1000) / 1000];
+      if (typeof setOffsetStyle === 'function') setOffsetStyle(k);
+    });
+    try { save(); } catch (_) {}
+    try { if (typeof positionChips === 'function') positionChips(); } catch (_) {}
+    return true;
+  }
+  function setOn(k, v) { if (!state.hidden) return; state.hidden[k] = !v; if (typeof setOffsetStyle === 'function') setOffsetStyle(k); }
+  window.sqArrange = arrange;
+  window.sqSet = function (on) {   // the whole set: on = switch on the ones that work without extra setup, then arrange
+    if (SEC) return;
+    const want = on ? KEYS.filter(k => k !== 'rem' || sq().rem.items.length).filter(k => k !== 'nowp' || HOST_ON) : [];
+    KEYS.forEach(k => setOn(k, want.includes(k)));
+    commit(); if (on) setTimeout(() => { arrange(); sig = ''; tick(); }, 120);
+  };
+  /* 2.0, once: the set appears by itself the first time (clock face, calendar, rings), arranged right of the big clock */
+  if (!SEC && !sq().v2) {
+    sq().v2 = 1;
+    ['face', 'cal', 'rings'].forEach(k => setOn(k, true));
+    try { save(); } catch (_) {}
+    setTimeout(() => { arrange(['face', 'cal', 'rings']); sig = ''; tick(); }, 1600);
+  }
+
+  /* ================= HOME card (simple2.js page "home") ================= */
+  const mk = (t, c, txt) => { const e = document.createElement(t); if (c) e.className = c; if (txt != null) e.textContent = txt; return e; };
+  const ICON = {face: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', cal: '<rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+    rings: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/>', wxsq: '<path d="M7 18a4 4 0 0 1 0-8 5 5 0 0 1 9.6-1.4A3.6 3.6 0 1 1 17 18z"/>',
+    nowp: '<path d="M9 18V6l11-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/>', rem: '<circle cx="6" cy="7" r="2"/><circle cx="6" cy="17" r="2"/><path d="M11 7h9M11 17h9"/>'};
+  function homeCard() {
+    const pg = document.querySelector('.editor-page[data-page="home"]'); if (!pg || SEC) return;
+    let c = pg.querySelector('.sq-home');
+    if (!c || c._lang !== state.uiLang) {
+      if (c) c.remove();
+      c = mk('div', 'layout-card s2-card sq-home'); c._lang = state.uiLang;
+      c.append(mk('div', 'card-title', L('Квадратні віджети', 'Square widgets')), mk('p', '', L('Маленькі плитки як на телефоні. Натисни, щоб увімкнути чи вимкнути. «Розкласти» ставить їх рівною сіткою праворуч від годинника.', 'Small tiles like on a phone. Click one to switch it on or off. "Arrange" puts them in a neat grid right of the clock.')));
+      const g = mk('div', 'sq-hgrid');
+      KEYS.forEach(k => {
+        const b = mk('button', 'sq-hb'); b.type = 'button'; b.dataset.k = k;
+        b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICON[k] + '</svg><b>' + esc(L(NAME[k][0], NAME[k][1])) + '</b><i></i>';
+        b.onclick = () => { setOn(k, !!(state.hidden && state.hidden[k])); commit(); paintHome(); };
+        g.append(b);
+      });
+      const row = mk('div', 's2-row'), b1 = mk('button', 'wide-btn primary', L('Увімкнути набір і розкласти', 'Switch on the set and arrange')), b2 = mk('button', 'wide-btn', L('Розкласти', 'Arrange')), b3 = mk('button', 'wide-btn', L('Вимкнути всі', 'Switch all off'));
+      b1.type = b2.type = b3.type = 'button';
+      b1.onclick = () => { window.sqSet(true); setTimeout(paintHome, 200); };
+      b2.onclick = () => arrange();
+      b3.onclick = () => { window.sqSet(false); paintHome(); };
+      row.append(b1, b2, b3); c.append(g, row);
+      const anchor = pg.querySelector('.s2-card'); if (anchor) anchor.before(c); else pg.append(c);
+    }
+    paintHome();
+  }
+  function paintHome() { document.querySelectorAll('.sq-hb').forEach(b => b.classList.toggle('on', shown(b.dataset.k))); }
+  setInterval(homeCard, 1000); setTimeout(homeCard, 300);
+
+  /* ================= cards in the WIDGETS tab (widgets2.js w2Build calls this) ================= */
   window.sqCards = function (root) {
     if (typeof w2Card !== 'function') return;
-    // calendar
-    let c = w2Card(L('Календар', 'Calendar'), L('Маленький квадратний календар на місяць. Сьогодні — у колі, крапка — день із нагадуванням. Стрілки ‹ › з’являються при наведенні.', 'A small square month calendar. Today sits in a circle, a dot marks a day with a reminder. The ‹ › arrows show up on hover.'));
-    w2Inst(c, 'cal'); let b = w2El('div', 'w2-box'); c.append(b);
-    w2Sw(b, L('Тиждень з понеділка', 'Week starts on Monday'), '', () => sq().cal.mon !== 0 ? 1 : 0, v => { sq().cal.mon = v ? 1 : 0; sig = ''; tick(); });
-    w2Sw(b, L('Крапки на днях із нагадуваннями', 'Dots on days with reminders'), '', () => sq().cal.dot !== 0 ? 1 : 0, v => { sq().cal.dot = v ? 1 : 0; sig = ''; tick(); });
+    let c, b;
+    // clock face
+    c = w2Card(L('Циферблат', 'Clock face'), L('Круглий стрілковий годинник у квадратній плитці, як на телефоні.', 'A round analog clock in a square tile, like on a phone.'));
+    w2Inst(c, 'face'); b = w2El('div', 'w2-box'); c.append(b);
+    w2Sw(b, L('Цифри', 'Numerals'), '', () => sq().face.num ? 1 : 0, v => { sq().face.num = v ? 1 : 0; sig = ''; });
+    w2Sw(b, L('Секундна стрілка', 'Second hand'), '', () => sq().face.sec ? 1 : 0, v => { sq().face.sec = v ? 1 : 0; sig = ''; });
+    w2Sw(b, L('Віконце з датою', 'Date window'), '', () => sq().face.date ? 1 : 0, v => { sq().face.date = v ? 1 : 0; sig = ''; });
     root.append(c);
+    // rings
+    c = w2Card(L('Кільця', 'Rings'), L('Скільки минуло дня, тижня, місяця й року — чотири кільця, як «Активність» на годиннику.', 'How much of the day, week, month and year has gone — four rings like a watch\'s Activity.'));
+    w2Inst(c, 'rings'); root.append(c);
+    // calendar
+    c = w2Card(L('Календар', 'Calendar'), L('Маленький календар на місяць. Сьогодні — у колі, крапка — день із нагадуванням. Стрілки ‹ › з’являються при наведенні.', 'A small month calendar. Today sits in a circle, a dot marks a day with a reminder. The ‹ › arrows show up on hover.'));
+    w2Inst(c, 'cal'); b = w2El('div', 'w2-box'); c.append(b);
+    w2Sw(b, L('Тиждень з понеділка', 'Week starts on Monday'), '', () => sq().cal.mon !== 0 ? 1 : 0, v => { sq().cal.mon = v ? 1 : 0; sig = ''; });
+    w2Sw(b, L('Крапки на днях із нагадуваннями', 'Dots on days with reminders'), '', () => sq().cal.dot !== 0 ? 1 : 0, v => { sq().cal.dot = v ? 1 : 0; sig = ''; });
+    root.append(c);
+    // weather
+    c = w2Card(L('Погода (квадрат)', 'Weather (square)'), L('Температура великими цифрами, а фон — небо за вікном: сонце, ніч, хмари, дощ, сніг. Місто — у картці «Погода».', 'The temperature in big digits on a background of the sky outside: sun, night, clouds, rain, snow. The city is set in the Weather card.'));
+    w2Inst(c, 'wxsq'); root.append(c);
+    // now playing
+    c = w2Card(L('Зараз грає', 'Now playing'), L('Обкладинка на всю плитку, назва, прогрес і кнопки. Працює з будь-яким плеєром Windows (Spotify, браузер…).', 'The cover fills the tile, with title, progress and buttons. Works with any Windows player (Spotify, a browser…).'));
+    w2Inst(c, 'nowp'); root.append(c);
     // reminders
     c = w2Card(L('Нагадування', 'Reminders'), L('Короткий список справ із датою. На столі клацни кружечок — і справу зроблено.', 'A short to-do list with dates. Click the ring on the desktop to tick one off.'));
     w2Inst(c, 'rem'); b = w2El('div', 'w2-box'); c.append(b);
@@ -119,11 +340,11 @@
       const t = tx.value.trim(); if (!t) { tx.focus(); return; }
       const R = sq().rem; if (R.items.length >= (typeof SQ_MAX !== 'undefined' ? SQ_MAX : 30)) { st.textContent = L('Забагато нагадувань — прибери зроблені.', 'Too many reminders — clear the done ones.'); return; }
       R.items.push({id: 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), t: t.slice(0, 60), d: /^\d{4}-\d\d-\d\d$/.test(dt.value) ? dt.value : '', done: false});
-      tx.value = ''; st.textContent = ''; if (state.hidden.rem) { state.hidden.rem = false; if (typeof setOffsetStyle === 'function') setOffsetStyle('rem'); }
+      tx.value = ''; st.textContent = ''; if (state.hidden.rem) setOn('rem', true);
       commit(); tx.focus();
     };
     ab.onclick = doAdd; tx.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); doAdd(); } };
-    const paint = () => {
+    W2S.push(() => {
       const s = JSON.stringify(sq().rem.items) + state.uiLang; if (list._s === s) return; list._s = s; list.textContent = '';
       sq().rem.items.forEach(r => {
         const row = w2El('div', 'sq-ed-row' + (r.done ? ' sq-done' : '')), ck = w2El('button', '', r.done ? '☑' : '☐'), sp = w2El('span'), sm = w2El('small'), del = w2El('button', '', '×');
@@ -134,9 +355,8 @@
         row.append(ck, sp, sm, del); list.append(row);
       });
       if (!sq().rem.items.length) list.append(w2El('small', 'w2-devnone', L('Поки порожньо.', 'Nothing yet.')));
-    };
-    W2S.push(paint);
-    w2Sw(b, L('Ховати зроблені', 'Hide the done ones'), '', () => sq().rem.hd ? 1 : 0, v => { sq().rem.hd = v ? 1 : 0; sig = ''; tick(); });
+    });
+    w2Sw(b, L('Ховати зроблені', 'Hide the done ones'), '', () => sq().rem.hd ? 1 : 0, v => { sq().rem.hd = v ? 1 : 0; sig = ''; });
     const cl = w2El('button', 'wide-btn', L('Прибрати всі зроблені', 'Clear all done')); cl.type = 'button';
     cl.onclick = () => { sq().rem.items = sq().rem.items.filter(x => !x.done); commit(); }; b.append(cl);
     root.append(c);

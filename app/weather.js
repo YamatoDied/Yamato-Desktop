@@ -190,7 +190,7 @@ try { if (typeof state !== 'undefined' && state) sanitizeWeather(state); } catch
   const toDisp = c => (state.weather.unit === 'F') ? Math.round(c * 9 / 5 + 32) : Math.round(c);
   const unitLabel = () => (state.weather.unit === 'F') ? '°F' : '°C';
   const esc = v => String(v).replace(/[&<>"']/g, ch => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[ch]));   // city names come from the internet
-  const installed = () => !(state.hidden && state.hidden.weather);
+  const installed = () => !(state.hidden && state.hidden.weather) || !(state.hidden && state.hidden.wxsq);   // 2.0: the square weather (sq2.js) uses the same data
 
   /* ---- state cache ---- */
   let _data = null;       // last successful API response {current, daily, city}
@@ -290,7 +290,7 @@ try { if (typeof state !== 'undefined' && state) sanitizeWeather(state); } catch
         if (my !== _req) return;
         _data = {current: j.current, daily: j.daily, city};
         _fetchT = Date.now();
-        render();
+        render(); if (window.sqTick) sqTick();
       })
       .catch(() => {
         if (my !== _req) return;
@@ -385,6 +385,8 @@ try { if (typeof state !== 'undefined' && state) sanitizeWeather(state); } catch
   /* expose for the widgets2 editor panel */
   window.wtState = () => state.weather;
   window.wtRender = render;
+  /* 2.0: for the square weather (sq2.js) */
+  window.wtData = () => _data; window.wtIcon = wmoIcon; window.wtDesc = wmoDesc; window.wtTemp = toDisp; window.wtLoad = loadWeather;
   /* search a city by name: resolves to [{name, region, lat, lon}] */
   window.wtSearch = q => {
     q = String(q || '').trim().slice(0, 60);
