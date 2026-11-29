@@ -148,7 +148,18 @@ svg { width: 100%; height: 100%; fill: currentColor; display: block; }
 .hk.set { color: var(--ink); }
 .hk.rec { border-color: var(--accent); color: var(--accent); }
 .hk.bad { border-color: var(--red); color: var(--red); }
-.ed-row .hk { min-width: 92px; height: 28px; font-size: 11px; }
+/* the list of apps: calm by default, the tools show up under the mouse; a set hotkey stays visible as a small key cap */
+.ed-row .hk.mini { min-width: 0; height: 28px; padding: 0 8px; border: 0; background: none; color: var(--ink-3); font-size: 11px; font-weight: 600; flex: none; }
+.ed-row .hk.mini svg { width: 18px; height: 18px; }
+.ed-row .hk.mini.set { background: var(--fill-2); color: var(--ink); border-radius: 7px; }
+.ed-row .hk.mini.bad { background: rgba(255,59,48,.14); color: var(--red); }
+.ed-row .hk.mini.rec { background: var(--fill-2); color: var(--accent); }
+.ed-row .hk.mini:not(.set):not(.rec), .ed-row button.up, .ed-row button.down, .ed-row button.del { opacity: 0; transition: opacity var(--d-fast) var(--ease), background var(--d-fast) var(--ease), color var(--d-fast) var(--ease); }
+.ed-row:hover .hk.mini, .ed-row:hover button.up, .ed-row:hover button.down, .ed-row:hover button.del, .ed-row:focus-within button { opacity: 1; }
+.ed-row:hover button:disabled { opacity: .2; }
+.ed-row { height: 44px; }
+.ed-row input { font-weight: 500; }
+.ed-row input:not(:focus):not(:hover) { padding-left: 4px; }
 .ed-btns { display: flex; align-items: center; gap: var(--s2); }
 .ed-btns button { height: 40px; padding: 0 var(--s4); border-radius: var(--r-s); font-weight: 600; font-size: var(--t-2); transition: background var(--d-fast) var(--ease), transform var(--d-fast) var(--ease); }
 .ed-btns button:active { transform: scale(.96); }

@@ -295,8 +295,7 @@
       const mk = (k, dis, fn) => { const b = document.createElement('button'); b.innerHTML = SVG[k]; b.title = tr(k); b.className = k; b.disabled = dis; b.addEventListener('click', fn); return b; };
       const move = d => { const j = CFG.pins.indexOf(id), k = j + d; if (k < 0 || k >= CFG.pins.length) return; CFG.pins.splice(j, 1); CFG.pins.splice(k, 0, id); saveCfg(); renderEd(); };
       row.append(ic, inp);
-      if (a.k === 'custom') { const em = document.createElement('em'); em.textContent = tr('own'); row.append(em); }
-      row.append(hkBtn('run:' + id));   // a hotkey that starts this program from anywhere
+      const hb = hkBtn('run:' + id); hb.classList.add('mini'); hkShow(hb); row.append(hb);   // a hotkey that starts this program from anywhere
       row.append(mk('up', i === 0, () => move(-1)), mk('down', i === pins.length - 1, () => move(1)), mk('del', false, () => {
         CFG.pins.splice(CFG.pins.indexOf(id), 1); delete CFG.names[id]; saveCfg();
         if (a.k === 'custom') post('/__apps/remove?id=' + id).then(() => loadApps());   // an app the user added himself goes away completely
@@ -343,8 +342,12 @@
   function hkShow(btn) {
     const a = btn.dataset.hk, h = CFG.hk && CFG.hk[a];
     btn.classList.toggle('set', !!h); btn.classList.toggle('rec', rec && rec.btn === btn); btn.classList.toggle('bad', !!h && HKBAD.has(a));
-    btn.textContent = rec && rec.btn === btn ? tr('hkRec') : h ? h.l + (HKBAD.has(a) ? ' · ' + tr('hkBad') : '') : tr('hkNone');
+    const r = rec && rec.btn === btn;
+    if (btn.classList.contains('mini') && !h && !r) { btn.innerHTML = KBD; btn.title = tr('hkNone').replace('+ ', ''); return; }   // in the list of apps: just a small keyboard until a hotkey is set
+    btn.textContent = r ? tr('hkRec') : h ? h.l + (HKBAD.has(a) ? ' · ' + tr('hkBad') : '') : tr('hkNone');
+    btn.title = h && HKBAD.has(a) ? tr('hkBad') : '';
   }
+  const KBD = '<svg viewBox="0 0 24 24"><path d="M4 6h16a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2zm0 2v8h16V8zm1.5 1.5h2v2h-2zm3.5 0h2v2H9zm3.5 0h2v2h-2zm3.5 0h2v2h-2zm-9 3.5h9v1.5H7.5z"/></svg>';
   const hkAll = () => document.querySelectorAll('.hk').forEach(hkShow);
   function hkSend() {
     const lines = Object.keys(CFG.hk || {}).filter(a => a === 'toggle' || a === 'hide' || (/^run:[0-9a-f]{12}$/.test(a) && BYID[a.slice(4)])).map(a => CFG.hk[a].m + ' ' + CFG.hk[a].vk + ' ' + a);
