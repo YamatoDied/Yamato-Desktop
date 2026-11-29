@@ -57,6 +57,7 @@
     ['Увімкнути або вимкнути віджет', 'Turn a widget on or off', 'віджет виджет показати сховати увімкнути вимкнути widget show hide enable disable', 'widgets', null],
     ['Оформлення віджетів: скло, заокруглення, рамка', 'Widget look: glass, corners, border', 'скло розмиття заокруглення рамка прозорість размытие blur glass corners border opacity', 'widgets', ['Кути, скло й фон', 'Corners, glass']],
     ['Стиль віджетів як в iOS, Pixel або Nothing', 'Widget style like iOS, Pixel or Nothing', 'стиль айфон iphone ios піксель pixel material андроїд android nothing ніфінг крапки dot style', 'widgets', ['Стиль віджетів', 'Widget style']],
+    ['Еквалайзер: більше басу, голосу або високих', 'Equalizer: more bass, vocal or treble', 'еквалайзер эквалайзер eq бас басс низькі високі голос звук гучність equalizer bass treble vocal loudness sound', 'sound', ['Еквалайзер', 'Equalizer']],
     ['Кольори й оформлення віджетів', 'Widget colours and finish', 'дизайн колір кольори оформлення віджет design colour color finish', 'widgets', ['Кольори й оформлення', 'Colours & finish']],
     ['Таймер: поставити час, звук сигналу', 'Timer: set the time, alarm sound', 'таймер хвилини секунди сигнал будильник timer minutes alarm', 'widgets', ['Таймер', 'Timer']],
     ['Погода: місто, одиниці, прогноз', 'Weather: city, units, forecast', 'погода прогноз місто температура градуси weather forecast city temperature', 'widgets', ['Погода', 'Weather']],

@@ -2148,6 +2148,12 @@ class HostContext : ApplicationContext
                 SendText(r, 200, "ok");
                 return;
             }
+            if (path == "/__eq")   // Release 1.5: system-wide equalizer through Equalizer APO (class EqApo)
+            {
+                string eqBody = post ? Encoding.UTF8.GetString(ReadBody(c.Request, 4096)) : null;
+                Send(r, 200, "application/json; charset=utf-8", Encoding.UTF8.GetBytes(EqApo.Handle(post, eqBody)));
+                return;
+            }
             if (path == "/__music/open")   // Release 1.4 part 16: the Media Hub opens a music link (YouTube / Spotify / SoundCloud) in the default browser; window.open is blocked on the wallpaper page
             {
                 if (!post) { SendText(r, 405, "post only"); return; }
@@ -4403,6 +4409,117 @@ static class DdcBri
     public static bool Set(int pct)
     {
         return Each(delegate(IntPtr h) { uint mn, cu, mx; if (!GetMonitorBrightness(h, out mn, out cu, out mx) || mx <= mn) return false; return SetMonitorBrightness(h, (uint)(mn + Math.Round((mx - mn) * pct / 100.0))); }) > 0;
+    }
+}
+
+// Release 1.5: a SYSTEM-WIDE equalizer through Equalizer APO (free, open source: it is the audio driver part a normal program cannot be).
+// We never touch the user's own EQ lines: our 10 bands live in config\yamato-eq.txt, and config.txt gets ONE line "Include: yamato-eq.txt" (added once).
+// GET /__eq -> {"installed":b,"writable":b,"included":b,"on":b,"g":[10 numbers]}   POST /__eq {"on":b,"g":[...]} -> writes the file, answers the same.
+static class EqApo
+{
+    public static readonly int[] Hz = { 31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000 };
+    const string OurFile = "yamato-eq.txt", IncludeLine = "Include: yamato-eq.txt", OffMark = "# off: ";
+    static readonly object lk = new object();
+
+    static string ConfigDir()
+    {
+        string p = null;
+        try
+        {
+            using (RegistryKey b = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64))
+            using (RegistryKey k = b.OpenSubKey(@"SOFTWARE\EqualizerAPO"))
+                if (k != null) p = k.GetValue("InstallPath") as string;
+        }
+        catch (Exception) { }
+        if (string.IsNullOrEmpty(p)) p = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "EqualizerAPO");
+        string cfg = Path.Combine(p, "config");
+        return File.Exists(Path.Combine(cfg, "config.txt")) ? cfg : null;
+    }
+
+    static double[] ReadGains(string file, out bool on)
+    {
+        double[] g = new double[Hz.Length]; on = false;
+        try
+        {
+            if (!File.Exists(file)) return g;
+            foreach (string line in File.ReadAllLines(file))
+            {
+                string rest;
+                if (line.StartsWith("GraphicEQ:")) { on = true; rest = line.Substring(10); }
+                else if (line.StartsWith(OffMark)) rest = line.Substring(OffMark.Length);   // switched off: the bands are kept as a comment
+                else continue;
+                string[] parts = rest.Split(';');
+                for (int i = 0; i < parts.Length && i < g.Length; i++)
+                {
+                    string[] fv = parts[i].Trim().Split(' ');
+                    double v; if (fv.Length == 2 && double.TryParse(fv[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out v)) g[i] = v;
+                }
+            }
+        }
+        catch (Exception) { }
+        return g;
+    }
+
+    static string Json(bool installed, bool writable, bool included, bool on, double[] g, string err)
+    {
+        StringBuilder sb = new StringBuilder("{\"installed\":" + (installed ? "true" : "false") + ",\"writable\":" + (writable ? "true" : "false") + ",\"included\":" + (included ? "true" : "false") + ",\"on\":" + (on ? "true" : "false") + ",\"g\":[");
+        for (int i = 0; i < g.Length; i++) { if (i > 0) sb.Append(','); sb.Append(g[i].ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)); }
+        sb.Append(']');
+        if (err != null) sb.Append(",\"err\":\"" + err + "\"");
+        sb.Append('}');
+        return sb.ToString();
+    }
+
+    static bool CanWrite(string dir)
+    {
+        try { string t = Path.Combine(dir, ".yd-write-test"); File.WriteAllText(t, "x"); File.Delete(t); return true; } catch (Exception) { return false; }
+    }
+
+    public static string Handle(bool post, string body) { return HandleIn(ConfigDir(), post, body); }
+
+    // dir = Equalizer APO's config folder (a test passes a temporary one)
+    public static string HandleIn(string dir, bool post, string body)
+    {
+        lock (lk)
+        {
+            if (dir == null) return Json(false, false, false, false, new double[Hz.Length], null);
+            string ours = Path.Combine(dir, OurFile), main = Path.Combine(dir, "config.txt");
+            bool included = false;
+            try { foreach (string line in File.ReadAllLines(main)) if (line.Trim().Equals(IncludeLine, StringComparison.OrdinalIgnoreCase)) included = true; } catch (Exception) { }
+            bool on; double[] g = ReadGains(ours, out on);
+            if (!post) return Json(true, CanWrite(dir), included, on, g, null);
+
+            // POST: only numbers come from the page, clamped to -15..+15 dB
+            Match mo = Regex.Match(body ?? "", "\"on\"\\s*:\\s*(true|false)");
+            Match mg = Regex.Match(body ?? "", "\"g\"\\s*:\\s*\\[([^\\]]*)\\]");
+            if (mo.Success) on = mo.Groups[1].Value == "true";
+            if (mg.Success)
+            {
+                string[] vs = mg.Groups[1].Value.Split(',');
+                for (int i = 0; i < vs.Length && i < g.Length; i++)
+                {
+                    double v; if (double.TryParse(vs[i].Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out v)) g[i] = Math.Max(-15, Math.Min(15, Math.Round(v, 1)));
+                }
+            }
+            try
+            {
+                StringBuilder f = new StringBuilder("# Yamato Desktop equalizer (written by the app; change it in Yamato Desktop -> Sound)\r\n");
+                StringBuilder bands = new StringBuilder();
+                for (int i = 0; i < Hz.Length; i++) { if (i > 0) bands.Append("; "); bands.Append(Hz[i] + " " + g[i].ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)); }
+                if (on)
+                {
+                    double max = 0; foreach (double v in g) if (v > max) max = v;
+                    if (max > 0) f.Append("Preamp: -" + max.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + " dB\r\n");   // no clipping when bands go up
+                    f.Append("GraphicEQ: " + bands + "\r\n");
+                }
+                else f.Append(OffMark + bands + "\r\n");
+                File.WriteAllText(ours, f.ToString());
+                if (!included) { File.AppendAllText(main, "\r\n" + IncludeLine + "\r\n"); included = true; }
+                return Json(true, true, included, on, g, null);
+            }
+            catch (UnauthorizedAccessException) { return Json(true, false, included, on, g, "no-access"); }
+            catch (Exception) { return Json(true, false, included, on, g, "write-failed"); }
+        }
     }
 }
 
