@@ -8,7 +8,7 @@ import yd_ai, yd_audio, yd_media, yd_extra, yd_x11
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs
 
-APP_VERSION = "Release 1.4"
+APP_VERSION = "Release 1.5"
 HERE = os.path.dirname(os.path.abspath(__file__))
 APP_DIR = os.environ.get("YD_APP_DIR") or os.path.join(os.path.dirname(HERE), "app")
 DATA_DIR = os.environ.get("YD_DATA_DIR") or os.path.join(
