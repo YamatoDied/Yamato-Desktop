@@ -27,7 +27,7 @@
     const v = state.ys | 0, h = document.documentElement;
     if (v) { if (h.dataset.ys !== String(v)) h.dataset.ys = String(v); } else if (h.dataset.ys) delete h.dataset.ys;
     heads();
-    document.querySelectorAll('.ys-opt').forEach(function (b) { b.classList.toggle('on', +b.dataset.v === v); });
+    document.querySelectorAll('.ys-opt[data-v]').forEach(function (b) { b.classList.toggle('on', +b.dataset.v === v); });
   }
   window.ydYsApply = apply;
 
@@ -54,6 +54,19 @@
     c.append(tt, p, row);
     page.prepend(c);
     apply();
+    islCard(c);
+  }
+  // 2.0: the Island at the top of the screen can be switched off here (the host keeps the switch in the registry)
+  function islCard(after) {
+    if (typeof HOST === 'undefined' || !HOST || (typeof SECONDARY !== 'undefined' && SECONDARY)) return;
+    const c = document.createElement('div'); c.className = 'layout-card ys-card isl-card';
+    const tt = document.createElement('div'); tt.className = 'card-title'; tt.textContent = UA() ? '// ОСТРІВ' : '// ISLAND';
+    const p = document.createElement('p'); p.textContent = UA() ? 'Пігулка вгорі екрана: наведи курсор — музика, твої програми й пошук. Ctrl+Alt+Space відкриває пошук одразу. У повноекранних іграх ховається сама.' : 'A pill at the top of the screen: hover it for music, your apps and search. Ctrl+Alt+Space opens the search right away. Hides itself in fullscreen games.';
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'ys-opt isl-tg';
+    const show = on => { b.textContent = on ? (UA() ? 'Увімкнено' : 'On') : (UA() ? 'Вимкнено' : 'Off'); b.classList.toggle('on', on); b.dataset.on = on ? '1' : '0'; };
+    const call = v => fetch('/__island/on' + (v === undefined ? '' : '?v=' + v), {method: v === undefined ? 'GET' : 'POST', headers: {'X-YD': '1'}, cache: 'no-store'}).then(r => r.ok ? r.json() : null).then(j => { if (j) show(!!j.on); else c.remove(); }).catch(() => c.remove());
+    b.onclick = () => call(b.dataset.on === '1' ? 0 : 1);
+    c.append(tt, p, b); after.after(c); call();
   }
 
   function start() { apply(); card(); }

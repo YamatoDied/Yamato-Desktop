@@ -92,6 +92,12 @@ static class Native
     [DllImport("user32.dll")] public static extern bool UnregisterHotKey(IntPtr h, int id);
     [DllImport("ntdll.dll")] public static extern int RtlGetVersion(ref OSVERSIONINFOEX v);
     [DllImport("user32.dll")] public static extern bool DestroyIcon(IntPtr h);
+    // 2.0: the Island (a shaped always-on-top window) and the icons of the programs it starts
+    [DllImport("user32.dll")] public static extern int GetDpiForWindow(IntPtr h);
+    [DllImport("dwmapi.dll")] public static extern int DwmSetWindowAttribute(IntPtr h, int attr, ref int val, int size);
+    [DllImport("gdi32.dll")] public static extern IntPtr CreateRoundRectRgn(int x1, int y1, int x2, int y2, int w, int h);
+    [DllImport("gdi32.dll")] public static extern bool DeleteObject(IntPtr h);
+    [DllImport("user32.dll")] public static extern int SetWindowRgn(IntPtr h, IntPtr rgn, bool redraw);
     [DllImport("user32.dll")] public static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);   // YD Release: media keys (volume, previous, next, play/pause)
     // 2.9: system info (CPU load from the system times, installed / free memory)
     [StructLayout(LayoutKind.Sequential)]
@@ -217,6 +223,7 @@ class HostContext : ApplicationContext
         KillStaleBrowser(profileDir, false);     // leftovers of ALL our profiles (profile, profile_m1, ...) after a crash
         CleanOldData();                          // Release 1.3: leftovers in %LocalAppData%\YamatoDesktop (old browser components, crash dumps, metrics) are removed
         Reconcile();                             // opens one wallpaper window per monitor
+        StartIsland();                           // 2.0: the Island at the top of the screen
         started = true;
         if (first) tray.ShowBalloonTip(7000, "Yamato Desktop", "\u0410\u0432\u0442\u043e\u0437\u0430\u043f\u0443\u0441\u043a \u0437 Windows \u0443\u0432\u0456\u043c\u043a\u043d\u0435\u043d\u043e. \u0420\u0435\u0436\u0438\u043c \u0440\u0435\u0434\u0430\u0433\u0443\u0432\u0430\u043d\u043d\u044f (Edit): Ctrl+Alt+E. \u0412\u0438\u043c\u043a\u043d\u0443\u0442\u0438 \u0430\u0432\u0442\u043e\u0437\u0430\u043f\u0443\u0441\u043a: Edit \u2192 \u0420\u043e\u0437\u043a\u043b\u0430\u0434\u043a\u0430 \u2192 \u0421\u0438\u0441\u0442\u0435\u043c\u0430.", ToolTipIcon.Info);
         watchTimer.Start();
@@ -2154,6 +2161,47 @@ class HostContext : ApplicationContext
                 SendText(r, 200, "ok");
                 return;
             }
+            if (path.StartsWith("/__island/") || path.StartsWith("/__apps/"))   // 2.0: the Island (see THE ISLAND) and the programs it can start (class AppList)
+            {
+                System.Globalization.CultureInfo ic = System.Globalization.CultureInfo.InvariantCulture;
+                if (path == "/__island/shape")
+                {
+                    if (!post) { SendText(r, 405, "post only"); return; }
+                    double w, h, rr;
+                    if (!double.TryParse(c.Request.QueryString["w"], System.Globalization.NumberStyles.Float, ic, out w) || !double.TryParse(c.Request.QueryString["h"], System.Globalization.NumberStyles.Float, ic, out h)
+                        || !double.TryParse(c.Request.QueryString["r"], System.Globalization.NumberStyles.Float, ic, out rr)) { SendText(r, 400, "bad"); return; }
+                    w = Math.Max(40, Math.Min(ISL_W, w)); h = Math.Max(20, Math.Min(ISL_H - ISL_TOP, h)); rr = Math.Max(0, Math.Min(Math.Min(w, h) / 2, rr));
+                    IslShape(w, h, rr);
+                    SendText(r, 200, "ok");
+                    return;
+                }
+                if (path == "/__island/poll") { Send(r, 200, "application/json", Encoding.UTF8.GetBytes("{\"open\":" + islOpenSeq + ",\"on\":" + (IsIslandOn() ? "true" : "false") + "}")); return; }
+                if (path == "/__island/on")
+                {
+                    if (post) SetIslandOn(c.Request.QueryString["v"] == "1");
+                    Send(r, 200, "application/json", Encoding.UTF8.GetBytes("{\"on\":" + (IsIslandOn() ? "true" : "false") + "}"));
+                    return;
+                }
+                if (path == "/__island/cfg")   // pinned programs, how often each one was started (island.json next to state.json)
+                {
+                    string cf = Path.Combine(dataDir, "island.json");
+                    if (!post) { if (File.Exists(cf)) Send(r, 200, "application/json; charset=utf-8", File.ReadAllBytes(cf)); else SendText(r, 404, "none"); return; }
+                    byte[] cb = ReadBody(c.Request, 65536);
+                    if (cb == null || cb.Length < 2 || cb[0] != (byte)'{' || cb[cb.Length - 1] != (byte)'}') { SendText(r, 400, "bad"); return; }
+                    try { File.WriteAllBytes(cf + ".tmp", cb); if (File.Exists(cf)) File.Delete(cf); File.Move(cf + ".tmp", cf); SendText(r, 200, "ok"); } catch (Exception) { SendText(r, 500, "fail"); }
+                    return;
+                }
+                if (path == "/__apps/list") { Send(r, 200, "application/json; charset=utf-8", Encoding.UTF8.GetBytes(AppList.Json(c.Request.QueryString["force"] == "1"))); return; }
+                if (path == "/__apps/icon") { SendText(r, 200, AppList.Icon(c.Request.QueryString["id"] ?? "", Path.Combine(dataDir, "icons"))); return; }
+                if (path == "/__apps/run")   // only a program from the list can be started (by its id), never a path sent by the page
+                {
+                    if (!post) { SendText(r, 405, "post only"); return; }
+                    SendText(r, AppList.Run(c.Request.QueryString["id"] ?? "") ? 200 : 404, "ok");
+                    return;
+                }
+                SendText(r, 404, "no");
+                return;
+            }
             if (path == "/__eq")   // Release 1.5: system-wide equalizer through Equalizer APO (class EqApo)
             {
                 string eqBody = post ? Encoding.UTF8.GetString(ReadBody(c.Request, 4096)) : null;
@@ -3909,8 +3957,155 @@ while($true){
     void ResetBeats() { foreach (Slot s in slots.ToArray()) s.LastHb = DateTime.UtcNow; }
     void OnPowerChanged(object sender, PowerModeChangedEventArgs e) { if (e.Mode == PowerModes.Resume) { ResetBeats(); reEmbedTimer.Stop(); reEmbedTimer.Start(); } }
     void OnSessionChanged(object sender, SessionSwitchEventArgs e) { if (e.Reason == SessionSwitchReason.SessionUnlock || e.Reason == SessionSwitchReason.SessionLogon || e.Reason == SessionSwitchReason.ConsoleConnect || e.Reason == SessionSwitchReason.RemoteDisconnect) { ResetBeats(); reEmbedTimer.Stop(); reEmbedTimer.Start(); } }
+    // ---------------- 2.0: THE ISLAND ----------------
+    // A small always-on-top window at the top of the primary screen (app\island.html in its own browser profile). The window itself has a fixed size;
+    // only its REGION (the visible, clickable shape) changes, so it opens and closes without the page being laid out again, and every click outside
+    // the shape goes to the window underneath. It hides itself while a fullscreen program (a game, a video) is in front.
+    Process islProc; IntPtr islHwnd = IntPtr.Zero; int islLaunches = 0; bool islHidden = false;
+    System.Windows.Forms.Timer islTimer;
+    readonly object islLock = new object();
+    double islCw = 210, islCh = 38, islCr = 19;   // the current shape (CSS px of the page)
+    int islAnim = 0;                              // a newer animation cancels the older one
+    volatile int islOpenSeq = 0;                  // Ctrl+Alt+Space: the page opens with the search
+    const int HK_ISLAND = 9;
+    const int ISL_W = 760, ISL_H = 540, ISL_TOP = 8;   // CSS px: window size and the gap above the shape (island.js uses the same numbers)
+    static int islandOn = -1;
+    static bool IsIslandOn()
+    {
+        if (islandOn >= 0) return islandOn == 1;
+        try { using (RegistryKey k = Registry.CurrentUser.OpenSubKey(@"Software\YamatoDesktop")) { object v = k == null ? null : k.GetValue("Island"); islandOn = (v == null || Convert.ToInt32(v) != 0) ? 1 : 0; } }
+        catch (Exception) { islandOn = 1; }
+        return islandOn == 1;
+    }
+    static void SetIslandOn(bool on)
+    {
+        islandOn = on ? 1 : 0;
+        try { using (RegistryKey k = Registry.CurrentUser.CreateSubKey(@"Software\YamatoDesktop")) k.SetValue("Island", on ? 1 : 0); } catch (Exception) { }
+    }
+    void StartIsland()
+    {
+        islTimer = new System.Windows.Forms.Timer(); islTimer.Interval = 700; islTimer.Tick += delegate { try { IslTick(); } catch (Exception) { } };
+        islTimer.Start();
+        try { Native.RegisterHotKey(msg.Handle, HK_ISLAND, 0x3 | 0x4000, 0x20); } catch (Exception) { }   // Ctrl+Alt+Space (MOD_NOREPEAT)
+    }
+    void LaunchIsland()
+    {
+        string exe = FindBrowser(); if (exe == null || port == 0) return;
+        string dir = profileDir + "_island";
+        try { Directory.CreateDirectory(dir); } catch (Exception) { }
+        Rectangle b = GetMonitors()[0].Bounds;
+        string url = "http://127.0.0.1:" + port + "/island.html";
+        string args = "--app=\"" + url + "\" --user-data-dir=\"" + dir + "\" --window-position=" + (b.Left + b.Width / 2 - ISL_W / 2) + "," + b.Top + " --window-size=" + ISL_W + "," + ISL_H
+            + " --no-first-run --no-default-browser-check --disable-session-crashed-bubble --noerrdialogs --disable-infobars"
+            + " --disable-features=Translate,TranslateUI,CalculateNativeWinOcclusion,OptimizationHints,MediaRouter,AutofillServerCommunication --overscroll-history-navigation=0"
+            + " --disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows"
+            + " --disable-extensions --disable-sync --disable-component-update --disable-default-apps --disable-breakpad --disable-domain-reliability --no-pings --disable-background-mode" + GpuFlags();
+        try { ProcessStartInfo psi = new ProcessStartInfo(exe, args); psi.UseShellExecute = false; psi.CreateNoWindow = true; islProc = Process.Start(psi); islLaunches++; }
+        catch (Exception) { }
+    }
+    static IntPtr FindIslandWindow()
+    {
+        IntPtr found = IntPtr.Zero;
+        Native.EnumWindows(delegate(IntPtr h, IntPtr l)
+        {
+            StringBuilder cls = new StringBuilder(64); Native.GetClassName(h, cls, 64);
+            if (cls.ToString() != "Chrome_WidgetWin_1") return true;
+            StringBuilder t = new StringBuilder(256); Native.GetWindowText(h, t, 256);
+            if (t.ToString().IndexOf("[YDI]", StringComparison.Ordinal) >= 0) { found = h; return false; }
+            return true;
+        }, IntPtr.Zero);
+        return found;
+    }
+    void CloseIsland()
+    {
+        if (islHwnd != IntPtr.Zero && Native.IsWindow(islHwnd)) Native.PostMessage(islHwnd, 0x0010, IntPtr.Zero, IntPtr.Zero);
+        islHwnd = IntPtr.Zero;
+        try { if (islProc != null && !islProc.HasExited && !islProc.WaitForExit(1500)) islProc.Kill(); } catch (Exception) { }
+        islProc = null;
+    }
+    void IslTick()
+    {
+        if (exiting) return;
+        if (!IsIslandOn()) { if (islProc != null || islHwnd != IntPtr.Zero) CloseIsland(); islLaunches = 0; return; }
+        if (islHwnd == IntPtr.Zero || !Native.IsWindow(islHwnd))
+        {
+            islHwnd = FindIslandWindow();
+            if (islHwnd != IntPtr.Zero) { IslStyle(); IslPlace(); return; }
+            bool dead = islProc == null; try { if (islProc != null && islProc.HasExited) dead = true; } catch (Exception) { dead = true; }
+            if (dead && islLaunches < 6) LaunchIsland();   // a browser that keeps dying is not started forever
+            return;
+        }
+        bool fs = FullscreenInFront();
+        if (fs != islHidden) { islHidden = fs; Native.ShowWindow(islHwnd, fs ? 0 : 8); }   // SW_HIDE / SW_SHOWNA
+        if (!fs) Native.SetWindowPos(islHwnd, HWND_TOPMOST, 0, 0, 0, 0, 0x1 | 0x2 | SWP_NOACTIVATE);   // stays above windows that were made topmost later
+    }
+    // a game / video player covers the WHOLE primary monitor (a maximized window leaves the taskbar, so it does not count)
+    bool FullscreenInFront()
+    {
+        IntPtr fg = Native.GetForegroundWindow();
+        if (fg == IntPtr.Zero || fg == islHwnd) return false;
+        StringBuilder cn = new StringBuilder(64); Native.GetClassName(fg, cn, 64);
+        string c = cn.ToString(); if (c == "Progman" || c == "WorkerW" || c == "Shell_TrayWnd") return false;
+        uint pid; Native.GetWindowThreadProcessId(fg, out pid);
+        foreach (Slot s in slots.ToArray()) { try { if (s.Proc != null && s.Proc.Id == pid) return false; } catch (Exception) { } }   // our own wallpaper in Edit mode
+        Native.RECT rc; if (!Native.GetWindowRect(fg, out rc)) return false;
+        Rectangle b = GetMonitors()[0].Bounds;
+        return rc.Left <= b.Left && rc.Top <= b.Top && rc.Right >= b.Right && rc.Bottom >= b.Bottom;
+    }
+    double IslDpr() { try { int d = Native.GetDpiForWindow(islHwnd); if (d > 0) return d / 96.0; } catch (Exception) { } return 1.0; }
+    void IslStyle()
+    {
+        int style = Native.GetWindowLong(islHwnd, GWL_STYLE);
+        style &= ~(WS_CAPTION | WS_THICKFRAME | WS_SYSMENU | WS_MINIMIZEBOX | WS_MAXIMIZEBOX); style |= WS_POPUP;
+        Native.SetWindowLong(islHwnd, GWL_STYLE, style);
+        int ex = Native.GetWindowLong(islHwnd, GWL_EXSTYLE);
+        ex |= WS_EX_TOOLWINDOW; ex &= ~WS_EX_APPWINDOW;   // not in the taskbar / Alt+Tab
+        Native.SetWindowLong(islHwnd, GWL_EXSTYLE, ex);
+        try { int pref = 1; Native.DwmSetWindowAttribute(islHwnd, 33, ref pref, 4); } catch (Exception) { }   // no Windows 11 corner rounding of the window itself (the region is the shape)
+    }
+    void IslPlace()
+    {
+        double d = IslDpr();
+        Rectangle b = GetMonitors()[0].Bounds;
+        int ww = (int)Math.Round(ISL_W * d), wh = (int)Math.Round(ISL_H * d);
+        Native.SetWindowPos(islHwnd, HWND_TOPMOST, b.Left + (b.Width - ww) / 2, b.Top, ww, wh, SWP_FRAMECHANGED | SWP_SHOWWINDOW | SWP_NOACTIVATE);
+        double w, h, r; lock (islLock) { w = islCw; h = islCh; r = islCr; }
+        IslRegion(w, h, r);
+    }
+    void IslRegion(double w, double h, double r)
+    {
+        IntPtr hw = islHwnd; if (hw == IntPtr.Zero) return;
+        double d = IslDpr();
+        int ww = (int)Math.Round(ISL_W * d);
+        int pw = (int)Math.Round(w * d), ph = (int)Math.Round(h * d), pr = (int)Math.Round(r * d * 2);
+        int x0 = (ww - pw) / 2, y0 = (int)Math.Round(ISL_TOP * d);
+        IntPtr rgn = Native.CreateRoundRectRgn(x0, y0, x0 + pw + 1, y0 + ph + 1, pr, pr);
+        if (Native.SetWindowRgn(hw, rgn, true) == 0) Native.DeleteObject(rgn);   // on success the system owns the region
+    }
+    // the page asks for a new shape: the region follows in ~240 ms with the same ease the page uses for its own box (cubic-bezier(.2,.9,.25,1.05) ~ a soft spring)
+    void IslShape(double w, double h, double r)
+    {
+        double w0, h0, r0; int me;
+        lock (islLock) { w0 = islCw; h0 = islCh; r0 = islCr; islCw = w; islCh = h; islCr = r; me = ++islAnim; }
+        Thread t = new Thread(delegate()
+        {
+            const int N = 15;
+            for (int i = 1; i <= N; i++)
+            {
+                lock (islLock) { if (me != islAnim) return; }
+                double p = (double)i / N, e = 1 - Math.Pow(1 - p, 3);   // ease-out cubic
+                double grow = (w > w0 || h > h0) ? Math.Max(0, (1 - p) * p * 0.10) : 0;   // a small overshoot while opening (the "spring")
+                IslRegion(w0 + (w - w0) * (e + grow), h0 + (h - h0) * (e + grow), r0 + (r - r0) * e);
+                Thread.Sleep(16);
+            }
+            IslRegion(w, h, r);
+        });
+        t.IsBackground = true; t.Start();
+    }
+
     void OnMessage(Message m)
     {
+        if (m.Msg == 0x0312 && m.WParam.ToInt32() == HK_ISLAND) { islOpenSeq++; if (islHwnd != IntPtr.Zero) { if (islHidden) { islHidden = false; Native.ShowWindow(islHwnd, 8); } Native.SetForegroundWindow(islHwnd); } }   // 2.0: Ctrl+Alt+Space opens the Island with the search
         if (m.Msg == 0x0312 && m.WParam.ToInt32() == HK_EDIT) ToggleEdit(true);                 // WM_HOTKEY: Edit (default Ctrl+Alt+E)
         else if (m.Msg == 0x0312 && m.WParam.ToInt32() == HK_ASSIST) SetAssist(!assistMode);   // WM_HOTKEY: AI chat (default Ctrl+Alt+A)
         else if (m.Msg == 0x0312 && m.WParam.ToInt32() == HK_MEDIA)  { Native.keybd_event(0xB3, 0, 0, UIntPtr.Zero); Native.keybd_event(0xB3, 0, 2, UIntPtr.Zero); }  // 1.2: Play/Pause media key (VK_MEDIA_PLAY_PAUSE)
@@ -3983,7 +4178,8 @@ while($true){
             exiting = true;
             try { watchTimer.Stop(); findTimer.Stop(); reEmbedTimer.Stop(); } catch (Exception) { }
             try { Native.UnregisterHotKey(msg.Handle, HK_EDIT); Native.UnregisterHotKey(msg.Handle, HK_ASSIST);
-                  Native.UnregisterHotKey(msg.Handle, HK_MEDIA); Native.UnregisterHotKey(msg.Handle, HK_DESK); Native.UnregisterHotKey(msg.Handle, HK_RANDOM); } catch (Exception) { }
+                  Native.UnregisterHotKey(msg.Handle, HK_MEDIA); Native.UnregisterHotKey(msg.Handle, HK_DESK); Native.UnregisterHotKey(msg.Handle, HK_RANDOM); Native.UnregisterHotKey(msg.Handle, HK_ISLAND); } catch (Exception) { }
+            try { if (islTimer != null) islTimer.Stop(); CloseIsland(); } catch (Exception) { }
             RemoveMouseHook();
             try { SystemEvents.DisplaySettingsChanged -= OnDisplayChanged; SystemEvents.PowerModeChanged -= OnPowerChanged; SystemEvents.SessionSwitch -= OnSessionChanged; } catch (Exception) { }
             try { tray.Visible = false; tray.Dispose(); } catch (Exception) { }
@@ -4484,6 +4680,178 @@ static class VidCrop
 // Release 1.5: a SYSTEM-WIDE equalizer through Equalizer APO (free, open source: it is the audio driver part a normal program cannot be).
 // We never touch the user's own EQ lines: our 10 bands live in config\yamato-eq.txt, and config.txt gets ONE line "Include: yamato-eq.txt" (added once).
 // GET /__eq -> {"installed":b,"writable":b,"included":b,"on":b,"g":[10 numbers]}   POST /__eq {"on":b,"g":[...]} -> writes the file, answers the same.
+// 2.0: the programs the Island can start: shortcuts of the Start menu (all users + this user) and of the desktop, plus a few parts of Windows.
+// The page only ever sends an id from this list, so nothing else can be started through the local server.
+static class AppList
+{
+    class Item { public string Id, Name, Path, IconPath, Kind; }
+    static List<Item> items = new List<Item>(); static DateTime at = DateTime.MinValue;
+    static readonly object lk = new object();
+    static readonly Regex Junk = new Regex(@"uninstall|deinstall|\bremove\b|readme|read me|\bhelp\b|documentation|\bmanual\b|licen[cs]e|release notes|revision history|changelog|what'?s new|what is new|web ?site|\bsupport\b|\bdebug|\bguide\b|reference|\bsamples?\b|\bexamples?\b|\bfaq\b|^install |^x \(|report a problem|reset settings|command prompt for|tools for|native tools|cross tools|\bmodule docs\b|\bmanuals\b|\btestnet\b|деінстал|удалить|видалити|сайт", RegexOptions.IgnoreCase);
+    static readonly Regex JunkDir = new Regex(@"^(administrative tools|windows tools|system tools|accessibility|windows kits|visual studio tools|maintenance|startup|windows powershell|windows administrative tools)$", RegexOptions.IgnoreCase);
+    static string Hash(string s)
+    {
+        using (System.Security.Cryptography.MD5 md = System.Security.Cryptography.MD5.Create())
+        {
+            byte[] b = md.ComputeHash(Encoding.UTF8.GetBytes(s.ToLowerInvariant())); StringBuilder sb = new StringBuilder();
+            for (int i = 0; i < 6; i++) sb.Append(b[i].ToString("x2"));
+            return sb.ToString();
+        }
+    }
+    static void Scan(string dir, string kind, Dictionary<string, Item> seen, int depth)
+    {
+        if (depth > 4 || string.IsNullOrEmpty(dir) || !Directory.Exists(dir)) return;
+        try
+        {
+            foreach (string f in Directory.GetFiles(dir))
+            {
+                string ext = Path.GetExtension(f).ToLowerInvariant();
+                if (ext != ".lnk" && ext != ".url" && ext != ".appref-ms") continue;
+                string n = Path.GetFileNameWithoutExtension(f).Trim();
+                if (n.Length == 0 || Junk.IsMatch(n)) continue;
+                string key = n.ToLowerInvariant();
+                if (seen.ContainsKey(key)) continue;
+                Item it = new Item(); it.Name = n; it.Path = f; it.IconPath = f; it.Kind = kind; it.Id = Hash(f);
+                seen[key] = it;
+            }
+            foreach (string d in Directory.GetDirectories(dir)) if (!JunkDir.IsMatch(Path.GetFileName(d))) Scan(d, kind, seen, depth + 1);
+        }
+        catch (Exception) { }
+    }
+    static void Sys(Dictionary<string, Item> seen, string name, string run, string icon)
+    {
+        if (seen.ContainsKey(name.ToLowerInvariant())) return;
+        if (!File.Exists(icon)) icon = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe");
+        Item it = new Item(); it.Name = name; it.Path = run; it.IconPath = icon; it.Kind = "sys"; it.Id = Hash("sys:" + run);
+        seen[name.ToLowerInvariant()] = it;
+    }
+    static List<Item> Get(bool force)
+    {
+        lock (lk)
+        {
+            if (!force && items.Count > 0 && (DateTime.UtcNow - at).TotalSeconds < 120) return items;
+            Dictionary<string, Item> seen = new Dictionary<string, Item>();
+            Scan(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "desk", seen, 3);
+            Scan(Environment.GetFolderPath(Environment.SpecialFolder.CommonDesktopDirectory), "desk", seen, 3);
+            Scan(Environment.GetFolderPath(Environment.SpecialFolder.StartMenu), "start", seen, 0);
+            Scan(Environment.GetFolderPath(Environment.SpecialFolder.CommonStartMenu), "start", seen, 0);
+            string win = Environment.GetFolderPath(Environment.SpecialFolder.Windows), sys32 = Environment.GetFolderPath(Environment.SpecialFolder.System);
+            Sys(seen, "File Explorer", Path.Combine(win, "explorer.exe"), Path.Combine(win, "explorer.exe"));
+            Sys(seen, "Settings", "ms-settings:", Path.Combine(win, @"ImmersiveControlPanel\SystemSettings.exe"));
+            Sys(seen, "Task Manager", Path.Combine(sys32, "taskmgr.exe"), Path.Combine(sys32, "taskmgr.exe"));
+            Sys(seen, "Calculator", Path.Combine(sys32, "calc.exe"), Path.Combine(sys32, "calc.exe"));
+            List<Item> l = new List<Item>(seen.Values);
+            l.Sort(delegate(Item a, Item b) { return string.Compare(a.Name, b.Name, StringComparison.CurrentCultureIgnoreCase); });
+            items = l; at = DateTime.UtcNow;
+            return items;
+        }
+    }
+    static string Esc(string s)
+    {
+        StringBuilder sb = new StringBuilder();
+        foreach (char ch in s) { if (ch == '"' || ch == '\\') sb.Append('\\').Append(ch); else if (ch < 32) sb.Append(' '); else sb.Append(ch); }
+        return sb.ToString();
+    }
+    public static string Json(bool force)
+    {
+        StringBuilder sb = new StringBuilder("[");
+        foreach (Item it in Get(force)) { if (sb.Length > 1) sb.Append(','); sb.Append("{\"id\":\"").Append(it.Id).Append("\",\"n\":\"").Append(Esc(it.Name)).Append("\",\"k\":\"").Append(it.Kind).Append("\"}"); }
+        return sb.Append(']').ToString();
+    }
+    static Item Find(string id)
+    {
+        if (!Regex.IsMatch(id, "^[0-9a-f]{12}$")) return null;
+        foreach (Item it in Get(false)) if (it.Id == id) return it;
+        foreach (Item it in Get(true)) if (it.Id == id) return it;   // the list may be older than a program installed a minute ago
+        return null;
+    }
+    public static bool Run(string id)
+    {
+        Item it = Find(id); if (it == null) return false;
+        try { ProcessStartInfo p = new ProcessStartInfo(it.Path); p.UseShellExecute = true; Process.Start(p); return true; } catch (Exception) { return false; }
+    }
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    struct SHFILEINFO { public IntPtr hIcon; public int iIcon; public uint dwAttributes; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)] public string szDisplayName; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 80)] public string szTypeName; }
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode)] static extern IntPtr SHGetFileInfo(string path, uint attr, ref SHFILEINFO fi, uint cb, uint flags);
+    // the image list is asked through its COM interface: ImageList_GetIcon of the old comctl32 (this exe has no v6 manifest) cannot read the shell's list
+    [ComImport, Guid("46EB5926-582E-4017-9FDF-E8998DAA0950"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IImageList
+    {
+        [PreserveSig] int Add(IntPtr a, IntPtr b, out int pi);
+        [PreserveSig] int ReplaceIcon(int i, IntPtr hicon, out int pi);
+        [PreserveSig] int SetOverlayImage(int iImage, int iOverlay);
+        [PreserveSig] int Replace(int i, IntPtr a, IntPtr b);
+        [PreserveSig] int AddMasked(IntPtr a, int crMask, out int pi);
+        [PreserveSig] int Draw(IntPtr pimldp);
+        [PreserveSig] int Remove(int i);
+        [PreserveSig] int GetIcon(int i, int flags, out IntPtr picon);
+    }
+    [DllImport("shell32.dll", EntryPoint = "#727")] static extern int SHGetImageList(int list, ref Guid riid, out IImageList ppv);
+    public static string LastErr = "";
+    // a 48 px icon with its real transparency, as a data: URL (cached as PNG in %LocalAppData%\YamatoDesktop\icons)
+    public static string Icon(string id, string cacheDir)
+    {
+        Item it = Find(id); if (it == null) return "";
+        string file = Path.Combine(cacheDir, id + ".png");
+        try
+        {
+            if (!File.Exists(file))
+            {
+                Directory.CreateDirectory(cacheDir);
+                string src = it.IconPath; bool ok = false;
+                Thread t = new Thread(delegate()   // the shell wants a single-threaded (STA) thread for this
+                {
+                    try
+                    {
+                        SHFILEINFO fi = new SHFILEINFO();
+                        if (SHGetFileInfo(src, 0, ref fi, (uint)Marshal.SizeOf(typeof(SHFILEINFO)), 0x4000) == IntPtr.Zero) return;   // SHGFI_SYSICONINDEX
+                        Guid g = new Guid("46EB5926-582E-4017-9FDF-E8998DAA0950"); IImageList il;
+                        if (SHGetImageList(2, ref g, out il) != 0 || il == null) return;   // SHIL_EXTRALARGE = 48 px
+                        IntPtr hi; if (il.GetIcon(fi.iIcon, 1, out hi) != 0 || hi == IntPtr.Zero) return;
+                        try { using (Icon ico = System.Drawing.Icon.FromHandle(hi)) using (Bitmap bmp = ToArgb(ico)) bmp.Save(file, System.Drawing.Imaging.ImageFormat.Png); ok = true; }
+                        finally { Native.DestroyIcon(hi); }
+                    }
+                    catch (Exception ex) { LastErr = ex.GetType().Name + ": " + ex.Message; }
+                });
+                t.SetApartmentState(ApartmentState.STA); t.IsBackground = true; t.Start(); t.Join(4000);
+                if (!ok || !File.Exists(file)) return "";
+            }
+            return "data:image/png;base64," + Convert.ToBase64String(File.ReadAllBytes(file));
+        }
+        catch (Exception) { return ""; }
+    }
+    // Icon.ToBitmap keeps the alpha channel only sometimes: the colour and mask bitmaps are read directly instead
+    [StructLayout(LayoutKind.Sequential)] struct ICONINFO { public bool fIcon; public int x; public int y; public IntPtr hbmMask; public IntPtr hbmColor; }
+    [DllImport("user32.dll")] static extern bool GetIconInfo(IntPtr h, out ICONINFO ii);
+    static Bitmap ToArgb(Icon ico)
+    {
+        ICONINFO ii; if (!GetIconInfo(ico.Handle, out ii) || ii.hbmColor == IntPtr.Zero) return ico.ToBitmap();
+        try
+        {
+            using (Bitmap col = Bitmap.FromHbitmap(ii.hbmColor))
+            {
+                int w = col.Width, h = col.Height;
+                System.Drawing.Imaging.BitmapData bd = col.LockBits(new Rectangle(0, 0, w, h), System.Drawing.Imaging.ImageLockMode.ReadOnly, col.PixelFormat);
+                try
+                {
+                    if (System.Drawing.Image.GetPixelFormatSize(col.PixelFormat) != 32) return ico.ToBitmap();
+                    byte[] px = new byte[w * 4 * h];   // rows top to bottom (the stride of a bottom-up bitmap is negative)
+                    for (int y = 0; y < h; y++) Marshal.Copy(new IntPtr(bd.Scan0.ToInt64() + (long)y * bd.Stride), px, y * w * 4, w * 4);
+                    bool anyAlpha = false; for (int i = 3; i < px.Length; i += 4) if (px[i] != 0) { anyAlpha = true; break; }
+                    if (!anyAlpha) return ico.ToBitmap();   // an old icon without alpha: the mask is used by ToBitmap
+                    Bitmap res = new Bitmap(w, h, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+                    System.Drawing.Imaging.BitmapData rd = res.LockBits(new Rectangle(0, 0, w, h), System.Drawing.Imaging.ImageLockMode.WriteOnly, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+                    for (int y = 0; y < h; y++) Marshal.Copy(px, y * w * 4, new IntPtr(rd.Scan0.ToInt64() + (long)y * rd.Stride), w * 4);
+                    res.UnlockBits(rd);
+                    return res;
+                }
+                finally { col.UnlockBits(bd); }
+            }
+        }
+        finally { Native.DeleteObject(ii.hbmColor); if (ii.hbmMask != IntPtr.Zero) Native.DeleteObject(ii.hbmMask); }
+    }
+}
+
 static class EqApo
 {
     public static readonly int[] Hz = { 31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000 };
