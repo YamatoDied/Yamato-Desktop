@@ -94,6 +94,9 @@ static class Native
     [DllImport("user32.dll")] public static extern bool DestroyIcon(IntPtr h);
     // 2.0: the Island (a shaped always-on-top window) and the icons of the programs it starts
     [DllImport("user32.dll")] public static extern int GetDpiForWindow(IntPtr h);
+    public delegate void WinEventProc(IntPtr hook, uint ev, IntPtr hwnd, int idObject, int idChild, uint thread, uint time);
+    [DllImport("user32.dll")] public static extern IntPtr SetWinEventHook(uint evMin, uint evMax, IntPtr mod, WinEventProc proc, uint pid, uint tid, uint flags);
+    [DllImport("user32.dll")] public static extern bool UnhookWinEvent(IntPtr hook);
     [DllImport("dwmapi.dll")] public static extern int DwmSetWindowAttribute(IntPtr h, int attr, ref int val, int size);
     [DllImport("gdi32.dll")] public static extern IntPtr CreateRoundRectRgn(int x1, int y1, int x2, int y2, int w, int h);
     [DllImport("gdi32.dll")] public static extern bool DeleteObject(IntPtr h);
@@ -3982,10 +3985,28 @@ while($true){
         islandOn = on ? 1 : 0;
         try { using (RegistryKey k = Registry.CurrentUser.CreateSubKey(@"Software\YamatoDesktop")) k.SetValue("Island", on ? 1 : 0); } catch (Exception) { }
     }
+    Native.WinEventProc islFgProc; IntPtr islFgHook = IntPtr.Zero, islLocHook = IntPtr.Zero;
     void StartIsland()
     {
-        islTimer = new System.Windows.Forms.Timer(); islTimer.Interval = 700; islTimer.Tick += delegate { try { IslTick(); } catch (Exception) { } };
+        islTimer = new System.Windows.Forms.Timer(); islTimer.Interval = 400; islTimer.Tick += delegate { try { IslTick(); } catch (Exception) { } };
         islTimer.Start();
+        // 2.0: a game that takes the screen must not see the Island even for a moment (a topmost window over a fullscreen game breaks its fullscreen mode):
+        // Windows tells us right away when another window comes to the front or the front window changes its size, the timer is only the safety net
+        islFgProc = delegate(IntPtr hook, uint ev, IntPtr hwnd, int idObject, int idChild, uint thread, uint time)
+        {
+            try
+            {
+                if (ev == 0x800B && (idObject != 0 || hwnd != Native.GetForegroundWindow())) return;   // EVENT_OBJECT_LOCATIONCHANGE: only the front window itself
+                IslFullscreenCheck();
+            }
+            catch (Exception) { }
+        };
+        try
+        {
+            islFgHook = Native.SetWinEventHook(0x0003, 0x0003, IntPtr.Zero, islFgProc, 0, 0, 0x0002);    // EVENT_SYSTEM_FOREGROUND, out of context, skip our own process
+            islLocHook = Native.SetWinEventHook(0x800B, 0x800B, IntPtr.Zero, islFgProc, 0, 0, 0x0002);   // EVENT_OBJECT_LOCATIONCHANGE
+        }
+        catch (Exception) { }
         try { Native.RegisterHotKey(msg.Handle, HK_ISLAND, 0x3 | 0x4000, 0x20); } catch (Exception) { }   // Ctrl+Alt+Space (MOD_NOREPEAT)
     }
     void LaunchIsland()
@@ -3993,9 +4014,8 @@ while($true){
         string exe = FindBrowser(); if (exe == null || port == 0) return;
         string dir = profileDir + "_island";
         try { Directory.CreateDirectory(dir); } catch (Exception) { }
-        Rectangle b = GetMonitors()[0].Bounds;
         string url = "http://127.0.0.1:" + port + "/island.html";
-        string args = "--app=\"" + url + "\" --user-data-dir=\"" + dir + "\" --window-position=" + (b.Left + b.Width / 2 - ISL_W / 2) + "," + b.Top + " --window-size=" + ISL_W + "," + ISL_H
+        string args = "--app=\"" + url + "\" --user-data-dir=\"" + dir + "\" --window-position=-20000,-20000 --window-size=" + ISL_W + "," + ISL_H   // starts outside the screen; IslPlace brings it in once it has its shape
             + " --no-first-run --no-default-browser-check --disable-session-crashed-bubble --noerrdialogs --disable-infobars"
             + " --disable-features=Translate,TranslateUI,CalculateNativeWinOcclusion,OptimizationHints,MediaRouter,AutofillServerCommunication --overscroll-history-navigation=0"
             + " --disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows"
@@ -4035,9 +4055,15 @@ while($true){
             if (dead && islLaunches < 6) LaunchIsland();   // a browser that keeps dying is not started forever
             return;
         }
+        if (!IslFullscreenCheck()) Native.SetWindowPos(islHwnd, HWND_TOPMOST, 0, 0, 0, 0, 0x1 | 0x2 | SWP_NOACTIVATE);   // stays above windows that were made topmost later
+    }
+    // hides / shows the Island; true = something fullscreen is in front
+    bool IslFullscreenCheck()
+    {
+        if (islHwnd == IntPtr.Zero || !Native.IsWindow(islHwnd)) return false;
         bool fs = FullscreenInFront();
         if (fs != islHidden) { islHidden = fs; Native.ShowWindow(islHwnd, fs ? 0 : 8); }   // SW_HIDE / SW_SHOWNA
-        if (!fs) Native.SetWindowPos(islHwnd, HWND_TOPMOST, 0, 0, 0, 0, 0x1 | 0x2 | SWP_NOACTIVATE);   // stays above windows that were made topmost later
+        return fs;
     }
     // a game / video player covers the WHOLE primary monitor (a maximized window leaves the taskbar, so it does not count)
     bool FullscreenInFront()
@@ -4068,8 +4094,11 @@ while($true){
         double d = IslDpr();
         Rectangle b = GetMonitors()[0].Bounds;
         int ww = (int)Math.Round(ISL_W * d), wh = (int)Math.Round(ISL_H * d);
-        Native.SetWindowPos(islHwnd, HWND_TOPMOST, b.Left + (b.Width - ww) / 2, b.Top, ww, wh, SWP_FRAMECHANGED | SWP_SHOWWINDOW | SWP_NOACTIVATE);
         double w, h, r; lock (islLock) { w = islCw; h = islCh; r = islCr; }
+        IslRegion(w, h, r);   // the shape first, then the window comes on screen (it was started far outside it), so the full grey window is never seen
+        islHidden = FullscreenInFront();
+        Native.SetWindowPos(islHwnd, HWND_TOPMOST, b.Left + (b.Width - ww) / 2, b.Top, ww, wh, SWP_FRAMECHANGED | SWP_NOACTIVATE | (islHidden ? 0 : SWP_SHOWWINDOW));
+        if (islHidden) Native.ShowWindow(islHwnd, 0);
         IslRegion(w, h, r);
     }
     void IslRegion(double w, double h, double r)
@@ -4179,7 +4208,7 @@ while($true){
             try { watchTimer.Stop(); findTimer.Stop(); reEmbedTimer.Stop(); } catch (Exception) { }
             try { Native.UnregisterHotKey(msg.Handle, HK_EDIT); Native.UnregisterHotKey(msg.Handle, HK_ASSIST);
                   Native.UnregisterHotKey(msg.Handle, HK_MEDIA); Native.UnregisterHotKey(msg.Handle, HK_DESK); Native.UnregisterHotKey(msg.Handle, HK_RANDOM); Native.UnregisterHotKey(msg.Handle, HK_ISLAND); } catch (Exception) { }
-            try { if (islTimer != null) islTimer.Stop(); CloseIsland(); } catch (Exception) { }
+            try { if (islTimer != null) islTimer.Stop(); if (islFgHook != IntPtr.Zero) Native.UnhookWinEvent(islFgHook); if (islLocHook != IntPtr.Zero) Native.UnhookWinEvent(islLocHook); CloseIsland(); } catch (Exception) { }
             RemoveMouseHook();
             try { SystemEvents.DisplaySettingsChanged -= OnDisplayChanged; SystemEvents.PowerModeChanged -= OnPowerChanged; SystemEvents.SessionSwitch -= OnSessionChanged; } catch (Exception) { }
             try { tray.Visible = false; tray.Dispose(); } catch (Exception) { }
