@@ -47,7 +47,7 @@ svg { width: 100%; height: 100%; fill: currentColor; display: block; }
 .isl.music .hello b { font-size: var(--t-5); }   /* the clock stays while music plays, a little smaller */
 .np-cover { position: relative; width: 72px; height: 72px; flex: none; }
 .np-art { width: 72px; height: 72px; border-radius: var(--r-m); object-fit: cover; background: var(--fill-2); display: block; }
-.np-art.app { object-fit: contain; padding: 14px; background: linear-gradient(135deg, rgba(255,255,255,.14), rgba(255,255,255,.04)); }   /* no cover: the playing app's own icon */
+.np-art.appicon { object-fit: contain; padding: 14px; background: linear-gradient(135deg, rgba(255,255,255,.14), rgba(255,255,255,.04)); }   /* no cover: the playing app's own icon */
 .np-src { position: absolute; right: -5px; bottom: -5px; width: 24px; height: 24px; border-radius: 7px; background: #000; padding: 2px; display: none; }
 .np-src.on { display: block; }
 .np-time { display: flex; justify-content: space-between; margin-top: 4px; font-size: 11px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
@@ -157,6 +157,15 @@ svg { width: 100%; height: 100%; fill: currentColor; display: block; }
 .ed-row .hk.mini:not(.set):not(.rec), .ed-row button.up, .ed-row button.down, .ed-row button.del { opacity: 0; transition: opacity var(--d-fast) var(--ease), background var(--d-fast) var(--ease), color var(--d-fast) var(--ease); }
 .ed-row:hover .hk.mini, .ed-row:hover button.up, .ed-row:hover button.down, .ed-row:hover button.del, .ed-row:focus-within button { opacity: 1; }
 .ed-row:hover button:disabled { opacity: .2; }
+/* drag to reorder (island.js sortable) */
+.grip { width: 18px; height: 30px; display: grid; place-items: center; color: var(--ink-3); cursor: grab; flex: none; touch-action: none; transition: color var(--d-fast) var(--ease); }
+.grip svg { width: 16px; height: 16px; }
+.ed-row:hover .grip { color: var(--ink-2); }
+.dragging { position: relative; z-index: 5; cursor: grabbing !important; transition: none !important; }
+.ed-row.dragging { background: var(--fill-2); box-shadow: 0 10px 30px -8px rgba(0,0,0,.8); }
+.app.dragging { background: var(--fill-2); transform-origin: 50% 50%; box-shadow: 0 10px 24px -8px rgba(0,0,0,.8); }
+.sorting, .sorting * { user-select: none; }
+.apps .app { touch-action: none; }
 .ed-row { height: 44px; }
 .ed-row input { font-weight: 500; }
 .ed-row input:not(:focus):not(:hover) { padding-left: 4px; }

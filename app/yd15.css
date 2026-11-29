@@ -96,15 +96,24 @@ html[data-ys="3"] body :is(.panel-head,.tw-head,.dw-head,.cl-head,.pw-head,.wt-h
   font-family:var(--ys-font)!important;font-size:11px!important;font-weight:500!important;letter-spacing:.16em!important;text-transform:uppercase!important;color:rgba(255,255,255,.72)!important}
 html[data-ys="3"] body :is(.panel-head,.tw-head,.dw-head,.cl-head,.pw-head,.wt-head,.ch-head)>span:first-child::before{
   content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--ys-red);margin-right:9px;vertical-align:1px;box-shadow:0 0 8px rgba(255,43,43,.65)}
-/* dot-matrix: the digits are filled with a dot grid instead of a solid colour */
-html[data-ys="3"] .clock{font-family:"Bahnschrift","Segoe UI",sans-serif!important;font-weight:700!important;--ls:.02em!important;
-  background:var(--ys-dots);-webkit-background-clip:text;background-clip:text;color:transparent!important;filter:none!important}
-html[data-ys="3"] .clock *{color:transparent!important}
+/* 2.0: the big clock is a real dot-matrix display (#ndClock, drawn by yd15.js); no box around it, the date sits under it */
+html[data-ys="3"] body #heroCopy{background:none!important;border-color:transparent!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+  display:flex!important;flex-direction:column;align-items:center;gap:14px}
+html[data-ys="3"] body #heroCopy::before,html[data-ys="3"] body #heroCopy::after{display:none!important}
+html[data-ys="3"] body #heroCopy #clock{display:none!important}
+#ndClock{display:flex;align-items:flex-start;gap:.6em;height:clamp(84px,8.6vw,170px);filter:drop-shadow(0 4px 24px rgba(0,0,0,.45))}
+#ndClock svg{height:100%;width:auto;overflow:visible}
+#ndClock circle.on{fill:#fff}
+#ndClock circle.off{fill:rgba(255,255,255,.075)}
+#ndClock circle.cl{fill:var(--ys-red,#ff2b2b);animation:ndBlink 1s steps(1) infinite}
+#ndClock span{font:500 clamp(13px,1.1vw,20px)/1 "Cascadia Mono","Consolas",monospace;letter-spacing:.2em;color:rgba(255,255,255,.7);padding-top:.3em}
+@keyframes ndBlink{50%{fill:rgba(255,43,43,.18)}}
+html.yd-paused #ndClock circle.cl{animation:none}
 /* the timer digits are dot-matrix too; when the time is up they glow red (the Nothing accent) */
 html[data-ys="3"] body .tw-time{font-family:"Bahnschrift","Segoe UI",sans-serif!important;font-weight:700!important;
   background:var(--ys-dots);-webkit-background-clip:text;background-clip:text;color:transparent!important}
 html[data-ys="3"] body .timer-widget.is-done .tw-time{background:radial-gradient(circle at 50% 50%,var(--ys-red) 0 42%,transparent 46%) 0 0/calc(1em/11) calc(1em/11);-webkit-background-clip:text;background-clip:text}
-html[data-ys="3"] .date{font-family:var(--ys-font);font-weight:500;--ls:.3em;color:rgba(255,255,255,.7);white-space:nowrap}
+html[data-ys="3"] .date{font-family:var(--ys-font)!important;font-weight:500!important;--ls:.3em;font-size:clamp(12px,.95vw,17px)!important;color:rgba(255,255,255,.72)!important;white-space:nowrap;text-shadow:0 1px 8px rgba(0,0,0,.5)}
 /* Nothing is monochrome: inside the widgets the accent (sliders, bars, icons) is white */
 html[data-ys="3"] body :is(.panel,.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.weather-widget,.chaos-widget,.ai-panel,.media-hub-widget,.wk-widget){--accent:#f2f2f2;--a:242,242,242}
 html[data-ys="3"] .date::after{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--ys-red);margin-left:12px;vertical-align:2px}

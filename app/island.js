@@ -11,22 +11,22 @@
   // ---------------- language + the desktop's widget style ----------------
   let UA = true;
   const T = {
-    q: ['Пошук програм…', 'Search apps…'], hint: ['ПКМ по іконці — відкріпити', 'Right-click an icon to unpin'],
-    hintQ: ['Enter — відкрити · ☆ — закріпити', 'Enter to open · ☆ to pin'], none: ['Нічого не знайдено', 'Nothing found'],
-    noPins: ['Знайди програму в пошуку й натисни ☆, щоб закріпити її тут', 'Find an app in the search and press ☆ to pin it here'],
-    bat: ['Батарея', 'Battery'], charging: ['заряджається', 'charging'],
-    edT: ['Мої програми', 'My apps'], edS: ['до 16 · назву можна змінити', 'up to 16 · names can be changed'],
-    edAdd: ['+ Додати свою програму…', '+ Add your own app…'], edDone: ['Готово', 'Done'],
-    edEmpty: ['Поки порожньо. Додай програму кнопкою нижче або знайди в пошуку й натисни ☆.', 'Empty for now. Add an app below, or find one in the search and press ☆.'],
-    labels: ['Назви під іконками', 'Names under the icons'],
-    hkToggle: ['Відкрити / закрити острів', 'Open / close the Island'], hkHide: ['Сховати / показати острів', 'Hide / show the Island'],
-    hkNone: ['+ гаряча клавіша', '+ hotkey'], hkRec: ['Натисни клавіші…', 'Press the keys…'], hkBad: ['зайнято', 'taken'],
-    hkNote: ['Клікни й натисни комбінацію з Ctrl, Alt, Shift або Win. Esc — скасувати, Backspace — прибрати.', 'Click, then press a combo with Ctrl, Alt, Shift or Win. Esc cancels, Backspace removes it.'],
-    pinOn: ['Закріплено: острів видно навіть поверх ігор', 'Pinned: the Island stays even over games'], pinOff: ['Закріпити поверх ігор (зараз ховається в іграх)', 'Keep over games (now it hides in games)'],
-    hideT: ['Сховати острів. Повернути: значок Yamato в треї або твоя гаряча клавіша', 'Hide the Island. Bring it back: the Yamato tray icon or your hotkey'],
-    up: ['Вище', 'Up'], down: ['Нижче', 'Down'], del: ['Прибрати', 'Remove'], own: ['своя', 'own'], full: ['Уже 16 програм — прибери якусь', 'Already 16 apps — remove one first'],
-    days: [['неділя', 'понеділок', 'вівторок', 'середа', 'четвер', 'пʼятниця', 'субота'], ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']],
-    months: [['січня', 'лютого', 'березня', 'квітня', 'травня', 'червня', 'липня', 'серпня', 'вересня', 'жовтня', 'листопада', 'грудня'], ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']]
+    q: ['РџРѕС€СѓРє РїСЂРѕРіСЂР°РјвЂ¦', 'Search appsвЂ¦'], hint: ['РџРљРњ РїРѕ С–РєРѕРЅС†С– вЂ” РІС–РґРєСЂС–РїРёС‚Рё', 'Right-click an icon to unpin'],
+    hintQ: ['Enter вЂ” РІС–РґРєСЂРёС‚Рё В· в† вЂ” Р·Р°РєСЂС–РїРёС‚Рё', 'Enter to open В· в† to pin'], none: ['РќС–С‡РѕРіРѕ РЅРµ Р·РЅР°Р№РґРµРЅРѕ', 'Nothing found'],
+    noPins: ['Р—РЅР°Р№РґРё РїСЂРѕРіСЂР°РјСѓ РІ РїРѕС€СѓРєСѓ Р№ РЅР°С‚РёСЃРЅРё в†, С‰РѕР± Р·Р°РєСЂС–РїРёС‚Рё С—С— С‚СѓС‚', 'Find an app in the search and press в† to pin it here'],
+    bat: ['Р‘Р°С‚Р°СЂРµСЏ', 'Battery'], charging: ['Р·Р°СЂСЏРґР¶Р°С”С‚СЊСЃСЏ', 'charging'],
+    edT: ['РњРѕС— РїСЂРѕРіСЂР°РјРё', 'My apps'], edS: ['РґРѕ 16 В· РїРµСЂРµС‚СЏРіСѓР№, С‰РѕР± Р·РјС–РЅРёС‚Рё РїРѕСЂСЏРґРѕРє', 'up to 16 В· drag to reorder'],
+    edAdd: ['+ Р”РѕРґР°С‚Рё СЃРІРѕСЋ РїСЂРѕРіСЂР°РјСѓвЂ¦', '+ Add your own appвЂ¦'], edDone: ['Р“РѕС‚РѕРІРѕ', 'Done'],
+    edEmpty: ['РџРѕРєРё РїРѕСЂРѕР¶РЅСЊРѕ. Р”РѕРґР°Р№ РїСЂРѕРіСЂР°РјСѓ РєРЅРѕРїРєРѕСЋ РЅРёР¶С‡Рµ Р°Р±Рѕ Р·РЅР°Р№РґРё РІ РїРѕС€СѓРєСѓ Р№ РЅР°С‚РёСЃРЅРё в†.', 'Empty for now. Add an app below, or find one in the search and press в†.'],
+    labels: ['РќР°Р·РІРё РїС–Рґ С–РєРѕРЅРєР°РјРё', 'Names under the icons'], drag: ['РџРµСЂРµС‚СЏРіРЅРё, С‰РѕР± Р·РјС–РЅРёС‚Рё РїРѕСЂСЏРґРѕРє', 'Drag to change the order'],
+    hkToggle: ['Р’С–РґРєСЂРёС‚Рё / Р·Р°РєСЂРёС‚Рё РѕСЃС‚СЂС–РІ', 'Open / close the Island'], hkHide: ['РЎС…РѕРІР°С‚Рё / РїРѕРєР°Р·Р°С‚Рё РѕСЃС‚СЂС–РІ', 'Hide / show the Island'],
+    hkNone: ['+ РіР°СЂСЏС‡Р° РєР»Р°РІС–С€Р°', '+ hotkey'], hkRec: ['РќР°С‚РёСЃРЅРё РєР»Р°РІС–С€С–вЂ¦', 'Press the keysвЂ¦'], hkBad: ['Р·Р°Р№РЅСЏС‚Рѕ', 'taken'],
+    hkNote: ['РљР»С–РєРЅРё Р№ РЅР°С‚РёСЃРЅРё РєРѕРјР±С–РЅР°С†С–СЋ Р· Ctrl, Alt, Shift Р°Р±Рѕ Win. Esc вЂ” СЃРєР°СЃСѓРІР°С‚Рё, Backspace вЂ” РїСЂРёР±СЂР°С‚Рё.', 'Click, then press a combo with Ctrl, Alt, Shift or Win. Esc cancels, Backspace removes it.'],
+    pinOn: ['Р—Р°РєСЂС–РїР»РµРЅРѕ: РѕСЃС‚СЂС–РІ РІРёРґРЅРѕ РЅР°РІС–С‚СЊ РїРѕРІРµСЂС… С–РіРѕСЂ', 'Pinned: the Island stays even over games'], pinOff: ['Р—Р°РєСЂС–РїРёС‚Рё РїРѕРІРµСЂС… С–РіРѕСЂ (Р·Р°СЂР°Р· С…РѕРІР°С”С‚СЊСЃСЏ РІ С–РіСЂР°С…)', 'Keep over games (now it hides in games)'],
+    hideT: ['РЎС…РѕРІР°С‚Рё РѕСЃС‚СЂС–РІ. РџРѕРІРµСЂРЅСѓС‚Рё: Р·РЅР°С‡РѕРє Yamato РІ С‚СЂРµС— Р°Р±Рѕ С‚РІРѕСЏ РіР°СЂСЏС‡Р° РєР»Р°РІС–С€Р°', 'Hide the Island. Bring it back: the Yamato tray icon or your hotkey'],
+    up: ['Р’РёС‰Рµ', 'Up'], down: ['РќРёР¶С‡Рµ', 'Down'], del: ['РџСЂРёР±СЂР°С‚Рё', 'Remove'], own: ['СЃРІРѕСЏ', 'own'], full: ['РЈР¶Рµ 16 РїСЂРѕРіСЂР°Рј вЂ” РїСЂРёР±РµСЂРё СЏРєСѓСЃСЊ', 'Already 16 apps вЂ” remove one first'],
+    days: [['РЅРµРґС–Р»СЏ', 'РїРѕРЅРµРґС–Р»РѕРє', 'РІС–РІС‚РѕСЂРѕРє', 'СЃРµСЂРµРґР°', 'С‡РµС‚РІРµСЂ', 'РїКјСЏС‚РЅРёС†СЏ', 'СЃСѓР±РѕС‚Р°'], ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']],
+    months: [['СЃС–С‡РЅСЏ', 'Р»СЋС‚РѕРіРѕ', 'Р±РµСЂРµР·РЅСЏ', 'РєРІС–С‚РЅСЏ', 'С‚СЂР°РІРЅСЏ', 'С‡РµСЂРІРЅСЏ', 'Р»РёРїРЅСЏ', 'СЃРµСЂРїРЅСЏ', 'РІРµСЂРµСЃРЅСЏ', 'Р¶РѕРІС‚РЅСЏ', 'Р»РёСЃС‚РѕРїР°РґР°', 'РіСЂСѓРґРЅСЏ'], ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']]
   };
   const tr = k => T[k][UA ? 0 : 1];
   function texts() {
@@ -84,7 +84,7 @@
   }
   let openT = 0, closeT = 0;
   isl.addEventListener('mouseenter', () => { clearTimeout(closeT); if (!open) openT = setTimeout(() => setOpen(true), 40); });   // just hovering opens it (a tiny wait so a mouse passing by does not)
-  isl.addEventListener('mouseleave', () => { clearTimeout(openT); if (open && !picking && !isl.classList.contains('edit') && !(q.value && document.activeElement === q)) closeT = setTimeout(() => setOpen(false), 160); });
+  isl.addEventListener('mouseleave', () => { clearTimeout(openT); if (open && !picking && !isl.classList.contains('edit') && !document.querySelector('.dragging') && !(q.value && document.activeElement === q)) closeT = setTimeout(() => setOpen(false), 160); });
   window.addEventListener('blur', () => setTimeout(() => { if (!document.hasFocus() && !picking) setOpen(false); }, 120));
   new ResizeObserver(() => { if (open) fit(); }).observe(panel);
   addEventListener('resize', () => { cur = ''; fit(); });   // the host changed the window: the offset is sent again
@@ -116,8 +116,8 @@
   }
   function srcIcon() {
     const a = srcApp(MD.app), s = $('npSrc'), big = $('npArt');
-    const put = src => { s.src = src; s.classList.toggle('on', MD.cover); if (!MD.cover) { big.src = src; big.classList.add('app'); } };
-    s.classList.remove('on'); if (!MD.cover) { big.classList.remove('app'); big.src = NOART; }
+    const put = src => { s.src = src; s.classList.toggle('on', MD.cover); if (!MD.cover) { big.src = src; big.classList.add('appicon'); } };
+    s.classList.remove('on'); if (!MD.cover) { big.classList.remove('appicon'); big.src = NOART; }
     if (!a) return;
     if (ICON[a.id]) put(ICON[a.id]);
     else api('/__apps/icon?id=' + a.id).then(r => r.text()).then(x => { if (/^data:image\/png;base64,/.test(x)) { ICON[a.id] = x; put(x); } }).catch(() => {});
@@ -156,7 +156,7 @@
     api('/__mediaart').then(r => r.text()).then(x => {
       x = (x || '').trim(); if (/^data:[^;,]*;base64,/.test(x) && !/^data:image\//.test(x)) x = x.replace(/^data:[^;,]*/, 'data:image/jpeg');
       const ok = /^data:image\//.test(x) && x.length > 200;
-      MD.cover = ok; $('npArt').classList.remove('app');
+      MD.cover = ok; $('npArt').classList.remove('appicon');
       for (const el of [$('pArt'), $('npArt')]) el.src = ok ? x : NOART;
       srcIcon();   // no cover: the app's own icon takes its place; with a cover it is a small badge in the corner
     }).catch(() => {});
@@ -177,7 +177,7 @@
   let APPS = [], BYID = {}, CFG = {pins: [], uses: {}, names: {}};
   const nm = a => (CFG.names[a.id] || a.n);   // the user's own name for an app (editor), else the shortcut's name
   const ICON = {};
-  const DEFAULT_PINS = [/^file explorer$|^провідник$/i, /^google chrome$|^microsoft edge$|^firefox$|^opera/i, /^telegram/i, /^discord$/i, /^spotify$/i, /^steam$/i, /^obs studio$/i, /^settings$/i];
+  const DEFAULT_PINS = [/^file explorer$|^РїСЂРѕРІС–РґРЅРёРє$/i, /^google chrome$|^microsoft edge$|^firefox$|^opera/i, /^telegram/i, /^discord$/i, /^spotify$/i, /^steam$/i, /^obs studio$/i, /^settings$/i];
   function saveCfg() { api('/__island/cfg', {method: 'POST', body: JSON.stringify(CFG)}).catch(() => {}); }
   function loadApps(force) {
     return api('/__apps/list' + (force ? '?force=1' : '')).then(r => r.ok ? r.json() : []).then(l => {
@@ -225,12 +225,13 @@
     const pins = CFG.pins.filter(id => BYID[id]);
     if (!pins.length) { const e = document.createElement('div'); e.className = 'empty'; e.textContent = tr('noPins'); appsEl.appendChild(e); return; }
     for (const id of pins) {
-      const a = BYID[id], b = document.createElement('button'); b.className = 'app'; b.title = nm(a) + '\n' + tr('hint');
+      const a = BYID[id], b = document.createElement('button'); b.className = 'app'; b.dataset.id = id; b.title = nm(a) + '\n' + tr('hint');
       const ic = document.createElement('div'); ic.className = 'ic'; const s = document.createElement('span'); s.textContent = nm(a);
       b.append(ic, s); appsEl.appendChild(b); icon(id, ic, nm(a).charAt(0).toUpperCase());
-      b.addEventListener('click', () => run(id));
+      b.addEventListener('click', () => { if (performance.now() - dragJustEnded > 300) run(id); });   // the end of a drag is not a click
       b.addEventListener('contextmenu', e => { e.preventDefault(); togglePin(id); });
     }
+    sortable(appsEl, '.app', null, 'xy');   // drag an icon to change the order
   }
 
   // ---------------- search ----------------
@@ -274,7 +275,8 @@
   const SVG = {
     up: '<svg viewBox="0 0 24 24"><path d="M12 7l6 6-1.4 1.4L12 9.8l-4.6 4.6L6 13z"/></svg>',
     down: '<svg viewBox="0 0 24 24"><path d="M12 17l-6-6 1.4-1.4 4.6 4.6 4.6-4.6L18 11z"/></svg>',
-    del: '<svg viewBox="0 0 24 24"><path d="M6.4 5L12 10.6 17.6 5 19 6.4 13.4 12l5.6 5.6-1.4 1.4-5.6-5.6L6.4 19 5 17.6l5.6-5.6L5 6.4z"/></svg>'
+    del: '<svg viewBox="0 0 24 24"><path d="M6.4 5L12 10.6 17.6 5 19 6.4 13.4 12l5.6 5.6-1.4 1.4-5.6-5.6L6.4 19 5 17.6l5.6-5.6L5 6.4z"/></svg>',
+    grip: '<svg viewBox="0 0 24 24"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg>'
   };
   function edit(v) {
     isl.classList.toggle('edit', v);
@@ -293,16 +295,63 @@
       inp.addEventListener('change', () => { const v = inp.value.trim(); if (!v || v === a.n) delete CFG.names[id]; else CFG.names[id] = v; inp.value = nm(a); saveCfg(); });
       inp.addEventListener('keydown', e => { if (e.key === 'Enter') inp.blur(); });
       const mk = (k, dis, fn) => { const b = document.createElement('button'); b.innerHTML = SVG[k]; b.title = tr(k); b.className = k; b.disabled = dis; b.addEventListener('click', fn); return b; };
-      const move = d => { const j = CFG.pins.indexOf(id), k = j + d; if (k < 0 || k >= CFG.pins.length) return; CFG.pins.splice(j, 1); CFG.pins.splice(k, 0, id); saveCfg(); renderEd(); };
-      row.append(ic, inp);
-      row.append(mk('up', i === 0, () => move(-1)), mk('down', i === pins.length - 1, () => move(1)), mk('del', false, () => {
+      row.dataset.id = id;
+      const grip = document.createElement('span'); grip.className = 'grip'; grip.title = tr('drag'); grip.innerHTML = SVG.grip;
+      row.append(grip, ic, inp);
+      row.append(mk('del', false, () => {
         CFG.pins.splice(CFG.pins.indexOf(id), 1); delete CFG.names[id]; saveCfg();
         if (a.k === 'custom') post('/__apps/remove?id=' + id).then(() => loadApps());   // an app the user added himself goes away completely
         renderEd();
       }));
       L.appendChild(row); icon(id, ic, nm(a).charAt(0).toUpperCase());
     });
+    sortable(L, '.ed-row', '.grip', 'y');
     if (open) fit();
+  }
+  /* DRAG TO REORDER (the editor list by its grip, the row of icons by the icon itself). Pointer events, not HTML drag and drop:
+     the item follows the mouse, the others slide out of the way, the new order is saved on release. A drag never counts as a click. */
+  let dragJustEnded = 0;
+  function sortable(box, itemSel, handleSel, axis) {
+    if (box._sortable) return; box._sortable = 1;   // the list is rebuilt often; one listener on the box is enough
+    box.addEventListener('pointerdown', e => {
+      if (e.button !== 0) return;
+      const item = e.target.closest(itemSel); if (!item || !box.contains(item)) return;
+      if (handleSel && !e.target.closest(handleSel)) return;
+      const sx = e.clientX, sy = e.clientY, pid = e.pointerId; let on = false;
+      const items = () => [...box.querySelectorAll(itemSel)];
+      const move = ev => {
+        const dx = ev.clientX - sx, dy = ev.clientY - sy;
+        if (!on) { if (Math.hypot(dx, dy) < 6) return; on = true; item.classList.add('dragging'); box.classList.add('sorting'); try { box.setPointerCapture(pid); } catch (_) {} }
+        item.style.transform = axis === 'y' ? 'translateY(' + dy + 'px)' : 'translate(' + dx + 'px,' + dy + 'px)';
+        const r0 = item.getBoundingClientRect(), cx = r0.left + r0.width / 2, cy = r0.top + r0.height / 2;
+        for (const o of items()) {
+          if (o === item) continue;
+          const r = o.getBoundingClientRect();
+          const past = axis === 'y' ? (cy > r.top + r.height / 2 && item.compareDocumentPosition(o) & 4) || (cy < r.top + r.height / 2 && item.compareDocumentPosition(o) & 2)
+                                    : cx > r.left && cx < r.right && cy > r.top && cy < r.bottom;
+          if (!past) continue;
+          const before = item.compareDocumentPosition(o) & 2;   // o is before the item -> put the item before o, else after
+          const was = item.getBoundingClientRect();
+          box.insertBefore(item, before ? o : o.nextSibling);
+          const now = item.getBoundingClientRect();
+          // keep the item under the mouse after it jumped in the DOM
+          const ox = axis === 'y' ? 0 : now.left - was.left, oy = now.top - was.top;
+          item._ox = (item._ox || 0) + ox; item._oy = (item._oy || 0) + oy;
+          break;
+        }
+        if (item._ox || item._oy) item.style.transform = axis === 'y' ? 'translateY(' + (dy - (item._oy || 0)) + 'px)' : 'translate(' + (dx - (item._ox || 0)) + 'px,' + (dy - (item._oy || 0)) + 'px)';
+      };
+      const up = () => {
+        removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', up);
+        if (!on) return;
+        dragJustEnded = performance.now();
+        item.classList.remove('dragging'); box.classList.remove('sorting'); item.style.transform = ''; item._ox = item._oy = 0;
+        const order = items().map(x => x.dataset.id).filter(Boolean);
+        CFG.pins = order.concat(CFG.pins.filter(id => !order.includes(id))); saveCfg();
+        if (box === appsEl) renderApps(); else renderEd();
+      };
+      addEventListener('pointermove', move); addEventListener('pointerup', up); addEventListener('pointercancel', up);
+    });
   }
   $('gear').addEventListener('click', () => edit(true));
   $('edLabels').addEventListener('click', () => { CFG.labels = CFG.labels === false; saveCfg(); labels(); });
@@ -345,7 +394,7 @@
   // CFG.hk = {action: {m: mods (Alt 1, Ctrl 2, Shift 4, Win 8), vk, l: label}}, action = toggle | hide | run:<id>. The host registers them (island-hk.txt).
   let rec = null, HKBAD = new Set();
   const KEYV = {Space: 32, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40, Home: 36, End: 35, PageUp: 33, PageDown: 34, Insert: 45, Backquote: 192, Minus: 189, Equal: 187, BracketLeft: 219, BracketRight: 221, Backslash: 220, Semicolon: 186, Quote: 222, Comma: 188, Period: 190, Slash: 191, Tab: 9, Enter: 13};
-  const KEYN = {32: 'Space', 37: '←', 38: '↑', 39: '→', 40: '↓', 36: 'Home', 35: 'End', 33: 'PgUp', 34: 'PgDn', 45: 'Ins', 192: '`', 189: '-', 187: '=', 219: '[', 221: ']', 220: '\\', 186: ';', 222: "'", 188: ',', 190: '.', 191: '/', 9: 'Tab', 13: 'Enter'};
+  const KEYN = {32: 'Space', 37: 'в†ђ', 38: 'в†‘', 39: 'в†’', 40: 'в†“', 36: 'Home', 35: 'End', 33: 'PgUp', 34: 'PgDn', 45: 'Ins', 192: '`', 189: '-', 187: '=', 219: '[', 221: ']', 220: '\\', 186: ';', 222: "'", 188: ',', 190: '.', 191: '/', 9: 'Tab', 13: 'Enter'};
   function vkOf(code) {
     let m;
     if ((m = /^Key([A-Z])$/.exec(code))) return m[1].charCodeAt(0);
@@ -361,7 +410,7 @@
     btn.classList.toggle('set', !!h); btn.classList.toggle('rec', rec && rec.btn === btn); btn.classList.toggle('bad', !!h && HKBAD.has(a));
     const r = rec && rec.btn === btn;
     if (btn.classList.contains('mini') && !h && !r) { btn.innerHTML = KBD; btn.title = tr('hkNone').replace('+ ', ''); return; }   // in the list of apps: just a small keyboard until a hotkey is set
-    btn.textContent = r ? tr('hkRec') : h ? h.l + (HKBAD.has(a) ? ' · ' + tr('hkBad') : '') : tr('hkNone');
+    btn.textContent = r ? tr('hkRec') : h ? h.l + (HKBAD.has(a) ? ' В· ' + tr('hkBad') : '') : tr('hkNone');
     btn.title = h && HKBAD.has(a) ? tr('hkBad') : '';
   }
   const KBD = '<svg viewBox="0 0 24 24"><path d="M4 6h16a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2zm0 2v8h16V8zm1.5 1.5h2v2h-2zm3.5 0h2v2H9zm3.5 0h2v2h-2zm3.5 0h2v2h-2zm-9 3.5h9v1.5H7.5z"/></svg>';
@@ -392,7 +441,7 @@
   // ---------------- battery ----------------
   function bat() {
     api('/__battery').then(r => r.ok ? r.json() : null).then(j => {
-      const l = j && j.lap; $('bat').textContent = l && typeof l.p === 'number' ? tr('bat') + ' ' + l.p + '%' + (l.c ? ' · ' + tr('charging') : '') : '';
+      const l = j && j.lap; $('bat').textContent = l && typeof l.p === 'number' ? tr('bat') + ' ' + l.p + '%' + (l.c ? ' В· ' + tr('charging') : '') : '';
     }).catch(() => {});
   }
 

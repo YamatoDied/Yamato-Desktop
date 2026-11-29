@@ -27,7 +27,7 @@
   function apply() {
     const v = state.ys | 0, h = document.documentElement;
     if (v) { if (h.dataset.ys !== String(v)) h.dataset.ys = String(v); } else if (h.dataset.ys) delete h.dataset.ys;
-    heads();
+    heads(); if (typeof ndDraw === 'function') ndDraw();
     document.querySelectorAll('.ys-opt[data-v]').forEach(function (b) { b.classList.toggle('on', +b.dataset.v === v); });
   }
   window.ydYsApply = apply;
@@ -70,7 +70,40 @@
     c.append(tt, p, b); after.after(c); call();
   }
 
-  function start() { apply(); card(); }
+  /* 2.0: the NOTHING clock - a real dot-matrix display (5 x 7 dots a digit) drawn as SVG: white dots, a faint grid of unlit dots
+     behind them, a red blinking colon. It reads the time from the normal clock (#ch / #cm / #clkAp), so 12 / 24 h and every setting still apply. */
+  const DOT = {
+    '0': ['01110', '10001', '10011', '10101', '11001', '10001', '01110'], '1': ['00100', '01100', '00100', '00100', '00100', '00100', '01110'],
+    '2': ['01110', '10001', '00001', '00010', '00100', '01000', '11111'], '3': ['11111', '00010', '00100', '00010', '00001', '10001', '01110'],
+    '4': ['00010', '00110', '01010', '10010', '11111', '00010', '00010'], '5': ['11111', '10000', '11110', '00001', '00001', '10001', '01110'],
+    '6': ['00110', '01000', '10000', '11110', '10001', '10001', '01110'], '7': ['11111', '00001', '00010', '00100', '01000', '01000', '01000'],
+    '8': ['01110', '10001', '10001', '01110', '10001', '10001', '01110'], '9': ['01110', '10001', '10001', '01111', '00001', '00010', '01100']
+  };
+  let ndKey = '';
+  function ndDraw() {
+    const hc = document.getElementById('heroCopy'), ch = document.getElementById('ch'), cm = document.getElementById('cm'); if (!hc || !ch || !cm) return;
+    let el = document.getElementById('ndClock');
+    if ((state.ys | 0) !== 3) { if (el) el.remove(); ndKey = ''; return; }
+    if (!el) { el = document.createElement('div'); el.id = 'ndClock'; el.setAttribute('aria-hidden', 'true'); hc.insertBefore(el, document.getElementById('clock')); ndKey = ''; }
+    const ap = document.getElementById('clkAp'), apT = ap && getComputedStyle(ap).display !== 'none' ? ap.textContent.trim() : '';
+    const txt = (ch.textContent.trim().padStart(2, '0') + ':' + cm.textContent.trim().padStart(2, '0')).slice(0, 5);
+    const key = txt + apT; if (key === ndKey) return; ndKey = key;
+    const cols = [];   // every column: 7 values (1 lit, 0 unlit, 2 colon)
+    for (const c of txt) {
+      if (c === ':') cols.push([0, 0, 2, 0, 2, 0, 0]);
+      else { const g = DOT[c] || DOT['0']; for (let x = 0; x < 5; x++) cols.push(g.map(r => r[x] === '1' ? 1 : 0)); }
+      cols.push([0, 0, 0, 0, 0, 0, 0]);   // a gap column between the characters
+    }
+    cols.pop();
+    let s = '';
+    cols.forEach((col, x) => col.forEach((v, y) => {
+      s += '<circle cx="' + (x + .5) + '" cy="' + (y + .5) + '" r=".36" class="' + (v === 1 ? 'on' : v === 2 ? 'cl' : 'off') + '"/>';
+    }));
+    el.innerHTML = '<svg viewBox="0 0 ' + cols.length + ' 7" preserveAspectRatio="xMidYMid meet">' + s + '</svg>' + (apT ? '<span>' + apT + '</span>' : '');
+  }
+  setInterval(ndDraw, 1000);
+
+  function start() { apply(); card(); ndDraw(); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
   setInterval(function () { if ((state.ys | 0) !== (+document.documentElement.dataset.ys || 0)) apply(); if (!document.querySelector('.ys-card')) card(); }, 2000);
 })();
