@@ -17,6 +17,7 @@ The user writes in Ukrainian; answer in Ukrainian, short and plain.
 - **Widget styles**: `app/yd15.css` + `yd15.js`, `state.ys` 0 classic, 1 iOS, 2 Pixel, 3 Nothing (SVG dot-matrix clock), 4 Yamato 2.0.
 - **Looks** (theme in one click): `app/looks2.js`. **Settings 2.0**: `editor2.css` / `editor2.js` (layout 9 = default), `simple2.js` (Home page, simple / advanced, tidy grid). Equalizer: `eq15.js` + host `EqApo`.
 - Design tokens: `app/ds2.css`.
+- **Square widgets**: `app/sq2.js|css`, keys `cal` (month calendar) and `rem` (reminders), state `state.sq` (`sanitizeSq` in script.js). A new widget key must be added in: script.js (editKeyList, elementIds, chipNames, defaultOffsets, hidden defaults, wz lists, i18n el*), wresize.js, simple2.js TIDY_ORDER, ui3.js WN, deskclick.js, chaos.js, snow.js, wx.css, yd15.css. Use own class prefixes (`.dot`, `.we` already exist).
 
 ## Testing without touching the user's screen
 - The page reloads unless the host is `127.0.0.1` (guard.js) — test on 127.0.0.1 with a mock host (python `http.server` serving `app/`, answering `/__state` etc.; send `Cache-Control: no-store`).

@@ -715,6 +715,7 @@ function w2Build() {
   const hb = w2El('div', 'w2-box'); c.append(hb);
   w2Sw(hb, state.uiLang === 'UA' ? 'Показувати кнопку перемикання' : 'Show quick toggle', state.uiLang === 'UA' ? 'Кнопка перемикання режиму 🎵/🎬 прямо на віджеті' : 'Mode toggle button directly on the widget', () => (state.mediaHub && state.mediaHub.btn !== false) ? 1 : 0, v => { if (!state.mediaHub) state.mediaHub = {}; state.mediaHub.btn = !!v; if (window.ydRenderMediaHub) ydRenderMediaHub(); });
   root.append(c);
+  if (window.sqCards) try { sqCards(root); } catch (e) {}   // 2.0: the small square widgets (sq2.js)
   // old panels (same install / remove / size)
   c = w2Card(w2('oldT'), w2('oldSub')); c.classList.add('w2-oldhdr'); root.append(c);
   [['progressPanel', 'oP'], ['sysPanel', 'oS'], ['notesPanel', 'oN'], ['aiPanel', 'oA'], ['mediaPanel', 'oM']].filter(x => chipKeys.includes(x[0])).forEach(([k, d]) => {

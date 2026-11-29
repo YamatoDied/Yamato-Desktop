@@ -8,14 +8,14 @@
 .wx-split .wx-half.on{opacity:1;background:rgba(var(--a),.28);border-color:rgba(var(--a),.7)}
 .wx-split .wx-half:hover,.wx-split .wx-half:focus-visible{opacity:.9}
 
-html.yd-wemph body :is(.panel,.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.weather-widget,.chaos-widget,.ai-panel,.media-hub-widget,.wk-widget){
+html.yd-wemph body :is(.panel,.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.weather-widget,.chaos-widget,.ai-panel,.media-hub-widget,.wk-widget,.sq-widget){
   -webkit-backdrop-filter:blur(min(var(--w2bl,8px),14px)) brightness(.5) saturate(1.1)!important;
   backdrop-filter:blur(min(var(--w2bl,8px),14px)) brightness(.5) saturate(1.1)!important;
   outline:1px solid rgba(var(--t),.42);outline-offset:-1px;
 }
 
 /* HIDE: not painted (visibility) and no mouse; deskclick.js sees visibility:hidden and gives the click back to the desktop icons. Editing shows them again. */
-html.yd-whide body:not(.move-mode):not(:has(#editorOverlay.open)) :is(.panel,.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.weather-widget,.chaos-widget,.ai-panel,.media-hub-widget,.wk-widget,#heroCopy,#analogWrap,#brandText,#customText1,#customText2,#customText3){
+html.yd-whide body:not(.move-mode):not(:has(#editorOverlay.open)) :is(.panel,.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.weather-widget,.chaos-widget,.ai-panel,.media-hub-widget,.wk-widget,.sq-widget,#heroCopy,#analogWrap,#brandText,#customText1,#customText2,#customText3){
   opacity:0!important;visibility:hidden!important;pointer-events:none!important;transition:opacity .22s ease,visibility 0s linear .22s!important;
 }
 

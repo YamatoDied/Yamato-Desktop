@@ -35,7 +35,7 @@
   }
   /* TIDY GRID (like Familiar): the big clock stays where it is; every visible widget goes into neat columns in the top-left corner,
      with the same gap between them, under the Island. Only the saved offsets change, so "Undo" (and the button below) bring the old places back. */
-  const TIDY_ORDER = ['analog', 'mediaHub', 'musicw', 'weather', 'pct', 'timer', 'daily', 'calc', 'notesPanel', 'progressPanel', 'sysPanel', 'mediaPanel', 'aiPanel', 'chaos', 'wk1', 'wk2', 'wk3', 'wk4'];
+  const TIDY_ORDER = ['analog', 'mediaHub', 'musicw', 'weather', 'cal', 'rem', 'pct', 'timer', 'daily', 'calc', 'notesPanel', 'progressPanel', 'sysPanel', 'mediaPanel', 'aiPanel', 'chaos', 'wk1', 'wk2', 'wk3', 'wk4'];
   let tidyBefore = null;
   function tidy() {
     if (typeof state === 'undefined' || !state.offsets) return false;

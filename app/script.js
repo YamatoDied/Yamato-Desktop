@@ -115,7 +115,7 @@ const i18n = {
     moveHint:'Drag an element or its tag · double-click resets it · arrows nudge · Esc finishes',
     notePlaceholder:'Write your note in the editor.', noteField:'Write a note...',
     elBrand:'Top-left text', elHero:'Clock & date', elAnalog:'Analog clock', elGrid:'All panels', elNotes:'Notes', elProgress:'Progress', elPlayer:'Player',
-    elCustom1:'Custom 01', elCustom2:'Custom 02', elCustom3:'Custom 03', elSys:'System', elMediaHub:'Media Hub', elWk1:'My widget 1', elWk2:'My widget 2', elWk3:'My widget 3', elWk4:'My widget 4',
+    elCustom1:'Custom 01', elCustom2:'Custom 02', elCustom3:'Custom 03', elSys:'System', elMediaHub:'Media Hub', elWk1:'My widget 1', elWk2:'My widget 2', elWk3:'My widget 3', elWk4:'My widget 4', elCal:'Calendar', elRem:'Reminders',
     hNotes:'// NOTES', hProgress:'// PROGRESS', hSystem:'// SYSTEM', hPlayer:'// PLAYER', mDay:'DAY', mWeek:'WEEK', mMonth:'MONTH', mYear:'YEAR', dayWord:'DAY'
   },
   UA: {
@@ -136,7 +136,7 @@ const i18n = {
     moveHint:'Тягни елемент або його мітку · подвійний клік скидає · стрілки зсувають · Esc завершує',
     notePlaceholder:'Напиши нотатку в редакторі.', noteField:'Напиши нотатку...',
     elBrand:'Верхній напис', elHero:'Годинник і дата', elAnalog:'Стрілковий годинник', elGrid:'Усі панелі', elNotes:'Нотатки', elProgress:'Прогрес', elPlayer:'Плеєр',
-    elCustom1:'Власний напис 01', elCustom2:'Власний напис 02', elCustom3:'Власний напис 03', elSys:'Система', elMediaHub:'Медіа-хаб', elWk1:'Мій віджет 1', elWk2:'Мій віджет 2', elWk3:'Мій віджет 3', elWk4:'Мій віджет 4',
+    elCustom1:'Власний напис 01', elCustom2:'Власний напис 02', elCustom3:'Власний напис 03', elSys:'Система', elMediaHub:'Медіа-хаб', elWk1:'Мій віджет 1', elWk2:'Мій віджет 2', elWk3:'Мій віджет 3', elWk4:'Мій віджет 4', elCal:'Календар', elRem:'Нагадування',
     hNotes:'// НОТАТКИ', hProgress:'// ПРОГРЕС', hSystem:'// СИСТЕМА', hPlayer:'// ПЛЕЄР', mDay:'ДЕНЬ', mWeek:'ТИЖДЕНЬ', mMonth:'МІСЯЦЬ', mYear:'РІК', dayWord:'ДЕНЬ'
   }
 };
@@ -153,12 +153,12 @@ Object.assign(i18n.EN,{hkTitle:'HOTKEYS',hkText:'Click a button, then press the 
 Object.assign(i18n.UA,{hkTitle:'ГАРЯЧІ КЛАВІШІ',hkText:'Натисни кнопку, потім потрібну комбінацію: два з Ctrl, Alt, Shift (або Win) плюс клавіша. Esc — скасувати. Зберігається одразу, перезапуск не потрібен.',hkEditLabel:'Повноекранний режим',hkEditSub:'Розгортає шпалери на весь екран (Full)',hkAssistLabel:'ШІ-чат / голос',hkAssistSub:'Відкриває й закриває чат із мікрофоном',hkMediaLabel:'Медіа відтворення / пауза',hkMediaSub:'Ctrl+Alt+M за замовчуванням — надсилає Play/Pause у систему',hkDeskLabel:'Клавіша боса (сховати / показати)',hkDeskSub:'Ctrl+Alt+D за замовчуванням — згортає шпалеру у фон',hkRandomLabel:'Випадковий стиль',hkRandomSub:'Ctrl+Alt+R за замовчуванням — рандомізує шпалеру, палітру, шаблон',hkPress:'Натисни клавіші…',hkPressSub:'Натисни нову комбінацію (Esc — скасувати)…',hkSaved:'Збережено: ',hkBusy:'Ця комбінація вже зайнята іншою програмою. Спробуй іншу.',hkSame:'Ця комбінація вже призначена для іншої дії.',hkInvalid:'Потрібні два з Ctrl, Alt, Shift (або Win) плюс клавіша. Один модифікатор зламає звичайні скорочення на кшталт Ctrl+C.',hkNoKey:'Цю клавішу не можна використати як гарячу.',hkErr:'Не вдалося змінити гарячу клавішу.',hkReset:'СКИНУТИ ГАРЯЧІ КЛАВІШІ',hkResetDone:'Стандартні гарячі клавіші повернуто.',hkBadStart:'Зайнято іншою програмою, не працює: ',btnRandomLook:'🎲 ВИПАДКОВИЙ ВИГЛЯД'});
 
 /* ---------- elements & defaults ---------- */
-const editKeyList = ['brand','heroGroup','analog','bottomGrid','notesPanel','aiPanel','progressPanel','sysPanel','mediaPanel','timer','daily','calc','pct','musicw','chaos','weather','mediaHub','wk1','wk2','wk3','wk4','custom1','custom2','custom3'];
-const elementIds  = {brand:'brandText',heroGroup:'heroCopy',analog:'analogWrap',bottomGrid:'bottomGrid',notesPanel:'notesPanel',aiPanel:'aiPanel',progressPanel:'progressPanel',sysPanel:'sysPanel',mediaPanel:'mediaPanel',timer:'timerWidget',daily:'dailyWidget',calc:'calcWidget',pct:'pctWidget',musicw:'mwWidget',chaos:'chaosWidget',weather:'weatherWidget',mediaHub:'mediaHubWidget',wk1:'wkWidget1',wk2:'wkWidget2',wk3:'wkWidget3',wk4:'wkWidget4',custom1:'customText1',custom2:'customText2',custom3:'customText3'};
-const chipNames   = {brand:'elBrand',heroGroup:'elHero',analog:'elAnalog',bottomGrid:'elGrid',notesPanel:'elNotes',aiPanel:'elAi',progressPanel:'elProgress',sysPanel:'elSys',mediaPanel:'elPlayer',timer:'elTimer',daily:'elDaily',calc:'elCalc',pct:'elPct',musicw:'elMusicW',chaos:'elChaos',weather:'elWeather',mediaHub:'elMediaHub',wk1:'elWk1',wk2:'elWk2',wk3:'elWk3',wk4:'elWk4',custom1:'elCustom1',custom2:'elCustom2',custom3:'elCustom3'};
+const editKeyList = ['brand','heroGroup','analog','bottomGrid','notesPanel','aiPanel','progressPanel','sysPanel','mediaPanel','timer','daily','calc','pct','musicw','chaos','weather','mediaHub','wk1','wk2','wk3','wk4','custom1','custom2','custom3','cal','rem'];   // 2.0: cal / rem = the small square widgets (sq2.js)
+const elementIds  = {cal:'calWidget',rem:'remWidget',brand:'brandText',heroGroup:'heroCopy',analog:'analogWrap',bottomGrid:'bottomGrid',notesPanel:'notesPanel',aiPanel:'aiPanel',progressPanel:'progressPanel',sysPanel:'sysPanel',mediaPanel:'mediaPanel',timer:'timerWidget',daily:'dailyWidget',calc:'calcWidget',pct:'pctWidget',musicw:'mwWidget',chaos:'chaosWidget',weather:'weatherWidget',mediaHub:'mediaHubWidget',wk1:'wkWidget1',wk2:'wkWidget2',wk3:'wkWidget3',wk4:'wkWidget4',custom1:'customText1',custom2:'customText2',custom3:'customText3'};
+const chipNames   = {cal:'elCal',rem:'elRem',brand:'elBrand',heroGroup:'elHero',analog:'elAnalog',bottomGrid:'elGrid',notesPanel:'elNotes',aiPanel:'elAi',progressPanel:'elProgress',sysPanel:'elSys',mediaPanel:'elPlayer',timer:'elTimer',daily:'elDaily',calc:'elCalc',pct:'elPct',musicw:'elMusicW',chaos:'elChaos',weather:'elWeather',mediaHub:'elMediaHub',wk1:'elWk1',wk2:'elWk2',wk3:'elWk3',wk4:'elWk4',custom1:'elCustom1',custom2:'elCustom2',custom3:'elCustom3'};
 const textKeys    = ['brand','custom1','custom2','custom3'];
 const panelKeys   = ['notesPanel','progressPanel','sysPanel','mediaPanel'];
-const defaultOffsets = {brand:[0,0],heroGroup:[0,-2],analog:[0,-2],bottomGrid:[0,2],notesPanel:[0,0],aiPanel:[0,0],progressPanel:[0,0],sysPanel:[0,0],mediaPanel:[0,0],timer:[0,0],daily:[0,0],calc:[0,0],pct:[0,0],musicw:[0,0],chaos:[0,0],weather:[0,0],mediaHub:[0,0],wk1:[-5,-4],wk2:[5,-4],wk3:[-5,-1],wk4:[5,-1],custom1:[0,0],custom2:[0,0],custom3:[0,0]};
+const defaultOffsets = {brand:[0,0],heroGroup:[0,-2],analog:[0,-2],bottomGrid:[0,2],notesPanel:[0,0],aiPanel:[0,0],progressPanel:[0,0],sysPanel:[0,0],mediaPanel:[0,0],timer:[0,0],daily:[0,0],calc:[0,0],pct:[0,0],musicw:[0,0],chaos:[0,0],weather:[0,0],mediaHub:[0,0],wk1:[-5,-4],wk2:[5,-4],wk3:[-5,-1],wk4:[5,-1],custom1:[0,0],custom2:[0,0],custom3:[0,0],cal:[0,0],rem:[0,0]};
 /* the player only exists in Wallpaper Engine (Media Integration); the standalone host has no media API, so it is hidden there */
 /* the AI panel needs the standalone host (local bridge to Ollama), so Wallpaper Engine / Lively keep the player instead */
 const chipKeys = (HOST ? editKeyList.filter(k => k !== 'mediaPanel') : editKeyList.filter(k => k !== 'aiPanel' && k !== 'sysPanel'));   // Release 1.1: the AI widget is back (standalone program only; it is installed in the WIDGETS tab)   // 2.9: the system panel reads CPU/RAM/GPU from the host, so it is host-only too
@@ -244,8 +244,8 @@ function sanitizeW2(s) {
   if (w.pd && typeof w.pd === 'object' && !Array.isArray(w.pd)) WD_KEYS.forEach(k => { if (Number.isFinite(w.pd[k])) wpd[k] = Math.min(WD_N, Math.max(0, Math.round(w.pd[k]))); });
   s.wl = {r: nm(w.r, 0, 28, 0), bl: nm(w.bl, 0, 30, 0), bg: nm(w.bg, 0, 90, 0), bd: bo(w.bd, 1), sz: nm(w.sz, 60, 150, 100), ds: nm(w.ds, 0, WD_N, 0), pd: wpd, nfs: nm(w.nfs, 10, 44, 16)};
   const z = (s.wz && typeof s.wz === 'object') ? s.wz : {}, zs = {};   // 4.1: own widget sizes
-  for (const k of ['timer', 'daily', 'calc', 'pct', 'musicw', 'aiPanel', 'weather', 'chaos', 'notesPanel', 'progressPanel', 'sysPanel', 'mediaPanel', 'wk1', 'wk2', 'wk3', 'wk4']) { const a = z.s && z.s[k]; if (Array.isArray(a) && a.length === 2 && a.every(Number.isFinite)) zs[k] = [nm(a[0], 180, 900, 300), nm(a[1], 170, 1000, 336)]; }
-  const zl = {}; if (z.lk && typeof z.lk === 'object') for (const k of ['timer', 'daily', 'calc', 'pct', 'musicw', 'aiPanel', 'weather', 'chaos', 'notesPanel', 'progressPanel', 'sysPanel', 'mediaPanel', 'wk1', 'wk2', 'wk3', 'wk4']) if (z.lk[k]) zl[k] = 1;   // 4.2: locked widgets (cannot be moved by accident)
+  for (const k of ['timer', 'daily', 'calc', 'pct', 'musicw', 'aiPanel', 'weather', 'chaos', 'notesPanel', 'progressPanel', 'sysPanel', 'mediaPanel', 'wk1', 'wk2', 'wk3', 'wk4', 'cal', 'rem']) { const a = z.s && z.s[k]; if (Array.isArray(a) && a.length === 2 && a.every(Number.isFinite)) zs[k] = [nm(a[0], 180, 900, 300), nm(a[1], 170, 1000, 336)]; }
+  const zl = {}; if (z.lk && typeof z.lk === 'object') for (const k of ['timer', 'daily', 'calc', 'pct', 'musicw', 'aiPanel', 'weather', 'chaos', 'notesPanel', 'progressPanel', 'sysPanel', 'mediaPanel', 'wk1', 'wk2', 'wk3', 'wk4', 'cal', 'rem']) if (z.lk[k]) zl[k] = 1;   // 4.2: locked widgets (cannot be moved by accident)
   s.wz = {on: bo(z.on, 1), s: zs, lk: zl};
   if (!s.ydmw) { s.ydmw = 1; if (s.hidden) s.hidden.musicw = false; if (s.offsets) s.offsets.musicw = [0, 0]; delete s.wz.s.musicw; }   // Release 1, one time: the player widget is ON and sits in the bottom row between NOTES and PROGRESS
   if (!s.ydwz4) { s.ydwz4 = 1; s.wz.s = {}; }   // Release 1.4, one time: the standard size changed (10 cells wide), old own sizes are dropped
@@ -288,7 +288,7 @@ function sanitizeW2(s) {
   s.videoPlaylist.curIdx = Number.isFinite(s.videoPlaylist.curIdx) ? Math.max(0, Math.round(s.videoPlaylist.curIdx)) : 0;
   if (!s.ydmh16) { s.ydmh16 = 1; if (s.hidden) s.hidden.mediaHub = true; }   // 1.4 part 16, one time: the Media Hub is OFF until the user turns it on (it never had a place on the screen before)
   if (s.hidden && typeof s.hidden.mediaHub !== 'boolean') s.hidden.mediaHub = true;
-  ['wk1', 'wk2', 'wk3', 'wk4'].forEach(k => { if (s.hidden && typeof s.hidden[k] !== 'boolean') s.hidden[k] = true; });   // part 28: the slots of own widgets are OFF until a widget is put in
+  ['wk1', 'wk2', 'wk3', 'wk4', 'cal', 'rem'].forEach(k => { if (s.hidden && typeof s.hidden[k] !== 'boolean') s.hidden[k] = true; });   // 2.0: the square widgets too   // part 28: the slots of own widgets are OFF until a widget is put in
   s.wk = sanitizeWk(s.wk);
   delete s.wgl;   // part 16: the widget editor was removed, every widget has its standard layout
   if (!s.mediaHub || typeof s.mediaHub !== 'object') s.mediaHub = {mode: 'music', playing: false, btn: true};
@@ -303,7 +303,7 @@ const defaults = {
   offsets:defaultOffsets,
   chaos:{pts:0},   // Release 1.2 part 3e: chaos points of the CHAOS widget (chaos.js)
   weather:{lat:null, lon:null, city:'', unit:'C', auto:true},   // Release 1.3: weather widget (weather.js)
-  hidden:{...Object.fromEntries(editKeyList.map(k => [k,false])), aiPanel:true, timer:true, daily:true, calc:true, pct:true, musicw:false, chaos:true, weather:true, mediaHub:true, wk1:true, wk2:true, wk3:true, wk4:true},   // 3.0: widgets hidden by default until installed
+  hidden:{...Object.fromEntries(editKeyList.map(k => [k,false])), aiPanel:true, timer:true, daily:true, calc:true, pct:true, musicw:false, chaos:true, weather:true, mediaHub:true, wk1:true, wk2:true, wk3:true, wk4:true, cal:true, rem:true},   // 3.0: widgets hidden by default until installed
   timer:{mode:'idle', total:300, left:300, endAt:0, sound:true, size:2, bar:true, ring:true, vol:70, beeps:4, quick:[1,5,10,15,25,45]},   // 3.1: size 0-4, progress bar, pulse, volume, signal length, quick buttons
   daily:{tasks:[], day:'', size:2, hour:6, bar:true, ts:85},   // 3.02: daily tasks widget (tasks keep their names; the done-marks reset every day at `hour`)
   panelSizes:{notesPanel:2,aiPanel:2,progressPanel:2,sysPanel:2,mediaPanel:2},
@@ -317,6 +317,7 @@ const defaults = {
   activePlaylistId:'',   // Release 1.4 part 14: id of the currently selected playlist
   videoPlaylist:{items:[], loop:'all', curIdx:0},   // Release 1.4 part 15: video wallpaper playlist (mediahub.js)
   mediaHub:{mode:'music', playing:false, btn:true},   // Release 1.4 part 15: Media Hub widget state
+  sq:{cal:{mon:1, dot:1}, rem:{items:[], hd:0}},   // 2.0: the small square widgets (sq2.js): calendar (week from Monday, dots on days with reminders), reminders
   wk:{v:1, lib:[], slots:{wk1:'', wk2:'', wk3:'', wk4:''}}   // Release 1.4 part 28: the WORKSHOP (wk.js / wkui.js): own widgets, 4 slots on the desktop
 };
 const SZ = [.8,.9,1,1.1,1.2];
@@ -362,7 +363,7 @@ function sanitize(s) {
   if (!['EN','UA'].includes(s.uiLang)) s.uiLang = 'EN';
   if (!['EN','UA'].includes(s.keyLang)) s.keyLang = 'EN';
   if (!['free','grid'].includes(s.snap)) s.snap = 'free';
-  sanitizeExtra(s); sanitizeTimer(s); sanitizeDaily(s); sanitizeUpdate(s); sanitizeMusic(s); sanitizeW2(s);
+  sanitizeExtra(s); sanitizeTimer(s); sanitizeDaily(s); sanitizeUpdate(s); sanitizeMusic(s); sanitizeW2(s); sanitizeSq(s);
   if (typeof sanitizeWeather === 'function') sanitizeWeather(s);   // 1.3 part 16: weather.js is loaded AFTER this file, so at start it does not exist yet (the ReferenceError threw away ALL settings, see load()); weather.js cleans state.weather itself once it is loaded
   return s;
 }
@@ -432,6 +433,18 @@ function sanitizeDaily(s) {
   if (typeof s.hidden.daily !== 'boolean') s.hidden.daily = true;
 }
 
+/* 2.0: the small square widgets (sq2.js). rem.items: [{id, t: text, d: 'YYYY-MM-DD' or '' (no date), done}], at most 30; hd = hide the done ones */
+const SQ_MAX = 30;
+function sanitizeSq(s) {
+  const q = (s.sq && typeof s.sq === 'object') ? s.sq : {}, c = (q.cal && typeof q.cal === 'object') ? q.cal : {}, r = (q.rem && typeof q.rem === 'object') ? q.rem : {}, seen = {};
+  const items = (Array.isArray(r.items) ? r.items : []).filter(x => x && typeof x === 'object' && typeof x.t === 'string' && x.t.trim()).slice(0, SQ_MAX).map(x => {
+    let id = typeof x.id === 'string' && /^[A-Za-z0-9_-]{1,24}$/.test(x.id) ? x.id : 'r' + Math.random().toString(36).slice(2, 9);
+    while (seen[id]) id += 'x'; seen[id] = 1;
+    return {id, t: x.t.replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 60), d: typeof x.d === 'string' && /^\d{4}-\d\d-\d\d$/.test(x.d) ? x.d : '', done: x.done === true};
+  });
+  s.sq = {cal: {mon: c.mon === 0 ? 0 : 1, dot: c.dot === 0 ? 0 : 1}, rem: {items, hd: r.hd ? 1 : 0}};
+  if (s.hidden) for (const k of ['cal', 'rem']) if (typeof s.hidden[k] !== 'boolean') s.hidden[k] = true;
+}
 /* 3.47: look of the music visualiser (all numbers are clamped here; music.js draws them) */
 function sanitizeMusic(s) {
   const M = (s.music && typeof s.music === 'object') ? s.music : {};

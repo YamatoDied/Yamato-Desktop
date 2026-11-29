@@ -26,7 +26,7 @@
 
   /* ---------------- the engine ---------------- */
   const LS = [0.55, 1, 1.55], VS = [0.55, 1, 1.45], WS = [0.5, 1, 1.4], AL = [0.6, 0.88, 1];   // per depth: size, fall speed, wind, brightness
-  const WSEL = '.panel,.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.weather-widget,.chaos-widget,.ai-panel,.media-hub-widget,.wk-widget,#heroCopy,#analogWrap .analog-clock';   // part 33: snow also settles on the clock (the digital one with the date, the round analog face)
+  const WSEL = '.panel,.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.weather-widget,.chaos-widget,.ai-panel,.media-hub-widget,.wk-widget,.sq-widget,#heroCopy,#analogWrap .analog-clock';   // part 33: snow also settles on the clock (the digital one with the date, the round analog face)
   /* flake kinds: 0 = a tiny crisp dot (far), 1 = a soft flake, 2 = a six-armed crystal that tumbles and twinkles (near), 3 = a big blurred bokeh flake very close to the "camera" */
   const KS = [0.6, 1.25, 2.1, 2.9], KA = [0.9, 0.95, 0.95, 0.42];   // size and brightness per kind
   let wasEd = false, cv = null, cx = null, W = 0, H = 0, raf = 0, last = 0, tm = 0, fl = [], spr = null, caps = [], ghosts = [], capT = 0, rsz = 0, fr = 0, ema = 0, qf = 1;   // ema: the cost of one frame (ms), qf: 1..0.4 = the share of flakes kept when this PC is slow (like the scenes do)
