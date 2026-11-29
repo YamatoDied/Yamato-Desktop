@@ -39,7 +39,7 @@
   function card() {
     const page = document.querySelector('.editor-page[data-page="widgets"]'); if (!page || page.querySelector('.ys-card')) return;
     const c = document.createElement('div'); c.className = 'layout-card ys-card';
-    const tt = document.createElement('div'); tt.className = 'card-title'; tt.textContent = UA() ? '// СТИЛЬ УСІХ ВІДЖЕТІВ' : '// STYLE OF ALL WIDGETS';
+    const tt = document.createElement('div'); tt.className = 'card-title'; tt.textContent = UA() ? '// СТИЛЬ ВІДЖЕТІВ' : '// WIDGET STYLE';
     const p = document.createElement('p'); p.textContent = UA() ? 'Змінює форму, шрифт, смужки й кнопки одразу всіх віджетів. Окремі дизайни віджетів нижче діють у класичному стилі.' : 'Changes the shape, type, bars and buttons of every widget at once. The per-widget designs below apply in the classic style.';
     const row = document.createElement('div'); row.className = 'ys-row';
     FAM.forEach(function (f, i) {
