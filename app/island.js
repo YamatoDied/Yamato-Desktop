@@ -42,7 +42,7 @@
     if (v === open) { if (v && focus) q.focus(); return; }
     open = v; isl.classList.toggle('open', v);
     if (!v) { q.value = ''; isl.classList.remove('q'); q.blur(); texts(); }
-    else mdPoll();
+    else { mdPoll(); if (appsEl.querySelector('.ic.none')) renderApps(); }   // an icon that failed before is asked for again
     fit();
     if (v && focus) setTimeout(() => q.focus(), 30);
   }

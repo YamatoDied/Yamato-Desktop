@@ -4789,11 +4789,12 @@ static class AppList
     [DllImport("shell32.dll", EntryPoint = "#727")] static extern int SHGetImageList(int list, ref Guid riid, out IImageList ppv);
     public static string LastErr = "";
     // a 48 px icon with its real transparency, as a data: URL (cached as PNG in %LocalAppData%\YamatoDesktop\icons)
+    static readonly object iconLk = new object();
     public static string Icon(string id, string cacheDir)
     {
         Item it = Find(id); if (it == null) return "";
         string file = Path.Combine(cacheDir, id + ".png");
-        try
+        lock (iconLk) try   // one at a time: the page asks for all its icons at once, and the shell's image list fails when read from several threads together
         {
             if (!File.Exists(file))
             {
