@@ -40,4 +40,4 @@ Plan (2026-11-29), in order:
 4. Wallpapers: a few more living shaders, auto day / night wallpaper, the accent taken from the wallpaper.
 5. Code: one widget registry instead of ~13 lists per key, fewer !important layers, the mock host (python) kept in the repo for tests.
 6. Release 2.0 (changelog, version, clean-profile test, GitHub release only with the user's OK), then TikTok demo clips.
-Ideas from the user (not decided yet): a MINI GAME as a widget (own original game, a square tile, best score saved); a strong REDESIGN of the settings and of the control menu on the right edge (EDIT / Highlight / Hide / Restart / Lock / Exit) - maybe one small button that opens a control centre, or the controls inside the Island.
+Ideas from the user (not decided yet): a MINI GAME as a widget - the user wants an idle CLICKER (own original idea, design it together later); a strong REDESIGN of the settings and of the control menu on the right edge (EDIT / Highlight / Hide / Restart / Lock / Exit) - maybe one small button that opens a control centre, or the controls inside the Island.
