@@ -31,6 +31,32 @@
   window.ydSoundHere = soundHere;
   window.ydMyBgOn = () => !!(state.mybg && state.mybg.on && (state.mybg.f || state.mybg.w || state.mybg.u));   // part 5: a file of the media folder OR an imported Wallpaper Engine wallpaper (weimport.js)
 
+  /* 1.5: BLACK BARS THAT ARE PART OF THE VIDEO (a 4:3 clip inside a 16:9 file, like many old music videos). In FILL mode the host finds once where the real
+     picture is (GET /__bg/crop: ffmpeg cropdetect on a few seconds, cached next to the file) and the video is enlarged so that the bars fall outside the screen.
+     Nothing is re-encoded: only the size and the place of the <video> change. */
+  let cropKey = '', crop = null;
+  function cropApply() {
+    if (!media) return;
+    const s0 = media.style;
+    if (!crop || !layer) { if (media._crp) { s0.inset = s0.width = s0.height = s0.left = s0.top = s0.objectFit = ''; media._crp = 0; } return; }
+    const R = layer.getBoundingClientRect(); if (!R.width || !R.height) return;
+    const k = Math.max(R.width / crop.w, R.height / crop.h);
+    s0.inset = 'auto'; s0.objectFit = 'fill';
+    s0.width = (crop.W * k).toFixed(1) + 'px'; s0.height = (crop.H * k).toFixed(1) + 'px';
+    s0.left = (R.width / 2 - (crop.x + crop.w / 2) * k).toFixed(1) + 'px'; s0.top = (R.height / 2 - (crop.y + crop.h / 2) * k).toFixed(1) + 'px';
+    media._crp = 1;
+  }
+  function cropFor(f) {   // f = own video file in FILL mode, '' = no cropping
+    if (f === cropKey) { cropApply(); return; }
+    cropKey = f; crop = null; cropApply();
+    if (!f) return;
+    fetch('/__bg/crop?f=' + encodeURIComponent(f), {headers: {'X-YD': '1'}, cache: 'no-store'}).then(r => r.ok ? r.json() : null).then(j => {
+      if (cropKey !== f) return;
+      crop = (j && j.ok && j.w > 0 && j.h > 0 && j.W > 0 && j.H > 0) ? j : null; cropApply();
+    }).catch(() => {});
+  }
+  window.addEventListener('resize', cropApply);
+
   function drop() {
     if (watch) { clearInterval(watch); watch = 0; }
     if (media && media.tagName === 'VIDEO') { try { media.pause(); media.removeAttribute('src'); media.load(); } catch (_) {} }
@@ -100,6 +126,7 @@
       if (media && media.tagName === 'VIDEO') { if (m.hp) { if (!media.paused) media.pause(); } else if (media.paused && !document.hidden && !document.documentElement.classList.contains('yd-paused')) { const pp = media.play(); if (pp && pp.catch) pp.catch(() => {}); } }   // part 21: Media Hub pause / resume at once (the 1 s watcher below only keeps it)
       if (media && media.tagName === 'VIDEO') { const pl = state.videoPlaylist; media.loop = !(m.pl && pl && pl.loop !== 'single' && pl.items && pl.items.length > 1); }   // part 19: LOOP SINGLE / own file = repeat, LOOP ENTIRE PLAYLIST = next item
       const fv = eff('fit') | 0; layer.classList.toggle('mb-fit1', fv === 1); layer.classList.toggle('mb-fit2', fv === 2);
+      cropFor(media && media.tagName === 'VIDEO' && m.f && !m.w && !m.u && fv === 0 ? m.f : '');   // 1.5: bars inside the video file
       layer.style.setProperty('--mb-dim', (eff('dim') / 100).toFixed(2));
       if (srcImg && srcImg.naturalWidth && lastFit !== fv) { lastFit = fv; lowRes(); }
       layer.style.setProperty('--mb-bg', (fv === 1 && layer._img) ? 'url("' + layer._img + '")' : 'none');   // WHOLE: a blurred copy of the picture fills the bars

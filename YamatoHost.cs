@@ -1885,6 +1885,12 @@ class HostContext : ApplicationContext
                     Send(r, 200, "application/json", Encoding.UTF8.GetBytes("{\"ok\":true,\"f\":\"" + uname + "\",\"size\":" + total.ToString() + "}"));
                     return;
                 }
+                if (path == "/__bg/crop")   // 1.5: where the real picture is inside an own video (black bars that are part of the file); see VidCrop
+                {
+                    string cf = c.Request.QueryString["f"] ?? "";
+                    Send(r, 200, "application/json; charset=utf-8", Encoding.UTF8.GetBytes(VidCrop.Get(mdir, cf, Path.Combine(dataDir, "bin"))));
+                    return;
+                }
                 if (path == "/__bg/del")   // f = the name; only "bg_*" files of the media folder; f=* removes all of them
                 {
                     string df = c.Request.QueryString["f"] ?? "";
@@ -1893,7 +1899,7 @@ class HostContext : ApplicationContext
                         if (Directory.Exists(mdir))
                         {
                             if (df == "*") { foreach (string ff in Directory.GetFiles(mdir, "bg_*")) { try { File.Delete(ff); } catch (Exception) { } } }
-                            else if (Regex.IsMatch(df, @"^bg_\d+\.[a-z0-9]{2,5}$")) { string dp = Path.Combine(mdir, df); if (File.Exists(dp)) File.Delete(dp); }
+                            else if (Regex.IsMatch(df, @"^bg_\d+\.[a-z0-9]{2,5}$")) { string dp = Path.Combine(mdir, df); if (File.Exists(dp)) File.Delete(dp); if (File.Exists(dp + ".crop")) File.Delete(dp + ".crop"); }   // 1.5: and its VidCrop cache
                         }
                     }
                     catch (Exception) { }
@@ -4412,6 +4418,69 @@ static class DdcBri
     }
 }
 
+// Release 1.5: BLACK BARS INSIDE AN OWN VIDEO. ffmpeg's cropdetect looks at ~10 s from the middle of the file; with reset=0 it keeps the LARGEST picture it saw,
+// so a dark scene never cuts real picture away. The answer is cached next to the file (<name>.crop, "w h x y W H" or "none"). Only bars of 6 % or more count.
+// GET /__bg/crop?f=bg_<n>.<ext> -> {"ok":true,"w":..,"h":..,"x":..,"y":..,"W":..,"H":..} or {"ok":false}
+static class VidCrop
+{
+    static readonly object lk = new object();
+    public static string Get(string mdir, string name, string bin)
+    {
+        if (!Regex.IsMatch(name ?? "", @"^bg_\d+\.(mp4|m4v|webm|ogv)$")) return "{\"ok\":false}";
+        string file = Path.Combine(mdir, name), cache = file + ".crop";
+        if (!File.Exists(file)) return "{\"ok\":false}";
+        lock (lk)
+        {
+            try { if (File.Exists(cache)) return Json(File.ReadAllText(cache).Trim()); } catch (Exception) { }
+            string ff = YtLib.FindExe("ffmpeg.exe", bin);
+            if (ff == null) return "{\"ok\":false,\"err\":\"no-ffmpeg\"}";   // not cached: it is tried again once ffmpeg is there
+            string res = Detect(ff, file);
+            try { File.WriteAllText(cache, res); } catch (Exception) { }
+            return Json(res);
+        }
+    }
+    static string Json(string res)
+    {
+        string[] p = res.Split(' ');
+        if (p.Length != 6) return "{\"ok\":false}";
+        return "{\"ok\":true,\"w\":" + p[0] + ",\"h\":" + p[1] + ",\"x\":" + p[2] + ",\"y\":" + p[3] + ",\"W\":" + p[4] + ",\"H\":" + p[5] + "}";
+    }
+    static string Detect(string ff, string file)
+    {
+        try
+        {
+            string err = Run(ff, "-hide_banner -i " + Q(file));   // the size and the length
+            Match sz = Regex.Match(err, @"Video:.*?(\d{2,5})x(\d{2,5})"), du = Regex.Match(err, @"Duration:\s*(\d+):(\d+):(\d+)");
+            if (!sz.Success) return "none";
+            int W = int.Parse(sz.Groups[1].Value), H = int.Parse(sz.Groups[2].Value);
+            int secs = du.Success ? int.Parse(du.Groups[1].Value) * 3600 + int.Parse(du.Groups[2].Value) * 60 + int.Parse(du.Groups[3].Value) : 0;
+            int from = Math.Max(0, secs / 2 - 5);
+            err = Run(ff, "-hide_banner -ss " + from + " -i " + Q(file) + " -t 10 -an -vf cropdetect=limit=24:round=2:reset=0 -f null -");
+            MatchCollection all = Regex.Matches(err, @"crop=(\d+):(\d+):(\d+):(\d+)");
+            if (all.Count == 0) return "none";
+            Match last = all[all.Count - 1];
+            int w = int.Parse(last.Groups[1].Value), h = int.Parse(last.Groups[2].Value), x = int.Parse(last.Groups[3].Value), y = int.Parse(last.Groups[4].Value);
+            if (w < W * 0.3 || h < H * 0.3) return "none";                  // something odd (an almost black clip): leave it alone
+            if (w > W * 0.94 && h > H * 0.94) return "none";                // no real bars
+            return w + " " + h + " " + x + " " + y + " " + W + " " + H;
+        }
+        catch (Exception) { return "none"; }
+    }
+    static string Q(string s) { return "\"" + s.Replace("\"", "") + "\""; }
+    static string Run(string exe, string args)
+    {
+        ProcessStartInfo pi = new ProcessStartInfo(exe, args);
+        pi.UseShellExecute = false; pi.CreateNoWindow = true; pi.RedirectStandardError = true; pi.RedirectStandardOutput = true;
+        using (Process p = Process.Start(pi))
+        {
+            p.StandardOutput.ReadToEndAsync();
+            System.Threading.Tasks.Task<string> e = p.StandardError.ReadToEndAsync();
+            if (!p.WaitForExit(60000)) { try { p.Kill(); } catch (Exception) { } }   // never hangs the host: after a kill the stream ends too
+            return e.Wait(5000) ? e.Result : "";
+        }
+    }
+}
+
 // Release 1.5: a SYSTEM-WIDE equalizer through Equalizer APO (free, open source: it is the audio driver part a normal program cannot be).
 // We never touch the user's own EQ lines: our 10 bands live in config\yamato-eq.txt, and config.txt gets ONE line "Include: yamato-eq.txt" (added once).
 // GET /__eq -> {"installed":b,"writable":b,"included":b,"on":b,"g":[10 numbers]}   POST /__eq {"on":b,"g":[...]} -> writes the file, answers the same.
@@ -4708,7 +4777,7 @@ static class YtLib
 
     static string Q(string s) { return "\"" + (s ?? "").Replace("\"", "\\\"") + "\""; }
 
-    static string FindExe(string name, string bin)
+    internal static string FindExe(string name, string bin)   // 1.5: also used by VidCrop
     {
         try
         {
