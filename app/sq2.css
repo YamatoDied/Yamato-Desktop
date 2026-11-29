@@ -14,6 +14,7 @@ body:not(.swin) #ringsWidget{left:var(--sq-c2);top:110px}
 body:not(.swin) #wxsqWidget{left:var(--sq-c0);top:var(--sq-r1)}
 body:not(.swin) #nowpWidget{left:var(--sq-c1);top:var(--sq-r1)}
 body:not(.swin) #remWidget{left:var(--sq-c2);top:var(--sq-r1)}
+body:not(.swin) #batrWidget{left:var(--sq-c0);top:calc(110px + 428px*var(--wgs,1))}
 /* life: a soft entrance when switched on, a small lift under the mouse (the "scale" property, so the move offset in "transform" stays untouched) */
 .sq-widget{transition:scale .35s cubic-bezier(.2,.8,.2,1),box-shadow .35s ease,background-color .35s ease}
 .sq-widget:hover{scale:1.025}
@@ -71,7 +72,7 @@ html[data-ys="3"] .sq-head{letter-spacing:.16em}
 html[data-ys="2"] .sq-day.sq-today{box-shadow:none}
 
 /* settings: both cards sit in the DAILY WIDGETS group (ui3.css orders: timer 21 .. battery 24, the next group starts at 30) */
-html .editor-page.active[data-page="widgets"] .layout-card:is([data-wkey="face"],[data-wkey="rings"],[data-wkey="cal"],[data-wkey="wxsq"],[data-wkey="nowp"],[data-wkey="rem"]){order:25}
+html .editor-page.active[data-page="widgets"] .layout-card:is([data-wkey="face"],[data-wkey="rings"],[data-wkey="cal"],[data-wkey="wxsq"],[data-wkey="nowp"],[data-wkey="batr"],[data-wkey="rem"]){order:25}
 /* settings: the list of reminders in the WIDGETS tab */
 .sq-ed-list{display:flex;flex-direction:column;gap:4px;margin:8px 0}
 .sq-ed-row{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:8px;background:rgba(var(--t),.05);font-size:12px;min-width:0}
@@ -184,6 +185,23 @@ body:not(.swin) .sq-wxsq{isolation:isolate}
 .sq-wx-hl{font-size:11px;opacity:.8}
 .sq-wxsq .sq-empty{color:rgba(255,255,255,.8)}
 html[data-ys="3"] .sq-wxsq::before{background:#0a0a0a!important}
+
+/* ---------- batteries ---------- */
+.sq-bat-in{display:grid!important;gap:8px;align-content:center;justify-items:center}
+.sq-bn1{grid-template-columns:1fr}.sq-bn2{grid-template-columns:1fr 1fr}.sq-bn3,.sq-bn4{grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr}
+.sq-bt{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0}
+.sq-btr{position:relative;width:62px;height:62px;display:block}
+.sq-bn1 .sq-btr{width:118px;height:118px}.sq-bn2 .sq-btr{width:72px;height:72px}
+.sq-btr svg{width:100%;height:100%;transform:rotate(-90deg)}
+.sq-btt{fill:rgba(var(--t),.05);stroke:rgba(var(--t),.12);stroke-width:4}
+.sq-btv{fill:none;stroke:#3ddc84;stroke-width:4;stroke-linecap:round;transition:stroke-dasharray 1s ease;filter:drop-shadow(0 0 3px rgba(61,220,132,.6))}
+.sq-low .sq-btv{stroke:#ff453a;filter:drop-shadow(0 0 3px rgba(255,69,58,.6))}
+.sq-btr i{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:20px}
+.sq-bn1 .sq-btr i{font-size:38px}
+.sq-btr em{position:absolute;right:-2px;top:-2px;font-style:normal;font-size:12px;filter:drop-shadow(0 0 4px #ffd60a)}
+.sq-bt b{font-size:12.5px;font-weight:650;color:var(--text);font-variant-numeric:tabular-nums}
+.sq-bn1 .sq-bt b{font-size:18px}
+html[data-ys="3"] .sq-btv{stroke:#fff;filter:none}html[data-ys="3"] .sq-low .sq-btv{stroke:var(--ys-red,#ff2b2b)}
 
 /* ---------- HOME card ---------- */
 .sq-hgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0 12px}

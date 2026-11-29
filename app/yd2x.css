@@ -18,7 +18,7 @@
 #calcWidget{--yd-g:#a78bfa;--yd-g2:#5ac8fa}
 #calWidget{--yd-g:var(--accent);--yd-g2:#ff4f9a}
 #faceWidget{--yd-g:var(--accent);--yd-g2:#5ac8fa}
-#pctWidget{--yd-g:#3ddc84;--yd-g2:#ffd76a}
+:is(#pctWidget,#batrWidget){--yd-g:#3ddc84;--yd-g2:#ffd76a}
 #chaosWidget{--yd-g:#ff3b30;--yd-g2:#ff9f0a}
 
 /* ---------- 1. widgets ---------- */
@@ -102,6 +102,74 @@ html .editor-shell[data-edlay="9"] :is(input[type=text],input[type=number],input
 html .editor-shell[data-edlay="9"] :is(.w2-card,.tpl-card,.palette-card,.dt-card,.sc-card,.wd-card,.pf-card,.lk-tile,.ys-opt){border-radius:20px!important}
 html .editor-shell[data-edlay="9"] input[type=range]:not(.mw-range)::-webkit-slider-runnable-track{border-radius:99px!important;
   background:linear-gradient(90deg,var(--accent) 0,var(--yd-g2) calc(9px + (100% - 18px) * var(--pn,.5)),rgba(255,255,255,.12) calc(9px + (100% - 18px) * var(--pn,.5)),rgba(255,255,255,.12) 100%)!important}
+/* ---------- 4. MOVE MODE (polish2.js) ---------- */
+:root{--yd-ui:"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif}
+.move-bar{border-radius:99px!important;padding:7px 8px 7px 18px!important;gap:6px!important;font:600 12.5px/1 var(--yd-ui)!important;letter-spacing:.01em!important;color:#fff!important;border:1px solid transparent!important;
+  background:linear-gradient(165deg,rgba(28,28,38,.82),rgba(10,10,14,.9)) padding-box,linear-gradient(140deg,rgba(255,255,255,.32),color-mix(in oklch,var(--accent) 50%,transparent) 35%,rgba(255,255,255,.05) 65%) border-box!important;
+  -webkit-backdrop-filter:blur(24px) saturate(1.6)!important;backdrop-filter:blur(24px) saturate(1.6)!important;box-shadow:0 20px 50px -16px rgba(0,0,0,.7),0 0 40px -16px color-mix(in oklch,var(--accent) 60%,transparent)!important}
+.move-bar>span:first-child{margin-right:6px;white-space:nowrap}
+.move-bar .move-hint{display:none}
+.move-bar .mini-btn{border-radius:99px!important;border:0!important;background:rgba(255,255,255,.07)!important;color:rgba(255,255,255,.86)!important;font:600 12px/1 var(--yd-ui)!important;letter-spacing:0!important;padding:9px 14px!important;transition:background .2s}
+.move-bar .mini-btn:hover:not(:disabled){background:rgba(255,255,255,.14)!important}
+.move-bar .seg{display:flex;padding:3px!important;gap:2px;border-radius:99px!important;background:rgba(0,0,0,.3)!important;border:0!important}
+.move-bar .seg .mini-btn{background:transparent!important;padding:7px 13px!important}
+.move-bar .seg .mini-btn.active{background:linear-gradient(135deg,color-mix(in oklch,var(--accent) 50%,#222),color-mix(in oklch,var(--yd-g2) 35%,#222))!important;color:#fff!important}
+.move-bar #doneMove{background:linear-gradient(135deg,var(--accent),var(--yd-g2))!important;color:#0b0b0e!important;padding:9px 18px!important;box-shadow:0 6px 18px -6px color-mix(in oklch,var(--accent) 70%,transparent)}
+.mv-pop{position:absolute;top:calc(100% + 10px);right:60px;min-width:240px;max-height:60vh;overflow:auto;display:none;flex-direction:column;gap:4px;padding:10px;border-radius:20px;border:1px solid rgba(255,255,255,.12);
+  background:rgba(16,16,22,.94);-webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px);box-shadow:0 24px 60px -16px rgba(0,0,0,.75)}
+.mv-pop.open{display:flex;animation:mvPop .25s cubic-bezier(.2,.9,.3,1.2)}
+@keyframes mvPop{from{opacity:0;transform:translateY(-6px) scale(.97)}}
+.mv-pop-h{font:500 11.5px/1.4 var(--yd-ui);color:rgba(255,255,255,.45);padding:2px 8px 6px}
+.mv-pop-b{all:unset;cursor:pointer;padding:9px 12px;border-radius:12px;font:500 13px/1.2 var(--yd-ui);color:#fff;display:flex;align-items:center;gap:8px}
+.mv-pop-b::before{content:"+";width:18px;height:18px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:rgba(255,255,255,.1);font-size:13px}
+.mv-pop-b:hover{background:color-mix(in oklch,var(--accent) 22%,transparent)}
+/* the labels: small pills on the element's corner, buttons on hover */
+.move-chip{height:26px!important;padding:0 4px 0 11px!important;gap:2px!important;border-radius:99px!important;font:600 11.5px/1 var(--yd-ui)!important;letter-spacing:0!important;text-transform:none!important;color:#fff!important;
+  border:1px solid rgba(255,255,255,.22)!important;background:rgba(12,12,18,.78)!important;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:0 6px 16px -6px rgba(0,0,0,.6);
+  transition:transform .12s ease-out,background .2s,border-color .2s;animation:mvChip .35s ease both}
+@keyframes mvChip{from{opacity:0}}
+.move-chip.is-hidden{display:none!important}
+.chip-grip{display:none}
+.chip-name{padding-right:7px}
+.move-chip :is(.chip-btn,.chip-vis){width:0;min-width:0!important;padding:0!important;overflow:hidden;opacity:0;border:0!important;border-radius:99px;height:20px;align-self:center!important;
+  font:600 12px/20px var(--yd-ui)!important;color:#fff!important;background:rgba(255,255,255,.1)!important;transition:width .2s ease,opacity .2s ease,margin .2s}
+.move-chip:hover :is(.chip-btn,.chip-vis),.move-chip.selected :is(.chip-btn,.chip-vis){width:22px;opacity:1;margin-left:2px}
+.move-chip .chip-vis{font-size:0!important}
+.move-chip .chip-vis::before{content:"✕";font-size:10px}
+.move-chip .chip-vis:hover{background:rgba(255,69,58,.55)!important}
+.move-chip.selected{border-color:transparent!important;background:linear-gradient(135deg,var(--accent),var(--yd-g2))!important;color:#0b0b0e!important}
+.move-chip.selected :is(.chip-btn,.chip-vis){color:#0b0b0e!important;background:rgba(0,0,0,.14)!important}
+/* the element under the hand: a soft rounded outline that follows the corners, the chosen one glows */
+.move-mode .editing-target{outline:1.5px dashed rgba(255,255,255,.28)!important;outline-offset:6px!important;transition:outline-color .2s}
+.move-mode .editing-target:hover{outline-color:color-mix(in oklch,var(--accent) 80%,transparent)!important}
+.move-mode .editing-target.selected{outline:2px solid var(--accent)!important;outline-offset:6px!important}
+.move-mode .grid-overlay{border-radius:0}
+.guide{background:linear-gradient(var(--accent),var(--yd-g2))!important;box-shadow:0 0 10px var(--accent)}
+
+/* ---------- 5. the notes editor and the AI chat: glass, round, pills ---------- */
+html body .kb-sheet,html body #aiShell{border:1px solid transparent!important;border-radius:28px!important;font-family:var(--yd-ui)!important;
+  background:radial-gradient(70% 60% at 0 0,color-mix(in oklch,var(--accent) 18%,transparent),transparent 70%) padding-box,linear-gradient(170deg,rgba(22,22,30,.94),rgba(11,11,15,.97)) padding-box,
+    linear-gradient(140deg,rgba(255,255,255,.28),color-mix(in oklch,var(--accent) 40%,transparent) 35%,rgba(255,255,255,.04) 65%) border-box!important;
+  -webkit-backdrop-filter:blur(28px) saturate(1.5);backdrop-filter:blur(28px) saturate(1.5);box-shadow:0 40px 100px -24px rgba(0,0,0,.8),0 0 60px -24px color-mix(in oklch,var(--accent) 55%,transparent)!important}
+.kb-sheet :is(button,select,input:not([type=color])),html body #aiShell :is(.ai-hbtn,.ai-send,.ai-micbtn,button){border-radius:99px!important;font-family:var(--yd-ui)!important;letter-spacing:0!important}
+.kb-sheet button,html body #aiShell .ai-hbtn{border:1px solid rgba(255,255,255,.1)!important;background:rgba(255,255,255,.06)!important;color:rgba(255,255,255,.88)!important}
+.kb-sheet button:hover,html body #aiShell .ai-hbtn:hover:not(:disabled){background:rgba(255,255,255,.13)!important}
+.kb-sheet .sheet-done,html body #aiShell .ai-send{border:0!important;background:linear-gradient(135deg,var(--accent),var(--yd-g2))!important;color:#0b0b0e!important;font-weight:650!important}
+.kb-sheet :is(textarea,.note-preview),html body #aiShell .ai-input{border-radius:18px!important;border:1px solid rgba(255,255,255,.09)!important;background:rgba(0,0,0,.28)!important;font-family:var(--yd-ui)!important}
+.kb-sheet .sheet-head b,html body #aiShell .ai-title b{font:650 14px/1.2 var(--yd-ui)!important;letter-spacing:0!important;color:#fff!important}
+html body #aiShell .ai-msg{border-radius:18px!important;font-family:var(--yd-ui)}
+html body #aiShell .ai-msg.user{background:linear-gradient(135deg,color-mix(in oklch,var(--accent) 40%,transparent),color-mix(in oklch,var(--yd-g2) 25%,transparent))!important;border:0!important;border-bottom-right-radius:6px!important}
+html body #aiShell .ai-msg.bot{border-bottom-left-radius:6px!important}
+html body #aiShell .ai-head{border-bottom:1px solid rgba(255,255,255,.06)!important}
+html body #aiShell .ai-line{letter-spacing:0!important}
+/* toast: a glass pill */
+.toast{border-radius:99px!important;padding:11px 20px!important;font:500 13px/1.4 var(--yd-ui)!important;color:#fff!important;border:1px solid rgba(255,255,255,.16)!important;background:rgba(18,18,26,.9)!important;-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);box-shadow:0 14px 40px -12px rgba(0,0,0,.7)}
+/* desktop texts in style 4: no typewriter font, no CAPS */
+html[data-ys="4"] #brandText{font-family:var(--yd-ui)!important;font-weight:600!important;letter-spacing:.04em!important}
+html[data-ys="4"] :is(#dayCounter,#sysNet,.day-counter){font-family:var(--yd-ui)!important;letter-spacing:.01em!important;text-transform:lowercase!important;color:rgba(255,255,255,.55)!important;font-variant-numeric:tabular-nums}
+html[data-ys="4"] #dayCounter::first-letter{text-transform:uppercase}
+.edge-ui .host-hint{font:500 11.5px/1.3 var(--yd-ui)!important;letter-spacing:.01em!important}
+
 /* HOME page tiles in the same language */
 .s2-ys-b,.s2-link,.sq-hb{border-radius:20px!important}
 .s2-ys-b.on,.sq-hb.on{background:linear-gradient(135deg,color-mix(in oklch,var(--accent) 22%,transparent),color-mix(in oklch,var(--yd-g2) 12%,transparent))!important;box-shadow:0 8px 24px -12px color-mix(in oklch,var(--accent) 70%,transparent)}

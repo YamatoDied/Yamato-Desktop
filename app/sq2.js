@@ -12,8 +12,8 @@
   if (typeof state === 'undefined') return;
   const $ = id => document.getElementById(id), UA = () => state.uiLang !== 'EN', L = (u, e) => UA() ? u : e;
   const SEC = typeof SECONDARY !== 'undefined' && SECONDARY, HOST_ON = typeof HOST !== 'undefined' && !!HOST;
-  const KEYS = ['face', 'cal', 'rings', 'wxsq', 'nowp', 'rem'];
-  const NAME = {face: ['Циферблат', 'Clock face'], cal: ['Календар', 'Calendar'], rings: ['Кільця', 'Rings'], wxsq: ['Погода', 'Weather'], nowp: ['Зараз грає', 'Now playing'], rem: ['Нагадування', 'Reminders']};
+  const KEYS = ['face', 'cal', 'rings', 'wxsq', 'nowp', 'batr', 'rem'];
+  const NAME = {face: ['Циферблат', 'Clock face'], cal: ['Календар', 'Calendar'], rings: ['Кільця', 'Rings'], wxsq: ['Погода', 'Weather'], nowp: ['Зараз грає', 'Now playing'], batr: ['Батареї', 'Batteries'], rem: ['Нагадування', 'Reminders']};
   const EL = {}; KEYS.forEach(k => { EL[k] = $(k + 'Widget'); });
   const esc = s => String(s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
   const sq = () => { if (!state.sq || typeof state.sq !== 'object') state.sq = {}; const q = state.sq;
@@ -194,6 +194,24 @@
     el.innerHTML = h;
   }
 
+  /* ================= BATTERIES (like the phone's Batteries widget): the laptop + Bluetooth gadgets with a level, up to four rings ================= */
+  let batSig = '';
+  function batRender(el, force) {
+    const items = typeof pbShown === 'function' ? pbShown().slice(0, 4) : [];
+    const s = state.uiLang + '|' + items.map(i => i.k + i.n + Math.round(i.p) + (i.c ? 'c' : '')).join('~') + '|' + (typeof PB !== 'undefined' && PB.got);
+    if (s === batSig && !force && el.firstChild) return; batSig = s;
+    if (!items.length) {
+      const hint = (typeof pctHint === 'function' && pctHint()) || L('Шукаю батареї…', 'Looking for batteries…');
+      el.innerHTML = '<div class="sq-in"><div class="sq-head"><span>' + L('Батареї', 'Batteries') + '</span></div><div class="sq-empty">' + esc(hint) + '</div></div>';
+      return;
+    }
+    const one = it => {
+      const m = /^(\S+)\s+(.*)$/.exec(it.n) || [0, '🔋', it.n], v = Math.max(0, Math.min(100, it.p));
+      return '<div class="sq-bt' + (v <= 20 && !it.c ? ' sq-low' : '') + (it.c ? ' sq-chg' : '') + '" title="' + esc(m[2]) + '"><span class="sq-btr"><svg viewBox="0 0 40 40"><circle class="sq-btt" cx="20" cy="20" r="16.5"/><circle class="sq-btv" cx="20" cy="20" r="16.5" pathLength="100" stroke-dasharray="' + v.toFixed(1) + ' 100"/></svg><i>' + m[1] + '</i>' + (it.c ? '<em>⚡</em>' : '') + '</span><b>' + Math.round(v) + '%</b></div>';
+    };
+    el.innerHTML = '<div class="sq-in sq-bat-in sq-bn' + items.length + '">' + items.map(one).join('') + '</div>';
+  }
+
   /* ================= drawing ================= */
   /* the content grows with the tile: a tile made bigger by its corner gets bigger content, not empty space (k = 1 at 200 x 200) */
   function scale(el) { if (!el || !el.clientWidth) return ''; const k = Math.max(.8, Math.min(2.6, Math.min(el.clientWidth, el.clientHeight) / (200 * wgs()))).toFixed(2); if (el.style.getPropertyValue('--sq-k') !== k) el.style.setProperty('--sq-k', k); return k; }
@@ -216,8 +234,10 @@
       if (shown('rings')) ringsBuild(EL.rings);
       if (shown('nowp') && !NP.t) npBuild(EL.nowp);
       if (shown('wxsq')) wxRender(EL.wxsq);
+      if (shown('batr')) batRender(EL.batr, true);
       if (EL.nowp && !NP.t) npBuild(EL.nowp);
     }
+    if (shown('batr')) { if (typeof pbPoll === 'function') pbPoll(); batRender(EL.batr); }   // pbPoll asks the host at most every 10 s
     if (shown('face')) faceTick();
     if (shown('rings')) ringsTick();
     if (shown('nowp')) npTick();
@@ -274,7 +294,7 @@
   const mk = (t, c, txt) => { const e = document.createElement(t); if (c) e.className = c; if (txt != null) e.textContent = txt; return e; };
   const ICON = {face: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', cal: '<rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
     rings: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/>', wxsq: '<path d="M7 18a4 4 0 0 1 0-8 5 5 0 0 1 9.6-1.4A3.6 3.6 0 1 1 17 18z"/>',
-    nowp: '<path d="M9 18V6l11-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/>', rem: '<circle cx="6" cy="7" r="2"/><circle cx="6" cy="17" r="2"/><path d="M11 7h9M11 17h9"/>'};
+    nowp: '<path d="M9 18V6l11-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/>', batr: '<rect x="3" y="7" width="16" height="10" rx="2.5"/><path d="M21 10.5v3M6.5 10v4M9.5 10v4"/>', rem: '<circle cx="6" cy="7" r="2"/><circle cx="6" cy="17" r="2"/><path d="M11 7h9M11 17h9"/>'};
   function homeCard() {
     const pg = document.querySelector('.editor-page[data-page="home"]'); if (!pg || SEC) return;
     let c = pg.querySelector('.sq-home');
@@ -328,6 +348,9 @@
     // now playing
     c = w2Card(L('Зараз грає', 'Now playing'), L('Обкладинка на всю плитку, назва, прогрес і кнопки. Працює з будь-яким плеєром Windows (Spotify, браузер…).', 'The cover fills the tile, with title, progress and buttons. Works with any Windows player (Spotify, a browser…).'));
     w2Inst(c, 'nowp'); root.append(c);
+    // batteries
+    c = w2Card(L('Батареї', 'Batteries'), L('Кільця заряду: ноутбук і Bluetooth-пристрої (навушники, мишка, телефон). Які саме показувати — у картці «Віджет заряду».', 'Charge rings: the laptop and Bluetooth gadgets (headphones, mouse, phone). Which ones to show is set in the Battery widget card.'));
+    w2Inst(c, 'batr'); root.append(c);
     // reminders
     c = w2Card(L('Нагадування', 'Reminders'), L('Короткий список справ із датою. На столі клацни кружечок — і справу зроблено.', 'A short to-do list with dates. Click the ring on the desktop to tick one off.'));
     w2Inst(c, 'rem'); b = w2El('div', 'w2-box'); c.append(b);
