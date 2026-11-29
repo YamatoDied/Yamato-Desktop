@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Yamato Desktop — a living desktop for Windows (and Linux)</title>
+<meta name="description" content="Free and open-source live wallpapers and widgets for Windows 10/11 and Linux. iOS, Pixel and Nothing widget styles, art wallpapers, a system-wide equalizer. ~3 MB.">
+<meta property="og:title" content="Yamato Desktop">
+<meta property="og:description" content="A living desktop for Windows 10/11 and Linux. Free, open source, ~3 MB.">
+<meta property="og:image" content="screenshot-snow.jpg">
+<style>
+:root{--bg:#0b0816;--ink:#f4f0ff;--mute:#aaa1cc;--a:#a77bff;--p:#ff7eb6;--line:rgba(255,255,255,.12);color-scheme:dark}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 "Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,sans-serif}
+a{color:inherit}
+.wrap{max-width:1120px;margin:0 auto;padding:0 24px}
+nav{position:sticky;top:0;z-index:5;background:rgba(11,8,22,.75);backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+nav .wrap{display:flex;align-items:center;gap:22px;height:62px}
+nav b{font-weight:700;letter-spacing:.02em}
+nav b i{font-style:normal;color:var(--a)}
+nav .sp{flex:1}
+nav a{text-decoration:none;color:var(--mute);font-size:15px}
+nav a:hover{color:var(--ink)}
+.hero{position:relative;padding:90px 0 40px;text-align:center;overflow:hidden}
+.hero::before{content:"";position:absolute;inset:-40% -20% auto;height:120%;background:radial-gradient(ellipse at 30% 30%,rgba(167,123,255,.35),transparent 55%),radial-gradient(ellipse at 75% 20%,rgba(255,126,182,.25),transparent 50%);z-index:-1}
+h1{font:700 clamp(40px,7vw,78px)/1.02 "Segoe UI Variable Display","Segoe UI",sans-serif;letter-spacing:-.03em;margin:0 0 18px}
+h1 span{background:linear-gradient(90deg,#c9a8ff,#ff8cc6,#ffd37a);-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{font-size:20px;color:var(--mute);max-width:720px;margin:0 auto 32px}
+.cta{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;gap:8px;padding:14px 24px;border-radius:14px;text-decoration:none;font-weight:600;border:1px solid var(--line);background:rgba(255,255,255,.06)}
+.btn.main{background:linear-gradient(135deg,#8b5cff,#d06bff);border:0;box-shadow:0 10px 30px -10px rgba(160,100,255,.8)}
+.btn:hover{filter:brightness(1.12)}
+.meta{margin-top:16px;color:var(--mute);font-size:14px}
+.shot{margin:46px auto 0;border-radius:20px;overflow:hidden;border:1px solid var(--line);box-shadow:0 30px 80px -30px rgba(0,0,0,.8)}
+.shot img{display:block;width:100%}
+section{padding:70px 0 10px}
+h2{font:700 clamp(28px,4vw,42px)/1.1 "Segoe UI Variable Display","Segoe UI",sans-serif;letter-spacing:-.02em;margin:0 0 10px}
+.lead{color:var(--mute);margin:0 0 30px;max-width:760px}
+.styles{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+.card{border-radius:18px;overflow:hidden;border:1px solid var(--line);background:rgba(255,255,255,.04)}
+.card img{display:block;width:100%;aspect-ratio:16/8.5;object-fit:cover}
+.card div{padding:14px 18px 18px}
+.card b{display:block;font-size:18px}
+.card span{color:var(--mute);font-size:15px}
+.feat{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+.f{padding:20px;border-radius:18px;border:1px solid var(--line);background:rgba(255,255,255,.04)}
+.f b{display:block;font-size:17px;margin-bottom:4px}
+.f span{color:var(--mute);font-size:15px}
+.f em{font-style:normal;font-size:12px;padding:2px 8px;border-radius:99px;background:rgba(167,123,255,.2);color:#d5c2ff;margin-left:6px;vertical-align:2px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media (max-width:800px){.two{grid-template-columns:1fr}nav a.hide{display:none}}
+pre{background:#140f24;border:1px solid var(--line);border-radius:14px;padding:16px;overflow:auto;font-size:14px}
+.final{text-align:center;padding:90px 0 60px}
+.final h2{font-size:clamp(34px,6vw,60px)}
+.final h2 .w{color:#5cc8ff}.final h2 .l{color:var(--p)}
+footer{border-top:1px solid var(--line);padding:26px 0 40px;color:var(--mute);font-size:14px}
+footer .wrap{display:flex;gap:18px;flex-wrap:wrap;justify-content:space-between}
+</style>
+</head>
+<body>
+<nav><div class="wrap"><b>Yamato <i>/</i> Desktop</b><span class="sp"></span>
+  <a href="#styles" class="hide">Styles</a><a href="#features" class="hide">Features</a><a href="#linux" class="hide">Linux</a>
+  <a href="https://github.com/YamatoDied/Yamato-Desktop">GitHub</a></div></nav>
+
+<header class="hero"><div class="wrap">
+  <h1>Your desktop,<br><span>alive.</span></h1>
+  <p class="sub">Live wallpapers and widgets that sit right under your desktop icons. Pick an iOS, Pixel or Nothing look, an art wallpaper, and make it yours.</p>
+  <div class="cta">
+    <a class="btn main" href="https://github.com/YamatoDied/Yamato-Desktop/releases/latest">⬇ Download — free</a>
+    <a class="btn" href="https://github.com/YamatoDied/Yamato-Desktop">★ Source on GitHub</a>
+  </div>
+  <p class="meta">Windows 10 / 11 · Linux (beta) · ~3 MB · open source (GPL-3.0)</p>
+  <div class="shot"><img src="screenshot-snow.jpg" alt="Yamato Desktop: aurora wallpaper, glass widgets and snow on them"></div>
+</div></header>
+
+<section id="styles"><div class="wrap">
+  <h2>One click, a whole new look</h2>
+  <p class="lead">A widget style changes the shape, type, bars and buttons of every widget at once — not just the colour.</p>
+  <div class="styles">
+    <div class="card"><img src="style-ios.jpg" alt="iOS style"><div><b>iOS</b><span>Frosted glass, big round corners, tight type.</span></div></div>
+    <div class="card"><img src="style-pixel.jpg" alt="Pixel style"><div><b>Pixel · Material You</b><span>Flat tonal surfaces that take the colour of your wallpaper.</span></div></div>
+    <div class="card"><img src="style-nothing.jpg" alt="Nothing style"><div><b>Nothing</b><span>Black, mono, dot-matrix digits and one red dot.</span></div></div>
+  </div>
+</div></section>
+
+<section id="features"><div class="wrap">
+  <h2>Everything on one desktop</h2>
+  <p class="lead">Light on purpose: a tiny C# host plus a web page, no Electron. It pauses itself under games and full-screen apps.</p>
+  <div class="feat">
+    <div class="f"><b>Art wallpapers</b><span>A black hole, a quasar, a living mandala, a time tunnel, Saturn and more — hand-picked, not hundreds of look-alikes.</span></div>
+    <div class="f"><b>Your own wallpaper</b><span>A photo, GIF or video. Black bars inside a video are cropped away automatically.</span></div>
+    <div class="f"><b>Wallpaper Engine import</b><span>Finds your Steam library; video and web wallpapers work with their settings and audio spectrum.</span></div>
+    <div class="f"><b>YouTube as a wallpaper</b><span>Paste a link, pick the quality, done.</span></div>
+    <div class="f"><b>Equalizer <em>new</em></b><span>10 bands for all Windows sound with presets, through the free Equalizer APO.</span></div>
+    <div class="f"><b>Media hub</b><span>Whatever plays on Windows — Spotify, YouTube, any app — with cover art and controls.</span></div>
+    <div class="f"><b>Widgets</b><span>Clocks, notes, tasks with repeats, timer, calculator, weather, battery (Bluetooth and phones too), CPU / GPU / RAM.</span></div>
+    <div class="f"><b>Widget workshop</b><span>Build your own widgets from blocks or code; imported ones start with no permissions.</span></div>
+    <div class="f"><b>Snow</b><span>Falls behind your icons and piles up on top of the widgets.</span></div>
+  </div>
+</div></section>
+
+<section id="linux"><div class="wrap two">
+  <div>
+    <h2>Also for Linux</h2>
+    <p class="lead">The same page with a small Python host and a Qt6 WebEngine window under your other windows: media (MPRIS), audio spectrum, battery, hotkeys, Wallpaper Engine import. It is a beta — testers are very welcome.</p>
+  </div>
+  <pre># unzip the release, then
+bash linux/install.sh
+linux/yamato-desktop
+# something missing?
+linux/yamato-desktop --diag</pre>
+</div></section>
+
+<section><div class="wrap two">
+  <div class="f"><b>Private by default</b><span>Nothing is sent anywhere unless you switch on the feature that needs it, and the first screen lists every address it may contact. The local server listens on 127.0.0.1 only.</span></div>
+  <div class="f"><b>Free and open</b><span>GPL-3.0, made by YamatoDied in Ukraine with AI assistance. If you like it, <a href="https://yamatodied.donatik.ua">support the author</a>.</span></div>
+</div></section>
+
+<section class="final"><div class="wrap">
+  <h2>For <span class="w">Windows 10/11</span>.<br>Also for <span class="l">Linux</span>.<br>Free.</h2>
+  <div class="cta" style="margin-top:28px"><a class="btn main" href="https://github.com/YamatoDied/Yamato-Desktop/releases/latest">⬇ Download Yamato Desktop</a></div>
+</div></section>
+
+<footer><div class="wrap"><span>© YamatoDied · GPL-3.0</span><span><a href="https://github.com/YamatoDied/Yamato-Desktop/issues">Report a bug</a> · <a href="https://yamatodied.donatik.ua">Donate</a></span></div></footer>
+</body>
+</html>
