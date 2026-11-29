@@ -1050,7 +1050,17 @@ const SC = [
   ['gx17', 'Матова · Зелень 17|Matte · Green 17', ['#2e3319', '#eff0e2', '#5ecf59', '#e0aa64', '#191c0d'], 'linear-gradient(160deg,#2e3319,#191c0d)', [['vig', {}]]],
   ['gb17', 'Сяйво · Індиго 17|Glow · Indigo 17', ['#e9e4f2', '#231c33', '#6a4fb3', '#c2587a', '#efeaf6'], 'linear-gradient(160deg,#f1eef6,#e9e4f2)', [['orbs', {n: 6, cols: ['#6a4fb3', '#c2587a'], s0: 30, s1: 66, o0: 0.22, o1: 0.5}]]],
   ['gm17', 'Мереживо · Лайм 17|Mesh · Lime 17', ['#385122', '#f1f3ef', '#bbe891', '#e07b69', '#131c0b'], '#385122', [['mesh', {cols: ['#bbe891', '#e07b69', '#47d18f'], a: 0.38}], ['vig', {}]]],
-  ['gs17', 'Зоряна · Орхідея 17|Starlit · Orchid 17', ['#182018', '#ecf6ec', '#d46cd1', '#e26c5b', '#081409'], 'linear-gradient(180deg,#081409,#182018 80%)', [['stars', {n: 56, h: 85, cols: ['#ffffff', '#ecf6ec', '#d46cd1']}], ['glow', {g: [[50, 110, 90, '#d46cd1']], a: 0.22}]]]
+  ['gs17', 'Зоряна · Орхідея 17|Starlit · Orchid 17', ['#182018', '#ecf6ec', '#d46cd1', '#e26c5b', '#081409'], 'linear-gradient(180deg,#081409,#182018 80%)', [['stars', {n: 56, h: 85, cols: ['#ffffff', '#ecf6ec', '#d46cd1']}], ['glow', {g: [[50, 110, 90, '#d46cd1']], a: 0.22}]]],
+  /* 1.5: ART - the 9 best legendary scenes of 1.0-1.2 are back (they draw every frame, so they were cut in 1.3; now opt-in, ranked first, sleep under full-screen apps like all scenes) */
+  ['gargantua', 'Ґарґантюа|Gargantua', ['#030206', '#ffeedd', '#ff9a3d', '#ffd9a0', '#010103'], 'radial-gradient(ellipse at 50% 50%,#1a080c,#030206 72%)', [['stars', {n: 110}], ['gargantua', {}], ['vig', {}]]],
+  ['lgalaxy', 'Спіральна галактика|Spiral galaxy', ['#05030f', '#f2ecff', '#ffb978', '#8fb4ff', '#02010a'], 'radial-gradient(ellipse at 50% 50%,#150f33,#05030f 70%)', [['stars', {n: 90}], ['lgalaxy', {}]]],
+  ['mquasar', 'Квазар|Quasar', ['#04030c', '#f4f0ff', '#8aa8ff', '#ff8ae0', '#010109'], 'radial-gradient(ellipse at 50% 50%,#10103a,#04030c 72%)', [['stars', {n: 150}], ['mquasar', {}], ['vig', {}]]],
+  ['mmandala', 'Живa мандала|Living mandala', ['#05030f', '#fff5ff', '#c78bff', '#7affea', '#02010a'], 'radial-gradient(ellipse at 50% 50%,#1c0c40,#05030f 70%)', [['stars', {n: 90}], ['mmandala', {}], ['comets', {n: 3, c: '#c78bff'}], ['vig', {}]]],
+  ['mtunnel', 'Тунель часу|Time tunnel', ['#02030a', '#eafcff', '#4de3ff', '#ff6ad8', '#010208'], 'radial-gradient(ellipse at 50% 50%,#08143a,#02030a 70%)', [['mtunnel', {}], ['vig', {}]]],
+  ['mflow', 'Ефірні потоки|Aether flow', ['#02060f', '#e6fbff', '#4db8ff', '#ff7ae0', '#01030a'], 'radial-gradient(ellipse at 50% 50%,#08143a,#02060f 72%)', [['mflow', {}], ['vig', {}]]],
+  ['lsaturn', 'Сатурн|Saturn', ['#06060f', '#fff6e4', '#e6cfa0', '#ffb96a', '#02020a'], 'radial-gradient(ellipse at 50% 55%,#14122a,#06060f 70%)', [['stars', {n: 130}], ['lsaturn', {}], ['vig', {}]]],
+  ['lofiforest', 'Лофай Сутінки|Lo-Fi dusk', ['#140822', '#f6eeff', '#c285ff', '#ffad66', '#090312'], 'linear-gradient(180deg,#140824,#2d1248 50%,#662954 75%,#200c28)', [['stars', {n: 50, h: 50}], ['body', {x: 75, y: 30, s: 12, c1: '#fff2db', c2: '#ffb97a', c3: '#ff8a5c'}], ['lofiforest', {}], ['flies', {n: 14}], ['vig', {}]]],
+  ['biosea', 'Біолюмінесценція|Bioluminescent abyss', ['#010c14', '#dcffff', '#26ffdf', '#70a5ff', '#00060a'], 'linear-gradient(180deg,#011522,#010912 60%,#000408)', [['rays', {c: '#38e8d8', a: .12}], ['parts', {k: 'bubble', n: 24, cols: ['#5fffe5']}], ['biosea', {}], ['vig', {}]]],
 ];
 
 /* old comet themes (3.8 / 3.86): the old thin lines were hardly visible, now they fly as real comets */
@@ -1082,7 +1092,10 @@ const lgOf = i => (SC[i] && LG[SC[i][0]]) || null;
 const wlBit = (P, b) => true;
 const scOwned = i => true; // 1.11: all wallpapers 100% unlocked
 const scLocked = i => false; // 1.11: no locks or coin prices
-const HIDE = new Set(['lsprint', 'ltycoon', 'lmaster']);   // 1.11: these scenes are hidden (the indexes stay, so old saves still work)
+// 1.5: the line-up is cut to the best ~40 + the legendary ones; near-duplicates and the 100 generated colour variants (gx/gb/gm/gs/gh/go) are hidden.
+// Hidden = not offered in the editor any more; a saved scene that is hidden still shows (the indexes stay, so old saves keep working).
+const HIDE15 = ['comets', 'cometstorm', 'goldcomets', 'icecomets', 'galaxydust', 'planet', 'sunsetcity', 'cyberrain', 'snowfall', 'autumn', 'deepsea', 'coral', 'desert', 'volcano', 'golddust', 'pastelsky', 'candy', 'geometry', 'matrixgrid', 'sunrays', 'midnight', 'rosedusk', 'emerald', 'graphite', 'oceanaurora', 'bluehour', 'cosmicgold', 'skyday', 'meshaur', 'meshsea', 'cyberhex', 'portal', 'zenwater', 'stargate', 'nebulaforge', 'redplanet', 'twinmoons', 'redgiant', 'bluenebula', 'greennebula', 'cosmicdawn', 'asteroids', 'violetstars', 'neonpinkgrid', 'bluegrid', 'cyberdawn', 'synthgreen', 'cyberpurple', 'thunder', 'blizzard', 'cherryrain', 'seabreeze', 'purplemtn', 'forestfly', 'autumnleaves', 'icelandaurora', 'canyon', 'moonrain', 'pastelwaves', 'goldwaves', 'crimsonmesh', 'lavender', 'mintfresh', 'inkblue', 'neonshapes', 'bubbles', 'peach', 'matforest', 'matwine', 'matmocha', 'matslate', 'matnavy', 'matteal', 'matindigo', 'matolive', 'matrose', 'gx1', 'gb1', 'gm1', 'gs1', 'gh1', 'go1', 'gx2', 'gb2', 'gm2', 'gs2', 'gh2', 'go2', 'gx3', 'gb3', 'gm3', 'gs3', 'gh3', 'go3', 'gx4', 'gb4', 'gm4', 'gs4', 'gh4', 'go4', 'gx5', 'gb5', 'gm5', 'gs5', 'gh5', 'go5', 'gx6', 'gb6', 'gm6', 'gs6', 'gh6', 'go6', 'gx7', 'gb7', 'gm7', 'gs7', 'gh7', 'go7', 'gx8', 'gb8', 'gm8', 'gs8', 'gh8', 'go8', 'gx9', 'gb9', 'gm9', 'gs9', 'gh9', 'go9', 'gx10', 'gb10', 'gm10', 'gs10', 'gh10', 'go10', 'gx11', 'gb11', 'gm11', 'gs11', 'gh11', 'go11', 'gx12', 'gb12', 'gm12', 'gs12', 'gh12', 'go12', 'gx13', 'gb13', 'gm13', 'gs13', 'gh13', 'go13', 'gx14', 'gb14', 'gm14', 'gs14', 'gh14', 'go14', 'gx15', 'gb15', 'gm15', 'gs15', 'gh15', 'go15', 'gx16', 'gb16', 'gm16', 'gs16', 'gh16', 'go16', 'gx17', 'gb17', 'gm17', 'gs17'];
+const HIDE = new Set(['lsprint', 'ltycoon', 'lmaster'].concat(HIDE15));   // 1.11: these scenes are hidden (the indexes stay, so old saves still work)
 const scFree = () => SC.map((s, i) => i).filter(i => !HIDE.has(SC[i][0]));
 window.YD_SC = SC;
 window.ydScDef = function () {   // the chosen free scene (the colours of the whole desktop), null if none (a special theme wins over a scene)
@@ -1403,7 +1416,7 @@ const hueKey = hx => { const n = parseInt(String(hx).replace('#', ''), 16) || 0,
 
 window.ydScUi = function () {
   const g = $id('sceneGrid'); if (!g) return; const tx = T(), cur = state.scene | 0, lang = state.uiLang === 'EN' ? 1 : 0;
-  const h = $id('scHead'), sb = $id('scSub'); if (h) h.textContent = tx.scHead; if (sb) sb.textContent = (SC.length - HIDE.size) + ' ' + (lang ? 'live scenes, the coolest first' : 'живих шпалер, найкрутіші першими');
+  const h = $id('scHead'), sb = $id('scSub'); if (h) h.textContent = tx.scHead; if (sb) sb.textContent = scFree().length + ' ' + (lang ? 'live scenes, the coolest first' : 'живих шпалер, найкрутіші першими');
   if (scSel === -2) scSel = cur > 0 ? cur - 1 : -1;
   if (!scPrev) {   // live preview above the grid
     scPrev = makePrev('sc-main'); scWrap = document.createElement('div'); scWrap.id = 'scPrev'; scWrap.className = 'sc-prev';
