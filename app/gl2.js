@@ -203,6 +203,134 @@ void main(){
   gl_FragColor = vec4(col*dotA, 1.0);
 }`;
 
+/* BLACK HOLE: a spinning accretion disk seen almost edge-on, the far half of the disk bent up and over the hole by gravity, a thin photon ring,
+   stars behind it pulled around the edge (gravitational lensing). The near side of the disk is brighter (it comes towards you). Bass heats the disk. */
+SH.blackhole = `
+vec3 sky(vec2 p){
+  vec3 c = vec3(.004,.004,.012) + vec3(.06,.03,.1)*pow(fbm(p*1.4 + 3.0), 3.0)*1.6;
+  vec2 g = p*90.0; float h = h21(floor(g)); vec2 f = fract(g) - .5;
+  c += vec3(.9,.92,1.0)*step(.985, h)*smoothstep(.12, 0.0, length(f))*(.6 + .4*sin(T*2.0 + h*90.0));
+  return c;
+}
+float disk(float r, float a, float rin, float rout, float t){
+  if (r < rin || r > rout) return 0.0;
+  float x = (r - rin)/(rout - rin);
+  float bands = .55 + .45*fbm(vec2(r*9.0, a*2.0 - t*1.5/r));
+  return pow(1.0 - x, 1.6) * smoothstep(0.0, .06, x) * bands;
+}
+void main(){
+  vec2 m = (M - .5)*.12;
+  vec2 p = (gl_FragCoord.xy - .5*R)/R.y - m*.4;
+  float r = length(p), rh = .13, heat = 1.0 + A.y*.9;
+  // lensing: the background is seen through a bent ray
+  vec2 lp = p - normalize(p) * (rh*rh*1.6)/max(r, .001);
+  vec3 c = sky(lp + m);
+  // the far half of the disk, bent over the top and under the bottom of the hole
+  float ring = disk(r, atan(p.y, p.x), rh*1.45, rh*3.4, T);
+  float top = smoothstep(-.02, .1, p.y/r + .25);
+  c += vec3(1.0,.62,.28)*ring*1.3*heat*(.35 + .65*top);
+  // photon ring
+  c += vec3(1.0,.85,.6)*exp(-abs(r - rh*1.12)*95.0)*1.2;
+  // the hole
+  c *= smoothstep(rh*.98, rh*1.06, r);
+  // the near disk (tilted ellipse): drawn over the hole on the lower half
+  float tilt = .17 + m.y*.4;
+  vec2 d = vec2(p.x, p.y/tilt); float dr = length(d), da = atan(d.y, d.x);
+  float front = disk(dr, da, rh*1.6, rh*5.2, T);
+  float doppler = .55 + .9*smoothstep(.4, -.6, d.x/max(dr,.001));   // the side moving towards you is brighter
+  vec3 dc = mix(vec3(1.0,.45,.12), vec3(1.0,.95,.85), front)*front*doppler*heat*1.6;
+  float behind = step(0.0, d.y) * (1.0 - smoothstep(rh*.95, rh*1.1, r));   // the far part of this ellipse is hidden by the hole
+  c = c + dc*(1.0 - behind);
+  c += vec3(1.0,.5,.2)*.05/(r*12.0 + .4)*heat;   // warm glow around
+  gl_FragColor = vec4(pow(c, vec3(.9)), 1.0);
+}`;
+
+/* SILK: a sheet of silk in slow wind. The light follows the mouse, the folds shine like satin; the music makes the wind stronger. */
+SH.silk = `
+float hgt(vec2 p, float t){
+  p.x += sin(p.y*1.2 + t*.35)*.55;
+  return sin(p.x*2.0 + t*.45)*.5 + sin(p.x*1.25 - p.y*1.6 + t*.3)*.38 + sin((p.x + p.y)*3.2 + t*.55)*.14 + (vn(p*.6 + t*.04) - .5)*.25;   // smooth noise only: silk has no grain
+}
+void main(){
+  vec2 uv = (gl_FragCoord.xy - .5*R)/R.y; float t = T*(1.0 + A.y*.8);
+  vec2 p = uv*2.2; float e = .02;
+  float h = hgt(p, t), hx = hgt(p + vec2(e,0), t) - h, hy = hgt(p + vec2(0,e), t) - h;
+  vec3 n = normalize(vec3(-hx/e*.28, -hy/e*.28, 1.0));
+  vec3 L = normalize(vec3((M.x - .5)*2.0, (M.y - .5)*2.0 + .4, .8)), V = vec3(0,0,1), H = normalize(L + V);
+  float dif = clamp(dot(n, L), 0.0, 1.0), sp = pow(clamp(dot(n, H), 0.0, 1.0), 60.0), sheen = pow(1.0 - clamp(dot(n, V), 0.0, 1.0), 2.0);
+  vec3 base = mix(vec3(.10,.02,.06), vec3(.55,.08,.22), smoothstep(-.8, .9, h));
+  base = mix(base, vec3(.85,.45,.35), smoothstep(.5, 1.1, h)*.5);
+  vec3 c = base*(.3 + .7*dif) + vec3(1.0,.85,.75)*sp*.55 + vec3(.9,.4,.6)*sheen*.3;
+  c *= .8 + .35*smoothstep(1.4, .2, length(uv));
+  gl_FragColor = vec4(c, 1.0);
+}`;
+
+/* LAVA LAMP: glowing wax that melts, rises, joins and splits. One drop follows the cursor; the bass makes the drops swell. */
+SH.lava = `
+void main(){
+  vec2 uv = (gl_FragCoord.xy - .5*R)/R.y; float asp = R.x/R.y, t = T*.35;
+  float f = 0.0;
+  for (int i = 0; i < 9; i++) {
+    float fi = float(i);
+    vec2 c = vec2((h11(fi*3.1) - .5)*asp*.85 + sin(t*.7 + fi*2.0)*.12, sin(t*(.45 + h11(fi)*.4) + fi*1.7)*.62);
+    float r = (.07 + h11(fi*7.7)*.09)*(1.0 + A.y*.35);
+    vec2 d = uv - c; f += r*r/dot(d, d);
+  }
+  vec2 md = uv - (M - .5)*vec2(asp, 1.0); f += .012/dot(md, md);   // the drop under the cursor
+  vec3 bg = mix(vec3(.05,.01,.09), vec3(.16,.03,.14), gl_FragCoord.y/R.y);
+  float edge = smoothstep(.95, 1.05, f);
+  vec3 wax = mix(vec3(1.0,.25,.35), vec3(1.0,.62,.2), clamp((f - 1.0)*.35, 0.0, 1.0));
+  wax = mix(wax, vec3(1.0,.9,.7), smoothstep(2.6, 5.0, f)*.6);
+  float rim = smoothstep(1.05, 1.0, f)*edge;
+  vec3 c = bg + vec3(1.0,.3,.5)*.35*smoothstep(.25, 1.0, f)*(1.0 - edge);   // the glow around the wax
+  c = mix(c, wax, edge) + vec3(1.0,.7,.6)*rim*.4;
+  c += vec3(.9,.4,.7)*.06*(1.0 - length(uv)*.6);
+  gl_FragColor = vec4(c, 1.0);
+}`;
+
+/* RAIN ON GLASS: a city at night, out of focus behind a window; drops slide down the glass and bend the lights behind them. */
+SH.rain = `
+vec3 bokeh(vec2 uv){
+  vec3 c = mix(vec3(.02,.03,.07), vec3(.07,.05,.12), uv.y + .5);
+  for (int i = 0; i < 26; i++) {
+    float fi = float(i);
+    vec2 pos = vec2((h11(fi*1.31) - .5)*2.0, (h11(fi*2.17) - .5)*1.1 - .1);
+    float rad = .04 + h11(fi*3.7)*.09;
+    vec3 col = h11(fi*5.3) < .45 ? vec3(1.0,.55,.2) : h11(fi*5.3) < .7 ? vec3(1.0,.25,.3) : h11(fi*5.3) < .9 ? vec3(.3,.55,1.0) : vec3(.95,.95,1.0);
+    float d = length(uv - pos), flick = .8 + .2*sin(T*(1.0 + h11(fi)*3.0) + fi);
+    c += col*smoothstep(rad, rad*.75, d)*.35*flick + col*exp(-d/rad*2.5)*.08;
+  }
+  return c;
+}
+vec3 drops(vec2 uv, float t, float sc, float seed){   // round drops sitting on the glass, now and then one slides a little; xy = how a drop bends the light, z = the drop
+  vec2 g = uv*sc; vec2 id = floor(g); vec2 st = fract(g) - .5;
+  float n = h21(id + seed);
+  if (n < .35) return vec3(0);                                 // not every cell has a drop
+  float slide = pow(fract(t*.07 + n*5.0), 6.0)*.5;             // still most of the time, then a short slide down
+  vec2 c = vec2(h21(id + seed + 3.1) - .5, h21(id + seed + 7.3) - .5)*.5 - vec2(0, slide);
+  float r = .12 + h21(id + seed + 9.9)*.16;
+  vec2 o = st - c; float d = length(o*vec2(1.0, .9));
+  float m = smoothstep(r, r*.8, d);
+  return vec3(-o/r*m, m);                                      // a lens: the light behind is turned upside down inside the drop
+}
+float streaks(vec2 uv, float t){   // thin rain lines falling in front of the city
+  vec2 g = vec2(uv.x*90.0, uv.y*3.0 + t*5.0); vec2 id = floor(g); float n = h21(vec2(id.x, 0.0));
+  float y = fract(g.y + n*10.0);
+  return smoothstep(.06, 0.0, abs(fract(g.x) - .5))*smoothstep(.0, .2, y)*smoothstep(.45, .2, y)*step(.85, n);
+}
+void main(){
+  vec2 uv = (gl_FragCoord.xy - .5*R)/R.y; float t = T;
+  vec3 d1 = drops(uv, t, 7.0, 1.0), d2 = drops(uv + .37, t*1.1, 13.0, 7.0);
+  vec2 off = d1.xy*.09 + d2.xy*.05;
+  vec2 par = (M - .5)*.05;
+  vec3 c = bokeh(uv + off + par);
+  float wet = max(d1.z, d2.z);
+  c = mix(c*.8, c*1.3 + .015, wet);   // the glass itself is a little dark and misty, the drops are clear and brighter
+  c += vec3(.75,.8,1.0)*streaks(uv, t)*.18*(1.0 + A.y);
+  c += vec3(.6,.7,1.0)*.03*(1.0 - smoothstep(0.0, .8, length(uv)));
+  gl_FragColor = vec4(c, 1.0);
+}`;
+
 const VERT = 'attribute vec2 p; void main(){ gl_Position = vec4(p, 0.0, 1.0); }';
 
 /* ---------------------------------------------------------------- the music (only while a scene needs it) ---------------------------------------------------------------- */

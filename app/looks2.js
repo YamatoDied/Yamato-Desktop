@@ -7,6 +7,10 @@
   const UA = () => state.uiLang === 'UA';
   // [scene id, widget style (yd15: 1 iOS, 2 Pixel, 3 Nothing, 4 Yamato 2.0), 'UA|EN' name, 'UA|EN' line]
   const LOOKS = [
+    ['g2bh', 4, 'Горизонт подій|Event horizon', 'Чорна діра · Yamato 2.0|A black hole · Yamato 2.0'],
+    ['g2rain', 1, 'Дощ у місті|City rain', 'Краплі на склі · iOS|Drops on the glass · iOS'],
+    ['g2lava', 2, 'Лава-лампа|Lava lamp', 'Тепле ретро · Pixel|Warm retro · Pixel'],
+    ['g2silk', 1, 'Шовк|Silk', 'Розкіш і спокій · iOS|Calm luxury · iOS'],
     ['g2aurora', 4, 'Північ|Northern lights', 'Живе сяйво · Yamato 2.0|Living aurora · Yamato 2.0'],
     ['g2synth', 4, 'Нічна траса|Night drive', 'Синтвейв під музику · Yamato 2.0|Synthwave to the beat · Yamato 2.0'],
     ['g2dots', 3, 'Nothing|Nothing', 'Крапки під музику · Nothing|Dots to the music · Nothing'],
