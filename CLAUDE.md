@@ -32,4 +32,11 @@ The user writes in Ukrainian; answer in Ukrainian, short and plain.
 - Never push, publish a release or post anything without the user's explicit OK.
 
 ## Next ideas (agreed with the user)
-New small square widgets like Familiar's (month calendar, analog clock face, battery ring, weather, reminders); release 2.0; TikTok.
+Done: square widgets (calendar, reminders, face, rings, now playing, weather, batteries), AURORA look, new move mode.
+Plan (2026-11-29), in order:
+1. Finish 2.0: Aurora for the other styles (classic / iOS / Pixel / Nothing), first-run wizard + consent in the new look, check every settings page in layout 9, Lite glass switch (backdrop blur costs GPU).
+2. Fixes seen: squares on extra monitors (weather.js returns on SECONDARY, nowp empty there), first-run squares may cover the user's widgets, Arrange with very big tiles goes over the clock.
+3. Widgets: add reminders right on the desktop, a "smart stack" (several squares in one, scroll), timer / now playing in the Island, more square sizes (2x1 wide).
+4. Wallpapers: a few more living shaders, auto day / night wallpaper, the accent taken from the wallpaper.
+5. Code: one widget registry instead of ~13 lists per key, fewer !important layers, the mock host (python) kept in the repo for tests.
+6. Release 2.0 (changelog, version, clean-profile test, GitHub release only with the user's OK), then TikTok demo clips.
