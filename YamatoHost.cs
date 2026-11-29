@@ -4080,8 +4080,13 @@ while($true){
         Native.RECT wr; Rectangle pb = GetMonitors()[0].Bounds; int want = (int)Math.Round(ISL_W * IslDpr());
         double oyNow; lock (islLock) oyNow = islOy;
         if (Native.GetWindowRect(islHwnd, out wr) && (wr.Top != pb.Top - (int)Math.Round(oyNow * IslDpr()) || wr.Right - wr.Left != want || Math.Abs(wr.Left - (pb.Left + (pb.Width - want) / 2)) > 1)) { IslPlace(); return; }
+        int exNow = Native.GetWindowLong(islHwnd, GWL_EXSTYLE);
+        if ((exNow & WS_EX_TOOLWINDOW) == 0 || (exNow & WS_EX_APPWINDOW) != 0 || Native.GetWindowLong(islHwnd, -8) == 0) IslStyle();   // the browser put its own style back
         if (!IslFullscreenCheck()) Native.SetWindowPos(islHwnd, HWND_TOPMOST, 0, 0, 0, 0, 0x1 | 0x2 | SWP_NOACTIVATE);   // stays above windows that were made topmost later
     }
+    ITaskbarList taskbarList;
+    [ComImport, Guid("56FDF342-FD6D-11d0-958A-006097C9A090"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface ITaskbarList { void HrInit(); void AddTab(IntPtr h); void DeleteTab(IntPtr h); void ActivateTab(IntPtr h); void SetActiveAlt(IntPtr h); }
     // hides / shows the Island; true = something fullscreen is in front
     bool IslFullscreenCheck()
     {
@@ -4112,6 +4117,8 @@ while($true){
         int ex = Native.GetWindowLong(islHwnd, GWL_EXSTYLE);
         ex |= WS_EX_TOOLWINDOW; ex &= ~WS_EX_APPWINDOW;   // not in the taskbar / Alt+Tab
         Native.SetWindowLong(islHwnd, GWL_EXSTYLE, ex);
+        try { Native.SetWindowLong(islHwnd, -8, msg.Handle.ToInt32()); } catch (Exception) { }   // GWL_HWNDPARENT: an OWNED window never gets a taskbar button (the browser gives its window one when it is clicked)
+        try { if (taskbarList == null) { taskbarList = (ITaskbarList)Activator.CreateInstance(Type.GetTypeFromCLSID(new Guid("56FDF344-FD6D-11d0-958A-006097C9A090"))); taskbarList.HrInit(); } taskbarList.DeleteTab(islHwnd); } catch (Exception) { }
         try { int pref = 1; Native.DwmSetWindowAttribute(islHwnd, 33, ref pref, 4); } catch (Exception) { }   // no Windows 11 corner rounding of the window itself (the region is the shape)
     }
     void IslPlace()

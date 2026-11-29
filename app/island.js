@@ -18,6 +18,7 @@
     edT: ['Мої програми', 'My apps'], edS: ['до 16 · назву можна змінити', 'up to 16 · names can be changed'],
     edAdd: ['+ Додати свою програму…', '+ Add your own app…'], edDone: ['Готово', 'Done'],
     edEmpty: ['Поки порожньо. Додай програму кнопкою нижче або знайди в пошуку й натисни ☆.', 'Empty for now. Add an app below, or find one in the search and press ☆.'],
+    labels: ['Назви під іконками', 'Names under the icons'],
     up: ['Вище', 'Up'], down: ['Нижче', 'Down'], del: ['Прибрати', 'Remove'], own: ['своя', 'own'], full: ['Уже 16 програм — прибери якусь', 'Already 16 apps — remove one first'],
     days: [['неділя', 'понеділок', 'вівторок', 'середа', 'четвер', 'пʼятниця', 'субота'], ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']],
     months: [['січня', 'лютого', 'березня', 'квітня', 'травня', 'червня', 'липня', 'серпня', 'вересня', 'жовтня', 'листопада', 'грудня'], ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']]
@@ -26,7 +27,10 @@
   function texts() {
     q.placeholder = tr('q'); $('hint').textContent = isl.classList.contains('q') ? tr('hintQ') : tr('hint'); document.documentElement.lang = UA ? 'uk' : 'en';
     $('edT').textContent = tr('edT'); $('edS').textContent = tr('edS'); $('edAdd').textContent = tr('edAdd'); $('edDone').textContent = tr('edDone');
+    $('edLabelsT').textContent = tr('labels');
+    if (!isl.classList.contains('q')) tick();   // the footer shows the time and date (while music hides the big clock); the "right-click to unpin" tip lives in each icon's tooltip
   }
+  function labels() { const on = CFG.labels !== false; isl.classList.toggle('nolabels', !on); $('edLabelsSw').classList.toggle('on', on); $('edLabels').setAttribute('aria-checked', String(on)); }
   function readState() {
     api('/__state').then(r => r.ok ? r.json() : null).then(s => {
       if (!s) return;
@@ -80,10 +84,12 @@
 
   // ---------------- clock + date ----------------
   const two = n => (n < 10 ? '0' : '') + n;
+  function dateText() { const d = new Date(); return UA ? tr('days')[d.getDay()] + ', ' + d.getDate() + ' ' + tr('months')[d.getMonth()] : tr('days')[d.getDay()] + ', ' + tr('months')[d.getMonth()] + ' ' + d.getDate(); }
   function tick() {
     const d = new Date(), hm = two(d.getHours()) + ':' + two(d.getMinutes());
     $('pTime').textContent = hm; $('hTime').textContent = hm;
-    $('hDate').textContent = UA ? tr('days')[d.getDay()] + ', ' + d.getDate() + ' ' + tr('months')[d.getMonth()] : tr('days')[d.getDay()] + ', ' + tr('months')[d.getMonth()] + ' ' + d.getDate();
+    $('hDate').textContent = dateText();
+    if (!isl.classList.contains('q')) $('hint').textContent = isl.classList.contains('music') ? hm + ' · ' + dateText() : '';
   }
   setInterval(tick, 1000);
 
@@ -133,6 +139,7 @@
       if (c && Array.isArray(c.pins)) {
         CFG.pins = c.pins.filter(x => typeof x === 'string').slice(0, 16); CFG.uses = c.uses && typeof c.uses === 'object' ? c.uses : {};
         CFG.names = {}; if (c.names && typeof c.names === 'object') for (const k in c.names) if (typeof c.names[k] === 'string') CFG.names[k] = c.names[k].slice(0, 40);
+        CFG.labels = c.labels !== false; labels();
         return;
       }
       CFG.pins = [];   // first start: a few programs most people have
@@ -167,7 +174,7 @@
     const pins = CFG.pins.filter(id => BYID[id]);
     if (!pins.length) { const e = document.createElement('div'); e.className = 'empty'; e.textContent = tr('noPins'); appsEl.appendChild(e); return; }
     for (const id of pins) {
-      const a = BYID[id], b = document.createElement('button'); b.className = 'app'; b.title = nm(a);
+      const a = BYID[id], b = document.createElement('button'); b.className = 'app'; b.title = nm(a) + '\n' + tr('hint');
       const ic = document.createElement('div'); ic.className = 'ic'; const s = document.createElement('span'); s.textContent = nm(a);
       b.append(ic, s); appsEl.appendChild(b); icon(id, ic, nm(a).charAt(0).toUpperCase());
       b.addEventListener('click', () => run(id));
@@ -248,6 +255,7 @@
     if (open) fit();
   }
   $('gear').addEventListener('click', () => edit(true));
+  $('edLabels').addEventListener('click', () => { CFG.labels = CFG.labels === false; saveCfg(); labels(); });
   $('edDone').addEventListener('click', () => edit(false));
   $('edAdd').addEventListener('click', () => {
     if (CFG.pins.length >= 16) { $('edS').textContent = tr('full'); return; }

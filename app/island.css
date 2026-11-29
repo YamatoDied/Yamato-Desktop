@@ -64,8 +64,12 @@ svg { width: 100%; height: 100%; fill: currentColor; display: block; }
 .search input::placeholder { color: var(--ink-3); }
 .search kbd { font: 500 11px/1 var(--f-ui); color: var(--ink-3); border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px; }
 
-.apps { display: grid; grid-template-columns: repeat(8, 1fr); gap: var(--s2) var(--s1); }
-.app { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: var(--s2) 2px; border-radius: var(--r-m); transition: background var(--d-fast) var(--ease), transform var(--d-fast) var(--ease); min-width: 0; }
+.apps { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--s1); }
+.app { width: 68px;   /* 8 in one row: 8 x 68 + 7 x 4 = 572 <= 580 */ display: flex; flex-direction: column; align-items: center; gap: 6px; padding: var(--s2) 2px 6px; border-radius: var(--r-m); transition: background var(--d-fast) var(--ease), transform var(--d-fast) var(--ease); min-width: 0; }
+.isl.nolabels .apps { gap: var(--s2); }
+.isl.nolabels .app { width: 60px; padding: var(--s2); }
+.isl.nolabels .app span { display: none; }
+.isl.nolabels .app .ic, .isl.nolabels .app .ic img { width: 44px; height: 44px; }
 .app:hover { background: var(--fill); }
 .app:active { transform: scale(.92); }
 .app .ic { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 12px; }
@@ -116,6 +120,12 @@ svg { width: 100%; height: 100%; fill: currentColor; display: block; }
 .ed-row button:hover { background: var(--fill-2); color: var(--ink); }
 .ed-row button.del:hover { color: var(--red); }
 .ed-row button:disabled { opacity: .25; pointer-events: none; }
+.ed-opt { display: flex; align-items: center; gap: var(--s3); height: 44px; padding: 0 var(--s3); border-radius: var(--r-s); background: var(--fill); font-size: var(--t-2); cursor: pointer; }
+.ed-opt span { flex: 1; }
+.sw { position: relative; width: 38px; height: 22px; border-radius: 11px; background: var(--fill-2); transition: background var(--d-fast) var(--ease); flex: none; }
+.sw::after { content: ""; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform var(--d) var(--spring); }
+.sw.on { background: var(--green); }
+.sw.on::after { transform: translateX(16px); }
 .ed-btns { display: flex; align-items: center; gap: var(--s2); }
 .ed-btns button { height: 40px; padding: 0 var(--s4); border-radius: var(--r-s); font-weight: 600; font-size: var(--t-2); transition: background var(--d-fast) var(--ease), transform var(--d-fast) var(--ease); }
 .ed-btns button:active { transform: scale(.96); }
