@@ -19,14 +19,17 @@
   <!-- open: the panel -->
   <div class="panel" id="panel">
     <div class="np" id="np">
-      <img class="np-art" id="npArt" alt="">
+      <div class="np-cover"><img class="np-art" id="npArt" alt=""><img class="np-src" id="npSrc" alt=""></div>
       <div class="np-txt"><b id="npT"></b><span id="npA"></span>
-        <div class="np-bar"><i id="npP"></i></div>
+        <div class="np-bar" id="npBar"><i id="npP"></i><s id="npK"></s></div>
+        <div class="np-time"><span id="npC">0:00</span><span id="npL">0:00</span></div>
       </div>
       <div class="np-btns">
+        <button data-s="-10" class="sk" aria-label="-10 s"><svg viewBox="0 0 24 24"><path d="M12 5V2L7 6l5 4V7a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8z"/><text x="12" y="16.2" font-size="6.4" font-weight="700" text-anchor="middle" font-family="Segoe UI">10</text></svg></button>
         <button data-k="prev" aria-label="prev"><svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM20 5v14L9.5 12z"/></svg></button>
         <button data-k="play" class="big" aria-label="play"><svg viewBox="0 0 24 24" id="npPlay"><path d="M7 4.5v15L19.5 12z"/></svg></button>
         <button data-k="next" aria-label="next"><svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM4 5v14l10.5-7z"/></svg></button>
+        <button data-s="10" class="sk" aria-label="+10 s"><svg viewBox="0 0 24 24"><path d="M12 5V2l5 4-5 4V7a6 6 0 1 0 6 6h2a8 8 0 1 1-8-8z"/><text x="12" y="16.2" font-size="6.4" font-weight="700" text-anchor="middle" font-family="Segoe UI">10</text></svg></button>
       </div>
     </div>
     <div class="hello" id="hello"><b id="hTime">--:--</b><span id="hDate"></span></div>

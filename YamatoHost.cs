@@ -100,6 +100,8 @@ static class Native
     [DllImport("dwmapi.dll")] public static extern int DwmSetWindowAttribute(IntPtr h, int attr, ref int val, int size);
     [DllImport("gdi32.dll")] public static extern IntPtr CreateRoundRectRgn(int x1, int y1, int x2, int y2, int w, int h);
     [DllImport("gdi32.dll")] public static extern bool DeleteObject(IntPtr h);
+    [DllImport("gdi32.dll")] public static extern IntPtr GetStockObject(int i);
+    [DllImport("user32.dll", EntryPoint = "SetClassLongPtrW")] public static extern IntPtr SetClassLongPtr(IntPtr h, int index, IntPtr value);
     [DllImport("user32.dll")] public static extern int SetWindowRgn(IntPtr h, IntPtr rgn, bool redraw);
     [DllImport("user32.dll")] public static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);   // YD Release: media keys (volume, previous, next, play/pause)
     // 2.9: system info (CPU load from the system times, installed / free memory)
@@ -3986,11 +3988,28 @@ while($true){
     readonly object islLock = new object();
     double islCw = 210, islCh = 38, islCr = 19;   // the target shape (CSS px of the page)
     double islDw = 210, islDh = 38, islDr = 19;   // the shape on screen right now (during a move)
-    double islOy = 0, islCx = ISL_W / 2.0;        // where the page sits in the window (sent by the page)
+    double islOy = 0, islCx = ISL_W / 2.0;        // where the page sits in the window (sent by the page; only a fallback now)
+    int islPx = 0, islPy = 0, islPw = 0;          // the page area inside the browser window in physical pixels, measured from the browser's own page child window
+    // the browser keeps a strip of its own above the page: the exact place of the page is read from its child window (the page's own guess was a few px off)
+    bool IslMeasure()
+    {
+        IntPtr page = IntPtr.Zero;
+        Native.EnumChildWindows(islHwnd, delegate(IntPtr h, IntPtr l)
+        {
+            StringBuilder cn = new StringBuilder(64); Native.GetClassName(h, cn, 64);
+            if (cn.ToString() == "Chrome_RenderWidgetHostHWND") { page = h; return false; }
+            return true;
+        }, IntPtr.Zero);
+        Native.RECT wr, pr;
+        if (page == IntPtr.Zero || !Native.GetWindowRect(islHwnd, out wr) || !Native.GetWindowRect(page, out pr) || pr.Right - pr.Left < 50) return false;
+        int px = pr.Left - wr.Left, py = pr.Top - wr.Top, pw = pr.Right - pr.Left; bool changed;
+        lock (islLock) { changed = px != islPx || py != islPy || pw != islPw; islPx = px; islPy = py; islPw = pw; }
+        return changed;
+    }
     int islAnim = 0;                              // a newer animation cancels the older one
     volatile int islOpenSeq = 0;                  // Ctrl+Alt+Space: the page opens with the search
     const int HK_ISLAND = 9;
-    const int ISL_W = 760, ISL_H = 540, ISL_TOP = 8;   // CSS px: window size and the gap above the shape (island.js uses the same numbers)
+    const int ISL_W = 760, ISL_H = 680, ISL_TOP = 8;   // CSS px: window size and the gap above the shape (island.js uses the same numbers)
     static int islandOn = -1;
     static bool IsIslandOn()
     {
@@ -4078,8 +4097,9 @@ while($true){
         // Win+D / "show desktop" / a game can minimize or move the window (a minimized one sits at the bottom of the screen as a dark bar): it is put back
         if (Native.IsIconic(islHwnd)) { Native.ShowWindow(islHwnd, 4); IslPlace(); return; }   // SW_SHOWNOACTIVATE
         Native.RECT wr; Rectangle pb = GetMonitors()[0].Bounds; int want = (int)Math.Round(ISL_W * IslDpr());
-        double oyNow; lock (islLock) oyNow = islOy;
-        if (Native.GetWindowRect(islHwnd, out wr) && (wr.Top != pb.Top - (int)Math.Round(oyNow * IslDpr()) || wr.Right - wr.Left != want || Math.Abs(wr.Left - (pb.Left + (pb.Width - want) / 2)) > 1)) { IslPlace(); return; }
+        if (IslMeasure()) { IslPlace(); return; }   // the browser's strip changed height
+        int pyNow; lock (islLock) pyNow = islPy;
+        if (Native.GetWindowRect(islHwnd, out wr) && (wr.Top != pb.Top - pyNow || wr.Right - wr.Left != want || Math.Abs(wr.Left - (pb.Left + (pb.Width - want) / 2)) > 1)) { IslPlace(); return; }
         int exNow = Native.GetWindowLong(islHwnd, GWL_EXSTYLE);
         if ((exNow & WS_EX_TOOLWINDOW) == 0 || (exNow & WS_EX_APPWINDOW) != 0 || Native.GetWindowLong(islHwnd, -8) == 0) IslStyle();   // the browser put its own style back
         if (!IslFullscreenCheck()) Native.SetWindowPos(islHwnd, HWND_TOPMOST, 0, 0, 0, 0, 0x1 | 0x2 | SWP_NOACTIVATE);   // stays above windows that were made topmost later
@@ -4119,15 +4139,18 @@ while($true){
         Native.SetWindowLong(islHwnd, GWL_EXSTYLE, ex);
         try { Native.SetWindowLong(islHwnd, -8, msg.Handle.ToInt32()); } catch (Exception) { }   // GWL_HWNDPARENT: an OWNED window never gets a taskbar button (the browser gives its window one when it is clicked)
         try { if (taskbarList == null) { taskbarList = (ITaskbarList)Activator.CreateInstance(Type.GetTypeFromCLSID(new Guid("56FDF344-FD6D-11d0-958A-006097C9A090"))); taskbarList.HrInit(); } taskbarList.DeleteTab(islHwnd); } catch (Exception) { }
-        try { int pref = 1; Native.DwmSetWindowAttribute(islHwnd, 33, ref pref, 4); } catch (Exception) { }   // no Windows 11 corner rounding of the window itself (the region is the shape)
+        try { int pref = 1; Native.DwmSetWindowAttribute(islHwnd, 33, ref pref, 4); } catch (Exception) { }
+        try { Native.SetClassLongPtr(islHwnd, -10, Native.GetStockObject(4)); } catch (Exception) { }   // GCLP_HBRBACKGROUND = black: anything Windows paints before the page is black, never a white flash
+        try { int dark = 1; Native.DwmSetWindowAttribute(islHwnd, 20, ref dark, 4); } catch (Exception) { }   // dark mode for the window itself   // no Windows 11 corner rounding of the window itself (the region is the shape)
     }
     void IslPlace()
     {
         double d = IslDpr();
         Rectangle b = GetMonitors()[0].Bounds;
         int ww = (int)Math.Round(ISL_W * d), wh = (int)Math.Round(ISL_H * d);
-        double w, h, r, oy; lock (islLock) { w = islCw; h = islCh; r = islCr; oy = islOy; }
-        int top = b.Top - (int)Math.Round(oy * d);   // the browser's own top strip goes above the screen edge, so the pill sits 8 px from the top
+        IslMeasure();
+        double w, h, r; int py; lock (islLock) { w = islDw; h = islDh; r = islDr; py = islPy; }   // the shape as it is NOW (a move in progress is not cut short)
+        int top = b.Top - py;   // the browser's own top strip goes above the screen edge, so the pill sits 8 px from the top
         IslRegion(w, h, r);   // the shape first, then the window comes on screen (it was started far outside it), so the full grey window is never seen
         islHidden = FullscreenInFront();
         Native.SetWindowPos(islHwnd, HWND_TOPMOST, b.Left + (b.Width - ww) / 2, top, ww, wh, SWP_FRAMECHANGED | SWP_NOACTIVATE | (islHidden ? 0 : SWP_SHOWWINDOW));
@@ -4137,9 +4160,10 @@ while($true){
     void IslRegion(double w, double h, double r)
     {
         IntPtr hw = islHwnd; if (hw == IntPtr.Zero) return;
-        double d = IslDpr(), oy, cx; lock (islLock) { oy = islOy; cx = islCx; }
+        double d = IslDpr(); int ox, oy, cw; lock (islLock) { ox = islPx; oy = islPy; cw = islPw; }
+        if (cw <= 0) { cw = (int)Math.Round(ISL_W * d); }
         int pw = (int)Math.Round(w * d), ph = (int)Math.Round(h * d), pr = (int)Math.Round(r * d * 2);
-        int x0 = (int)Math.Round(cx * d - pw / 2.0), y0 = (int)Math.Round((oy + ISL_TOP) * d);
+        int x0 = (int)Math.Round(ox + cw / 2.0 - pw / 2.0), y0 = oy + (int)Math.Round(ISL_TOP * d);
         IntPtr rgn = Native.CreateRoundRectRgn(x0, y0, x0 + pw + 1, y0 + ph + 1, pr, pr);
         if (Native.SetWindowRgn(hw, rgn, true) == 0) Native.DeleteObject(rgn);   // on success the system owns the region
     }

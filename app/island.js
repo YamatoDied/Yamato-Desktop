@@ -52,7 +52,7 @@
   }
   function size(w, h) { isl.style.width = Math.round(w) + 'px'; isl.style.height = Math.round(h) + 'px'; }
   const pillW = () => PILL.w + (isl.classList.contains('music') ? 40 : 0);
-  const panelH = () => Math.min(530, panel.offsetHeight);
+  const panelH = () => Math.min(innerHeight - 16, panel.offsetHeight);
   function fit() {
     if (swapT) return;   // closing: the layout changes when the shape has shrunk
     if (open) { size(OPEN_W, panelH()); post2(OPEN_W, panelH(), OPEN_R); } else { size(pillW(), PILL.h); post2(pillW(), PILL.h, PILL.r); }
@@ -94,33 +94,72 @@
   setInterval(tick, 1000);
 
   // ---------------- music (the same Windows media session the Media hub reads) ----------------
-  const MD = {an: null, ok: false, pos: 0, len: 0, st: 0, at: 0};
+  // the position: many players (browsers, Spotify) report it only now and then, so it is counted on locally and only a real jump is taken
+  const MD = {an: null, ok: false, pos0: 0, at: 0, np: -1, len: 0, st: 0, t: '', hold: 0, cover: false, app: ''};
   const NOART = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8b5cff"/><stop offset="1" stop-color="#ff7eb6"/></linearGradient></defs><rect width="64" height="64" fill="url(#g)"/><path d="M26 18v20.5a6 6 0 1 0 4 5.6V26l14-3v11.5a6 6 0 1 0 4 5.6V14z" fill="#fff" fill-opacity=".9"/></svg>');
   $('pArt').src = $('npArt').src = NOART;
+  const curPos = () => Math.max(0, Math.min(MD.len || 1e9, MD.pos0 + (MD.st === 4 ? (performance.now() - MD.at) / 1000 : 0)));
+  const fmt = s => { s = Math.max(0, Math.round(s)); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = s % 60; return (h ? h + ':' + two(m) : m) + ':' + two(x); };
+  // the program that plays (chrome.exe, Spotify.exe ...) -> its icon from the list of programs
+  const SRC = {chrome: /^google chrome$/i, msedge: /^microsoft edge$/i, firefox: /firefox/i, opera: /^opera/i, brave: /brave/i, spotify: /^spotify$/i, telegram: /^telegram/i, discord: /^discord$/i, vlc: /vlc/i, 'yandex': /yandex/i};
+  function srcApp(app) {
+    const k = (app || '').replace(/\.exe$/i, '').replace(/^.*!/, '').toLowerCase(); if (!k) return null;
+    const re = SRC[k] || SRC[Object.keys(SRC).find(x => k.includes(x))];
+    return APPS.find(a => re ? re.test(a.n) : a.n.toLowerCase().includes(k)) || null;
+  }
+  function srcIcon() {
+    const a = srcApp(MD.app), s = $('npSrc'), big = $('npArt');
+    const put = src => { s.src = src; s.classList.toggle('on', MD.cover); if (!MD.cover) { big.src = src; big.classList.add('app'); } };
+    s.classList.remove('on'); if (!MD.cover) { big.classList.remove('app'); big.src = NOART; }
+    if (!a) return;
+    if (ICON[a.id]) put(ICON[a.id]);
+    else api('/__apps/icon?id=' + a.id).then(r => r.text()).then(x => { if (/^data:image\/png;base64,/.test(x)) { ICON[a.id] = x; put(x); } }).catch(() => {});
+  }
   function mdPoll() {
     api('/__media').then(r => r.ok ? r.json() : null).then(j => {
       const ok = !!(j && j.ok && j.t);
       const was = isl.classList.contains('music');
       isl.classList.toggle('music', ok); isl.classList.toggle('paused', ok && j.st !== 4);
-      if (!ok) { MD.ok = false; if (was) fit(); return; }
-      MD.ok = true; MD.st = j.st; MD.len = j.len | 0; MD.pos = j.pos | 0; MD.at = performance.now();
+      if (!ok) { MD.ok = false; if (was) { fit(); tick(); } return; }
+      const now = performance.now(), np = j.pos | 0, changed = j.t !== MD.t || j.st !== MD.st || (j.len | 0) !== MD.len;
+      MD.ok = true; MD.t = j.t; MD.len = j.len | 0;
+      if (now > MD.hold) {
+        const est = curPos(), stale = !changed && j.st === 4 && np === MD.np;
+        if (changed || j.st !== 4 || (!stale && Math.abs(np + .5 - est) > 3)) { MD.pos0 = np + (j.st === 4 ? .5 : 0); MD.at = now; }
+      }
+      MD.np = np; MD.st = j.st;
       $('npT').textContent = j.t; $('npA').textContent = j.a || j.al || (j.app || '').replace(/\.exe$/i, '').replace(/^.*!/, '');
       $('npPlay').innerHTML = j.st === 4 ? '<path d="M6 4.5h4v15H6zM14 4.5h4v15h-4z"/>' : '<path d="M7 4.5v15L19.5 12z"/>';
+      if (j.app !== MD.app) { MD.app = j.app; srcIcon(); }
       prog();
       if (j.an !== MD.an) { MD.an = j.an; art(); }
-      if (!was) fit();
+      if (!was) { fit(); tick(); }
     }).catch(() => {});
   }
-  function prog() { const p = MD.len > 0 ? Math.min(100, (MD.pos + (MD.st === 4 ? (performance.now() - MD.at) / 1000 : 0)) / MD.len * 100) : 0; $('npP').style.width = p + '%'; }
+  function prog() {
+    const p = MD.len > 0 ? curPos() / MD.len * 100 : 0;
+    $('npP').style.width = p + '%'; $('npK').style.left = p + '%';
+    $('npC').textContent = fmt(curPos()); $('npL').textContent = MD.len > 0 ? fmt(MD.len) : '';
+  }
   function art() {
     api('/__mediaart').then(r => r.text()).then(x => {
       x = (x || '').trim(); if (/^data:[^;,]*;base64,/.test(x) && !/^data:image\//.test(x)) x = x.replace(/^data:[^;,]*/, 'data:image/jpeg');
       const ok = /^data:image\//.test(x) && x.length > 200;
+      MD.cover = ok; $('npArt').classList.remove('app');
       for (const el of [$('pArt'), $('npArt')]) el.src = ok ? x : NOART;
+      srcIcon();   // no cover: the app's own icon takes its place; with a cover it is a small badge in the corner
     }).catch(() => {});
   }
-  document.querySelectorAll('.np-btns button').forEach(b => b.addEventListener('click', () => { post('/__mediakey?k=' + b.dataset.k); setTimeout(mdPoll, 350); setTimeout(mdPoll, 1200); }));
-  setInterval(() => { if (open || MD.ok) mdPoll(); prog(); }, 1000);
+  function seekTo(s) {
+    if (!(MD.len > 0)) return;
+    s = Math.max(0, Math.min(MD.len - 1, s)); MD.pos0 = s; MD.at = performance.now(); MD.hold = MD.at + 2500; prog();
+    post('/__mediacmd?c=seek&v=' + Math.round(s));
+  }
+  document.querySelectorAll('.np-btns button[data-k]').forEach(b => b.addEventListener('click', () => { post('/__mediakey?k=' + b.dataset.k); setTimeout(mdPoll, 350); setTimeout(mdPoll, 1200); }));
+  document.querySelectorAll('.np-btns button[data-s]').forEach(b => b.addEventListener('click', () => seekTo(curPos() + (+b.dataset.s))));
+  $('npBar').addEventListener('click', e => { const r = $('npBar').getBoundingClientRect(); seekTo((e.clientX - r.left) / r.width * MD.len); });
+  setInterval(() => { if (open || MD.ok) mdPoll(); }, 1000);
+  setInterval(() => { if (open && MD.ok) prog(); }, 250);
   setInterval(() => { if (!open && !MD.ok) mdPoll(); }, 3000);
 
   // ---------------- programs ----------------
@@ -284,7 +323,7 @@
 
   // ---------------- start ----------------
   texts(); tick(); readState(); setInterval(readState, 15000);
-  loadApps().then(loadCfg).then(renderApps);
+  loadApps().then(loadCfg).then(() => { renderApps(); if (MD.ok) srcIcon(); });
   setInterval(() => loadApps().then(renderApps), 300000);
   mdPoll(); bat(); setInterval(bat, 60000);
   fit();
