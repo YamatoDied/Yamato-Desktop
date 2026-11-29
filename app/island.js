@@ -190,7 +190,7 @@
         CFG.pins = c.pins.filter(x => typeof x === 'string').slice(0, 16); CFG.uses = c.uses && typeof c.uses === 'object' ? c.uses : {};
         CFG.names = {}; if (c.names && typeof c.names === 'object') for (const k in c.names) if (typeof c.names[k] === 'string') CFG.names[k] = c.names[k].slice(0, 40);
         CFG.labels = c.labels !== false; labels();
-        CFG.hk = {}; if (c.hk && typeof c.hk === 'object') for (const k in c.hk) { const h = c.hk[k]; if (h && (h.m | 0) > 0 && (h.vk | 0) > 0 && /^(toggle|hide|run:[0-9a-f]{12})$/.test(k)) CFG.hk[k] = {m: h.m | 0, vk: h.vk | 0, l: label(h.m | 0, h.vk | 0)}; }
+        CFG.hk = {}; if (c.hk && typeof c.hk === 'object') for (const k in c.hk) { const h = c.hk[k]; if (h && (h.m | 0) > 0 && (h.vk | 0) > 0 && /^(toggle|hide)$/.test(k)) CFG.hk[k] = {m: h.m | 0, vk: h.vk | 0, l: label(h.m | 0, h.vk | 0)}; }
         return;
       }
       CFG.pins = [];   // first start: a few programs most people have
@@ -295,7 +295,6 @@
       const mk = (k, dis, fn) => { const b = document.createElement('button'); b.innerHTML = SVG[k]; b.title = tr(k); b.className = k; b.disabled = dis; b.addEventListener('click', fn); return b; };
       const move = d => { const j = CFG.pins.indexOf(id), k = j + d; if (k < 0 || k >= CFG.pins.length) return; CFG.pins.splice(j, 1); CFG.pins.splice(k, 0, id); saveCfg(); renderEd(); };
       row.append(ic, inp);
-      const hb = hkBtn('run:' + id); hb.classList.add('mini'); hkShow(hb); row.append(hb);   // a hotkey that starts this program from anywhere
       row.append(mk('up', i === 0, () => move(-1)), mk('down', i === pins.length - 1, () => move(1)), mk('del', false, () => {
         CFG.pins.splice(CFG.pins.indexOf(id), 1); delete CFG.names[id]; saveCfg();
         if (a.k === 'custom') post('/__apps/remove?id=' + id).then(() => loadApps());   // an app the user added himself goes away completely
@@ -350,7 +349,7 @@
   const KBD = '<svg viewBox="0 0 24 24"><path d="M4 6h16a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2zm0 2v8h16V8zm1.5 1.5h2v2h-2zm3.5 0h2v2H9zm3.5 0h2v2h-2zm3.5 0h2v2h-2zm-9 3.5h9v1.5H7.5z"/></svg>';
   const hkAll = () => document.querySelectorAll('.hk').forEach(hkShow);
   function hkSend() {
-    const lines = Object.keys(CFG.hk || {}).filter(a => a === 'toggle' || a === 'hide' || (/^run:[0-9a-f]{12}$/.test(a) && BYID[a.slice(4)])).map(a => CFG.hk[a].m + ' ' + CFG.hk[a].vk + ' ' + a);
+    const lines = Object.keys(CFG.hk || {}).filter(a => a === 'toggle' || a === 'hide').map(a => CFG.hk[a].m + ' ' + CFG.hk[a].vk + ' ' + a);
     api('/__island/hk', {method: 'POST', body: lines.join('\n')}).then(r => r.json()).then(res => { HKBAD = new Set((res || []).filter(x => !x.ok).map(x => x.a)); hkAll(); }).catch(() => {});
   }
   function hkBtn(action) { const b = document.createElement('button'); b.className = 'hk'; b.dataset.hk = action; hkShow(b); return b; }
@@ -392,7 +391,7 @@
   texts(); tick(); readState(); setInterval(readState, 15000);
   loadApps().then(loadCfg).then(() => {
     renderApps(); if (MD.ok) srcIcon();
-    api('/__island/hk').then(r => r.json()).then(res => { HKBAD = new Set((res || []).filter(x => !x.ok).map(x => x.a)); hkAll(); }).catch(() => {});
+    hkSend();   // also clears program hotkeys from an older version (only open / close and hide / show remain)
   });
   mode();
   setInterval(() => loadApps().then(renderApps), 300000);
