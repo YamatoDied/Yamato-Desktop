@@ -33,6 +33,46 @@
     b.onclick = () => { const v = !b.classList.contains('on'); show(v); Promise.resolve(set(v)).then(r => { if (r !== undefined && r !== null) show(r); }); };
     return row;
   }
+  /* TIDY GRID (like Familiar): the big clock stays where it is; every visible widget goes into neat columns in the top-left corner,
+     with the same gap between them, under the Island. Only the saved offsets change, so "Undo" (and the button below) bring the old places back. */
+  const TIDY_ORDER = ['analog', 'mediaHub', 'musicw', 'weather', 'pct', 'timer', 'daily', 'calc', 'notesPanel', 'progressPanel', 'sysPanel', 'mediaPanel', 'aiPanel', 'chaos', 'wk1', 'wk2', 'wk3', 'wk4'];
+  let tidyBefore = null;
+  function tidy() {
+    if (typeof state === 'undefined' || !state.offsets) return false;
+    const W = innerWidth, H = innerHeight, M = Math.round(W * .018), TOP = 64, GAP = 14, BOTTOM = H - 64;
+    const items = TIDY_ORDER.map(k => [k, document.querySelector('.moveable[data-key="' + k + '"]')])
+      .filter(([k, el]) => el && !(state.hidden && state.hidden[k]) && el.offsetWidth > 20 && el.offsetHeight > 20 && getComputedStyle(el).display !== 'none');
+    if (!items.length) return false;
+    tidyBefore = JSON.parse(JSON.stringify(state.offsets));
+    // the big clock is a no-go zone: columns fill the left side up to it, the rest goes into columns along the right edge
+    const hero = document.getElementById('heroCopy'), hr = hero && !(state.hidden && state.hidden.heroGroup) ? hero.getBoundingClientRect() : null;
+    const leftLimit = hr && hr.width ? hr.left - GAP : W - M, rightStart = hr && hr.width ? hr.right + GAP : W;
+    const place = (k, el, x, y) => {
+      const r = el.getBoundingClientRect(), off = state.offsets[k] || [0, 0];
+      state.offsets[k] = [Math.round((off[0] + (x - r.left) / W * 100) * 1000) / 1000, Math.round((off[1] + (y - r.top) / H * 100) * 1000) / 1000];
+    };
+    let x = M, y = TOP, colW = 0, side = 'L', rx = W - M;
+    for (const [k, el] of items) {
+      const r = el.getBoundingClientRect();
+      if (side === 'L') {
+        if (y > TOP && y + r.height > BOTTOM) { x += colW + GAP; y = TOP; colW = 0; }
+        if (x + r.width > leftLimit && x > M) { side = 'R'; y = TOP; colW = 0; }   // no room left of the clock: switch to the right side
+      }
+      if (side === 'R') {
+        if (y > TOP && y + r.height > BOTTOM) { rx -= colW + GAP; y = TOP; colW = 0; }
+        const w = Math.max(colW, r.width);
+        if (rx - w < rightStart && rx < W - M) { rx = W - M; }   // nothing fits anywhere: stack it in the last column
+        place(k, el, rx - r.width, y);
+      } else place(k, el, x, y);
+      y += r.height + GAP; colW = Math.max(colW, r.width);
+    }
+    try { save(); } catch (_) {}
+    try { if (typeof applyOffsets === 'function') applyOffsets(); if (typeof positionChips === 'function') positionChips(); } catch (_) {}
+    return true;
+  }
+  function untidy() { if (!tidyBefore) return; state.offsets = tidyBefore; tidyBefore = null; try { save(); } catch (_) {} try { applyOffsets(); } catch (_) {} }
+  window.ydTidy = tidy;
+
   function go(tabName) { const b = TABS.querySelector('.editor-tab[data-tab="' + tabName + '"]'); if (b) b.click(); }
   function build() {
     page.textContent = '';
@@ -65,6 +105,15 @@
     q.append(sw(L('Сніг', 'Snow'), L('Падає за іконками й лягає на віджети', 'Falls behind the icons and settles on the widgets'),
       () => !!(state.snow && state.snow.on), v => { state.snow = Object.assign({}, state.snow || {}, {on: v ? 1 : 0}); try { save(); } catch (_) {} if (window.ydSnowApply) ydSnowApply(); return v; }));
     page.append(q);
+
+    // tidy grid
+    const td = mk('div', 'layout-card s2-card'); td.append(mk('div', 'card-title', L('Акуратна сітка', 'Tidy grid')));
+    td.append(mk('p', '', L('Віджети стануть рівними колонками в лівому верхньому куті, а решта столу залишиться вільною — як у мінімалістичних столах. Великий годинник не рухається.', 'The widgets line up in neat columns in the top-left corner and the rest of the desktop stays free, like a minimal desktop. The big clock does not move.')));
+    const tb = mk('div', 's2-row'), b1 = mk('button', 'wide-btn primary', L('Розкласти акуратно', 'Tidy up')), b2 = mk('button', 'wide-btn', L('Повернути як було', 'Put them back'));
+    b1.type = b2.type = 'button'; b2.disabled = true;
+    b1.onclick = () => { if (tidy()) b2.disabled = false; };
+    b2.onclick = () => { untidy(); b2.disabled = true; };
+    tb.append(b1, b2); td.append(tb); page.append(td);
 
     // big links
     const lk = mk('div', 's2-links');

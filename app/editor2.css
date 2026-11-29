@@ -128,6 +128,8 @@ html .editor-shell[data-edlay="9"]>.editor-tabs{display:flex!important;flex-dire
 .ys3 .s2-ys-pv i::before{content:"";position:absolute;right:8px;top:7px;width:5px;height:5px;border-radius:50%;background:#ff2b2b}
 .ys4 .s2-ys-pv i{background:linear-gradient(180deg,rgba(20,20,26,.85),rgba(8,8,10,.9));border-color:rgba(255,255,255,.08)}
 .ys4 .s2-ys-pv i::after{height:3px;box-shadow:0 0 6px var(--accent)}
+.s2-row{display:flex;gap:10px;margin-top:12px}
+.s2-row .wide-btn{flex:1;margin:0!important}
 .s2-links{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .s2-link{all:unset;box-sizing:border-box;cursor:pointer;position:relative;display:flex;flex-direction:column;gap:4px;padding:16px 40px 16px 18px;border-radius:16px;border:1px solid rgba(255,255,255,.07);background:rgba(255,255,255,.035);transition:border-color .2s,background-color .2s}
 .s2-link:hover{border-color:rgba(255,255,255,.16);background:rgba(255,255,255,.055)}

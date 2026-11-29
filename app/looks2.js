@@ -17,13 +17,12 @@
     ['g2liquid', 1, 'Рідке скло|Liquid glass', 'Рідкий хром · iOS|Liquid chrome · iOS'],
     ['g2nebula', 4, 'Глибокий космос|Deep space', 'Туманність і зорі · Yamato 2.0|Nebula and stars · Yamato 2.0'],
     ['g2ocean', 1, 'Океан|Ocean', 'Сонце за справжнім часом · iOS|The sun follows the real time · iOS'],
-    ['sakurashrine', 1, 'Сакура|Sakura', 'Храм і пелюстки · iOS|Shrine and petals · iOS'],
+    ['sakura', 1, 'Сакура|Sakura', 'Пелюстки на вітрі · iOS|Petals in the wind · iOS'],
     ['softblobs', 2, 'Material|Material', 'М’які кольори · Pixel|Soft colours · Pixel'],
     ['neoncity', 4, 'Неонове місто|Neon city', 'Нічні вогні · Yamato 2.0|Night lights · Yamato 2.0'],
     ['vaporwave', 2, 'Vaporwave|Vaporwave', 'Ретро-захід · Pixel|Retro sunset · Pixel'],
-    ['rainynight', 1, 'Дощова ніч|Rainy night', 'Краплі на склі · iOS|Drops on the glass · iOS'],
-    ['milkyway', 3, 'Чумацький шлях|Milky Way', 'Зорі й тиша · Nothing|Stars and silence · Nothing'],
-    ['winternight', 1, 'Зимова ніч|Winter night', 'Сніг і тепле світло · iOS|Snow and warm light · iOS'],
+    ['starrynight', 3, 'Зоряна ніч|Starry night', 'Зорі й тиша · Nothing|Stars and silence · Nothing'],
+    ['moonlake', 1, 'Місячне озеро|Moonlit lake', 'Спокій і місяць · iOS|Calm and the moon · iOS'],
     ['eclipse', 4, 'Затемнення|Eclipse', 'Чорне сонце · Yamato 2.0|A black sun · Yamato 2.0']
   ];
   const nm = s => s.split('|')[UA() ? 0 : 1];
