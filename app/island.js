@@ -11,28 +11,30 @@
   // ---------------- language + the desktop's widget style ----------------
   let UA = true;
   const T = {
-    q: ['РџРѕС€СѓРє РїСЂРѕРіСЂР°РјвЂ¦', 'Search appsвЂ¦'], hint: ['РџРљРњ РїРѕ С–РєРѕРЅС†С– вЂ” РІС–РґРєСЂС–РїРёС‚Рё', 'Right-click an icon to unpin'],
-    hintQ: ['Enter вЂ” РІС–РґРєСЂРёС‚Рё В· в† вЂ” Р·Р°РєСЂС–РїРёС‚Рё', 'Enter to open В· в† to pin'], none: ['РќС–С‡РѕРіРѕ РЅРµ Р·РЅР°Р№РґРµРЅРѕ', 'Nothing found'],
-    noPins: ['Р—РЅР°Р№РґРё РїСЂРѕРіСЂР°РјСѓ РІ РїРѕС€СѓРєСѓ Р№ РЅР°С‚РёСЃРЅРё в†, С‰РѕР± Р·Р°РєСЂС–РїРёС‚Рё С—С— С‚СѓС‚', 'Find an app in the search and press в† to pin it here'],
-    bat: ['Р‘Р°С‚Р°СЂРµСЏ', 'Battery'], charging: ['Р·Р°СЂСЏРґР¶Р°С”С‚СЊСЃСЏ', 'charging'],
-    edT: ['РњРѕС— РїСЂРѕРіСЂР°РјРё', 'My apps'], edS: ['РґРѕ 16 В· РїРµСЂРµС‚СЏРіСѓР№, С‰РѕР± Р·РјС–РЅРёС‚Рё РїРѕСЂСЏРґРѕРє', 'up to 16 В· drag to reorder'],
-    edAdd: ['+ Р”РѕРґР°С‚Рё СЃРІРѕСЋ РїСЂРѕРіСЂР°РјСѓвЂ¦', '+ Add your own appвЂ¦'], edDone: ['Р“РѕС‚РѕРІРѕ', 'Done'],
-    edEmpty: ['РџРѕРєРё РїРѕСЂРѕР¶РЅСЊРѕ. Р”РѕРґР°Р№ РїСЂРѕРіСЂР°РјСѓ РєРЅРѕРїРєРѕСЋ РЅРёР¶С‡Рµ Р°Р±Рѕ Р·РЅР°Р№РґРё РІ РїРѕС€СѓРєСѓ Р№ РЅР°С‚РёСЃРЅРё в†.', 'Empty for now. Add an app below, or find one in the search and press в†.'],
-    labels: ['РќР°Р·РІРё РїС–Рґ С–РєРѕРЅРєР°РјРё', 'Names under the icons'], drag: ['РџРµСЂРµС‚СЏРіРЅРё, С‰РѕР± Р·РјС–РЅРёС‚Рё РїРѕСЂСЏРґРѕРє', 'Drag to change the order'],
-    hkToggle: ['Р’С–РґРєСЂРёС‚Рё / Р·Р°РєСЂРёС‚Рё РѕСЃС‚СЂС–РІ', 'Open / close the Island'], hkHide: ['РЎС…РѕРІР°С‚Рё / РїРѕРєР°Р·Р°С‚Рё РѕСЃС‚СЂС–РІ', 'Hide / show the Island'],
-    hkNone: ['+ РіР°СЂСЏС‡Р° РєР»Р°РІС–С€Р°', '+ hotkey'], hkRec: ['РќР°С‚РёСЃРЅРё РєР»Р°РІС–С€С–вЂ¦', 'Press the keysвЂ¦'], hkBad: ['Р·Р°Р№РЅСЏС‚Рѕ', 'taken'],
-    hkNote: ['РљР»С–РєРЅРё Р№ РЅР°С‚РёСЃРЅРё РєРѕРјР±С–РЅР°С†С–СЋ Р· Ctrl, Alt, Shift Р°Р±Рѕ Win. Esc вЂ” СЃРєР°СЃСѓРІР°С‚Рё, Backspace вЂ” РїСЂРёР±СЂР°С‚Рё.', 'Click, then press a combo with Ctrl, Alt, Shift or Win. Esc cancels, Backspace removes it.'],
-    pinOn: ['Р—Р°РєСЂС–РїР»РµРЅРѕ: РѕСЃС‚СЂС–РІ РІРёРґРЅРѕ РЅР°РІС–С‚СЊ РїРѕРІРµСЂС… С–РіРѕСЂ', 'Pinned: the Island stays even over games'], pinOff: ['Р—Р°РєСЂС–РїРёС‚Рё РїРѕРІРµСЂС… С–РіРѕСЂ (Р·Р°СЂР°Р· С…РѕРІР°С”С‚СЊСЃСЏ РІ С–РіСЂР°С…)', 'Keep over games (now it hides in games)'],
-    hideT: ['РЎС…РѕРІР°С‚Рё РѕСЃС‚СЂС–РІ. РџРѕРІРµСЂРЅСѓС‚Рё: Р·РЅР°С‡РѕРє Yamato РІ С‚СЂРµС— Р°Р±Рѕ С‚РІРѕСЏ РіР°СЂСЏС‡Р° РєР»Р°РІС–С€Р°', 'Hide the Island. Bring it back: the Yamato tray icon or your hotkey'],
-    up: ['Р’РёС‰Рµ', 'Up'], down: ['РќРёР¶С‡Рµ', 'Down'], del: ['РџСЂРёР±СЂР°С‚Рё', 'Remove'], own: ['СЃРІРѕСЏ', 'own'], full: ['РЈР¶Рµ 16 РїСЂРѕРіСЂР°Рј вЂ” РїСЂРёР±РµСЂРё СЏРєСѓСЃСЊ', 'Already 16 apps вЂ” remove one first'],
-    days: [['РЅРµРґС–Р»СЏ', 'РїРѕРЅРµРґС–Р»РѕРє', 'РІС–РІС‚РѕСЂРѕРє', 'СЃРµСЂРµРґР°', 'С‡РµС‚РІРµСЂ', 'РїКјСЏС‚РЅРёС†СЏ', 'СЃСѓР±РѕС‚Р°'], ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']],
-    months: [['СЃС–С‡РЅСЏ', 'Р»СЋС‚РѕРіРѕ', 'Р±РµСЂРµР·РЅСЏ', 'РєРІС–С‚РЅСЏ', 'С‚СЂР°РІРЅСЏ', 'С‡РµСЂРІРЅСЏ', 'Р»РёРїРЅСЏ', 'СЃРµСЂРїРЅСЏ', 'РІРµСЂРµСЃРЅСЏ', 'Р¶РѕРІС‚РЅСЏ', 'Р»РёСЃС‚РѕРїР°РґР°', 'РіСЂСѓРґРЅСЏ'], ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']]
+    q: ['Пошук програм…', 'Search apps…'], hint: ['ПКМ по іконці — відкріпити', 'Right-click an icon to unpin'],
+    hintQ: ['Enter — відкрити · ☆ — закріпити', 'Enter to open · ☆ to pin'], none: ['Нічого не знайдено', 'Nothing found'],
+    noPins: ['Знайди програму в пошуку й натисни ☆, щоб закріпити її тут', 'Find an app in the search and press ☆ to pin it here'],
+    bat: ['Батарея', 'Battery'], charging: ['заряджається', 'charging'],
+    edT: ['Мої програми', 'My apps'], edS: ['до 16 · перетягуй, щоб змінити порядок', 'up to 16 · drag to reorder'],
+    edAdd: ['+ Додати свою програму…', '+ Add your own app…'], edDone: ['Готово', 'Done'],
+    edEmpty: ['Поки порожньо. Додай програму кнопкою нижче або знайди в пошуку й натисни ☆.', 'Empty for now. Add an app below, or find one in the search and press ☆.'],
+    labels: ['Назви під іконками', 'Names under the icons'],
+    where: ['Показувати', 'Show'], whereAll: ['Усюди', 'Everywhere'], whereDesk: ['Лише на столі', 'Desktop only'], drag: ['Перетягни, щоб змінити порядок', 'Drag to change the order'],
+    hkToggle: ['Відкрити / закрити острів', 'Open / close the Island'], hkHide: ['Сховати / показати острів', 'Hide / show the Island'],
+    hkNone: ['+ гаряча клавіша', '+ hotkey'], hkRec: ['Натисни клавіші…', 'Press the keys…'], hkBad: ['зайнято', 'taken'],
+    hkNote: ['Клікни й натисни комбінацію з Ctrl, Alt, Shift або Win. Esc — скасувати, Backspace — прибрати.', 'Click, then press a combo with Ctrl, Alt, Shift or Win. Esc cancels, Backspace removes it.'],
+    pinOn: ['Закріплено: острів видно навіть поверх ігор', 'Pinned: the Island stays even over games'], pinOff: ['Закріпити поверх ігор (зараз ховається в іграх)', 'Keep over games (now it hides in games)'],
+    hideT: ['Сховати острів. Повернути: значок Yamato в треї або твоя гаряча клавіша', 'Hide the Island. Bring it back: the Yamato tray icon or your hotkey'],
+    up: ['Вище', 'Up'], down: ['Нижче', 'Down'], del: ['Прибрати', 'Remove'], own: ['своя', 'own'], full: ['Уже 16 програм — прибери якусь', 'Already 16 apps — remove one first'],
+    days: [['неділя', 'понеділок', 'вівторок', 'середа', 'четвер', 'пʼятниця', 'субота'], ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']],
+    months: [['січня', 'лютого', 'березня', 'квітня', 'травня', 'червня', 'липня', 'серпня', 'вересня', 'жовтня', 'листопада', 'грудня'], ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']]
   };
   const tr = k => T[k][UA ? 0 : 1];
   function texts() {
     q.placeholder = tr('q'); $('hint').textContent = isl.classList.contains('q') ? tr('hintQ') : tr('hint'); document.documentElement.lang = UA ? 'uk' : 'en';
     $('edT').textContent = tr('edT'); $('edS').textContent = tr('edS'); $('edAdd').textContent = tr('edAdd'); $('edDone').textContent = tr('edDone');
     $('edLabelsT').textContent = tr('labels');
+    $('whereT').textContent = tr('where'); $('whereAll').textContent = tr('whereAll'); $('whereDesk').textContent = tr('whereDesk');
     $('hkToggleT').textContent = tr('hkToggle'); $('hkHideT').textContent = tr('hkHide'); $('hkNote').textContent = tr('hkNote');
     $('hideIsl').title = tr('hideT'); $('pinTop').title = $('pinTop').classList.contains('on') ? tr('pinOn') : tr('pinOff');
     if (!isl.classList.contains('q')) tick();   // the footer shows the time and date (while music hides the big clock); the "right-click to unpin" tip lives in each icon's tooltip
@@ -45,6 +47,17 @@
       document.documentElement.dataset.ys = String([0, 1, 2, 3, 4].includes(s.ys) ? s.ys : 0);
     }).catch(() => {});
   }
+  // 2.0: the desktop's accent colour (sent by the wallpaper page): the Island's bars, buttons and tints follow the desktop
+  let thK = '';
+  function readTheme() {
+    api('/__island/theme').then(r => r.ok ? r.json() : null).then(t => {
+      if (!t) return; const k = JSON.stringify(t); if (k === thK) return; thK = k;
+      const a = typeof t.a === 'string' && /^(#[0-9a-fA-F]{3,8}|rgba?\([0-9., %]+\))$/.test(t.a) ? t.a : '';
+      if (a) document.documentElement.style.setProperty('--desk-a', a); else document.documentElement.style.removeProperty('--desk-a');
+      if (t.ys && /^[0-4]$/.test(t.ys)) document.documentElement.dataset.ys = t.ys;   // the style changes at once, not after the next state read
+    }).catch(() => {});
+  }
+  setInterval(readTheme, 2500);
 
   // ---------------- shape ----------------
   // How it moves: the PAGE switches its layout at once (nothing is animated in size here), and the HOST reveals / hides it by animating the window's
@@ -177,7 +190,7 @@
   let APPS = [], BYID = {}, CFG = {pins: [], uses: {}, names: {}};
   const nm = a => (CFG.names[a.id] || a.n);   // the user's own name for an app (editor), else the shortcut's name
   const ICON = {};
-  const DEFAULT_PINS = [/^file explorer$|^РїСЂРѕРІС–РґРЅРёРє$/i, /^google chrome$|^microsoft edge$|^firefox$|^opera/i, /^telegram/i, /^discord$/i, /^spotify$/i, /^steam$/i, /^obs studio$/i, /^settings$/i];
+  const DEFAULT_PINS = [/^file explorer$|^провідник$/i, /^google chrome$|^microsoft edge$|^firefox$|^opera/i, /^telegram/i, /^discord$/i, /^spotify$/i, /^steam$/i, /^obs studio$/i, /^settings$/i];
   function saveCfg() { api('/__island/cfg', {method: 'POST', body: JSON.stringify(CFG)}).catch(() => {}); }
   function loadApps(force) {
     return api('/__apps/list' + (force ? '?force=1' : '')).then(r => r.ok ? r.json() : []).then(l => {
@@ -385,8 +398,12 @@
 
   // ---------------- keep over games / hide (host switches) ----------------
   function mode(q) {
-    api('/__island/mode' + (q ? '?' + q : ''), q ? {method: 'POST'} : undefined).then(r => r.json()).then(j => { $('pinTop').classList.toggle('on', !!j.top); texts(); }).catch(() => {});
+    api('/__island/mode' + (q ? '?' + q : ''), q ? {method: 'POST'} : undefined).then(r => r.json()).then(j => {
+      $('pinTop').classList.toggle('on', !!j.top); $('whereDesk').classList.toggle('on', !!j.desk); $('whereAll').classList.toggle('on', !j.desk); texts();
+    }).catch(() => {});
   }
+  $('whereAll').addEventListener('click', () => mode('desk=0'));
+  $('whereDesk').addEventListener('click', () => mode('desk=1'));
   $('pinTop').addEventListener('click', () => mode('top=' + ($('pinTop').classList.contains('on') ? 0 : 1)));
   $('hideIsl').addEventListener('click', () => { setOpen(false); setTimeout(() => mode('hide=1'), CLOSE_MS + 40); });
 
@@ -394,7 +411,7 @@
   // CFG.hk = {action: {m: mods (Alt 1, Ctrl 2, Shift 4, Win 8), vk, l: label}}, action = toggle | hide | run:<id>. The host registers them (island-hk.txt).
   let rec = null, HKBAD = new Set();
   const KEYV = {Space: 32, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40, Home: 36, End: 35, PageUp: 33, PageDown: 34, Insert: 45, Backquote: 192, Minus: 189, Equal: 187, BracketLeft: 219, BracketRight: 221, Backslash: 220, Semicolon: 186, Quote: 222, Comma: 188, Period: 190, Slash: 191, Tab: 9, Enter: 13};
-  const KEYN = {32: 'Space', 37: 'в†ђ', 38: 'в†‘', 39: 'в†’', 40: 'в†“', 36: 'Home', 35: 'End', 33: 'PgUp', 34: 'PgDn', 45: 'Ins', 192: '`', 189: '-', 187: '=', 219: '[', 221: ']', 220: '\\', 186: ';', 222: "'", 188: ',', 190: '.', 191: '/', 9: 'Tab', 13: 'Enter'};
+  const KEYN = {32: 'Space', 37: '←', 38: '↑', 39: '→', 40: '↓', 36: 'Home', 35: 'End', 33: 'PgUp', 34: 'PgDn', 45: 'Ins', 192: '`', 189: '-', 187: '=', 219: '[', 221: ']', 220: '\\', 186: ';', 222: "'", 188: ',', 190: '.', 191: '/', 9: 'Tab', 13: 'Enter'};
   function vkOf(code) {
     let m;
     if ((m = /^Key([A-Z])$/.exec(code))) return m[1].charCodeAt(0);
@@ -410,7 +427,7 @@
     btn.classList.toggle('set', !!h); btn.classList.toggle('rec', rec && rec.btn === btn); btn.classList.toggle('bad', !!h && HKBAD.has(a));
     const r = rec && rec.btn === btn;
     if (btn.classList.contains('mini') && !h && !r) { btn.innerHTML = KBD; btn.title = tr('hkNone').replace('+ ', ''); return; }   // in the list of apps: just a small keyboard until a hotkey is set
-    btn.textContent = r ? tr('hkRec') : h ? h.l + (HKBAD.has(a) ? ' В· ' + tr('hkBad') : '') : tr('hkNone');
+    btn.textContent = r ? tr('hkRec') : h ? h.l + (HKBAD.has(a) ? ' · ' + tr('hkBad') : '') : tr('hkNone');
     btn.title = h && HKBAD.has(a) ? tr('hkBad') : '';
   }
   const KBD = '<svg viewBox="0 0 24 24"><path d="M4 6h16a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2zm0 2v8h16V8zm1.5 1.5h2v2h-2zm3.5 0h2v2H9zm3.5 0h2v2h-2zm3.5 0h2v2h-2zm-9 3.5h9v1.5H7.5z"/></svg>';
@@ -441,7 +458,7 @@
   // ---------------- battery ----------------
   function bat() {
     api('/__battery').then(r => r.ok ? r.json() : null).then(j => {
-      const l = j && j.lap; $('bat').textContent = l && typeof l.p === 'number' ? tr('bat') + ' ' + l.p + '%' + (l.c ? ' В· ' + tr('charging') : '') : '';
+      const l = j && j.lap; $('bat').textContent = l && typeof l.p === 'number' ? tr('bat') + ' ' + l.p + '%' + (l.c ? ' · ' + tr('charging') : '') : '';
     }).catch(() => {});
   }
 
@@ -455,7 +472,7 @@
   }, 400);
 
   // ---------------- start ----------------
-  texts(); tick(); readState(); setInterval(readState, 15000);
+  texts(); tick(); readState(); readTheme(); setInterval(readState, 15000);
   loadApps().then(loadCfg).then(() => {
     renderApps(); if (MD.ok) srcIcon();
     hkSend();   // also clears program hotkeys from an older version (only open / close and hide / show remain)

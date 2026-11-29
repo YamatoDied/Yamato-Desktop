@@ -103,6 +103,17 @@
   }
   setInterval(ndDraw, 1000);
 
+  // 2.0: the Island matches the desktop: the wallpaper page sends its accent (and background) colour to the host, the Island reads it
+  let thKey = '';
+  function sendTheme() {
+    if (typeof HOST === 'undefined' || !HOST || (typeof SECONDARY !== 'undefined' && SECONDARY)) return;
+    const cs = getComputedStyle(document.documentElement), a = (cs.getPropertyValue('--accent') || '').trim(), b = (cs.getPropertyValue('--bg') || '').trim();
+    const j = JSON.stringify({a: a.slice(0, 40), b: b.slice(0, 40), ys: String(state.ys | 0)});
+    if (j === thKey || !/^#|^rgb/.test(a)) return; thKey = j;
+    fetch('/__island/theme', {method: 'POST', headers: {'X-YD': '1'}, body: j}).catch(() => { thKey = ''; });
+  }
+  setInterval(sendTheme, 2000);
+
   function start() { apply(); card(); ndDraw(); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
   setInterval(function () { if ((state.ys | 0) !== (+document.documentElement.dataset.ys || 0)) apply(); if (!document.querySelector('.ys-card')) card(); }, 2000);

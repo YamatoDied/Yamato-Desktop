@@ -2197,9 +2197,20 @@ class HostContext : ApplicationContext
                         string tq = c.Request.QueryString["top"], hq = c.Request.QueryString["hide"];
                         if (tq == "0" || tq == "1") IslSetFlag("IslandTop", tq == "1");
                         if (hq == "0" || hq == "1") IslSetFlag("IslandHide", hq == "1");
+                        string dq = c.Request.QueryString["desk"]; if (dq == "0" || dq == "1") IslSetFlag("IslandDesk", dq == "1");
                         Native.PostMessage(msg.Handle, WM_APP_ISLHK + 1, IntPtr.Zero, IntPtr.Zero);   // the show / hide itself happens on the tray thread
                     }
                     Send(r, 200, "application/json", Encoding.UTF8.GetBytes(IslModeJson()));
+                    return;
+                }
+                if (path == "/__island/theme")   // POST from the wallpaper page: {"a":"#rrggbb", ...} (only small, colour-like JSON is kept); GET from the Island
+                {
+                    if (post)
+                    {
+                        string tb = Encoding.UTF8.GetString(ReadBody(c.Request, 1024) ?? new byte[0]).Trim();
+                        if (Regex.IsMatch(tb, "^\\{(\"[a-z]{1,8}\":\"[#0-9a-zA-Z(),. %]{1,40}\",?){0,8}\\}$")) islTheme = tb;
+                    }
+                    Send(r, 200, "application/json", Encoding.UTF8.GetBytes(islTheme));
                     return;
                 }
                 if (path == "/__island/typing")   // on=1: the user types in the Island (it may take the keyboard); on=0: give the keyboard back
@@ -4148,7 +4159,8 @@ while($true){
     bool IslFullscreenCheck()
     {
         if (islHwnd == IntPtr.Zero || !Native.IsWindow(islHwnd)) return false;
-        bool hide = IslRegFlag("IslandHide") || (!IslRegFlag("IslandTop") && FullscreenInFront());   // hidden by the user, or a game in front (unless "keep over games" is on)
+        bool hide = IslRegFlag("IslandHide") || (!IslRegFlag("IslandTop") && FullscreenInFront())   // hidden by the user, or a game in front (unless "keep over games" is on)
+                    || (IslRegFlag("IslandDesk") && !DesktopInFront());                                 // 2.0: "only on the desktop": hidden while any program window is in front
         if (hide != islHidden) { islHidden = hide; Native.ShowWindow(islHwnd, hide ? 0 : 8); }   // SW_HIDE / SW_SHOWNA
         return hide;
     }
@@ -4183,7 +4195,8 @@ while($true){
             Native.SetForegroundWindow(islHwnd);
         }
     }
-    string IslModeJson() { return "{\"top\":" + (IslRegFlag("IslandTop") ? "true" : "false") + ",\"hide\":" + (IslRegFlag("IslandHide") ? "true" : "false") + "}"; }
+    string IslModeJson() { return "{\"top\":" + (IslRegFlag("IslandTop") ? "true" : "false") + ",\"hide\":" + (IslRegFlag("IslandHide") ? "true" : "false") + ",\"desk\":" + (IslRegFlag("IslandDesk") ? "true" : "false") + "}"; }
+    volatile string islTheme = "{}";   // 2.0: the desktop's colours, sent by the wallpaper page, read by the Island (so it matches the desktop)
 
     // 2.0: the user's own hotkeys for the Island (set in its editor): "mods vk action" per line in island-hk.txt; action = toggle (open / close the Island),
     // hide (hide / show it), run:<id> (start that program). Ids 200.. on the tray's message window, registered on its thread.
@@ -4222,6 +4235,19 @@ while($true){
             if (islHidden) { islHidden = false; Native.ShowWindow(islHwnd, 8); }
             islOpenSeq++;   // the page opens (or closes) itself on its next poll; it asks for the keyboard itself when it opens with the search
         }
+    }
+    // 2.0: the desktop itself is in front (no program window is active): the desktop, the taskbar, our wallpaper or the Island
+    bool DesktopInFront()
+    {
+        IntPtr fg = Native.GetForegroundWindow();
+        if (fg == IntPtr.Zero || fg == islHwnd) return true;
+        StringBuilder cn = new StringBuilder(64); Native.GetClassName(fg, cn, 64);
+        string c = cn.ToString(); if (c == "Progman" || c == "WorkerW" || c == "Shell_TrayWnd" || c == "Shell_SecondaryTrayWnd") return true;
+        uint pid; Native.GetWindowThreadProcessId(fg, out pid);
+        if (pid == (uint)Process.GetCurrentProcess().Id) return true;
+        foreach (Slot s in slots.ToArray()) { try { if (s.Proc != null && s.Proc.Id == pid) return true; } catch (Exception) { } }
+        try { uint ip; Native.GetWindowThreadProcessId(islHwnd, out ip); if (ip == pid) return true; } catch (Exception) { }
+        return false;
     }
     // a game / video player covers the WHOLE primary monitor (a maximized window leaves the taskbar, so it does not count)
     bool FullscreenInFront()
