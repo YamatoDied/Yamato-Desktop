@@ -40,6 +40,17 @@ html[data-ys="4"] body .bar i{border-radius:99px!important;background:var(--acce
 html[data-ys="4"] body .metric span{font-family:var(--ys-txt);letter-spacing:0;text-transform:none;font-weight:500;color:rgba(245,245,247,.55)}
 html[data-ys="4"] body .metric b{font-family:var(--ys-font);font-weight:650;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
 html[data-ys="4"] body :is(.mw-widget,.media-hub-widget,.timer-widget,.calculator-widget) button{border-radius:99px!important}
+/* 2.0: the big clock like a phone's lock screen (Yamato 2.0 and iOS): no box, the date small ABOVE the time, huge tight digits with a soft shadow
+   so they read on any wallpaper. The user's clock template still decides the font of the classic style. */
+html:is([data-ys="1"],[data-ys="4"]) body #heroCopy{background:none!important;border-color:transparent!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+  display:flex!important;flex-direction:column-reverse;align-items:center;gap:0}
+html:is([data-ys="1"],[data-ys="4"]) body #heroCopy::before,html:is([data-ys="1"],[data-ys="4"]) body #heroCopy::after{display:none!important}
+html:is([data-ys="1"],[data-ys="4"]) body #clock{font-family:var(--ys-font)!important;font-weight:600!important;letter-spacing:-.045em!important;line-height:.92!important;
+  font-size:clamp(84px,9.5vw,190px)!important;color:rgba(255,255,255,.96)!important;text-shadow:0 2px 2px rgba(0,0,0,.12),0 10px 40px rgba(0,0,0,.35)!important;font-variant-numeric:tabular-nums}
+html:is([data-ys="1"],[data-ys="4"]) body #clock #cs,html:is([data-ys="1"],[data-ys="4"]) body #clock i:last-of-type{display:none!important}   /* no seconds on a lock screen */
+html:is([data-ys="1"],[data-ys="4"]) body #date{font-family:var(--ys-txt,var(--ys-font))!important;font-size:clamp(15px,1.25vw,22px)!important;font-weight:600!important;letter-spacing:.01em!important;
+  text-transform:lowercase!important;color:rgba(255,255,255,.86)!important;text-shadow:0 1px 10px rgba(0,0,0,.4)!important;margin-bottom:.2em;opacity:1}
+html:is([data-ys="1"],[data-ys="4"]) body #date::first-letter{text-transform:uppercase}   /* "SUNDAY · 29 NOVEMBER" -> "Sunday · 29 november" */
 html[data-ys="4"] body .tw-time{font-family:var(--ys-font)!important;font-weight:600!important;letter-spacing:-.03em!important;font-variant-numeric:tabular-nums}
 
 /* ---------- iOS (1): dark frosted glass, big radius, tight SF-like type, round pills ---------- */
