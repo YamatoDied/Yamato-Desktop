@@ -119,12 +119,15 @@
         media.src = url; layer._img = (!vid && !web) ? url : ''; layer.append(media); host.prepend(layer); curF = key; document.body.classList.add('mybg-on');
         if (web && window.ydWeAttach) window.ydWeAttach(media, m.w);
         if (web) watch = setInterval(() => { const f = media; if (!f || f.tagName !== 'IFRAME') return; const stop = document.hidden || document.documentElement.classList.contains('yd-paused'); if (stop !== !!f._st) { f._st = stop; f.style.display = stop ? 'none' : ''; if (window.ydWePause) window.ydWePause(stop); } }, 1000);   // a frame that is not shown draws nothing
-        else if (vid) watch = setInterval(() => { const v = media; if (!v || v.tagName !== 'VIDEO') return; const stop = document.hidden || document.documentElement.classList.contains('yd-paused') || !!(state.mybg && state.mybg.hp); if (stop && !v.paused) v.pause(); else if (!stop && v.paused) { const p = v.play(); if (p && p.catch) p.catch(() => {}); } }, 1000);
+        else if (vid) watch = setInterval(() => { const v = media; if (!v || v.tagName !== 'VIDEO') return; const stop = document.hidden || document.documentElement.classList.contains('yd-paused') || !!(state.mybg && state.mybg.hp); if (stop && !v.paused) v.pause(); else if (!stop && v.paused && !v.ended) { const p = v.play(); if (p && p.catch) p.catch(() => {}); } }, 1000);
         if (typeof ydScSync === 'function') ydScSync();
       }
       applySound();
       if (media && media.tagName === 'VIDEO') { if (m.hp) { if (!media.paused) media.pause(); } else if (media.paused && !document.hidden && !document.documentElement.classList.contains('yd-paused')) { const pp = media.play(); if (pp && pp.catch) pp.catch(() => {}); } }   // part 21: Media Hub pause / resume at once (the 1 s watcher below only keeps it)
       if (media && media.tagName === 'VIDEO') { const pl = state.videoPlaylist; media.loop = !(m.pl && pl && pl.loop !== 'single' && pl.items && pl.items.length > 1); }   // part 19: LOOP SINGLE / own file = repeat, LOOP ENTIRE PLAYLIST = next item
+      // 2.0 stage 3 (mb2.js): play once (stays on the last frame), speed, zoom and the focus point of the picture
+      if (media && media.tagName === 'VIDEO') { if (m.once && !m.pl) media.loop = false; else if (!m.pl && media.ended) { media.currentTime = 0; const pp = media.play(); if (pp && pp.catch) pp.catch(() => {}); } const rt = m.rate || 1; if (media.playbackRate !== rt) { media.playbackRate = rt; media.defaultPlaybackRate = rt; } }
+      if (media && media.tagName !== 'IFRAME') { media.style.objectPosition = m.pos || ''; media.style.scale = (m.z | 0) > 100 ? String(m.z / 100) : ''; media.style.transformOrigin = m.pos || ''; }
       const fv = eff('fit') | 0; layer.classList.toggle('mb-fit1', fv === 1); layer.classList.toggle('mb-fit2', fv === 2);
       cropFor(media && media.tagName === 'VIDEO' && m.f && !m.w && !m.u && fv === 0 ? m.f : '');   // 1.5: bars inside the video file
       layer.style.setProperty('--mb-dim', (eff('dim') / 100).toFixed(2));
@@ -160,7 +163,7 @@
       bar.style.display = 'none';
       let j = null; try { j = JSON.parse(x.responseText); } catch (_) {}
       if (x.status !== 200 || !j || !j.f) { setSt(L('Не вдалося зберегти файл (', 'Could not store the file (') + x.status + ').', true); return; }
-      const old = M().f; Object.assign(state.mybg, {f: j.f, u: '', pl: 0, on: 1, w: '', wt: '', wf: '', wp: {}, yt: '', fn: file.name.slice(0, 90)}); if (old && old !== j.f) del(old);
+      const old = M().f; Object.assign(state.mybg, {f: j.f, u: '', pl: 0, on: 1, w: '', wt: '', wf: '', wp: {}, yt: '', fn: file.name.slice(0, 90)}); /* 2.0: the old file stays in the own library (mb2.js) */
       save(); ydMyBgApply(); sync(); setSt(file.name + ' · ' + (j.size / 1048576).toFixed(1) + ' MB');
     };
     x.send(file);
@@ -183,7 +186,7 @@
     const cur = el('div', 'mb-cur'), th = el('div', 'mb-cur-th'), inf = el('div', 'mb-cur-i'), cn = el('div', 'mb-cur-n'), cs = el('div', 'mb-cur-s');
     inf.append(cn, cs);
     const off = el('button', 'mini-btn mb-cur-x', L('ПРИБРАТИ', 'REMOVE')); off.type = 'button';
-    off.onclick = () => { const f = M().f; Object.assign(state.mybg, {on: 0, pl: 0, f: '', u: '', w: '', wt: '', wf: '', wp: {}, yt: '', fn: ''}); if (f) del(f); save(); ydMyBgApply(); sync(); setSt(L('Прибрано.', 'Removed.')); };
+    off.onclick = () => { const f = M().f; Object.assign(state.mybg, {on: 0, pl: 0, f: '', u: '', w: '', wt: '', wf: '', wp: {}, yt: '', fn: ''}); void f;   /* 2.0: the file stays in the library (mb2.js deletes) */ save(); ydMyBgApply(); sync(); setSt(L('Прибрано.', 'Removed.')); };
     cur.append(th, inf, off); c.append(cur);
     function curInfo() {
       const m = M();
@@ -324,7 +327,7 @@
         if (j.st === 'run') { ygo.disabled = true; ycx.style.display = ''; if (pn.style.display === 'none' || !pn.classList.contains('run')) pg.start(ytLabel || L('відео', 'video')); pg.run(j); setSt(MSG[j.msg] ? MSG[j.msg] + (j.pct ? ' ' + j.pct + '%' : '') : L('Завантаження з YouTube… ', 'Downloading from YouTube… ') + (j.pct || 0) + '%'); ytPoll = setTimeout(ytTick, 700); return; }
         ytEnd();
         if (j.st === 'done' && j.f) {
-          const old = M().f; Object.assign(state.mybg, {f: j.f, u: '', pl: ytPl ? 1 : 0, on: 1, w: '', wt: '', wf: '', wp: {}, yt: j.title || 'YouTube', fn: ''}); if (old && old !== j.f) del(old);
+          const old = M().f; Object.assign(state.mybg, {f: j.f, u: '', pl: ytPl ? 1 : 0, on: 1, w: '', wt: '', wf: '', wp: {}, yt: j.title || 'YouTube', fn: ''}); /* 2.0: the old file stays in the own library (mb2.js) */
           plAfterDl(j); save(); ydMyBgApply(); sync(); refreshPl();
           setSt(j.note === 'noffmpeg' ? L('Готово, але без ffmpeg якість до ~720p. Поклади ffmpeg.exe в %LOCALAPPDATA%\\YamatoDesktop\\bin і завантаж ще раз.', 'Done, but without ffmpeg the quality is up to ~720p. Put ffmpeg.exe into %LOCALAPPDATA%\\YamatoDesktop\\bin and download again.') : 'YouTube · ' + (j.title || ''), j.note === 'noffmpeg'); pg.done(j.note === 'noffmpeg' ? L('Але без ffmpeg якість до ~720p.', 'But without ffmpeg the quality is up to ~720p.') : 'YouTube · ' + (j.title || ytLabel || ''), j.note === 'noffmpeg'); ytLabel = '';
         } else if (j.st === 'err') ytErr(j.msg || 'failed');
@@ -503,7 +506,7 @@
   window.ydMyBgSetUrl = (u, title, pl) => {   // pl = 1: started from the video playlist (then the playlist loop mode decides what happens at the end)
     const v = window.ydVideoUrl(u); if (!v || !HOST) return false;
     const old = M().f; Object.assign(state.mybg, {u: v, pl: pl ? 1 : 0, on: 1, f: '', w: '', wt: '', wf: '', wp: {}, yt: '', fn: String(title || '').replace(/[\u0000-\u001f<>]/g, '').slice(0, 90)});
-    if (old) del(old);
+    void old;   // 2.0: the old file stays in the own library (mb2.js)
     save(); ydMyBgApply(); sync(); return true;
   };
 })();

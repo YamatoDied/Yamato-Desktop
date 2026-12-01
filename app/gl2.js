@@ -331,6 +331,98 @@ void main(){
   gl_FragColor = vec4(c, 1.0);
 }`;
 
+/* ---------------- 2.0 stage 3: four new living scenes (calm, sharp, steady frame time) ---------------- */
+/* GLASS: a soft mesh gradient that flows like coloured glass (the kind of wallpaper new phones and Macs ship with) */
+SH.glass = `
+void main(){
+  vec2 uv = gl_FragCoord.xy / R, p = uv * vec2(R.x/R.y, 1.0), m = (M - .5) * .35;
+  float t = T * .05;
+  float n1 = fbm(p*1.1 + vec2(t, -t*.7) + m), n2 = fbm(p*1.5 - vec2(t*.8, t*.35) + n1*1.6), n3 = fbm(p*2.1 + n2*2.0 + t*.6);
+  vec3 c = mix(vec3(.06,.07,.26), vec3(.26,.56,1.0), smoothstep(.25, .78, n1));
+  c = mix(c, vec3(.96,.36,.62), smoothstep(.42, .86, n2) * .85);
+  c = mix(c, vec3(1.0,.74,.44), smoothstep(.58, .95, n3) * .45);
+  float r = abs(sin((p.x*1.2 + p.y*.7 + n2*.9)*5.0 + t*1.6));
+  c += pow(1.0 - r, 9.0) * .035 * smoothstep(.3, .8, n2);   // soft glassy ridges
+  c *= .8 + .2*smoothstep(1.15, .15, length(uv - .5));
+  c *= 1.0 + A.x*.22;
+  gl_FragColor = vec4(c, 1.0);
+}`;
+/* DUNES: desert dunes under a sky that follows the real time of day (sun by day, stars at night), the mouse moves the layers */
+SH.dunes = `
+void main(){
+  vec2 uv = gl_FragCoord.xy / R, m = M - .5; float asp = R.x / R.y, e = sunH(), day = smoothstep(-.25, .35, e), dusk = exp(-e*e*14.0);
+  vec3 skyT = mix(vec3(.015,.025,.08), vec3(.22,.48,.88), day), skyB = mix(vec3(.08,.07,.18), vec3(.78,.86,.98), day);
+  skyB = mix(skyB, vec3(1.0,.55,.34), dusk*.8);
+  vec3 c = mix(skyB, skyT, pow(clamp(uv.y, 0.0, 1.0), .75));
+  vec2 sp = vec2(.72, .3 + .45*clamp(e, -.3, 1.0)); float d = length((uv - sp) * vec2(asp, 1.0));
+  c += mix(vec3(.85,.88,1.0), vec3(1.0,.86,.62), day) * (smoothstep(.034, .03, d) + .22*exp(-d*7.0));
+  float st = h21(floor(uv * vec2(asp, 1.0) * 320.0)); c += step(.9975, st) * (1.0 - day) * (.6 + .4*sin(T*2.0 + st*50.0));
+  for (int i = 0; i < 4; i++) {
+    float fi = float(i), f = 1.4 + fi*.75, ph = fi*2.1 + m.x*(.15 + fi*.22) + T*.006*(fi + 1.0);
+    float h = .44 - fi*.1 + .055*sin(uv.x*asp*f + ph) + .035*(fbm(vec2(uv.x*asp*(1.1 + fi*.6), fi*3.0)) - .5);
+    if (uv.y < h) {
+      float sh = .5 + .5*sin(uv.x*asp*f + ph + 1.25 + (h - uv.y)*6.0);
+      vec3 sand = mix(vec3(.5,.28,.16), vec3(.97,.71,.43), sh);
+      sand += .05*sin((uv.x*asp*60.0 + uv.y*140.0)*(1.0 + fi*.4)) * (fi/3.0);   // ripples on the near dunes
+      sand = mix(sand*vec3(.3,.32,.55), sand, day*.88 + .12);   // moonlit sand at night sand = mix(sand, sand*vec3(1.12,.78,.66), dusk*.5);
+      c = mix(sand * (1.0 - fi*.05), skyB, .32 - fi*.1);
+    }
+  }
+  gl_FragColor = vec4(c, 1.0);
+}`;
+/* BOKEH: soft out-of-focus lights drifting slowly; they brighten with the music */
+SH.bokeh = `
+void main(){
+  vec2 uv = (gl_FragCoord.xy - .5*R) / R.y; float asp = R.x / R.y;
+  vec3 c = mix(vec3(.015,.012,.04), vec3(.07,.035,.11), gl_FragCoord.y / R.y);
+  for (int i = 0; i < 34; i++) {
+    float fi = float(i);
+    vec2 p = vec2((h11(fi) - .5) * asp, h11(fi + 7.3) - .5);
+    p += vec2(sin(T*.045*(.5 + h11(fi + 2.0)) + fi), cos(T*.04*(.5 + h11(fi + 3.0)) + fi*1.3)) * .14 + (M - .5) * (.04 + h11(fi + 5.0)*.12);
+    float r = .03 + h11(fi + 1.1)*.085, d = length(uv - p);
+    vec3 col = .55 + .45*cos(6.28318*(h11(fi + 4.0)*.4 + vec3(0.0, .33, .67)));
+    col = mix(col, vec3(1.0,.74,.46), .35);
+    float disc = smoothstep(r, r*.9, d), rim = smoothstep(r*.82, r, d) * smoothstep(r*1.03, r*.97, d);
+    c += col * (disc*.2 + rim*.12) * (1.0 + spec(h11(fi + 9.0))*1.4);
+  }
+  c *= 1.0 - .3*length(uv*.8);
+  gl_FragColor = vec4(c, 1.0);
+}`;
+/* WAVES: calm layered waves of colour, like a phone's lock screen; the music lifts them a little */
+SH.waves = `
+void main(){
+  vec2 uv = gl_FragCoord.xy / R; float asp = R.x / R.y; vec2 m = M - .5;
+  vec3 c = mix(vec3(.02,.02,.05), vec3(.07,.07,.17), uv.y);
+  for (int i = 0; i < 6; i++) {
+    float fi = float(i);
+    float y = .8 - fi*.12 + .05*sin(uv.x*asp*(1.15 + fi*.22) + T*(.12 + fi*.025) + fi*1.7) + .025*sin(uv.x*asp*2.6 - T*.09 + fi) + m.y*.02*fi + spec(fi/6.0)*.035;
+    vec3 col = mix(vec3(.4,.32,.98), vec3(1.0,.46,.58), fi/5.0); col = mix(col, vec3(.3,.84,.96), smoothstep(3.0, 5.0, fi)*.55);
+    float a = smoothstep(y + .0025, y - .0025, uv.y), edge = exp(-abs(uv.y - y)*110.0);
+    c = mix(c, col*(.32 + .07*fi)*(1.0 - clamp(y - uv.y, 0.0, 1.0)*1.1), a*.88);
+    c += col*edge*.16;
+  }
+  gl_FragColor = vec4(c, 1.0);
+}`;
+
+/* ---------------- 2.0 stage 3: every scene can be TUNED (wp2.js) and follows the widget style ----------------
+   The scene's own main() becomes sceneMain(); a small main() around it zooms the picture (density), then grades the colour:
+   a two-colour tint (G1 -> G2 by brightness), saturation, brightness, and a tiny dither so smooth skies have no bands. */
+const GRADE = `
+uniform vec3 G1; uniform vec3 G2; uniform vec4 GQ;   // GQ: x tint amount, y saturation, z brightness, w zoom (density)
+vec4 ydFC;
+`;
+const GRADE_MAIN = `
+void main(){
+  ydFC = vec4((gl_FragCoord.xy - .5*R) * GQ.w + .5*R, gl_FragCoord.zw);
+  sceneMain();
+  vec3 c = max(gl_FragColor.rgb, 0.0); float l = dot(c, vec3(.2126, .7152, .0722));
+  vec3 duo = mix(G1 * (.15 + l*1.6), mix(G2, vec3(1.0), .2), smoothstep(.3, 1.0, l));
+  c = mix(c, duo, GQ.x);
+  c = mix(vec3(dot(c, vec3(.2126, .7152, .0722))), c, GQ.y) * GQ.z;
+  c += (h21(gl_FragCoord.xy + fract(T)) - .5) / 255.0;
+  gl_FragColor = vec4(c, 1.0);
+}`;
+const wrap = src => GRADE + src.replace(/gl_FragCoord/g, 'ydFC').replace(/void\s+main\s*\(\s*\)/, 'void sceneMain()') + GRADE_MAIN;
 const VERT = 'attribute vec2 p; void main(){ gl_Position = vec4(p, 0.0, 1.0); }';
 
 /* ---------------------------------------------------------------- the music (only while a scene needs it) ---------------------------------------------------------------- */
@@ -371,13 +463,15 @@ function ydGL(box, key, o) {
   let prog;
   try {
     prog = gl.createProgram();
-    gl.attachShader(prog, compile(gl, gl.VERTEX_SHADER, VERT)); gl.attachShader(prog, compile(gl, gl.FRAGMENT_SHADER, HEAD + src));
+    gl.attachShader(prog, compile(gl, gl.VERTEX_SHADER, VERT)); gl.attachShader(prog, compile(gl, gl.FRAGMENT_SHADER, HEAD + wrap(src)));
     gl.linkProgram(prog); if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
   } catch (e) { if (window.ydLog) ydLog('gl scene ' + key + ': ' + e.message); cn.remove(); return false; }
   gl.useProgram(prog);
   const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
   const ap = gl.getAttribLocation(prog, 'p'); gl.enableVertexAttribArray(ap); gl.vertexAttribPointer(ap, 2, gl.FLOAT, false, 0, 0);
-  const U = {}; ['R', 'T', 'M', 'D', 'A', 'S'].forEach(n => U[n] = gl.getUniformLocation(prog, n));
+  const U = {}; ['R', 'T', 'M', 'D', 'A', 'S', 'G1', 'G2', 'GQ'].forEach(n => U[n] = gl.getUniformLocation(prog, n));
+  const sid = o.sid || (box.dataset && box.dataset.sc) || ((box.closest && box.closest('[data-sc]')) || {dataset: {}}).dataset.sc || key;
+  let tt = 0;   // the scene's own clock: it runs at the speed chosen in wp2.js
   const tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
@@ -386,9 +480,12 @@ function ydGL(box, key, o) {
   gl.uniform1i(U.S, 0);
 
   const audio = o.audio !== false; if (audio) { AU.users++; if (!AU.timer) auPoll(); }
-  let q = Math.min(1, (o.q || .6) * (window.ydPf && ydPf.sceneQ ? ydPf.sceneQ(1) : 1)), W = 0, H = 0, last = 0, t0 = performance.now(), ema = 0, dead = false;
+  // 2.0 stage 3 (sharper): the size is counted in DEVICE pixels (a 150 % / 4K screen was drawn at a third of its pixels and looked blurry),
+  // ~1.5x the old quality, at most ~3.7 MP (2560 x 1440). A slow PC still lowers it by itself, and now it climbs back when there is room again.
+  const qTop = Math.min(1, (o.q ? o.q * 1.5 : .9) * (window.ydPf && ydPf.sceneQ ? ydPf.sceneQ(1) : 1));
+  let q = qTop, W = 0, H = 0, last = 0, t0 = performance.now(), ema = 0, dead = false;
   const fit = () => {
-    const w = box.clientWidth || innerWidth || 1280, h = box.clientHeight || innerHeight || 720, cap = Math.min(1, 1920 / w);
+    const dpr = Math.min(2, window.devicePixelRatio || 1), w = (box.clientWidth || innerWidth || 1280) * dpr, h = (box.clientHeight || innerHeight || 720) * dpr, cap = Math.min(1, Math.sqrt(3686400 / (w * h)));
     const nw = Math.max(64, Math.round(w * q * cap)), nh = Math.max(36, Math.round(h * q * cap));
     if (nw !== W || nh !== H) { W = cn.width = nw; H = cn.height = nh; gl.viewport(0, 0, W, H); }
   };
@@ -411,11 +508,14 @@ function ydGL(box, key, o) {
     if (audio) { auStep(dt); for (let i = 0; i < 16; i++) specBytes[i] = Math.round(AU.s[i] * 255); gl.bindTexture(gl.TEXTURE_2D, tex); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 16, 1, gl.LUMINANCE, gl.UNSIGNED_BYTE, specBytes); }
     fit();
     const d = new Date(), day = (o.hour !== undefined ? o.hour : d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600) / 24;
-    gl.uniform2f(U.R, W, H); gl.uniform1f(U.T, (now - t0) / 1000); gl.uniform2f(U.M, MS.x, MS.y); gl.uniform1f(U.D, day);
+    const tw = window.ydGlTweak ? ydGlTweak(sid, key) : null; tt += dt * (tw ? tw.sp : 1);
+    gl.uniform3f(U.G1, tw ? tw.g1[0] : 1, tw ? tw.g1[1] : 1, tw ? tw.g1[2] : 1); gl.uniform3f(U.G2, tw ? tw.g2[0] : 1, tw ? tw.g2[1] : 1, tw ? tw.g2[2] : 1);
+    gl.uniform4f(U.GQ, tw ? tw.ta : 0, tw ? tw.sat : 1, tw ? tw.br : 1, tw ? tw.zm : 1);
+    gl.uniform2f(U.R, W, H); gl.uniform1f(U.T, tt); gl.uniform2f(U.M, MS.x, MS.y); gl.uniform1f(U.D, day);
     gl.uniform4f(U.A, AU.lv, AU.b, AU.m, AU.h);
     const a = performance.now(); gl.drawArrays(gl.TRIANGLES, 0, 3);
     // a slow PC: the picture gets a little smaller by itself (measured with a finish, ~every 2 s)
-    if ((frame.n = (frame.n || 0) + 1) % 120 === 0) { gl.finish(); const ms = performance.now() - a; ema = ema ? ema * .7 + ms * .3 : ms; if (ema > 9 && q > .35) { q = Math.max(.35, q - .08); ema = 0; } }
+    if ((frame.n = (frame.n || 0) + 1) % 120 === 0) { gl.finish(); const ms = performance.now() - a; ema = ema ? ema * .7 + ms * .3 : ms; if (ema > 9 && q > .35) { q = Math.max(.35, q - .08); ema = 0; } else if (ema && ema < 3.5 && q < qTop && frame.n % 600 === 0) { q = Math.min(qTop, q + .05); ema = 0; } }
   };
   requestAnimationFrame(frame);
   return true;

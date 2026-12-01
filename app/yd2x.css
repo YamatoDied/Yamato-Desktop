@@ -276,3 +276,79 @@ html[data-ys="3"] body :is(.panel,.timer-widget,.daily-widget,.calculator-widget
 .ydg-reset:hover{background:rgba(255,255,255,.13)}
 .ydg-reset[hidden]{display:none}
 @media(max-width:900px){.ydg-card{grid-template-columns:1fr}.ydg-pv{grid-column:1;grid-row:auto;height:110px}.ydg-pre{grid-template-columns:repeat(2,1fr)}}
+/* ---------- 8. OWN WALLPAPERS card (mb2.js) ---------- */
+.mb2-card{flex:none!important;display:flex;flex-direction:column;gap:14px}
+.mb2-head{display:flex;align-items:flex-start;gap:12px}
+.mb2-head>div{flex:1}
+.mb2-sub{margin:4px 0 0;font-size:12.5px;opacity:.7;line-height:1.45}
+.mb2-sub.err{color:#ff8a80;opacity:1}
+.mb2-off{all:unset;cursor:pointer;display:none;padding:8px 16px;border-radius:99px;font-size:12px;font-weight:600;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14)}
+.mb2-off:hover{background:rgba(255,90,80,.2);border-color:rgba(255,120,110,.4)}
+.mb2-card.mb2-on .mb2-off{display:inline-block}
+.mb2-zone{position:relative;display:flex;align-items:center;gap:16px;padding:22px 24px;border-radius:22px;cursor:pointer;overflow:hidden;
+  border:1.5px dashed rgba(255,255,255,.2);background:linear-gradient(135deg,color-mix(in oklch,var(--accent) 10%,transparent),rgba(255,255,255,.02));transition:border-color .2s,background .2s,transform .2s}
+.mb2-zone:hover,.mb2-zone:focus-visible{border-color:color-mix(in oklch,var(--accent) 70%,transparent);outline:0}
+.mb2-zone.over{border-style:solid;border-color:var(--accent);background:color-mix(in oklch,var(--accent) 20%,transparent);transform:scale(1.01)}
+.mb2-zi{flex:none;width:48px;height:48px;border-radius:16px;display:grid;place-items:center;background:linear-gradient(135deg,var(--accent),var(--yd-g2));color:#0b0b0e;box-shadow:0 8px 22px -8px color-mix(in oklch,var(--accent) 80%,transparent)}
+.mb2-zi svg{width:24px;height:24px}
+.mb2-zt{display:flex;flex-direction:column;gap:4px}
+.mb2-zt b{font-size:14.5px;font-weight:650}
+.mb2-zt small{font-size:11.5px;opacity:.6}
+.mb2-zbar{position:absolute;left:0;right:0;bottom:0;height:3px;opacity:0;transition:opacity .2s}
+.mb2-zbar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--accent),var(--yd-g2));transition:width .2s}
+.mb2-zone.busy .mb2-zbar{opacity:1}
+.mb2-st{font-size:12px;opacity:.75;min-height:0}
+.mb2-st:empty{display:none}
+.mb2-st.err{color:#ff8a80;opacity:1}
+.mb2-lh{display:flex;align-items:baseline;gap:8px;font-size:13px;font-weight:650}
+.mb2-lh small{font-weight:500;opacity:.5;font-size:11.5px}
+.mb2-lib{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:10px;max-height:320px;overflow-y:auto;padding:2px}
+.mb2-tile{position:relative;aspect-ratio:16/10;border-radius:16px;overflow:hidden;cursor:pointer;background:#111;border:2px solid transparent;transition:border-color .2s,transform .2s;outline:0}
+.mb2-tile:hover{transform:translateY(-2px)}
+.mb2-tile.on{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in oklch,var(--accent) 25%,transparent)}
+.mb2-tile img,.mb2-tile video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}
+.mb2-tile::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 50%,rgba(0,0,0,.7));pointer-events:none}
+.mb2-n{position:absolute;left:9px;right:30px;bottom:7px;z-index:1;font-size:11px;font-weight:600;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mb2-badge{position:absolute;left:8px;top:8px;z-index:1;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font-size:8px;font-style:normal;color:#fff;background:rgba(0,0,0,.55);backdrop-filter:blur(6px)}
+.mb2-x{all:unset;position:absolute;right:6px;bottom:5px;z-index:2;cursor:pointer;min-width:20px;height:20px;padding:0 4px;box-sizing:border-box;border-radius:99px;text-align:center;font-size:10px;line-height:20px;color:#fff;background:rgba(0,0,0,.5);opacity:0;transition:opacity .2s,background .2s}
+.mb2-tile:hover .mb2-x,.mb2-x.sure{opacity:1}
+.mb2-x:hover,.mb2-x.sure{background:rgba(255,69,58,.85)}
+.mb2-x.sure{padding:0 9px;font-weight:600}
+.mb2-add{display:grid;place-items:center;background:rgba(255,255,255,.04);border:1.5px dashed rgba(255,255,255,.18)}
+.mb2-add::after{display:none}
+.mb2-add span{font-size:26px;font-weight:300;opacity:.7}
+.mb2-add:hover{border-color:var(--accent)}
+.mb2-look{display:flex;flex-direction:column;gap:10px;padding:14px 16px;border-radius:18px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.06);transition:opacity .25s}
+.mb2-look.dim{opacity:.45;pointer-events:none}
+.mb2-row{display:flex;align-items:center;gap:12px;min-height:32px;flex-wrap:wrap}
+.mb2-row[hidden],.mb2-vh[hidden]{display:none}
+.mb2-l{width:92px;flex:none;font-size:12.5px;opacity:.72}
+.mb2-v{width:52px;font-size:12px;opacity:.7;font-variant-numeric:tabular-nums}
+.mb2-row input[type=range]{flex:1;max-width:320px}
+.mb2-seg{display:flex;gap:2px;padding:3px;border-radius:99px;background:rgba(0,0,0,.3);flex-wrap:wrap}
+.mb2-seg button{all:unset;cursor:pointer;padding:7px 13px;border-radius:99px;font-size:12px;font-weight:600;color:rgba(255,255,255,.75);transition:background .2s,color .2s}
+.mb2-seg button:hover{color:#fff}
+.mb2-seg button.on{background:linear-gradient(135deg,color-mix(in oklch,var(--accent) 50%,#222),color-mix(in oklch,var(--yd-g2) 35%,#222));color:#fff}
+.mb2-focus{display:grid;grid-template-columns:repeat(3,16px);gap:5px;padding:6px;border-radius:12px;background:rgba(0,0,0,.3)}
+.mb2-focus button{all:unset;cursor:pointer;width:16px;height:16px;border-radius:5px;background:rgba(255,255,255,.12);transition:background .2s,transform .15s}
+.mb2-focus button:hover{background:rgba(255,255,255,.3)}
+.mb2-focus button.on{background:var(--accent);transform:scale(1.1)}
+.mb2-hint{font-size:11px;opacity:.5;flex:1;min-width:140px}
+.mb2-vh{margin-top:6px;padding-top:12px;border-top:1px solid rgba(255,255,255,.06);font-size:12px;font-weight:650;opacity:.85}
+.mb2-more{margin:0;font-size:11.5px;opacity:.5}
+/* ---------- 9. WALLPAPER IN YOUR STYLE card (wp2.js) ---------- */
+.wp2-card{flex:none!important;display:flex;flex-direction:column;gap:12px}
+.wp2-tune{display:flex;flex-direction:column;gap:10px;padding:14px 16px;border-radius:18px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.06)}
+.wp2-tune[hidden],.wp2-none[hidden],.wp2-card .mb2-row[hidden]{display:none!important}
+.wp2-card .ydg-reset{align-self:flex-start}
+.wp2-tname{font-size:13px;font-weight:650;margin-bottom:2px}
+.wp2-tname::before{content:"✨ ";}
+.wp2-none{margin:0;font-size:12px;opacity:.6}
+.wp2-cols{display:inline-flex;gap:8px;transition:opacity .2s}
+.wp2-cols input[type=color]{width:40px;height:28px;padding:0;border:0;border-radius:9px;background:none;cursor:pointer}
+.wp2-cols input[type=color]::-webkit-color-swatch-wrapper{padding:0}
+.wp2-cols input[type=color]::-webkit-color-swatch{border:1px solid rgba(255,255,255,.25);border-radius:9px}
+.wp2-dn{display:flex;flex-direction:column;gap:8px;padding-top:6px;border-top:1px solid rgba(255,255,255,.06)}
+.wp2-hrs{display:flex;gap:18px;flex-wrap:wrap}
+.wp2-h{max-width:110px}/* the classic (non-GPU) wallpapers follow the Nothing style too: almost black and white (the GPU ones are graded inside the shader, wp2.js) */
+html[data-ys="3"][data-gtf="1"] .wallpaper>.yd-sc:not(:has(.sc-webgl)){filter:saturate(.15)}

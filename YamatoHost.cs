@@ -1944,6 +1944,31 @@ class HostContext : ApplicationContext
                     Send(r, 200, "application/json; charset=utf-8", Encoding.UTF8.GetBytes(VidCrop.Get(mdir, cf, Path.Combine(dataDir, "bin"))));
                     return;
                 }
+                if (path == "/__bg/list")   // 2.0 stage 3: the own LIBRARY = every bg_* picture / video of the media folder (name, size, time), newest first
+                {
+                    StringBuilder lb = new StringBuilder("{\"ok\":true,\"items\":[");
+                    try
+                    {
+                        if (Directory.Exists(mdir))
+                        {
+                            FileInfo[] fis = new DirectoryInfo(mdir).GetFiles("bg_*");
+                            Array.Sort(fis, delegate(FileInfo fa, FileInfo fb) { return fb.LastWriteTimeUtc.CompareTo(fa.LastWriteTimeUtc); });
+                            int lk = 0;
+                            foreach (FileInfo fi in fis)
+                            {
+                                if (!Regex.IsMatch(fi.Name, @"^bg_\d+\.[a-z0-9]{2,5}$") || BgMime(fi.Name) == null) continue;
+                                if (lk >= 200) break;
+                                if (lk++ > 0) lb.Append(',');
+                                long ms = (long)(fi.LastWriteTimeUtc - new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc)).TotalMilliseconds;
+                                lb.Append("{\"f\":\"").Append(fi.Name).Append("\",\"size\":").Append(fi.Length.ToString()).Append(",\"t\":").Append(ms.ToString()).Append('}');
+                            }
+                        }
+                    }
+                    catch (Exception) { }
+                    lb.Append("]}");
+                    Send(r, 200, "application/json", Encoding.UTF8.GetBytes(lb.ToString()));
+                    return;
+                }
                 if (path == "/__bg/del")   // f = the name; only "bg_*" files of the media folder; f=* removes all of them
                 {
                     string df = c.Request.QueryString["f"] ?? "";

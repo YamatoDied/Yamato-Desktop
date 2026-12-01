@@ -15,7 +15,7 @@ function cv(c, draw, o) {
   o = o || {}; const cn = document.createElement('canvas'); cn.className = 'sc-cv'; c.appendChild(cn);
   const ctx = cn.getContext('2d'); if (!ctx) return; const S = {}; let last = 0, W = 0, H = 0;
   S.qm = window.ydPf ? ydPf.sceneQ(1.4) : 1.4;   // Release 1.2: from the OPTIMIZATION tab. 3.99: canvas scenes now draw ~40% sharper; if a scene is slow on this PC the factor drops by itself (never below the old size)
-  const fit = () => { const w = c.clientWidth || innerWidth || 1280, h = c.clientHeight || innerHeight || 720, q = Math.min(1, Math.min(1600, (o.mw || 1100) * S.qm) / w), nw = Math.max(160, Math.round(w * q)), nh = Math.max(90, Math.round(h * q)); if (nw !== W || nh !== H) { W = cn.width = nw; H = cn.height = nh; S.s = null; S.cols = null; } };
+  const fit = () => { const w = c.clientWidth || innerWidth || 1280, h = c.clientHeight || innerHeight || 720, q = Math.min(1, Math.min(2200, (o.mw || 1100) * S.qm * 1.25) / w), nw = Math.max(160, Math.round(w * q)), nh = Math.max(90, Math.round(h * q)); if (nw !== W || nh !== H) { W = cn.width = nw; H = cn.height = nh; S.s = null; S.cols = null; } };
   const loop = t => {
     if (!cn.isConnected) return; requestAnimationFrame(loop);
     if (document.hidden || document.documentElement.classList.contains('yd-paused') || c.classList.contains('still') || (window.ydPf && ydPf.still())) return;
@@ -1075,6 +1075,11 @@ const SC = [
   ['g2silk', 'Шовк|Silk', ['#12030a', '#ffeef3', '#ff5a8a', '#ffc2a8', '#0a0205'], 'linear-gradient(135deg,#5a0f2a,#1a040d 70%)', [['gl', {k: 'silk'}]]],
   ['g2lava', 'Лава-лампа|Lava lamp', ['#0c020f', '#fff0ea', '#ff5a6a', '#ffb03a', '#060108'], 'radial-gradient(ellipse at 50% 60%,#3a0a2a,#0c020f 70%)', [['gl', {k: 'lava'}]]],
   ['g2rain', 'Дощ на склі|Rain on glass', ['#05060f', '#eef0ff', '#ffa050', '#7aa8ff', '#020309'], 'radial-gradient(ellipse at 60% 40%,#1a1a38,#05060f 70%)', [['gl', {k: 'rain'}]]],
+  // 2.0 stage 3: four more living scenes (append only: the index is saved)
+  ['g2glass', 'Кольорове скло|Colour glass', ['#0b0c24', '#f4f2ff', '#ff6fa6', '#6fa8ff', '#05061a'], 'radial-gradient(ellipse at 30% 30%,#3a5cff,#0b0c24 60%),radial-gradient(ellipse at 80% 80%,#ff5c9a,transparent 50%)', [['gl', {k: 'glass', q: .5}]]],
+  ['g2dune', 'Дюни|Dunes', ['#120c10', '#fff4e8', '#ffb46a', '#7ab0ff', '#0a0608'], 'linear-gradient(180deg,#3a5a9a,#f0a070 55%,#c27a4a 56%,#5a3220)', [['gl', {k: 'dunes'}]]],
+  ['g2bokeh', 'Боке|Bokeh', ['#08060f', '#fff2e6', '#ffb070', '#c58bff', '#040309'], 'radial-gradient(circle at 30% 40%,#5a3a20 0 8%,transparent 9%),radial-gradient(circle at 70% 60%,#4a2a6a 0 10%,transparent 11%),#08060f', [['gl', {k: 'bokeh'}]]],
+  ['g2waves', 'Хвилі|Waves', ['#05050f', '#f2f0ff', '#8a78ff', '#ff7a9a', '#03030a'], 'linear-gradient(180deg,#0a0a1e,#3a2a8a 45%,#ff6a8a 70%,#05050f)', [['gl', {k: 'waves'}]]],
 ];
 
 /* old comet themes (3.8 / 3.86): the old thin lines were hardly visible, now they fly as real comets */
@@ -1412,6 +1417,8 @@ Object.assign(SC_CAT, {g2aurora: 'live', g2liquid: 'live', g2synth: 'live', g2ne
 Object.assign(SC_RANK, {g2aurora: 12, g2liquid: 12, g2synth: 12, g2nebula: 12, g2ocean: 12, g2dots: 11});
 Object.assign(SC_CAT, {g2bh: 'live', g2silk: 'live', g2lava: 'live', g2rain: 'live'});
 Object.assign(SC_RANK, {g2bh: 13, g2rain: 12, g2silk: 11, g2lava: 11});
+Object.assign(SC_CAT, {g2glass: 'live', g2dune: 'live', g2bokeh: 'live', g2waves: 'live'});   // 2.0 stage 3
+Object.assign(SC_RANK, {g2glass: 12, g2dune: 12, g2bokeh: 11, g2waves: 11});
 Object.assign(SC_CAT, {matgraphite: 'simple', matmidnight: 'simple', matplum: 'simple', matforest: 'simple', matwine: 'simple', matmocha: 'simple', matslate: 'simple', matnavy: 'simple', matteal: 'simple', matindigo: 'simple', matolive: 'simple', matrose: 'simple'});
 Object.assign(SC_RANK, {matgraphite: 2, matmidnight: 2, matplum: 2, matforest: 2, matwine: 2, matmocha: 2, matslate: 2, matnavy: 2, matteal: 2, matindigo: 2, matolive: 2, matrose: 2});
 Object.assign(SC_CAT, {gx1: 'simple', gb1: 'abstract', gm1: 'abstract', gs1: 'space', gh1: 'nature', go1: 'abstract', gx2: 'simple', gb2: 'abstract', gm2: 'abstract', gs2: 'space', gh2: 'nature', go2: 'abstract', gx3: 'simple', gb3: 'abstract', gm3: 'abstract', gs3: 'space', gh3: 'nature', go3: 'abstract', gx4: 'simple', gb4: 'abstract', gm4: 'abstract', gs4: 'space', gh4: 'nature', go4: 'abstract', gx5: 'simple', gb5: 'abstract', gm5: 'abstract', gs5: 'space', gh5: 'nature', go5: 'abstract', gx6: 'simple', gb6: 'abstract', gm6: 'abstract', gs6: 'space', gh6: 'nature', go6: 'abstract', gx7: 'simple', gb7: 'abstract', gm7: 'abstract', gs7: 'space', gh7: 'nature', go7: 'abstract', gx8: 'simple', gb8: 'abstract', gm8: 'abstract', gs8: 'space', gh8: 'nature', go8: 'abstract', gx9: 'simple', gb9: 'abstract', gm9: 'abstract', gs9: 'space', gh9: 'nature', go9: 'abstract', gx10: 'simple', gb10: 'abstract', gm10: 'abstract', gs10: 'space', gh10: 'nature', go10: 'abstract', gx11: 'simple', gb11: 'abstract', gm11: 'abstract', gs11: 'space', gh11: 'nature', go11: 'abstract', gx12: 'simple', gb12: 'abstract', gm12: 'abstract', gs12: 'space', gh12: 'nature', go12: 'abstract', gx13: 'simple', gb13: 'abstract', gm13: 'abstract', gs13: 'space', gh13: 'nature', go13: 'abstract', gx14: 'simple', gb14: 'abstract', gm14: 'abstract', gs14: 'space', gh14: 'nature', go14: 'abstract', gx15: 'simple', gb15: 'abstract', gm15: 'abstract', gs15: 'space', gh15: 'nature', go15: 'abstract', gx16: 'simple', gb16: 'abstract', gm16: 'abstract', gs16: 'space', gh16: 'nature', go16: 'abstract', gx17: 'simple', gb17: 'abstract', gm17: 'abstract', gs17: 'space'});
@@ -1428,16 +1435,21 @@ const CAT_LIST = [
   ['fav', '★ УЛЮБЛЕНІ|★ FAVOURITES', 'Позначені зірочкою|Marked with a star'],
   ['simple', '🌑 ПРОСТІ МАТОВІ|SIMPLE MATTE', 'Спокійні темні фони без анімацій|Calm dark backgrounds, no animation']
 ];
-let scCurCat = 'all', scSort = 'cool';
+let scCurCat = 'all', scSort = 'best';
+/* 2.0 stage 3: BEST = looks good AND runs smooth (the user: put first the ones that look good and are stable, not just the flashiest).
+   Hand-picked: the living GL scenes (one shader, steady frame time) and the calm classics that look sharp at any size. */
+const SC_GOOD = new Set(['g2bh', 'g2aurora', 'g2rain', 'g2ocean', 'g2silk', 'g2nebula', 'g2liquid', 'g2synth', 'g2lava', 'g2dots', 'g2glass', 'g2dune', 'g2bokeh', 'g2waves',
+  'starrynight', 'moonlake', 'auroramtn', 'neoncity', 'sakura', 'vaporwave', 'eclipse', 'goldenhour', 'retrosunset', 'aurorafjord', 'rainynightcity', 'cybercity', 'lofiforest', 'violetaurora', 'softblobs']);
+const scBest = i => { const id = SC[i][0], c = (typeof SC_COST !== 'undefined' && SC_COST[id] !== undefined) ? SC_COST[id] : 6; return (SC_RANK[id] || 5) + (SC_GOOD.has(id) ? 4 : 0) - Math.max(0, c - 7) * .35; };
 /* ARENA part 42: sort modes of the wallpaper grid (coolness / lightest on the PC / by colour / A-Z) + a favourites filter + a power badge on every card */
-const SORTS = [['cool', '\u2B50 \u041a\u0420\u0423\u0422\u0406\u0421\u0422\u042c|\u2B50 COOLNESS'], ['light', '\u26A1 \u041d\u0410\u0419\u041b\u0415\u0413\u0428\u0406|\u26A1 LIGHTEST'], ['hue', '\uD83C\uDFA8 \u0417\u0410 \u041a\u041e\u041b\u042c\u041e\u0420\u041e\u041c|\uD83C\uDFA8 BY COLOUR'], ['az', '\uD83D\uDD24 \u0410\u2013\u042f|\uD83D\uDD24 A\u2013Z']];
+const SORTS = [['best', '✨ НАЙКРАЩІ|✨ BEST'], ['cool', '\u2B50 \u041a\u0420\u0423\u0422\u0406\u0421\u0422\u042c|\u2B50 COOLNESS'], ['light', '\u26A1 \u041d\u0410\u0419\u041b\u0415\u0413\u0428\u0406|\u26A1 LIGHTEST'], ['hue', '\uD83C\uDFA8 \u0417\u0410 \u041a\u041e\u041b\u042c\u041e\u0420\u041e\u041c|\uD83C\uDFA8 BY COLOUR'], ['az', '\uD83D\uDD24 \u0410\u2013\u042f|\uD83D\uDD24 A\u2013Z']];
 const scCost = id => (typeof SC_COST !== 'undefined' && SC_COST[id] !== undefined) ? SC_COST[id] : 10;
 const pwTier = id => { const c = scCost(id); return c <= 4 ? 0 : c <= 9 ? 1 : 2; };   // 0 = ECO, 1 = LOW, 2 = MID
 const hueKey = hx => { const n = parseInt(String(hx).replace('#', ''), 16) || 0, r = (n >> 16 & 255) / 255, g = (n >> 8 & 255) / 255, b = (n & 255) / 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn; if (d < .08) return 400 + mx; let h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h *= 60; if (h < 0) h += 360; return h; };
 
 window.ydScUi = function () {
   const g = $id('sceneGrid'); if (!g) return; const tx = T(), cur = state.scene | 0, lang = state.uiLang === 'EN' ? 1 : 0;
-  const h = $id('scHead'), sb = $id('scSub'); if (h) h.textContent = tx.scHead; if (sb) sb.textContent = scFree().length + ' ' + (lang ? 'live scenes, the coolest first' : 'живих шпалер, найкрутіші першими');
+  const h = $id('scHead'), sb = $id('scSub'); if (h) h.textContent = tx.scHead; if (sb) sb.textContent = scFree().length + ' ' + (lang ? 'live scenes, the best looking and smoothest first' : 'живих шпалер, найгарніші й найплавніші першими');
   if (scSel === -2) scSel = cur > 0 ? cur - 1 : -1;
   if (!scPrev) {   // live preview above the grid
     scPrev = makePrev('sc-main'); scWrap = document.createElement('div'); scWrap.id = 'scPrev'; scWrap.className = 'sc-prev';
@@ -1476,7 +1488,7 @@ window.ydScUi = function () {
   // 1.11: one flat grid, the coolest first (SC_RANK); the buttons above only filter it
   const rk = i => (SC_RANK[SC[i][0]] || 5);
   const nmx = i => nm(SC[i]).toLowerCase(), cs = i => scCost(SC[i][0]);
-  const CMP = {cool: (x, y) => rk(y) - rk(x) || cs(x) - cs(y) || x - y, light: (x, y) => cs(x) - cs(y) || rk(y) - rk(x) || x - y,
+  const CMP = {best: (x, y) => scBest(y) - scBest(x) || x - y, cool: (x, y) => rk(y) - rk(x) || cs(x) - cs(y) || x - y, light: (x, y) => cs(x) - cs(y) || rk(y) - rk(x) || x - y,
     hue: (x, y) => hueKey(SC[x][2][2]) - hueKey(SC[y][2][2]) || rk(y) - rk(x) || x - y, az: (x, y) => nmx(x).localeCompare(nmx(y), lang ? 'en' : 'uk') || x - y};
   const fvs = new Set(Array.isArray(state.scfav) ? state.scfav : []);
   SC.map((s, i) => i).filter(i => !HIDE.has(SC[i][0]) && (scCurCat === 'all' || (scCurCat === 'fav' ? fvs.has(SC[i][0]) : (SC_CAT[SC[i][0]] || 'abstract') === scCurCat)))

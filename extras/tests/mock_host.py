@@ -17,6 +17,7 @@ FAKE = {
     '/__media': {'ok': True, 't': 'Test Song', 'a': 'Test Artist', 'al': '', 'st': 4, 'app': 'Spotify', 'pos': 10, 'len': 200, 'n': 1, 'an': 0, 'vol': 55, 'mute': 0},
     '/__battery': {'ok': True, 'pct': 76, 'ac': 1, 'bt': 1, 'dev': [{'n': 'Buds', 'pct': 60}, {'n': 'Mouse', 'pct': 35}]},
     '/__fs': {'fs': 0, 'part': 0, 'busy': 0},
+    '/__bg/list': {'ok': True, 'items': []},
 }
 
 

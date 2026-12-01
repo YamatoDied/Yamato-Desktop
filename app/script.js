@@ -260,7 +260,10 @@ function sanitizeW2(s) {
   { const m = (s.mybg && typeof s.mybg === 'object') ? s.mybg : {}, ok = typeof m.f === 'string' && /^bg_\d+\.[a-z0-9]{2,5}$/.test(m.f);
     const okU = typeof m.u === 'string' && m.u.length <= 2000 && /^https:\/\/[^\s\/@?#]+\/[^\s?#]*\.(mp4|m4v|webm|ogv)(\?[^\s#]*)?$/i.test(m.u);   // Release 1.4 part 19: a direct https link to a video file (Media Hub / playlist), played from the link, nothing is stored
     const okW = typeof m.w === 'string' && /^w[0-9a-f]{12}$/.test(m.w) && ['video', 'web', 'img'].includes(m.wt) && sanitizeWePath(m.wf);   // part 5: an imported Wallpaper Engine wallpaper (id, kind, file inside its folder)
-    s.mybg = {on: ((ok || okW || okU) && m.on) ? 1 : 0, pl: (m.pl && (ok || okU) && !okW) ? 1 : 0, f: (ok && !okW && !okU) ? m.f : '', u: (okU && !okW) ? m.u : '', w: okW ? m.w : '', wt: okW ? m.wt : '', wf: okW ? m.wf : '', wp: okW ? sanitizeWeProps(m.wp) : {}, fit: nm(m.fit, 0, 2, 0), dim: nm(m.dim, 0, 90, 0), bl: nm(m.bl, 0, 30, 0), snd: m.snd ? 1 : 0, vol: nm(m.vol, 0, 100, 50), hp: 0, yt: (ok && !okW && typeof m.yt === 'string') ? m.yt.replace(/[\u0000-\u001f<>]/g, '').slice(0, 120) : '', fn: ((ok || okU) && !okW && typeof m.fn === 'string') ? m.fn.replace(/[\u0000-\u001f<>]/g, '').slice(0, 90) : ''}; }   // snd / vol: sound of the video (own file, YouTube, Wallpaper Engine) - off by default   // part 3 + 5
+    s.mybg = {on: ((ok || okW || okU) && m.on) ? 1 : 0, pl: (m.pl && (ok || okU) && !okW) ? 1 : 0, f: (ok && !okW && !okU) ? m.f : '', u: (okU && !okW) ? m.u : '', w: okW ? m.w : '', wt: okW ? m.wt : '', wf: okW ? m.wf : '', wp: okW ? sanitizeWeProps(m.wp) : {}, fit: nm(m.fit, 0, 2, 0), dim: nm(m.dim, 0, 90, 0), bl: nm(m.bl, 0, 30, 0), snd: m.snd ? 1 : 0, vol: nm(m.vol, 0, 100, 50), hp: 0, yt: (ok && !okW && typeof m.yt === 'string') ? m.yt.replace(/[\u0000-\u001f<>]/g, '').slice(0, 120) : '', fn: ((ok || okU) && !okW && typeof m.fn === 'string') ? m.fn.replace(/[\u0000-\u001f<>]/g, '').slice(0, 90) : '',
+      // 2.0 stage 3 (mb2.js): play once / speed / zoom / focus point, and the names of the files of the own library
+      once: m.once ? 1 : 0, rate: [.5, .75, 1, 1.25, 1.5, 2].includes(m.rate) ? m.rate : 1, z: nm(m.z, 100, 200, 100), pos: ['', 'left', 'right', 'top', 'bottom', 'left top', 'right top', 'left bottom', 'right bottom'].includes(m.pos) ? m.pos : '',
+      lib: (() => { const o = {}, l = (m.lib && typeof m.lib === 'object') ? m.lib : {}; let k = 0; for (const f in l) { if (k >= 200) break; if (/^bg_\d+\.[a-z0-9]{2,5}$/.test(f) && typeof l[f] === 'string') { o[f] = l[f].replace(/[\u0000-\u001f<>]/g, '').slice(0, 90); k++; } } return o; })()}; }   // snd / vol: sound of the video (own file, YouTube, Wallpaper Engine) - off by default   // part 3 + 5
   sanitizeMons(s);   // Release 1.4 part 11
   s.wx = {e: (s.wx && s.wx.e) ? 1 : 0, h: (s.wx && s.wx.h) ? 1 : 0};   // part 21
   { const o = (s.snow && typeof s.snow === 'object') ? s.snow : {}, c = (v, lo, hi, d) => { v = Number(v); return isFinite(v) ? Math.max(lo, Math.min(hi, Math.round(v))) : d; };   // part 25
@@ -352,6 +355,15 @@ function sanitize(s) {
   { const g = (s.wg && typeof s.wg === 'object') ? s.wg : {}, hx = v => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v), per = {};   // 2.0: widget colours (wg2.js): m 0 colourful, 1 calm, 2 mono glass, 3 two colours
     if (g.per && typeof g.per === 'object') for (const k in g.per) { const p = g.per[k]; if (/^[A-Za-z][\w-]{0,40}$/.test(k) && Array.isArray(p) && hx(p[0]) && hx(p[1])) per[k] = [p[0], p[1]]; }
     s.wg = {m: [0, 1, 2, 3].includes(g.m) ? g.m : 0, c1: hx(g.c1) ? g.c1 : '#7c5cff', c2: hx(g.c2) ? g.c2 : '#ff4f9a', ang: nm(g.ang, 0, 359, 135), i: nm(g.i, 0, 200, 100), per}; }
+  { const g = (s.gt && typeof s.gt === 'object') ? s.gt : {}, out = {}, hx = v => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);   // 2.0 stage 3 (wp2.js): tuning of the living wallpapers
+    let k = 0; if (g.s && typeof g.s === 'object') for (const id in g.s) { const x = g.s[id]; if (k >= 120 || !/^[a-z0-9]{1,24}$/.test(id) || !x || typeof x !== 'object') continue;
+      const o = {}; if (x.sp != null) o.sp = nm(x.sp, 25, 300, 100); if (x.dn != null) o.dn = nm(x.dn, 50, 200, 100); if (x.sat != null) o.sat = nm(x.sat, 0, 200, 100); if (x.br != null) o.br = nm(x.br, 50, 150, 100);
+      if (x.tm === 1) o.tm = 1; if (x.ta != null) o.ta = nm(x.ta, 10, 100, 45); if (hx(x.c1)) o.c1 = x.c1; if (hx(x.c2)) o.c2 = x.c2;
+      if (Object.keys(o).length) { out[id] = o; k++; } }
+    s.gt = {f: g.f === 0 ? 0 : 1, s: out}; }
+  { const d = (s.dn && typeof s.dn === 'object') ? s.dn : {}, id = v => typeof v === 'string' && /^[a-z0-9]{1,24}$/.test(v) ? v : '';
+    s.dn = {on: d.on ? 1 : 0, d: id(d.d), n: id(d.n), h1: nm(d.h1, 0, 23, 7), h2: nm(d.h2, 0, 23, 20)}; }
+  s.mbacc = s.mbacc ? 1 : 0;
   if (![0, 1, 2, 3, 4].includes(s.ys)) s.ys = 0;   // 1.5: widget family (yd15.js / yd15.css): 0 classic, 1 iOS, 2 Material You, 3 Nothing; 2.0: 4 Yamato 2.0 (the Island's look)
   if (!(Number.isInteger(s.uiScale) && s.uiScale >= 0 && s.uiScale < SCALES.length)) s.uiScale = 2;
   const sh = {};
