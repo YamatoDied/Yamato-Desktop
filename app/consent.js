@@ -5,9 +5,9 @@
   'use strict';
   if (typeof HOST === 'undefined' || SECONDARY) return;   // one notice for the whole app, shown on the primary monitor
 
-  if (state.consentSeen === true) return;   // already acknowledged on a previous run (saved in state.json)
-
   const lang = () => (state.uiLang === 'EN') ? 1 : 0;
+  window.ydConsentText = () => [TXT.p1[lang()], TXT.p2[lang()]];   // 2.0: the new wizard (wiz2.js) shows the same full text under "Network details"
+
   const L = a => a[lang()];
 
   const TXT = {
@@ -25,7 +25,9 @@
   };
   const t = k => TXT[k][lang()];
 
+  if (state.consentSeen === true) return;   // already acknowledged on a previous run (saved in state.json)
   function build() {
+    if (window.ydWiz2) return;   // 2.0: the new wizard (wiz2.js) is the first-run screen now
     const style = document.createElement('style');
     style.textContent =
       '#ydConsent{position:fixed;inset:0;z-index:2147483600;display:flex;align-items:center;justify-content:center;' +

@@ -1,0 +1,102 @@
+/* wiz2.css - the new first-run wizard (wiz2.js). No full-screen blur on purpose: it ran every frame over the GPU wallpaper and made it lag. */
+.wz-root{position:fixed;inset:0;z-index:2147483600;font:14px/1.5 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;color:#f3f4f8;transition:opacity .25s ease;animation:wzFade .3s ease}
+@keyframes wzFade{from{opacity:0}}
+.wz-root.wz-out{opacity:0;pointer-events:none}
+.wz-root.wz-center{display:flex;align-items:center;justify-content:center;background:radial-gradient(900px 600px at 50% 45%,rgba(8,8,14,.55),rgba(4,4,8,.82))}
+.wz-root.wz-sheet{pointer-events:none;background:linear-gradient(to top,rgba(4,4,8,.78),rgba(4,4,8,.25) 38%,transparent 60%)}
+body.wz-peeking .wz-root{opacity:0;pointer-events:none!important}
+body.wz-peeking .wz-root *{pointer-events:none!important}
+.wz-card{box-sizing:border-box;border:1px solid transparent;border-radius:30px;
+  background:linear-gradient(165deg,#1d1d27,#101016) padding-box,linear-gradient(150deg,rgba(255,255,255,.3),color-mix(in oklch,var(--accent,#7c5cff) 45%,transparent) 42%,rgba(255,255,255,.05)) border-box;
+  box-shadow:0 40px 90px -30px rgba(0,0,0,.85),inset 0 1px 0 rgba(255,255,255,.06);animation:wzUp .4s cubic-bezier(.2,.9,.25,1.05)}
+@keyframes wzUp{from{opacity:0;transform:translateY(16px) scale(.985)}}
+@media (prefers-reduced-motion:reduce){.wz-root,.wz-card{animation:none}}
+.wz-card h1{margin:0;font:650 26px/1.15 "Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;letter-spacing:-.015em}
+.wz-sub{margin:8px 0 18px;color:rgba(243,244,248,.62);font-size:13.5px}
+.wz-main{border:0;border-radius:99px;padding:13px 26px;cursor:pointer;font:650 14px/1 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;color:#0b0b0e;
+  background:linear-gradient(135deg,var(--accent,#7c5cff),var(--yd-g2,#ff4f9a));box-shadow:0 12px 30px -12px color-mix(in oklch,var(--accent,#7c5cff) 85%,transparent);transition:transform .18s ease,filter .18s ease}
+.wz-main:hover{transform:translateY(-1px);filter:brightness(1.07)}
+.wz-ghost,.wz-link{border:0;cursor:pointer;font:600 13px/1 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;border-radius:99px;padding:12px 18px;color:#f3f4f8;background:rgba(255,255,255,.06)}
+.wz-ghost:hover{background:rgba(255,255,255,.11)}
+.wz-link{background:none;color:rgba(243,244,248,.5)}.wz-link:hover{color:#fff}
+.wz-foot{display:flex;align-items:center;gap:8px;margin-top:16px}
+.wz-sp{flex:1}
+.wz-dots{display:flex;gap:6px}
+.wz-dots i{width:22px;height:5px;border-radius:99px;background:rgba(255,255,255,.12);transition:background .3s ease}
+.wz-dots i.on{background:linear-gradient(90deg,var(--accent,#7c5cff),var(--yd-g2,#ff4f9a))}
+
+/* ---- hello ---- */
+.wz-hello{width:min(480px,92vw);padding:28px 30px 26px;display:flex;flex-direction:column}
+.wz-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:22px}
+.wz-logo{width:48px;height:48px;border-radius:16px;position:relative;background:conic-gradient(from 210deg,var(--accent,#7c5cff),var(--yd-g2,#ff4f9a),#ffd36e,var(--accent,#7c5cff));box-shadow:0 12px 30px -10px color-mix(in oklch,var(--accent,#7c5cff) 70%,transparent)}
+.wz-logo::after{content:"";position:absolute;inset:12px;border-radius:8px;background:#121219}
+.wz-lang{display:flex;gap:4px;padding:3px;border-radius:99px;background:rgba(255,255,255,.05)}
+.wz-lang button{border:0;cursor:pointer;padding:6px 12px;border-radius:99px;background:none;color:rgba(243,244,248,.6);font:650 11.5px/1 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif}
+.wz-lang button.on{background:rgba(255,255,255,.14);color:#fff}
+.wz-pts{list-style:none;margin:0 0 14px;padding:0;display:flex;flex-direction:column;gap:8px}
+.wz-pts li{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:16px;background:rgba(255,255,255,.04);font-size:13.5px;color:rgba(243,244,248,.88)}
+.wz-pts li::before{content:"";flex:none;width:30px;height:30px;border-radius:10px;background:color-mix(in oklch,var(--accent,#7c5cff) 24%,rgba(255,255,255,.04)) var(--wz-i) center/17px no-repeat}
+.wz-pts .p1{--wz-i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='13' rx='2.5'/%3E%3Cpath d='M8 21h8M12 17v4M7 13l3-3 3 2 4-4'/%3E%3C/svg%3E")}
+.wz-pts .p2{--wz-i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z'/%3E%3C/svg%3E")}
+.wz-pts .p3{--wz-i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z'/%3E%3Cpath d='M9 12l2 2 4-4'/%3E%3C/svg%3E")}
+.wz-more{margin:0 0 18px}
+.wz-more summary{cursor:pointer;list-style:none;font-size:12.5px;color:rgba(243,244,248,.5);display:inline-flex;gap:6px;align-items:center}
+.wz-more summary::-webkit-details-marker{display:none}
+.wz-more summary::before{content:"›";font-size:16px;line-height:1;transition:transform .2s ease}
+.wz-more[open] summary::before{transform:rotate(90deg)}
+.wz-legal{max-height:30vh;overflow:auto;margin-top:8px;padding:10px 12px;border-radius:14px;background:rgba(255,255,255,.03);scrollbar-width:thin}
+.wz-legal p{margin:0 0 8px;font-size:12px;line-height:1.55;color:rgba(243,244,248,.58)}
+.wz-hello .wz-main{align-self:stretch;padding:15px}
+
+/* ---- the sheet (look, layout) ---- */
+.wz-panel{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);width:min(1120px,95vw);padding:16px 18px 14px;pointer-events:auto;border-radius:28px;transition:transform .3s ease}
+.wz-head{display:flex;align-items:center;gap:16px;margin-bottom:12px}
+.wz-ht{display:flex;flex-direction:column;flex:1;min-width:0}
+.wz-ht b{font:650 17px/1.2 "Segoe UI Variable Display","Segoe UI",system-ui,sans-serif}
+.wz-ht span{font-size:12.5px;color:rgba(243,244,248,.55)}
+.wz-peek{flex:none;width:38px;height:38px;border-radius:50%;border:0;cursor:pointer;background:rgba(255,255,255,.07);position:relative}
+.wz-peek::after{content:"";position:absolute;inset:0;background:#fff;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round'%3E%3Cpath d='M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3C/svg%3E") center/18px no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round'%3E%3Cpath d='M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3C/svg%3E") center/18px no-repeat}
+.wz-peek:hover{background:rgba(255,255,255,.14)}
+.wz-strip{display:flex;gap:12px;overflow-x:auto;overflow-y:hidden;padding:4px 2px 10px;scroll-snap-type:x proximity;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.18) transparent;-webkit-mask:linear-gradient(90deg,transparent,#000 18px,#000 calc(100% - 18px),transparent);mask:linear-gradient(90deg,transparent,#000 18px,#000 calc(100% - 18px),transparent)}
+.wz-tile{flex:none;width:196px;scroll-snap-align:start;display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:8px 8px 10px;border-radius:20px;border:1px solid rgba(255,255,255,.07);background:rgba(255,255,255,.035);color:inherit;cursor:pointer;text-align:left;font:inherit;transition:border-color .2s ease,background .2s ease,transform .2s ease}
+.wz-tile:first-child{margin-left:14px}.wz-tile:last-child{margin-right:14px}
+.wz-tile:hover{background:rgba(255,255,255,.07);transform:translateY(-2px)}
+.wz-tile.on{border-color:color-mix(in oklch,var(--accent,#7c5cff) 85%,transparent);background:color-mix(in oklch,var(--accent,#7c5cff) 14%,transparent);box-shadow:0 0 0 1px color-mix(in oklch,var(--accent,#7c5cff) 55%,transparent) inset}
+.wz-tile b{font:650 13px/1.25 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;padding:0 4px;margin-top:6px}
+.wz-tile small{font-size:11.5px;line-height:1.3;color:rgba(243,244,248,.5);padding:0 4px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.wz-pv{position:relative;display:block;align-self:stretch;aspect-ratio:16/9;border-radius:14px;overflow:hidden;background:#15151c;box-shadow:inset 0 0 0 1px rgba(255,255,255,.07)}
+.wz-keep .wz-pv{background:repeating-linear-gradient(135deg,rgba(255,255,255,.05) 0 8px,transparent 8px 16px)}
+.wz-pv-w{position:absolute;left:12%;top:22%;width:36%;height:30%;border-radius:8px;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.3)}
+.wz-pv-w.ys4{background:linear-gradient(135deg,rgba(124,92,255,.35),rgba(255,79,154,.25));border-color:rgba(255,255,255,.4)}
+.wz-pv-w.ys3{background:rgba(0,0,0,.45);border-radius:4px}
+.wz-pv-w.ys2{border-radius:14px;background:rgba(255,255,255,.22)}
+/* layout thumbnails: a tiny desktop */
+.wz-lay .wz-pv{background:radial-gradient(120% 90% at 20% 0%,color-mix(in oklch,var(--accent,#7c5cff) 35%,#15151c),#101016 70%)}
+.wz-th{position:absolute;inset:0;container-type:size}
+.wz-th i{position:absolute;box-sizing:border-box;display:flex;align-items:center;justify-content:center}
+.wz-th .wz-t-clk{border-radius:8cqh;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.22)}
+.wz-th .wz-t-clk b{font:300 11cqh/1 "Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;color:#fff;letter-spacing:-.02em}
+.wz-th .wz-t-dial{border-radius:50%;border:1.5px solid rgba(255,255,255,.55);background:rgba(255,255,255,.08)}
+.wz-th .wz-t-dial::after{content:"";width:1.5px;height:32%;background:#fff;transform-origin:50% 100%;transform:translateY(-50%) rotate(40deg)}
+.wz-th .wz-t-sq{border-radius:5cqh;background:linear-gradient(135deg,color-mix(in oklch,var(--accent,#7c5cff) 45%,transparent),color-mix(in oklch,var(--yd-g2,#ff4f9a) 30%,transparent));border:1px solid rgba(255,255,255,.25)}
+.wz-th .wz-t-w{border-radius:4cqh;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.2)}
+
+/* ---- done ---- */
+.wz-done{width:min(440px,92vw);padding:24px 28px 20px;display:flex;flex-direction:column}
+.wz-done .wz-dots{margin-bottom:18px}
+.wz-nick{box-sizing:border-box;width:100%;padding:14px 16px;border-radius:16px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.05);color:#fff;font:500 16px/1.2 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;outline:none}
+.wz-nick:focus{border-color:var(--accent,#7c5cff);box-shadow:0 0 0 3px color-mix(in oklch,var(--accent,#7c5cff) 25%,transparent)}
+.wz-prev{margin:10px 0 16px;padding:14px;border-radius:16px;background:rgba(255,255,255,.03);text-align:center}
+.wz-prev span{font:600 13px/1 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;letter-spacing:.14em;color:rgba(243,244,248,.85)}
+.wz-seg{display:flex;padding:4px;gap:4px;border-radius:99px;background:rgba(255,255,255,.05)}
+.wz-seg button{flex:1;border:0;cursor:pointer;padding:10px;border-radius:99px;background:none;color:rgba(243,244,248,.62);font:600 13px/1 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif}
+.wz-seg button.on{background:rgba(255,255,255,.14);color:#fff}
+.wz-tip{margin:14px 0 0;text-align:center;font-size:12px;color:rgba(243,244,248,.4)}
+
+/* the ready layouts on HOME (wiz2.js / s4.js) */
+.wz-home{flex:none}
+.wz-home .wz-strip{-webkit-mask:none;mask:none;padding:2px 0 8px;flex-wrap:wrap;overflow:visible}
+.wz-home .wz-tile:first-child{margin-left:0}.wz-home .wz-tile:last-child{margin-right:0}
+.wz-home .wz-tile{width:calc((100% - 36px)/4);min-width:150px}
+
+body.wz-on #edgeUi{opacity:0!important;pointer-events:none!important;transition:opacity .3s ease}

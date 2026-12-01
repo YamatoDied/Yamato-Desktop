@@ -360,7 +360,7 @@
     commit(); if (on) setTimeout(() => { arrange(); sig = ''; tick(); }, 120);
   };
   /* 2.0, once: the set appears by itself the first time (clock face, calendar, rings), arranged right of the big clock */
-  if (!SEC && !sq().v2) {
+  if (!SEC && !sq().v2 && state.consentSeen === true) {   // a brand new install gets its layout from the first-run wizard (wiz2.js) instead
     sq().v2 = 1;
     ['face', 'cal', 'rings'].forEach(k => setOn(k, true));
     try { save(); } catch (_) {}

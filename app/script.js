@@ -365,7 +365,8 @@ function sanitize(s) {
     s.dn = {on: d.on ? 1 : 0, d: id(d.d), n: id(d.n), h1: nm(d.h1, 0, 23, 7), h2: nm(d.h2, 0, 23, 20)}; }
   s.mbacc = s.mbacc ? 1 : 0;
   if (![0, 1, 2, 3].includes(s.dk)) s.dk = 0;   // 2.0 stage 4 (dock2.js): look of the right edge panel: 0 pills, 1 dock, 2 card, 3 one button + control centre
-  s.lite = s.lite ? 1 : 0;   // 2.0 stage 4: Lite glass (no backdrop blur anywhere, cheaper for the GPU)
+  s.lite = s.lite ? 1 : 0;
+  s.wzLayout = typeof s.wzLayout === 'string' && /^[a-z]{1,12}$/.test(s.wzLayout) ? s.wzLayout : '';   // 2.0 (wiz2.js): the last ready layout picked   // 2.0 stage 4: Lite glass (no backdrop blur anywhere, cheaper for the GPU)
   if (![0, 1, 2].includes(s.mvg)) s.mvg = 1;   // 2.0 stage 4 (move2.js): size of the snapping grid 0 small, 1 medium, 2 large (Free = magnets)
   if (![0, 1, 2, 3, 4].includes(s.ys)) s.ys = 0;   // 1.5: widget family (yd15.js / yd15.css): 0 classic, 1 iOS, 2 Material You, 3 Nothing; 2.0: 4 Yamato 2.0 (the Island's look)
   if (!(Number.isInteger(s.uiScale) && s.uiScale >= 0 && s.uiScale < SCALES.length)) s.uiScale = 2;
