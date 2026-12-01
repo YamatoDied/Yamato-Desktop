@@ -61,6 +61,9 @@
       });
       document.documentElement.dataset.wg = /^[0-3]$/.test(t.m || '') ? t.m : '0';
       if (t.ys && /^[0-4]$/.test(t.ys)) document.documentElement.dataset.ys = t.ys;   // the style changes at once, not after the next state read
+      // 2.0 stage 5: a running timer of the desktop ("r" + end ms, "p" + seconds left while paused): the pill counts down instead of the clock
+      const tm = typeof t.t === 'string' ? /^([rp])(\d{1,15})$/.exec(t.t) : null;
+      TMR = tm ? {run: tm[1] === 'r', v: +tm[2]} : null; tick();
     }).catch(() => {});
   }
   setInterval(readTheme, 2500);
@@ -111,9 +114,18 @@
   // ---------------- clock + date ----------------
   const two = n => (n < 10 ? '0' : '') + n;
   function dateText() { const d = new Date(); return UA ? tr('days')[d.getDay()] + ', ' + d.getDate() + ' ' + tr('months')[d.getMonth()] : tr('days')[d.getDay()] + ', ' + tr('months')[d.getMonth()] + ' ' + d.getDate(); }
+  let TMR = null;
+  function tmrText() {
+    if (!TMR) return '';
+    const s = TMR.run ? Math.max(0, Math.ceil((TMR.v - Date.now()) / 1000)) : TMR.v;
+    if (TMR.run && s <= 0) { TMR = null; return ''; }
+    const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = s % 60;
+    return (h ? h + ':' + two(m) : m) + ':' + two(x);
+  }
   function tick() {
-    const d = new Date(), hm = two(d.getHours()) + ':' + two(d.getMinutes());
-    $('pTime').textContent = hm; $('hTime').textContent = hm;
+    const d = new Date(), hm = two(d.getHours()) + ':' + two(d.getMinutes()), tt = tmrText();
+    $('pTime').textContent = tt || hm; $('hTime').textContent = hm;
+    const pl = $('pill'); pl.classList.toggle('tmr', !!tt); pl.classList.toggle('tmr-p', !!tt && TMR && !TMR.run);
     $('hDate').textContent = dateText();
     if (!isl.classList.contains('q')) $('hint').textContent = '';   // the clock is always at the top of the panel now
   }

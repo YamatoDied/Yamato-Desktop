@@ -463,7 +463,9 @@ function sanitizeSq(s) {
   const f = (q.face && typeof q.face === 'object') ? q.face : {};
   s.sq = {cal: {mon: c.mon === 0 ? 0 : 1, dot: c.dot === 0 ? 0 : 1}, rem: {items, hd: r.hd ? 1 : 0},
     face: {num: f.num === 0 ? 0 : 1, sec: f.sec === 0 ? 0 : 1, date: f.date === 0 ? 0 : 1},   // clock face: numerals, second hand, date window
-    v2: q.v2 ? 1 : 0};   // 2.0: the square set was shown once (sq2.js)
+    v2: q.v2 ? 1 : 0,   // 2.0: the square set was shown once (sq2.js)
+    stk: (() => { const t = (q.stk && typeof q.stk === 'object') ? q.stk : {}, ok = ['face', 'cal', 'rings', 'wxsq', 'nowp', 'batr', 'rem'];   // 2.0 stage 5 (sq5.js): the smart stack
+      return {on: t.on ? 1 : 0, k: Array.isArray(t.k) ? [...new Set(t.k.filter(x => ok.includes(x)))] : ['face', 'wxsq', 'nowp', 'cal'], auto: t.auto === 0 ? 0 : 1}; })()};
   if (s.hidden) for (const k of ['cal', 'rem', 'face', 'rings', 'nowp', 'wxsq', 'batr']) if (typeof s.hidden[k] !== 'boolean') s.hidden[k] = true;
 }
 /* 3.47: look of the music visualiser (all numbers are clamped here; music.js draws them) */

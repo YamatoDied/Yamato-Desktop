@@ -49,6 +49,11 @@
     for (let i = first + days; i < 42; i++) h += '<span></span>';   // always 6 rows: the tile never jumps
     el.innerHTML = h + '</div></div>';
     el.classList.toggle('sq-away', !!calOff);
+    if (isWide(el)) {   // 2.0 stage 5: today big + the next open reminders
+      const nx = sq().rem.items.filter(r => !r.done && r.d && r.d >= dkey(now)).sort((a, b) => a.d < b.d ? -1 : 1).slice(0, 3);
+      el.insertAdjacentHTML('beforeend', '<div class="sq-side sq-cal-side"><span class="sq-sd-w">' + esc(fmt({weekday: 'long'}, now)) + '</span><b class="sq-sd-n">' + now.getDate() + '</b><span class="sq-sd-m">' + esc(fmt({month: 'long', year: 'numeric'}, now)) + '</span>' +
+        (nx.length ? '<div class="sq-sd-list">' + nx.map(r => '<div><i></i><span>' + esc(r.t) + '</span><em>' + esc(due(r.d)[0]) + '</em></div>').join('') + '</div>' : '<div class="sq-sd-free">' + L('Жодних нагадувань', 'No reminders') + '</div>') + '</div>');
+    }
   }
   if (EL.cal) EL.cal.addEventListener('click', e => { const b = e.target.closest('[data-nav]'); if (!b || busy()) return; e.stopPropagation(); calNav(+b.dataset.nav); });
 
@@ -66,18 +71,45 @@
     const list = R.items.filter(r => !(R.hd && r.done)).slice().sort((a, b) => k(a) - k(b) || (a.d < b.d ? -1 : a.d > b.d ? 1 : 0)), open = R.items.filter(r => !r.done).length;
     const g = wgs(), kk = +el.style.getPropertyValue('--sq-k') || 1;
     const room = Math.max(1, Math.floor(((el.clientHeight - 28 * g) / (g * kk) - 30 - 36) / 19));   // how many rows fit (padding, the header, the count row)
-    let h = '<div class="sq-in"><div class="sq-head"><span>' + L('Нагадування', 'Reminders') + '</span></div><div class="sq-rtop"><span class="sq-ric"><i></i></span><b class="sq-rn">' + open + '</b></div><div class="sq-list">';
-    if (!list.length) h += '<div class="sq-empty">' + (R.items.length ? L('Усе зроблено ✓', 'All done ✓') : L('Додай у налаштуваннях → Віджети', 'Add some in Settings → Widgets')) + '</div>';
+    let h = '<div class="sq-in"><div class="sq-head"><span>' + L('Нагадування', 'Reminders') + '</span>' + (SEC ? '' : '<button type="button" class="sq-radd" aria-label="' + L('Додати нагадування', 'Add a reminder') + '" title="' + L('Додати нагадування', 'Add a reminder') + '">+</button>') + '</div><div class="sq-rtop"><span class="sq-ric"><i></i></span><b class="sq-rn">' + open + '</b></div><div class="sq-list">';
+    if (!list.length) h += '<div class="sq-empty">' + (R.items.length ? L('Усе зроблено ✓', 'All done ✓') : L('Натисни +, щоб додати', 'Press + to add one')) + '</div>';
     const show = list.length > room ? list.slice(0, room - 1) : list;
     show.forEach(r => {
       const [dt, dc] = due(r.done ? '' : r.d);
-      h += '<div class="sq-it' + (r.done ? ' sq-done' : '') + '" data-id="' + esc(r.id) + '"><button type="button" class="sq-ck" aria-label="' + L('Готово', 'Done') + '"></button><span class="sq-tx">' + esc(r.t) + '</span>' + (dt ? '<span class="sq-due ' + dc + '">' + esc(dt) + '</span>' : '') + '</div>';
+      h += '<div class="sq-it' + (r.done ? ' sq-done' : '') + '" data-id="' + esc(r.id) + '"><button type="button" class="sq-ck" aria-label="' + L('Готово', 'Done') + '"></button><span class="sq-tx">' + esc(r.t) + '</span>' + (dt ? '<span class="sq-due ' + dc + '">' + esc(dt) + '</span>' : '') + (SEC ? '' : '<button type="button" class="sq-rdel" aria-label="' + L('Видалити', 'Delete') + '">×</button>') + '</div>';
     });
     if (list.length > show.length) h += '<div class="sq-more">+ ' + (list.length - show.length) + ' ' + L('ще', 'more') + '</div>';
     el.innerHTML = h + '</div></div>';
   }
+  /* 2.0 stage 5: add a reminder right on the desktop: "+" opens a small form inside the tile (text + no date / today / tomorrow), Enter saves, Esc closes */
+  let remEd = null;
+  function remForm(el) {
+    const tm = new Date(); tm.setDate(tm.getDate() + 1);
+    const opts = [['', L('Без дати', 'No date')], [dkey(new Date()), L('Сьогодні', 'Today')], [dkey(tm), L('Завтра', 'Tomorrow')]];
+    remEd = {d: remEd ? remEd.d : ''};
+    el.innerHTML = '<div class="sq-in sq-rform"><div class="sq-head"><span>' + L('Нове нагадування', 'New reminder') + '</span><button type="button" class="sq-rx" aria-label="' + L('Закрити', 'Close') + '">×</button></div>' +
+      '<input class="sq-rin" maxlength="60" autocomplete="off" spellcheck="false" placeholder="' + L('Що нагадати?', 'Remind me to…') + '">' +
+      '<div class="sq-rdates">' + opts.map(o => '<button type="button" data-d="' + o[0] + '" class="' + (o[0] === remEd.d ? 'on' : '') + '">' + esc(o[1]) + '</button>').join('') + '</div>' +
+      '<button type="button" class="sq-rok">' + L('Додати', 'Add') + '</button></div>';
+    const inp = el.querySelector('.sq-rin'); setTimeout(() => { try { inp.focus({preventScroll: true}); } catch (_) {} }, 30);
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); remSave(el); } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); remEd = null; sig = ''; tick(); } });
+  }
+  function remSave(el) {
+    const inp = el.querySelector('.sq-rin'), t = inp ? inp.value.replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 60) : '';
+    if (!t) { if (inp) inp.focus(); return; }
+    const R = sq().rem; if (R.items.length >= (typeof SQ_MAX !== 'undefined' ? SQ_MAX : 40)) { if (typeof toast === 'function') toast(L('Забагато нагадувань', 'Too many reminders')); return; }
+    R.items.push({id: 'r' + Date.now().toString(36).slice(-6) + Math.random().toString(36).slice(2, 5), t, d: remEd ? remEd.d : '', done: false});
+    remEd = null; commit();
+  }
+  window.sqRemAdd = () => { if (shown('rem') && EL.rem) remForm(EL.rem); };
   if (EL.rem) EL.rem.addEventListener('click', e => {
-    const b = e.target.closest('.sq-ck'); if (!b || busy() || SEC) return;
+    if (busy() || SEC) return;
+    if (e.target.closest('.sq-radd')) { e.stopPropagation(); remForm(EL.rem); return; }
+    if (e.target.closest('.sq-rx')) { e.stopPropagation(); remEd = null; sig = ''; tick(); return; }
+    const dd = e.target.closest('.sq-rdates [data-d]'); if (dd) { e.stopPropagation(); remEd.d = dd.dataset.d; EL.rem.querySelectorAll('.sq-rdates button').forEach(x => x.classList.toggle('on', x === dd)); const i = EL.rem.querySelector('.sq-rin'); if (i) i.focus(); return; }
+    if (e.target.closest('.sq-rok')) { e.stopPropagation(); remSave(EL.rem); return; }
+    const del = e.target.closest('.sq-rdel'); if (del) { e.stopPropagation(); const it = del.closest('.sq-it'), R = sq().rem, i = it ? R.items.findIndex(x => x.id === it.dataset.id) : -1; if (i >= 0) { R.items.splice(i, 1); commit(); } return; }
+    const b = e.target.closest('.sq-ck'); if (!b) return;
     const it = b.closest('.sq-it'), r = it && sq().rem.items.find(x => x.id === it.dataset.id); if (!r) return;
     e.stopPropagation(); r.done = !r.done;
     if (r.done) { it.classList.add('sq-done', 'sq-pulse'); setTimeout(commit, 380); } else commit();   // let the tick animation play before the list is redrawn
@@ -94,7 +126,8 @@
        stray "1" inside the dial; the user asked to remove the date from the dial completely (state.sq.face.date is ignored) */
     s +='<g class="sq-hh"><line x1="50" y1="54" x2="50" y2="27"/></g><g class="sq-mh"><line x1="50" y1="56" x2="50" y2="13"/></g>' +
       (F.sec ? '<g class="sq-sh"><line x1="50" y1="60" x2="50" y2="9"/><circle cx="50" cy="50" r="2.4"/></g>' : '') + '<circle class="sq-hub" cx="50" cy="50" r="1.6"/></svg>';
-    el.innerHTML = '<div class="sq-in sq-face-in">' + s + '</div>';
+    el.innerHTML = '<div class="sq-in sq-face-in">' + s + '</div>' + (isWide(el) ? '<div class="sq-side sq-face-side"><b class="sq-sd-t"></b><span class="sq-sd-w"></span></div>' : '');
+    FACE.dt = el.querySelector('.sq-sd-t'); FACE.dw = el.querySelector('.sq-face-side .sq-sd-w');
     FACE.h = el.querySelector('.sq-hh'); FACE.m = el.querySelector('.sq-mh'); FACE.s = el.querySelector('.sq-sh');
   }
   function faceTick() {
@@ -103,6 +136,7 @@
     FACE.h.setAttribute('transform', 'rotate(' + (sec / 120).toFixed(2) + ' 50 50)');
     FACE.m.setAttribute('transform', 'rotate(' + (sec / 10).toFixed(2) + ' 50 50)');
     if (FACE.s) FACE.s.style.transform = 'rotate(' + sec * 6 + 'deg)';
+    if (FACE.dt) { const t = fmt({hour: '2-digit', minute: '2-digit', hour12: !!(state.clk && state.clk.h12)}, n); if (FACE.dt.textContent !== t) { FACE.dt.textContent = t; FACE.dw.textContent = fmt({weekday: 'long', day: 'numeric', month: 'long'}, n); } }
   }
 
   /* ================= RINGS ================= */
@@ -190,6 +224,10 @@
       h = '<div class="sq-in sq-wx-in"><div class="sq-wx-top"><span class="sq-wx-city">' + esc(d.city || W.city || '') + '</span><span class="sq-wx-ic">' + (window.wtIcon ? wtIcon(c.weather_code) : '') + '</span></div>' +
         '<div class="sq-wx-t">' + T(c.temperature_2m) + '°</div><div class="sq-wx-bot"><span class="sq-wx-d">' + esc(window.wtDesc ? wtDesc(c.weather_code) : '') + '</span>' +
         (hi !== '' ? '<span class="sq-wx-hl">↑' + hi + '° ↓' + lo + '°</span>' : '') + '</div></div>';
+      if (isWide(el) && dy.time && dy.temperature_2m_max) {   // 2.0 stage 5: the next three days on the right
+        let f = ''; for (let i = 1; i <= 3 && i < dy.time.length; i++) { const dd = new Date(dy.time[i] + 'T12:00'); f += '<div class="sq-fc-d"><span>' + esc(fmt({weekday: 'short'}, dd)) + '</span><i>' + (window.wtIcon && dy.weather_code ? wtIcon(dy.weather_code[i]) : '') + '</i><b>' + T(dy.temperature_2m_max[i]) + '°</b><em>' + T(dy.temperature_2m_min[i]) + '°</em></div>'; }
+        h += '<div class="sq-side sq-wx-side">' + f + '</div>';
+      }
     }
     el.innerHTML = h;
   }
@@ -216,7 +254,10 @@
 
   /* ================= drawing ================= */
   /* the content grows with the tile: a tile made bigger by its corner gets bigger content, not empty space (k = 1 at 200 x 200) */
-  function scale(el) { if (!el || !el.clientWidth) return ''; const k = Math.max(.8, Math.min(2.6, Math.min(el.clientWidth, el.clientHeight) / (200 * wgs()))).toFixed(2); if (el.style.getPropertyValue('--sq-k') !== k) el.style.setProperty('--sq-k', k); return k; }
+  /* 2.0 stage 5: a tile at least 1.6 times wider than tall (2 x 1) gets the WIDE layout: the square part on the left, more on the right */
+  function scale(el) { if (!el || !el.clientWidth) return ''; const k = Math.max(.8, Math.min(2.6, Math.min(el.clientWidth, el.clientHeight) / (200 * wgs()))).toFixed(2); if (el.style.getPropertyValue('--sq-k') !== k) el.style.setProperty('--sq-k', k);
+    const wide = el.clientWidth >= el.clientHeight * 1.6; if (el.classList.contains('sq-wide') !== wide) el.classList.toggle('sq-wide', wide); return k + (wide ? 'w' : ''); }
+  const isWide = el => !!el && el.classList.contains('sq-wide');
   const wasShown = {};
   let sig = '', slow = 0;
   function tick() {
@@ -231,7 +272,7 @@
     if (s !== sig) {
       sig = s; NP.tt = null;
       if (shown('cal')) calRender(EL.cal);
-      if (shown('rem')) remRender(EL.rem);
+      if (shown('rem') && !remEd) remRender(EL.rem);
       if (shown('face')) faceBuild(EL.face);
       if (shown('rings')) ringsBuild(EL.rings);
       if (shown('nowp') && !NP.t) npBuild(EL.nowp);

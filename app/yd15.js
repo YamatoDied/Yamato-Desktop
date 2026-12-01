@@ -111,7 +111,10 @@
     // 2.0 stage 2: also the two widget glow colours (wg2.js) and the wallpaper's background, as #rrggbb (the host keeps only short colour-like JSON)
     const w = state.wg || {m: 0}, hx = window.ydHex || (c => c);
     const pair = w.m === 3 ? [w.c1, w.c2] : w.m === 2 ? ['#cfd4de', '#8e95a6'] : w.m === 1 ? [a, 'color-mix(in oklch,' + a + ',#fff 35%)'] : [a, (cs.getPropertyValue('--yd-g2') || '').trim()];
-    const j = JSON.stringify({a: a.slice(0, 40), b: hx((cs.getPropertyValue('--bg') || '').trim() || '#000'), g: hx(pair[0]), h: hx(pair[1]), m: String(w.m | 0), ys: String(state.ys | 0)});
+    /* 2.0 stage 5: the running timer goes to the Island too (t = "r" + end time in ms, or "p" + seconds left while paused), the Island counts down by itself */
+    const T = state.timer || {}, tm = T.mode === 'run' && T.endAt > Date.now() ? 'r' + Math.round(T.endAt) : T.mode === 'pause' && T.left > 0 ? 'p' + Math.round(T.left) : '';
+    const o = {a: a.slice(0, 40), b: hx((cs.getPropertyValue('--bg') || '').trim() || '#000'), g: hx(pair[0]), h: hx(pair[1]), m: String(w.m | 0), ys: String(state.ys | 0)}; if (tm) o.t = tm;
+    const j = JSON.stringify(o);
     if (j === thKey || !/^#|^rgb/.test(a)) return; thKey = j;
     fetch('/__island/theme', {method: 'POST', headers: {'X-YD': '1'}, body: j}).catch(() => { thKey = ''; });
   }
