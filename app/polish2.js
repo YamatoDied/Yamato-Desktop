@@ -32,9 +32,11 @@
     const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); let n;
     while ((n = w.nextNode())) { const v = n.nodeValue; if (v && v.trim().length > 2 && isCaps(v.replace(/Ctrl\+Alt\+\w|Ctrl|Alt|Shift/g, 'X'))) { const s = soft(v); if (s !== v) n.nodeValue = s; } else if (v && /[А-ЯA-Z]{3,}/.test(v) && v.indexOf(' · ') > 0) { const s = soft(v); if (s !== v) n.nodeValue = s; } }
   }
-  let softT = 0;
-  function softAll() { clearTimeout(softT); softT = setTimeout(() => ROOTS.forEach(sel => { const r = document.querySelector(sel); if (r) softIn(r); }), 30); }
-  ROOTS.forEach(sel => { const r = document.querySelector(sel); if (r) new MutationObserver(softAll).observe(r, {subtree: true, childList: true, characterData: true}); });
+  /* Stage 1 (E): this used to run 30 ms LATER, so the CAPS text was painted first and then replaced: a button whose text is re-set every few seconds
+     (LOCK, every 3 s) blinked between "БЛОКУВАТИ" and "Блокувати" for ever. A MutationObserver callback runs before the next paint, so doing it
+     right there means the CAPS text is never seen. Only the root that changed is walked; our own change triggers one more (empty) pass. */
+  function softAll() { ROOTS.forEach(sel => { const r = document.querySelector(sel); if (r) softIn(r); }); }
+  ROOTS.forEach(sel => { const r = document.querySelector(sel); if (r) new MutationObserver(() => softIn(r)).observe(r, {subtree: true, childList: true, characterData: true}); });
   softAll();
 
   /* ---------------- 1. MOVE MODE ---------------- */

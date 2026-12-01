@@ -129,7 +129,9 @@ try { if (typeof state !== 'undefined' && state) sanitizeWeather(state); } catch
   sanitizeWeather(state);
 
   if (!W) return;
-  if (SEC) { W.style.display = 'none'; return; }
+  /* Stage 1: an extra monitor shows no big weather widget, but it keeps the data: the SQUARE weather (sq2.js) there was empty for ever ("Loading…").
+     It only asks for the forecast of the place the primary page saved (no IP guess, never saves) */
+  if (SEC) W.style.display = 'none';
 
   /* ---- WMO weather-code → SVG icon paths ---- */
   const WMO_ICONS = {
@@ -332,6 +334,7 @@ try { if (typeof state !== 'undefined' && state) sanitizeWeather(state); } catch
     if (!installed()) return;
     const w = state.weather, now = Date.now();
     if (!force && _data && !_data.error && now - _fetchT < FETCH_INTERVAL) return;   // still fresh
+    if (SEC) { if (w.lat !== null && w.lon !== null && (!_data || _data.error || now - _fetchT > 60000)) fetchWeather(w.lat, w.lon, w.city); return; }
     if (w.auto && !_located) {   // once per run: check the IP guess again (VPN, new network); the stored place shows meanwhile
       _located = true;
       if (w.lat !== null && w.lon !== null) fetchWeather(w.lat, w.lon, w.city);

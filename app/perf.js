@@ -13,8 +13,8 @@
   const $ = id => document.getElementById(id);
 
   /* ---------- settings ---------- */
-  const OLD = {fpsD: 0, edgeRes: 100, dpr: 1.25, fps: 30, fps2: 30, fx: 70, sceneQ: 1.4, sceneFps: 30, noBd: 0, noAnim: 0, still: 0, lite2: 0, poll2: 0, audio: 60, dirty: 0, mdIdle: 0, adapt: 0, chaos: 1, hud: 0};   // what the code did before this tab existed
-  const BAL = {fpsD: 0, edgeRes: 50, dpr: 1, fps: 30, fps2: 20, fx: 110, sceneQ: 1, sceneFps: 30, noBd: 0, noAnim: 0, still: 0, lite2: 1, poll2: 1, audio: 80, dirty: 1, mdIdle: 1, adapt: 1, chaos: .8, hud: 0};   // default
+  const OLD = {fpsD: 0, edgeRes: 100, dpr: 1.25, fps: 30, fps2: 30, fx: 70, sceneQ: 1.4, sceneFps: 30, noBd: 0, noAnim: 0, still: 0, lite2: 0, poll2: 0, audio: 60, dirty: 0, mdIdle: 0, adapt: 0, chaos: 1, hud: 0, under: 0};   // what the code did before this tab existed
+  const BAL = {fpsD: 0, edgeRes: 50, dpr: 1, fps: 30, fps2: 20, fx: 110, sceneQ: 1, sceneFps: 30, noBd: 0, noAnim: 0, still: 0, lite2: 1, poll2: 1, audio: 80, dirty: 1, mdIdle: 1, adapt: 1, chaos: .8, hud: 0, under: 1};   // default
   const MAX = {fpsD: 0, edgeRes: 25, dpr: 1, fps: 20, fps2: 15, fx: 200, sceneQ: .7, sceneFps: 20, noBd: 1, noAnim: 1, still: 0, lite2: 1, poll2: 1, audio: 100, dirty: 1, mdIdle: 1, adapt: 1, chaos: .6, hud: 0};
   const LIGHT = {fpsD: 0, edgeRes: 50, dpr: 1, fps: 30, fps2: 20, fx: 70, sceneQ: 1.2, sceneFps: 25, noBd: 0, noAnim: 0, still: 0, lite2: 1, poll2: 1, audio: 60, dirty: 1, mdIdle: 1, adapt: 1, chaos: .9, hud: 0};   // LIGHT: changes you cannot see, scenes only a little slower
   const P = () => (typeof state !== 'undefined' && state && state.perf && typeof state.perf === 'object') ? state.perf : null;
@@ -140,6 +140,7 @@
   /* Release 1.2 part 8.3: ADAPTIVE QUALITY. When the wallpaper itself is slow (windowed desktop mode, weak GPU) the real frame time is measured:
      over ~30 ms -> level 1 (scenes <= 20 FPS, no backdrop-filter), still slow -> level 2 (scenes <= 15 FPS); fast again for ~8 s -> one level back. */
   const AD = {lv: 0, ema: 16, last: 0, slowN: 0, fastN: 0, run: false};
+  const UNDER_FPS = 20;   // Stage 1 (F): the animation speed while windows cover the desktop
   function adTick(ts) {
     if (!(isOn() && v('adapt'))) { AD.run = false; if (AD.lv) { AD.lv = 0; classes(); } return; }
     oRAF(adTick);
@@ -157,13 +158,19 @@
     chaosK: () => isOn() ? (v('chaos') || 1) * (AD.lv >= 2 ? .8 : 1) : 1,
     on: isOn, v: v, snap: avg,
     afk: false,   // set by mega.js: nobody at the PC -> the wallpaper is NOT frozen, it just redraws once per second
-    fpsMs: def => { if (PF.afk) return 1000; if (!isOn()) return def; let f = lite() ? v('fps2') : v('fps'); const d = deskF(); if (d) f = lite() ? Math.min(d, f) : d; return f >= 60 ? 1 : Math.max(8, 1000 / f - 3); },
+    /* Stage 1 (F): UNDER WINDOWS. mega.js sets it when other windows cover a good part of this monitor or a program on it has the focus (you work, the desktop
+       is only seen in the gaps). Then the animations run at UNDER_FPS and the glass loses its blur (backdrop-filter re-blurs the moving picture every frame):
+       the programs in front get the GPU. Back to full quality as soon as the desktop is free. Switch: OPTIMIZATION -> "Lighter under windows" (state.perf.under). */
+    under: false,
+    setUnder: on => { on = !!on && !!v('under'); if (on === PF.under) return; PF.under = on; classes(); },
+    fpsMs: def => { if (PF.afk) return 1000; const u = PF.under ? Math.max(8, 1000 / UNDER_FPS - 3) : 0; if (!isOn()) return Math.max(def, u); let f = lite() ? v('fps2') : v('fps'); const d = deskF(); if (d) f = lite() ? Math.min(d, f) : d; return Math.max(u, f >= 60 ? 1 : Math.max(8, 1000 / f - 3)); },
     edgeScale: () => (v('edgeRes') || 100) / 100,
     dprCap: def => isOn() ? v('dpr') : def,
     fxMs: def => isOn() ? v('fx') : def,
     audioMs: def => !isOn() ? def : (lite() ? Math.max(v('audio'), 120) : v('audio')),
     sceneQ: def => isOn() ? v('sceneQ') : def,
-    sceneFps: def => { if (PF.afk) return 1; if (!isOn()) return def; const cap = AD.lv >= 2 ? 15 : AD.lv >= 1 ? 20 : 99, d = deskF(); if (d) return Math.min(lite() ? Math.min(d, v('fps2')) : d, cap); return Math.min(def, lite() ? Math.min(v('sceneFps'), v('fps2')) : v('sceneFps'), cap); },
+    sceneFps: def => { if (PF.afk) return 1; if (PF.under) return Math.min(UNDER_FPS, PF._sceneFps(def)); return PF._sceneFps(def); },
+    _sceneFps: def => { if (!isOn()) return def; const cap = AD.lv >= 2 ? 15 : AD.lv >= 1 ? 20 : 99, d = deskF(); if (d) return Math.min(lite() ? Math.min(d, v('fps2')) : d, cap); return Math.min(def, lite() ? Math.min(v('sceneFps'), v('fps2')) : v('sceneFps'), cap); },
     still: () => isOn() && !!v('still'),
     statePollMs: def => (isOn() && v('poll2')) ? Math.max(def, 2500) : def,
     sysSkip: () => { if (!(isOn() && lite())) return false; PF._sy = (PF._sy || 0) + 1; return PF._sy % 3 !== 0; },
@@ -183,7 +190,7 @@
 
   function classes() {
     const h = document.documentElement, on = isOn();
-    h.classList.toggle('pf-nobd', on && (!!v('noBd') || (!!v('adapt') && AD.lv >= 1))); adStart(); h.classList.toggle('pf-noanim', on && !!v('noAnim'));
+    h.classList.toggle('pf-nobd', (on && (!!v('noBd') || (!!v('adapt') && AD.lv >= 1))) || PF.under); adStart(); h.classList.toggle('yd-under', PF.under); h.classList.toggle('pf-noanim', on && !!v('noAnim'));
     h.classList.toggle('pf-still', on && !!v('still')); h.classList.toggle('pf-lite2', on && lite());
   }
 
@@ -212,6 +219,7 @@
       {k: 'sceneFps', seg: 1, t: ['FPS анімованих шпалер', 'FPS of animated wallpapers'], d: ['Верхня межа для канвас-сцен (CSS-сцени керуються браузером).', 'Upper limit for canvas scenes (CSS scenes are driven by the browser).']},
       {k: 'fpsD', seg: 1, t: ['FPS на робочому столі (не повний екран)', 'FPS on the desktop (not fullscreen)'], d: ['Для звичайного режиму, коли шпалери стоять за іконками (смуги, краї й анімовані сцени). «як вище» = беруться загальні значення. У повному екрані редагування працюють загальні значення. Авто-якість усе одно може знизити FPS, якщо шпалери гальмують.', 'For the normal mode, when the wallpaper sits behind the icons (bars, edges and animated scenes). "as above" = the general values are used. In the fullscreen Edit the general values work. Auto quality can still lower the FPS if the wallpaper is slow.']},
       {k: 'adapt', sw: 1, t: ['Авто-якість (знижувати, коли шпалери гальмують)', 'Auto quality (lower it when the wallpaper is slow)'], d: ['Міряє справжній час кадру. Якщо шпалери гальмують (особливо у віконному режимі), сцени йдуть на 20, потім на 15 FPS і вимикається розмиття скла; коли стає легко, якість повертається сама.', 'Measures the real frame time. If the wallpaper is slow (especially in windowed mode), scenes drop to 20, then 15 FPS and the glass blur is turned off; when it is smooth again the quality comes back by itself.']},
+      {k: 'under', sw: 1, t: ['Легше під вікнами', 'Lighter under windows'], d: ['Коли вікна програм закривають більшу частину столу або ти працюєш в іншій програмі, анімації йдуть на 20 FPS, а скло без розмиття. Щойно стіл вільний, повна якість повертається.', 'When program windows cover most of the desktop or you work in another program, animations run at 20 FPS and the glass is not blurred. As soon as the desktop is free, full quality comes back.']},
       {k: 'noBd', sw: 1, t: ['Вимкнути backdrop-filter (скло за панелями)', 'Turn off backdrop-filter (glass behind panels)'], d: ['Розмиття того, що за панеллю, дуже дороге на великих площах, особливо над анімованими шпалерами. Панелі лишаються напівпрозорими, без розмиття.', 'Blurring what is behind a panel is very expensive on big areas, especially over animated wallpapers. Panels stay translucent, just not blurred.']},
       {k: 'noAnim', sw: 1, t: ['Зупиняти нескінченні CSS-анімації інтерфейсу', 'Stop endless CSS animations of the interface'], d: ['Пульсації кнопок, дзвінок таймера тощо програються один раз. Анімації шпалер і курсора лишаються.', 'Button pulses, the timer ring etc. play once. Wallpaper and cursor animations stay.']},
       {k: 'still', sw: 1, t: ['Заморозити анімацію шпалер', 'Freeze the wallpaper animation'], d: ['Шпалери стають статичною картинкою: канвас-сцени не малюються, CSS-анімації на паузі. Найбільша економія, але шпалери «мертві».', 'The wallpaper becomes a still picture: canvas scenes are not drawn, CSS animations are paused. The biggest saving, but the wallpaper is "dead".']}

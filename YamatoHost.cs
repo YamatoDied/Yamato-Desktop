@@ -94,6 +94,8 @@ static class Native
     [DllImport("user32.dll")] public static extern bool DestroyIcon(IntPtr h);
     // 2.0: the Island (a shaped always-on-top window) and the icons of the programs it starts
     [DllImport("user32.dll")] public static extern int GetDpiForWindow(IntPtr h);
+    [DllImport("user32.dll")] public static extern bool GetCursorPos(out POINT p);   // Stage 1 (G): the Island steps aside while the cursor is at the top of a fullscreen program
+    [DllImport("shell32.dll")] public static extern int SHQueryUserNotificationState(out int state);   // 2 = busy (a fullscreen app), 3 = D3D fullscreen, 4 = presentation
     [DllImport("user32.dll")] public static extern bool AllowSetForegroundWindow(uint pid);
     public delegate void WinEventProc(IntPtr hook, uint ev, IntPtr hwnd, int idObject, int idChild, uint thread, uint time);
     [DllImport("user32.dll")] public static extern IntPtr SetWinEventHook(uint evMin, uint evMax, IntPtr mod, WinEventProc proc, uint pid, uint tid, uint flags);
@@ -351,6 +353,17 @@ class HostContext : ApplicationContext
     static readonly string[] FsShellClasses = { "Progman", "WorkerW", "Shell_TrayWnd", "Shell_SecondaryTrayWnd", "XamlExplorerHostIslandWindow", "Windows.UI.Core.CoreWindow", "TopLevelWindowForOverflowXamlIsland", "NotifyIconOverflowWindow" };
     readonly object fsLock = new object();
     long fsAt = -100000; Dictionary<int, bool> fsCov = new Dictionary<int, bool>(); readonly Dictionary<int, string> fsWhy = new Dictionary<int, string>();
+    readonly Dictionary<int, double> fsPart = new Dictionary<int, double>(); readonly Dictionary<int, bool> fsBusy = new Dictionary<int, bool>();   // Stage 1 (F), filled by FsCompute
+    // "part" = share of the monitor under other windows (0..1), "busy" = a program on this monitor has the focus: the page goes lighter (mega.js / perf.js)
+    string FsPartJson(int mon)
+    {
+        FsCoveredRaw(mon);   // refreshes the numbers at most every 0.7 s
+        lock (fsLock)
+        {
+            double p; bool bz; fsPart.TryGetValue(mon, out p); fsBusy.TryGetValue(mon, out bz);
+            return ",\"part\":" + Math.Round(p, 2).ToString(System.Globalization.CultureInfo.InvariantCulture) + ",\"busy\":" + (bz ? "true" : "false");
+        }
+    }
     bool FsCovered(int mon)
     {
         if (!IsMegaOn() || EditLoose || assistMode || looseMode) return false;
@@ -410,6 +423,29 @@ class HostContext : ApplicationContext
                 }
             }
             res[s.Id] = cov;
+            // Stage 1 (F): how much of this monitor the windows cover together (a coarse 24 x 14 grid), and whether a program on it has the focus
+            int hit = 0;
+            if (!cov && b.Width > 0 && b.Height > 0)
+                for (int gy = 0; gy < 14; gy++)
+                    for (int gx = 0; gx < 24; gx++)
+                    {
+                        int px = b.Left + (int)((gx + .5) * b.Width / 24.0), py = b.Top + (int)((gy + .5) * b.Height / 14.0);
+                        for (int wi = 0; wi < wins.Count; wi++) if (wins[wi].Contains(px, py)) { hit++; break; }
+                    }
+            fsPart[s.Id] = cov ? 1.0 : hit / (24.0 * 14.0);
+            bool busy = false;
+            try
+            {
+                IntPtr fg = Native.GetForegroundWindow(); uint fp; Native.RECT fr;
+                if (fg != IntPtr.Zero && Native.GetWindowThreadProcessId(fg, out fp) != 0 && !mine.Contains(fp) && Native.IsWindowVisible(fg) && !Native.IsIconic(fg) && Native.GetWindowRect(fg, out fr))
+                {
+                    StringBuilder fc = new StringBuilder(64); Native.GetClassName(fg, fc, 64); bool shell = false;
+                    foreach (string sc in FsShellClasses) if (fc.ToString() == sc) shell = true;
+                    busy = !shell && b.Contains((fr.Left + fr.Right) / 2, (fr.Top + fr.Bottom) / 2);
+                }
+            }
+            catch (Exception) { }
+            fsBusy[s.Id] = busy;
             string prevWhy; fsWhy.TryGetValue(s.Id, out prevWhy);   // 1.3 part 55: WHO puts the wallpaper to sleep is written to yd-diag.log (a stuck "covered" state = a dead mouse)
             if ((prevWhy ?? "") != why) { fsWhy[s.Id] = why; Diag(cov ? "screen " + s.Id + " covered by " + why : "screen " + s.Id + " uncovered"); }
         }
@@ -2369,7 +2405,7 @@ class HostContext : ApplicationContext
             if (path == "/__fs")   // 3.77: is this monitor covered by a maximized / fullscreen window?
             {
                 int fm; int.TryParse(c.Request.QueryString["mon"], out fm);
-                Send(r, 200, "application/json", Encoding.ASCII.GetBytes((FsCovered(fm) ? "{\"cov\":true" : "{\"cov\":false") + (Afk.IsAfk() ? ",\"afk\":true}" : ",\"afk\":false}")));
+                Send(r, 200, "application/json", Encoding.ASCII.GetBytes((FsCovered(fm) ? "{\"cov\":true" : "{\"cov\":false") + FsPartJson(fm) + (Afk.IsAfk() ? ",\"afk\":true}" : ",\"afk\":false}")));
                 return;
             }
             if (path == "/__mods")   // part 24c: which of Shift (1) / Ctrl (2) / Alt (4) are held right now; works when the wallpaper has no keyboard focus (it sits behind the icons)
@@ -2889,6 +2925,118 @@ class HostContext : ApplicationContext
     string batDevJson = "[]";
     long batDevMs = -1000000;
     bool batBusy = false;
+    List<string> batPsN = null; List<int> batPsV = null;   // 2.0: the lists of the PowerShell scan that is running / finished last (batDevJson is built from them)
+
+    // ---- 2.0 (Stage 1, L): FAST Bluetooth battery read straight from the device tree (cfgmgr32), no PowerShell ----
+    // The PowerShell scan below runs once a minute and takes many seconds, so a headset switched on showed up late or not at all, and the same
+    // headset came twice ("OPPO Enco Buds2" and "OPPO Enco Buds2 Hands-Free AG"). This pass takes a few milliseconds, runs every ~8 s while the
+    // page asks, reads the Windows battery property (the one the Settings app shows) of every PRESENT Bluetooth node and names it after the
+    // device itself (matched by its Bluetooth address). It also tells whether the Bluetooth radio is on at all (the page says "Bluetooth is off").
+    [StructLayout(LayoutKind.Sequential)] struct DevPropKey { public Guid fmtid; public uint pid; public DevPropKey(Guid g, uint p) { fmtid = g; pid = p; } }
+    [DllImport("cfgmgr32.dll", CharSet = CharSet.Unicode)] static extern int CM_Get_Device_ID_List_SizeW(out int len, string filter, int flags);
+    [DllImport("cfgmgr32.dll", CharSet = CharSet.Unicode)] static extern int CM_Get_Device_ID_ListW(string filter, char[] buf, int len, int flags);
+    [DllImport("cfgmgr32.dll", CharSet = CharSet.Unicode)] static extern int CM_Locate_DevNodeW(out int inst, string id, int flags);
+    [DllImport("cfgmgr32.dll", CharSet = CharSet.Unicode)] static extern int CM_Get_DevNode_PropertyW(int inst, ref DevPropKey key, out int type, byte[] buf, ref int size, int flags);
+    static readonly DevPropKey PK_BAT = new DevPropKey(new Guid("104EA319-6EE2-4701-BD47-8DDBF425BBE5"), 2);
+    static readonly DevPropKey PK_CONN = new DevPropKey(new Guid("83DA6326-97A6-4088-9453-A1923F573B29"), 15);
+    static readonly DevPropKey PK_FNAME = new DevPropKey(new Guid("A45C254E-DF1C-4EFD-8020-67D146A850E0"), 14);
+    static readonly DevPropKey PK_DESC = new DevPropKey(new Guid("A45C254E-DF1C-4EFD-8020-67D146A850E0"), 2);
+    static List<string> DevIds(string enumerator)
+    {
+        List<string> r = new List<string>();
+        try
+        {
+            int len;
+            if (CM_Get_Device_ID_List_SizeW(out len, enumerator, 0x101) != 0 || len <= 1 || len > 2000000) return r;   // FILTER_ENUMERATOR | FILTER_PRESENT
+            char[] buf = new char[len];
+            if (CM_Get_Device_ID_ListW(enumerator, buf, len, 0x101) != 0) return r;
+            foreach (string s in new string(buf).Split('\0')) if (s.Length > 0) r.Add(s);
+        }
+        catch (Exception) { }
+        return r;
+    }
+    static byte[] DevProp(int inst, DevPropKey k, out int type)
+    {
+        type = 0; int size = 0; DevPropKey kk = k;
+        CM_Get_DevNode_PropertyW(inst, ref kk, out type, null, ref size, 0);
+        if (size <= 0 || size > 8192) return null;
+        byte[] b = new byte[size];
+        if (CM_Get_DevNode_PropertyW(inst, ref kk, out type, b, ref size, 0) != 0) return null;
+        return b;
+    }
+    static string DevStr(int inst, DevPropKey k)
+    {
+        int t; byte[] b = DevProp(inst, k, out t);
+        if (b == null || t != 0x12) return null;   // DEVPROP_TYPE_STRING
+        string s = Encoding.Unicode.GetString(b).TrimEnd('\0').Trim();
+        return s.Length > 0 ? s : null;
+    }
+    static readonly Regex BtAddr = new Regex("(?<![0-9A-F])([0-9A-F]{12})(?![0-9A-F])", RegexOptions.IgnoreCase);
+    // "OPPO Enco Buds2 Hands-Free AG" / "... Avrcp Transport" / "... A2DP SNK" -> "OPPO Enco Buds2"
+    static readonly Regex BtSuffix = new Regex(@"\s+(Hands-?Free( AG| HF| Audio)?|Avrcp Transport|A2DP( SNK| SRC)?|Stereo|Headset( Gateway)?|LE)$", RegexOptions.IgnoreCase);
+    static string CleanBtName(string n)
+    {
+        if (n == null) return null;
+        string s = n.Trim();
+        for (int i = 0; i < 3; i++) { string t = BtSuffix.Replace(s, ""); if (t == s || t.Length == 0) break; s = t.Trim(); }
+        return s;
+    }
+    List<string> fastN = new List<string>(); List<int> fastV = new List<int>();
+    long fastMs = -1000000; bool btRadio = true, fastBusy = false;
+    void FastBtBattery()
+    {
+        List<string> n = new List<string>(); List<int> v = new List<int>(); bool radio = false;
+        try
+        {
+            radio = DevIds("BTH").Count > 0;   // BTH\MS_BTHBRB, BTH\MS_BTHLE ... exist only while the Bluetooth radio is on
+            Dictionary<string, string> byAddr = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (string en in new string[] { "BTHENUM", "BTHLE" })
+                foreach (string id in DevIds(en))
+                {
+                    if (id.IndexOf("\\DEV_", StringComparison.OrdinalIgnoreCase) < 0) continue;   // the device node itself: BTHENUM\DEV_<addr>\..., BTHLE\DEV_<addr>\...
+                    int inst; if (CM_Locate_DevNodeW(out inst, id, 0) != 0) continue;
+                    string nm = DevStr(inst, PK_FNAME) ?? DevStr(inst, PK_DESC); if (nm == null) continue;
+                    Match m = BtAddr.Match(id.Substring(id.IndexOf("\\DEV_", StringComparison.OrdinalIgnoreCase) + 5)); if (m.Success) byAddr[m.Groups[1].Value] = nm;
+                }
+            foreach (string en in new string[] { "BTHENUM", "BTHLEDEVICE", "BTHLE", "HID" })
+                foreach (string id in DevIds(en))
+                {
+                    if (en == "HID" && !id.StartsWith("HID\\{0000", StringComparison.OrdinalIgnoreCase)) continue;   // only HID over Bluetooth
+                    int inst; if (CM_Locate_DevNodeW(out inst, id, 0) != 0) continue;
+                    int t; byte[] b = DevProp(inst, PK_BAT, out t);
+                    if (b == null || b.Length < 1 || t != 0x03) continue;   // DEVPROP_TYPE_BYTE
+                    int lv = b[0]; if (lv > 100) continue;
+                    byte[] c = DevProp(inst, PK_CONN, out t);
+                    if (c != null && c.Length > 0 && t == 0x11 && c[0] == 0) continue;   // DEVPROP_TYPE_BOOLEAN false: paired but not connected (an old level)
+                    string name = null;
+                    foreach (Match m in BtAddr.Matches(id)) { string a; if (byAddr.TryGetValue(m.Groups[1].Value, out a)) { name = a; break; } }
+                    if (name == null) name = DevStr(inst, PK_FNAME) ?? DevStr(inst, PK_DESC);
+                    name = CleanBtName(name);
+                    if (string.IsNullOrEmpty(name) || Regex.IsMatch(name, "^(Bluetooth|Generic|Microsoft|HID|Периферійний)", RegexOptions.IgnoreCase)) continue;
+                    MergeDevLine(name + "|" + lv, n, v);
+                }
+        }
+        catch (Exception) { }
+        lock (batLock) { fastN = n; fastV = v; btRadio = radio; fastMs = sysClock.ElapsedMilliseconds; fastBusy = false; }
+    }
+    // fast levels first (fresh), then the PowerShell scan (adb phones, Xbox pads, BLE GATT, devices without a level), then the previous full scan
+    string DevJsonAll()
+    {
+        List<string> n = new List<string>(fastN); List<int> v = new List<int>(fastV);
+        AddOlder(n, v, batPsN, batPsV); AddOlder(n, v, batLastN, batLastV);
+        return DevJson(n, v, null, null);
+    }
+    // adds the devices of an older list; a device already there keeps its (fresher) level, only an unknown level (-1) is filled in
+    static void AddOlder(List<string> n, List<int> v, List<string> on, List<int> ov)
+    {
+        if (on == null || ov == null) return;
+        for (int i = 0; i < on.Count && i < ov.Count; i++)
+        {
+            int at = -1;
+            for (int q = 0; q < n.Count; q++) if (string.Compare(n[q], on[i], StringComparison.OrdinalIgnoreCase) == 0) { at = q; break; }
+            if (at < 0) { n.Add(on[i]); v.Add(ov[i]); } else if (v[at] < 0 && ov[i] >= 0) v[at] = ov[i];
+        }
+    }
 
     string BatteryJson(bool force)
     {
@@ -2900,14 +3048,16 @@ class HostContext : ApplicationContext
                 lap = "{\"p\":" + ((int)Math.Round(ps.BatteryLifePercent * 100)).ToString() + ",\"c\":" + (ps.PowerLineStatus == PowerLineStatus.Online ? "true" : "false") + ",\"e\":" + ps.BatteryLifeRemaining.ToString() + "}";
         }
         catch (Exception) { }
-        string devs; bool go = false, scanned;
+        string devs; bool go = false, goFast = false, scanned, radio;
         lock (batLock)
         {
-            devs = batDevJson; scanned = batDevMs >= 0;
+            devs = DevJsonAll(); scanned = batDevMs >= 0 || fastMs >= 0; radio = btRadio;
             if (!batBusy && (batRescan || sysClock.ElapsedMilliseconds - batDevMs > 60000 || (force && sysClock.ElapsedMilliseconds - batDevMs > 8000))) { batBusy = true; go = true; batRescan = false; }
+            if (!fastBusy && (sysClock.ElapsedMilliseconds - fastMs > 8000 || (force && sysClock.ElapsedMilliseconds - fastMs > 1500))) { fastBusy = true; goFast = true; }
         }
         if (go) { Thread bt = new Thread(BatteryScan); bt.IsBackground = true; bt.Start(); }   // 4.1: gadgets (mouse, headphones, ...) are scanned in the background once a minute
-        return "{\"lap\":" + lap + ",\"dev\":" + devs + ",\"scan\":" + (scanned ? "true" : "false") + ",\"busy\":" + (batBusy ? "true" : "false") + "}";
+        if (goFast) { Thread ft = new Thread(FastBtBattery); ft.IsBackground = true; ft.Start(); }   // 2.0: the quick Bluetooth levels every ~8 s
+        return "{\"lap\":" + lap + ",\"dev\":" + devs + ",\"scan\":" + (scanned ? "true" : "false") + ",\"busy\":" + (batBusy ? "true" : "false") + ",\"bt\":" + (radio ? "true" : "false") + "}";
     }
 
     // Xbox controllers (wired, wireless dongle, Bluetooth): Windows reports the battery through XInput in 4 coarse steps only, shown here as 5 / 25 / 60 / 100 %.
@@ -3130,7 +3280,7 @@ class HostContext : ApplicationContext
     {
         string line = raw.Trim('\r', ' ');
         int i = line.LastIndexOf('|'); if (i <= 0) return;
-        string name = line.Substring(0, i).Trim(); int v;
+        string name = CleanBtName(line.Substring(0, i)); int v;   // 2.0: "X Hands-Free AG" and "X" are one device
         if (name.Length == 0 || !int.TryParse(line.Substring(i + 1).Trim(), out v) || v < -1 || v > 100) return;
         int at = -1;
         for (int q = 0; q < names.Count; q++) if (string.Compare(names[q], name, StringComparison.OrdinalIgnoreCase) == 0) { at = q; break; }
@@ -3302,8 +3452,8 @@ try{
             using (Process pr = Process.Start(psi))
             {
                 StringBuilder sb = new StringBuilder(); StringBuilder se = new StringBuilder();
-                List<string> keepN; List<int> keepV; lock (batLock) { keepN = batLastN == null ? null : new List<string>(batLastN); keepV = batLastV == null ? null : new List<int>(batLastV); }
-                pr.OutputDataReceived += delegate(object so, DataReceivedEventArgs ev) { if (ev.Data != null) { lock (sb) { sb.Append(ev.Data).Append('\n'); } lock (batLock) { MergeDevLine(ev.Data, names, vals); batDevJson = DevJson(names, vals, keepN, keepV); } } };
+                lock (batLock) { batPsN = names; batPsV = vals; }   // DevJsonAll reads these (under batLock) while the scan streams its lines
+                pr.OutputDataReceived += delegate(object so, DataReceivedEventArgs ev) { if (ev.Data != null) { lock (sb) { sb.Append(ev.Data).Append('\n'); } lock (batLock) { MergeDevLine(ev.Data, names, vals); } } };
                 pr.ErrorDataReceived += delegate(object so, DataReceivedEventArgs ev) { if (ev.Data != null) { lock (se) { if (se.Length < 8000) se.Append(ev.Data).Append('\n'); } } };
                 pr.BeginOutputReadLine(); pr.BeginErrorReadLine();
                 if (!pr.WaitForExit(170000))
@@ -3333,6 +3483,7 @@ try{
                 batDevJson = DevJson(names, vals, null, null);
                 batLastN = new List<string>(names); batLastV = new List<int>(vals);
             }
+            batPsN = null; batPsV = null;   // a finished scan lives on in batLast*, a failed one does not wipe the previous list
             batDevMs = sysClock.ElapsedMilliseconds; batBusy = false;
         }
     }
@@ -4031,7 +4182,7 @@ while($true){
     // only its REGION (the visible, clickable shape) changes, so it opens and closes without the page being laid out again, and every click outside
     // the shape goes to the window underneath. It hides itself while a fullscreen program (a game, a video) is in front.
     Process islProc; IntPtr islHwnd = IntPtr.Zero; int islLaunches = 0; bool islHidden = false;
-    System.Windows.Forms.Timer islTimer;
+    System.Windows.Forms.Timer islTimer, islCurTimer;
     readonly object islLock = new object();
     double islCw = 210, islCh = 38, islCr = 19;   // the target shape (CSS px of the page)
     double islDw = 210, islDh = 38, islDr = 19;   // the shape on screen right now (during a move)
@@ -4075,6 +4226,9 @@ while($true){
     {
         islTimer = new System.Windows.Forms.Timer(); islTimer.Interval = 400; islTimer.Tick += delegate { try { IslTick(); } catch (Exception) { } };
         islTimer.Start();
+        // Stage 1 (G): while a fullscreen program is in front and the Island stays over it, the cursor is checked often (it is only GetCursorPos)
+        islCurTimer = new System.Windows.Forms.Timer(); islCurTimer.Interval = 90; islCurTimer.Tick += delegate { try { if (islFsTop) IslFullscreenCheck(); } catch (Exception) { } };
+        islCurTimer.Start();
         // 2.0: a game that takes the screen must not see the Island even for a moment (a topmost window over a fullscreen game breaks its fullscreen mode):
         // Windows tells us right away when another window comes to the front or the front window changes its size, the timer is only the safety net
         islFgProc = delegate(IntPtr hook, uint ev, IntPtr hwnd, int idObject, int idChild, uint thread, uint time)
@@ -4159,10 +4313,36 @@ while($true){
     bool IslFullscreenCheck()
     {
         if (islHwnd == IntPtr.Zero || !Native.IsWindow(islHwnd)) return false;
-        bool hide = IslRegFlag("IslandHide") || (!IslRegFlag("IslandTop") && FullscreenInFront())   // hidden by the user, or a game in front (unless "keep over games" is on)
-                    || (IslRegFlag("IslandDesk") && !DesktopInFront());                                 // 2.0: "only on the desktop": hidden while any program window is in front
+        bool hide = IslShouldHide();
         if (hide != islHidden) { islHidden = hide; Native.ShowWindow(islHwnd, hide ? 0 : 8); }   // SW_HIDE / SW_SHOWNA
         return hide;
+    }
+    // hidden by the user, or a game / video in front (unless "keep over games" is on), or "only on the desktop" and a program is in front.
+    // Stage 1 (G): even with "keep over games" the Island steps aside while the cursor is at the TOP of a fullscreen program: that is where the browser /
+    // the player / Windows show their "exit fullscreen" button, and the Island sat right on it. It comes back once the cursor goes down again.
+    volatile bool islFsTop = false;   // a fullscreen program is in front and the Island stays over it: the cursor is watched (islCurTimer)
+    bool islCurAway = false;
+    bool IslShouldHide()
+    {
+        if (IslRegFlag("IslandHide")) { islFsTop = false; return true; }
+        bool fs = FullscreenInFront();
+        if (fs && !IslRegFlag("IslandTop")) { islFsTop = false; return true; }
+        if (IslRegFlag("IslandDesk") && !DesktopInFront()) { islFsTop = false; return true; }
+        islFsTop = fs;
+        if (!fs) { islCurAway = false; return false; }
+        double ch; lock (islLock) ch = islCh;
+        if (ch > 60 && !islCurAway) return false;   // the Island is OPEN (opened with its hotkey): it is being used, it does not run away
+        return IslCursorAtTop();
+    }
+    // the cursor in the top band of the primary monitor (with a wider band to come back, so it does not blink at the border)
+    bool IslCursorAtTop()
+    {
+        Native.POINT p; if (!Native.GetCursorPos(out p)) return islCurAway;
+        Rectangle b = GetMonitors()[0].Bounds; double d = IslDpr();
+        if (p.X < b.Left || p.X >= b.Right || p.Y < b.Top || p.Y >= b.Bottom) { islCurAway = false; return false; }   // the cursor is on another monitor
+        int band = (int)Math.Round((islCurAway ? 150 : 64) * d);
+        islCurAway = p.Y - b.Top < band;
+        return islCurAway;
     }
     // 2.0: two switches of the Island kept in the registry: IslandTop = stays even over fullscreen games, IslandHide = hidden by the user (hotkey / tray / settings bring it back)
     readonly Dictionary<string, int> islFlags = new Dictionary<string, int>();
@@ -4260,7 +4440,16 @@ while($true){
         foreach (Slot s in slots.ToArray()) { try { if (s.Proc != null && s.Proc.Id == pid) return false; } catch (Exception) { } }   // our own wallpaper in Edit mode
         Native.RECT rc; if (!Native.GetWindowRect(fg, out rc)) return false;
         Rectangle b = GetMonitors()[0].Bounds;
-        return rc.Left <= b.Left && rc.Top <= b.Top && rc.Right >= b.Right && rc.Bottom >= b.Bottom;
+        if (rc.Left <= b.Left && rc.Top <= b.Top && rc.Right >= b.Right && rc.Bottom >= b.Bottom) return true;
+        // Stage 1 (G): Windows itself knows about fullscreen programs (a video in the browser, an exclusive-fullscreen game whose window rect is odd);
+        // it counts only when that program is on the Island's monitor
+        try
+        {
+            int q; if (Native.SHQueryUserNotificationState(out q) == 0 && (q == 2 || q == 3 || q == 4) && islHwnd != IntPtr.Zero && Native.MonitorFromWindow(fg, 2) == Native.MonitorFromWindow(islHwnd, 2))
+                return rc.Top <= b.Top + 2 && rc.Bottom - rc.Top >= b.Height - 2;   // and it is really as tall as the screen (QUNS_BUSY also means "presentation settings")
+        }
+        catch (Exception) { }
+        return false;
     }
     double IslDpr() { try { int d = Native.GetDpiForWindow(islHwnd); if (d > 0) return d / 96.0; } catch (Exception) { } return 1.0; }
     void IslStyle()
@@ -4287,7 +4476,7 @@ while($true){
         double w, h, r; int py; lock (islLock) { w = islDw; h = islDh; r = islDr; py = islPy; }   // the shape as it is NOW (a move in progress is not cut short)
         int top = b.Top - py;   // the browser's own top strip goes above the screen edge, so the pill sits 8 px from the top
         IslRegion(w, h, r);   // the shape first, then the window comes on screen (it was started far outside it), so the full grey window is never seen
-        islHidden = FullscreenInFront();
+        islHidden = IslShouldHide();   // Stage 1: was FullscreenInFront() only, so moving the window showed an Island the user had hidden
         Native.SetWindowPos(islHwnd, HWND_TOPMOST, b.Left + (b.Width - ww) / 2, top, ww, wh, SWP_FRAMECHANGED | SWP_NOACTIVATE | (islHidden ? 0 : SWP_SHOWWINDOW));
         if (islHidden) Native.ShowWindow(islHwnd, 0);
         IslRegion(w, h, r);

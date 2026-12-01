@@ -90,11 +90,12 @@
     let s = '<svg class="sq-dial" viewBox="0 0 100 100" aria-hidden="true"><circle class="sq-fc" cx="50" cy="50" r="48"/>';
     for (let i = 0; i < 60; i++) { const big = i % 5 === 0; if (F.num && big) continue; s += '<line class="' + (big ? 'sq-tk5' : 'sq-tk') + '" x1="50" y1="' + (big ? 5.5 : 4.5) + '" x2="50" y2="' + (big ? 11 : 7.5) + '" transform="rotate(' + i * 6 + ' 50 50)"/>'; }
     if (F.num) for (let i = 1; i <= 12; i++) { const a = i * Math.PI / 6, x = 50 + Math.sin(a) * 38.5, y = 50 - Math.cos(a) * 38.5; s += '<text class="sq-num' + (i % 3 === 0 ? ' sq-num3' : '') + '" x="' + x.toFixed(2) + '" y="' + y.toFixed(2) + '">' + i + '</text>'; }
-    if (F.date) s += '<g class="sq-dw"><rect x="58" y="45.2" width="18" height="9.6" rx="2.6"/><text class="sq-dtx" x="67" y="50.2"></text></g>';
-    s += '<g class="sq-hh"><line x1="50" y1="54" x2="50" y2="27"/></g><g class="sq-mh"><line x1="50" y1="56" x2="50" y2="13"/></g>' +
+    /* Stage 1 (B): no date window any more. It sat between the hub and the 3 with a nearly invisible frame and on the 1st of the month read as a
+       stray "1" inside the dial; the user asked to remove the date from the dial completely (state.sq.face.date is ignored) */
+    s +='<g class="sq-hh"><line x1="50" y1="54" x2="50" y2="27"/></g><g class="sq-mh"><line x1="50" y1="56" x2="50" y2="13"/></g>' +
       (F.sec ? '<g class="sq-sh"><line x1="50" y1="60" x2="50" y2="9"/><circle cx="50" cy="50" r="2.4"/></g>' : '') + '<circle class="sq-hub" cx="50" cy="50" r="1.6"/></svg>';
     el.innerHTML = '<div class="sq-in sq-face-in">' + s + '</div>';
-    FACE.h = el.querySelector('.sq-hh'); FACE.m = el.querySelector('.sq-mh'); FACE.s = el.querySelector('.sq-sh'); FACE.d = el.querySelector('.sq-dtx'); FACE.dd = '';
+    FACE.h = el.querySelector('.sq-hh'); FACE.m = el.querySelector('.sq-mh'); FACE.s = el.querySelector('.sq-sh');
   }
   function faceTick() {
     if (!FACE.h) return;
@@ -102,7 +103,6 @@
     FACE.h.setAttribute('transform', 'rotate(' + (sec / 120).toFixed(2) + ' 50 50)');
     FACE.m.setAttribute('transform', 'rotate(' + (sec / 10).toFixed(2) + ' 50 50)');
     if (FACE.s) FACE.s.style.transform = 'rotate(' + sec * 6 + 'deg)';
-    const d = String(n.getDate()); if (FACE.d && FACE.dd !== d) { FACE.dd = d; FACE.d.textContent = d; }
   }
 
   /* ================= RINGS ================= */
@@ -165,7 +165,7 @@
   });
   let mdWant = false;
   function npPoll() {   // the host is asked for "now playing" even while the big player widget is hidden (same trick as the Workshop, wk.js)
-    const want = shown('nowp') && HOST_ON && !SEC;
+    const want = shown('nowp') && HOST_ON;   // Stage 1: also on an extra monitor (it was always "Nothing playing" there); only the buttons stay off there
     if (want !== mdWant) { mdWant = want; window.ydMdWant = Math.max(0, (window.ydMdWant || 0) + (want ? 1 : -1)); }
     if (want && state.hidden.musicw && typeof mdPoll === 'function' && !document.hidden) mdPoll();
   }
@@ -198,10 +198,10 @@
   let batSig = '';
   function batRender(el, force) {
     const items = typeof pbShown === 'function' ? pbShown().slice(0, 4) : [];
-    const s = state.uiLang + '|' + items.map(i => i.k + i.n + Math.round(i.p) + (i.c ? 'c' : '')).join('~') + '|' + (typeof PB !== 'undefined' && PB.got);
+    const s = state.uiLang + '|' + items.map(i => i.k + i.n + Math.round(i.p) + (i.c ? 'c' : '')).join('~') + '|' + (typeof PB !== 'undefined' && PB.got + '' + PB.bt);
     if (s === batSig && !force && el.firstChild) return; batSig = s;
     if (!items.length) {
-      const hint = (typeof pctHint === 'function' && pctHint()) || L('Шукаю батареї…', 'Looking for batteries…');
+      const hint = (typeof PB !== 'undefined' && PB.bt === false && L('Bluetooth вимкнено', 'Bluetooth is off')) || (typeof pctHint === 'function' && pctHint()) || L('Шукаю батареї…', 'Looking for batteries…');
       el.innerHTML = '<div class="sq-in"><div class="sq-head"><span>' + L('Батареї', 'Batteries') + '</span></div><div class="sq-empty">' + esc(hint) + '</div></div>';
       return;
     }
@@ -209,7 +209,9 @@
       const m = /^(\S+)\s+(.*)$/.exec(it.n) || [0, '🔋', it.n], v = Math.max(0, Math.min(100, it.p));
       return '<div class="sq-bt' + (v <= 20 && !it.c ? ' sq-low' : '') + (it.c ? ' sq-chg' : '') + '" title="' + esc(m[2]) + '"><span class="sq-btr"><svg viewBox="0 0 40 40"><circle class="sq-btt" cx="20" cy="20" r="16.5"/><circle class="sq-btv" cx="20" cy="20" r="16.5" pathLength="100" stroke-dasharray="' + v.toFixed(1) + ' 100"/></svg><i>' + m[1] + '</i>' + (it.c ? '<em>⚡</em>' : '') + '</span><b>' + Math.round(v) + '%</b></div>';
     };
-    el.innerHTML = '<div class="sq-in sq-bat-in sq-bn' + items.length + '">' + items.map(one).join('') + '</div>';
+    /* Stage 1 (L): only the laptop and the Bluetooth radio is off -> say so, otherwise "where are my headphones?" has no answer */
+    const off = items.length === 1 && items[0].lap && typeof PB !== 'undefined' && PB.bt === false;
+    el.innerHTML = '<div class="sq-in sq-bat-in sq-bn' + items.length + '">' + items.map(one).join('') + (off ? '<div class="sq-btoff">' + L('Bluetooth вимкнено', 'Bluetooth is off') + '</div>' : '') + '</div>';
   }
 
   /* ================= drawing ================= */
@@ -251,9 +253,16 @@
   setInterval(() => { const on = shown('wxsq'); if (on && !wxWas && window.wtLoad) wtLoad(true); wxWas = on; }, 1500);
 
   /* ================= ARRANGE: a neat grid of the squares to the right of the big clock ================= */
-  function arrange(keys) {
+  function arrange(keys, first) {
     if (SEC || !state.offsets) return false;
     keys = (keys || KEYS).filter(k => shown(k)); if (!keys.length) return false;
+    /* Stage 1: measured with no animation running: a tile that had just appeared (sq-pop, scaled .82) or was still gliding to an older place gave a wrong
+       rectangle, and the new offset was computed from it (tiles landed on other widgets) */
+    const meas = (typeof elementIds === 'object' ? Object.values(elementIds) : []).map(id => $(id)).filter(Boolean);
+    meas.forEach(e => e.classList.add('sq-measure')); void document.body.offsetWidth;
+    try { return arrangeNow(keys, first); } finally { requestAnimationFrame(() => meas.forEach(e => e.classList.remove('sq-measure'))); }
+  }
+  function arrangeNow(keys, first) {
     const W = innerWidth, H = innerHeight, GAP = Math.round(14 * wgs()), TOP = 64, M = Math.round(W / 48 * 2);
     const sz = k => { const r = EL[k].getBoundingClientRect(); return [r.width, r.height]; };
     const cw = Math.max(...keys.map(k => sz(k)[0])), ch = Math.max(...keys.map(k => sz(k)[1]));
@@ -265,8 +274,35 @@
     const rowsMax = Math.max(1, Math.floor((H - TOP - 64 + GAP) / (ch + GAP)));
     if (Math.ceil(keys.length / cols) > rowsMax) cols = Math.min(keys.length, Math.ceil(keys.length / rowsMax));
     const x0 = right - cols * cw - (cols - 1) * GAP;
+    /* Stage 1: the tiles go only where nothing else is. Before, the grid was put right of the clock whatever stood there: on the first run the squares
+       covered the user's own widgets, and very big tiles (one column wider than the free space) went over the clock. Now every visible widget, the clock,
+       the texts and the edge panel are obstacles; each tile takes the first free place, scanning rows from the top, columns from the right
+       (the first 'cols' columns are the old neat block, more columns to the left only when needed). No free place -> the old grid position. */
+    const obst = [];
+    const add = r => { if (r && r.width > 4 && r.height > 4) obst.push({l: r.left - GAP, t: r.top - GAP, r: r.right + GAP, b: r.bottom + GAP}); };
+    if (typeof elementIds === 'object') Object.keys(elementIds).forEach(k => {
+      if (keys.includes(k) || k === 'bottomGrid' || (state.hidden && state.hidden[k])) return;   // bottomGrid is only the frame of the panels inside it
+      const e = $(elementIds[k]); if (!e || !e.offsetWidth || e.classList.contains('hidden-element')) return;
+      const cs = getComputedStyle(e); if (cs.display === 'none' || cs.visibility === 'hidden' || +cs.opacity < .05) return;
+      add(e.getBoundingClientRect());
+    });
+    if (er) add(er);
+    const free = (x, y) => x >= M / 2 && y >= 8 && x + cw <= W - 4 && y + ch <= H - 8 && !obst.some(o => x < o.r && x + cw > o.l && y < o.b && y + ch > o.t);
+    const maxC = Math.max(cols, Math.floor((right - M / 2 + GAP) / (cw + GAP)));
+    const spot = () => {
+      for (let y = TOP; y + ch <= H - 8; y += 4)
+        for (let c = 0; c < maxC; c++) {   // c = 0 is the leftmost column of the neat block, then to the right, then the extra columns further left
+          const cc = c < cols ? c : cols - 1 - c, x = x0 + cc * (cw + GAP);
+          if (free(x, y)) return [x, y];
+        }
+      return null;
+    };
     keys.forEach((k, i) => {
-      const c = i % cols, r = Math.floor(i / cols), x = x0 + c * (cw + GAP), y = TOP + r * (ch + GAP), b = EL[k].getBoundingClientRect(), off = state.offsets[k] || [0, 0];
+      let p = spot();
+      if (!p && first) { setOn(k, false); return; }   // the first run never covers the user's own widgets: no room = this square stays off
+      p = p || [x0 + (i % cols) * (cw + GAP), TOP + Math.floor(i / cols) * (ch + GAP)]; const x = p[0], y = p[1];
+      obst.push({l: x - GAP, t: y - GAP, r: x + cw + GAP, b: y + ch + GAP});
+      const b = EL[k].getBoundingClientRect(), off = state.offsets[k] || [0, 0];
       state.offsets[k] = [Math.round((off[0] + (x - b.left) / W * 100) * 1000) / 1000, Math.round((off[1] + (y - b.top) / H * 100) * 1000) / 1000];
       if (typeof setOffsetStyle === 'function') setOffsetStyle(k);
     });
@@ -287,7 +323,7 @@
     sq().v2 = 1;
     ['face', 'cal', 'rings'].forEach(k => setOn(k, true));
     try { save(); } catch (_) {}
-    setTimeout(() => { arrange(['face', 'cal', 'rings']); sig = ''; tick(); }, 1600);
+    setTimeout(() => { arrange(['face', 'cal', 'rings'], true); sig = ''; tick(); }, 1600);
   }
 
   /* ================= HOME card (simple2.js page "home") ================= */
@@ -330,9 +366,7 @@
     c = w2Card(L('Циферблат', 'Clock face'), L('Круглий стрілковий годинник у квадратній плитці, як на телефоні.', 'A round analog clock in a square tile, like on a phone.'));
     w2Inst(c, 'face'); b = w2El('div', 'w2-box'); c.append(b);
     w2Sw(b, L('Цифри', 'Numerals'), '', () => sq().face.num ? 1 : 0, v => { sq().face.num = v ? 1 : 0; sig = ''; });
-    w2Sw(b, L('Секундна стрілка', 'Second hand'), '', () => sq().face.sec ? 1 : 0, v => { sq().face.sec = v ? 1 : 0; sig = ''; });
-    w2Sw(b, L('Віконце з датою', 'Date window'), '', () => sq().face.date ? 1 : 0, v => { sq().face.date = v ? 1 : 0; sig = ''; });
-    root.append(c);
+    w2Sw(b, L('Секундна стрілка', 'Second hand'), '', () => sq().face.sec ? 1 : 0, v => { sq().face.sec = v ? 1 : 0; sig = ''; });    root.append(c);
     // rings
     c = w2Card(L('Кільця', 'Rings'), L('Скільки минуло дня, тижня, місяця й року — чотири кільця, як «Активність» на годиннику.', 'How much of the day, week, month and year has gone — four rings like a watch\'s Activity.'));
     w2Inst(c, 'rings'); root.append(c);

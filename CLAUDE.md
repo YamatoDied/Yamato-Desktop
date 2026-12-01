@@ -40,4 +40,27 @@ Plan (2026-11-29), in order:
 4. Wallpapers: a few more living shaders, auto day / night wallpaper, the accent taken from the wallpaper.
 5. Code: one widget registry instead of ~13 lists per key, fewer !important layers, the mock host (python) kept in the repo for tests.
 6. Release 2.0 (changelog, version, clean-profile test, GitHub release only with the user's OK), then TikTok demo clips.
+New requests from the user (2026-12-01, do these before step 6 "Release"; everything smooth, clean, not overloaded):
+A. Widget gradient made easy: one quick panel - presets (calm single colour, mono glass, two-tone, the current per-widget colours), pick 2 colours + angle, apply to all widgets or to one, live preview. Some people will not like every widget in a different colour.
+B. Clock: the ANALOG clock widget looks bad (a "1"-like mark inside it - find what it is and fix). The date text ("вівторок 01 грудня") looks low-resolution - make it crisp. Many more clock looks, styles of other systems: iPhone lock screen (main wish), Android / Pixel, Windows 11, macOS, Linux (GNOME / KDE), old ones (Windows XP / 98, Mac OS 9, flip clock, Casio LCD, Nixie). Sort them: the best looking first.
+C. Wallpapers: some look a bit blurry - check render scale / devicePixelRatio, canvas size, video quality. In the quick wallpaper picker put first the ones that look good AND are stable (not just the flashiest).
+D. Own video / image wallpapers: redo how they are set (drop or pick a file, own library, fit / fill / crop, mute, speed, loop), simple and clear.
+E. The "Lock" button on the right edge flickers - fix.
+F. Less lag when the desktop is not fullscreen-covered (windows over it): lower fps / pause hidden parts, cheaper glass.
+G. Island vs fullscreen: when the cursor goes to the top in a fullscreen app (video, browser, game) the system shows an "exit fullscreen" button - the Island must not cover or block it (hide / step aside in fullscreen or when the cursor is at the top edge).
+H. Settings audit: every page - nothing overlaps, not oversaturated, colours and styles match each other; ties in with the settings / control menu redesign below.
+I. Rewrite widgets where needed (the user allows it) so they fit the new looks.
+J. Island fully matches the wallpaper / chosen look (colours, glass, accent), not a separate style.
+K. Move mode: a better snapping grid, a clear way to switch a widget off (remove), and an "Add widget" button (picker of all widgets).
+L. Batteries widget: it only shows the laptop battery, Bluetooth devices do not appear (works badly). Make connected devices show their charge (another app, Familiar Desktop, does this) - fix on the host side.
+M. Wallpapers follow the chosen style (look / widget style changes the wallpaper tint and mood), and stylised (shader) wallpapers can be tweaked by the user: colours, speed, density, etc.
+N. An "AI" option inside: the user describes a wallpaper and an algorithm (procedural, maybe the existing AI chat) builds or tunes one - design it together first.
+O. Right edge panel: rename "EDIT" to "Налаштування" (settings) and add a separate "Редагування" (edit = move mode) button. Make several looks for this side panel to choose from: e.g. a macOS-like dock / menu, a widget-style card, a single small button that opens a control centre, others - ideas to propose to the user (ties in with the control menu redesign idea below).
+Quality bar from the user: everything top level, especially the styles.
+STAGES (one chat each, in this order; the user checks the result before the next):
+- Stage 1 Bugs: E, B (the "1" in the analog clock + crisp date only), L, G, F, plus old step 2 fixes. DONE 2026-12-01 (waits for the user's check): Lock text no longer fights polish2.js; the "1" was the date window of the square clock face (removed at the user's wish; also restored ~100 lines of clocks.css lost in 1.4 part 35: dial numerals, analog 4-11, digital 16-26); date blur = `rise` animation fill holding a filter (now `backwards`) + offsets rounded to px; host: fast Bluetooth levels via cfgmgr32 every ~8 s + "Bluetooth is off" (`bt` in /__battery); Island steps aside at the top of fullscreen apps (+ SHQueryUserNotificationState); /__fs gives `part` / `busy` -> perf.js `yd-under` (20 FPS, no blur); squares on extra monitors, Arrange avoids every visible widget.
+- Stage 2 Styles: A, B (more clock looks, best first), J, I, old step 1 Aurora for classic / iOS / Pixel / Nothing.
+- Stage 3 Wallpapers: C, D, M, old step 4.
+- Stage 4 Settings and panel: H, K, O, old step 1 rest (first-run wizard, every page in layout 9, Lite glass).
+- Stage 5 Together with the user: N (design first), old step 3 widgets, old step 5 code cleanup, then step 6 release.
 Ideas from the user (not decided yet): a MINI GAME as a widget - the user wants an idle CLICKER (own original idea, design it together later); a strong REDESIGN of the settings and of the control menu on the right edge (EDIT / Highlight / Hide / Restart / Lock / Exit) - maybe one small button that opens a control centre, or the controls inside the Island.

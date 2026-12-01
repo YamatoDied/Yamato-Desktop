@@ -19,7 +19,7 @@ body:not(.swin) #batrWidget{left:var(--sq-c0);top:calc(110px + 428px*var(--wgs,1
 .sq-widget{transition:scale .35s cubic-bezier(.2,.8,.2,1),box-shadow .35s ease,background-color .35s ease}
 .sq-widget:hover{scale:1.025}
 body.move-mode .sq-widget:hover{scale:1}
-.sq-widget.sq-pop{animation:sqPop .8s cubic-bezier(.16,1.1,.3,1) both}
+.sq-widget.sq-pop{animation:sqPop .8s cubic-bezier(.16,1.1,.3,1) backwards}
 @keyframes sqPop{0%{opacity:0;scale:.82;filter:blur(6px)}60%{opacity:1;filter:blur(0)}100%{opacity:1;scale:1}}
 @media (prefers-reduced-motion:reduce){.sq-widget,.sq-widget *{transition:none!important;animation:none!important}}
 html.yd-paused .sq-widget *{animation-play-state:paused!important}
@@ -97,8 +97,6 @@ body:not(.swin) .sq-face{padding:calc(10px*var(--wgs,1))!important}
 .sq-tk5{stroke:rgba(var(--t),.75);stroke-width:1.4;stroke-linecap:round}
 .sq-num{fill:rgba(var(--t),.82);font:600 8.2px/1 "Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;text-anchor:middle;dominant-baseline:central;font-variant-numeric:tabular-nums}
 .sq-num3{fill:var(--text);font-weight:700;font-size:9.4px}
-.sq-dw rect{fill:rgba(var(--t),.08);stroke:rgba(var(--t),.14);stroke-width:.4}
-.sq-dtx{fill:var(--accent);font:700 6px/1 "Segoe UI",system-ui,sans-serif;text-anchor:middle;dominant-baseline:central}
 .sq-hh line{stroke:var(--text);stroke-width:3.6;stroke-linecap:round}
 .sq-mh line{stroke:var(--text);stroke-width:2.4;stroke-linecap:round}
 .sq-hh,.sq-mh{filter:drop-shadow(0 1px 1.5px rgba(0,0,0,.35))}
@@ -189,6 +187,8 @@ html[data-ys="3"] .sq-wxsq::before{background:#0a0a0a!important}
 /* ---------- batteries ---------- */
 .sq-bat-in{display:grid!important;gap:8px;align-content:center;justify-items:center}
 .sq-bn1{grid-template-columns:1fr}.sq-bn2{grid-template-columns:1fr 1fr}.sq-bn3,.sq-bn4{grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr}
+.sq-measure,.sq-measure *{transition:none!important;animation:none!important}   /* sq2.js arrange(): exact rectangles */
+.sq-btoff{grid-column:1/-1;font-size:11px;color:rgba(var(--t),.5);text-align:center}
 .sq-bt{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0}
 .sq-btr{position:relative;width:62px;height:62px;display:block}
 .sq-bn1 .sq-btr{width:118px;height:118px}.sq-bn2 .sq-btr{width:72px;height:72px}

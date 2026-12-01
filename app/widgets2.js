@@ -72,7 +72,7 @@ function pbPoll(force) {
   if (state.hidden.pct && state.hidden.batr && !force) return;   // 2.0: the square battery rings (sq2.js) need the same data
   if (!force && PB.t && performance.now() - PB.t < 10000) return; PB.t = performance.now();
   const web = () => navigator.getBattery ? navigator.getBattery().then(b => { PB.lap = {p: Math.round(b.level * 100), c: !!b.charging, e: b.charging ? (isFinite(b.chargingTime) ? b.chargingTime : -1) : (isFinite(b.dischargingTime) ? b.dischargingTime : -1)}; }).catch(() => {}) : Promise.resolve();
-  if (HOST) fetch('/__battery' + (force ? '?force=1' : ''), {headers: {'X-YD': '1'}, cache: 'no-store'}).then(r => r.ok ? r.json() : Promise.reject(new Error('old exe'))).then(j => { PB.hostOk = true; PB.lap = j.lap || null; PB.dev = Array.isArray(j.dev) ? j.dev : []; PB.scan = !!j.scan; PB.busy = !!j.busy; if (PB.ui) PB.ui(); })
+  if (HOST) fetch('/__battery' + (force ? '?force=1' : ''), {headers: {'X-YD': '1'}, cache: 'no-store'}).then(r => r.ok ? r.json() : Promise.reject(new Error('old exe'))).then(j => { PB.hostOk = true; PB.lap = j.lap || null; PB.dev = Array.isArray(j.dev) ? j.dev : []; PB.scan = !!j.scan; PB.busy = !!j.busy; PB.bt = j.bt !== false; if (PB.ui) PB.ui(); })
     .catch(() => { PB.hostOk = false; return web(); }).then(() => { PB.got = true; });
   else web().then(() => { PB.got = true; });
 }
@@ -84,6 +84,7 @@ function pbSub() {
 }
 function pbIcon(n) {
   n = String(n).toLowerCase();
+  if (/buds|airpods|earbud|enco|freebuds/.test(n)) return '\u{1F3A7}';   // Stage 1: "OPPO Enco Buds2" are headphones, not a phone (the phone test below matches "oppo")
   if (/iphone|ipad|phone|телефон|galaxy|pixel|redmi|xiaomi|poco|oneplus|honor|huawei|oppo|realme|nothing|moto|sm-[a-z0-9]/.test(n)) return '\u{1F4F1}';
   if (/buds|airpods|headphone|headset|навуш|wh-|wf-|jbl|sony|bose|beats|earbud|tws|freebuds|soundcore|anker/.test(n)) return '\u{1F3A7}';
   if (/mouse|миш|mx master|mx anywhere|g\d{3}|razer|logitech|pebble|trackpad|trackball/.test(n)) return '\u{1F5B1}\uFE0F';

@@ -205,9 +205,12 @@
   function paintLock() {
     const b = $('lockBtn'); if (!b) return; const on = opts().lock, ua = !(typeof state !== 'undefined' && state && state.uiLang === 'EN');
     b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on));
-    const tx = on ? (ua ? '🔒 ЗАБЛОКОВАНО' : '🔒 LOCKED') : (ua ? '🔓 БЛОКУВАТИ' : '🔓 LOCK');
+    /* Stage 1 (E): written in sentence case right here. It was CAPS, polish2.js turned it into "Блокувати", and this (called every 3 s)
+       saw a different text and put CAPS back: the button blinked for ever */
+    const tx = on ? (ua ? '🔒 Заблоковано' : '🔒 Locked') : (ua ? '🔓 Блокувати' : '🔓 Lock');
     if (b.textContent !== tx) b.textContent = tx;
-    b.title = ua ? 'Блокує мишу для віджетів і ефектів курсора (поза режимом Edit). Натисни ще раз, щоб розблокувати.' : 'Blocks the mouse for widgets and the cursor effect (outside Edit mode). Press again to unlock.';
+    const ti = ua ?'Блокує мишу для віджетів і ефектів курсора (поза режимом Edit). Натисни ще раз, щоб розблокувати.' : 'Blocks the mouse for widgets and the cursor effect (outside Edit mode). Press again to unlock.';
+    if (b.title !== ti) b.title = ti;
   }
   { const b = $('lockBtn'); if (b) b.onclick = () => setOpt('lock', !opts().lock); }
   /* ---- the switches (Edit -> System) ---- */
