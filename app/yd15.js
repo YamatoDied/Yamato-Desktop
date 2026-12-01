@@ -83,7 +83,7 @@
   function ndDraw() {
     const hc = document.getElementById('heroCopy'), ch = document.getElementById('ch'), cm = document.getElementById('cm'); if (!hc || !ch || !cm) return;
     let el = document.getElementById('ndClock');
-    if ((state.ys | 0) !== 3) { if (el) el.remove(); ndKey = ''; return; }
+    if ((state.ys | 0) !== 3 || (state.clk && state.clk.ds >= 0)) { if (el) el.remove(); ndKey = ''; return; }   // a clock design picked by hand wins
     if (!el) { el = document.createElement('div'); el.id = 'ndClock'; el.setAttribute('aria-hidden', 'true'); hc.insertBefore(el, document.getElementById('clock')); ndKey = ''; }
     const ap = document.getElementById('clkAp'), apT = ap && getComputedStyle(ap).display !== 'none' ? ap.textContent.trim() : '';
     const txt = (ch.textContent.trim().padStart(2, '0') + ':' + cm.textContent.trim().padStart(2, '0')).slice(0, 5);
@@ -107,8 +107,11 @@
   let thKey = '';
   function sendTheme() {
     if (typeof HOST === 'undefined' || !HOST || (typeof SECONDARY !== 'undefined' && SECONDARY)) return;
-    const cs = getComputedStyle(document.documentElement), a = (cs.getPropertyValue('--accent') || '').trim(), b = (cs.getPropertyValue('--bg') || '').trim();
-    const j = JSON.stringify({a: a.slice(0, 40), b: b.slice(0, 40), ys: String(state.ys | 0)});
+    const cs = getComputedStyle(document.documentElement), a = (cs.getPropertyValue('--accent') || '').trim();
+    // 2.0 stage 2: also the two widget glow colours (wg2.js) and the wallpaper's background, as #rrggbb (the host keeps only short colour-like JSON)
+    const w = state.wg || {m: 0}, hx = window.ydHex || (c => c);
+    const pair = w.m === 3 ? [w.c1, w.c2] : w.m === 2 ? ['#cfd4de', '#8e95a6'] : w.m === 1 ? [a, 'color-mix(in oklch,' + a + ',#fff 35%)'] : [a, (cs.getPropertyValue('--yd-g2') || '').trim()];
+    const j = JSON.stringify({a: a.slice(0, 40), b: hx((cs.getPropertyValue('--bg') || '').trim() || '#000'), g: hx(pair[0]), h: hx(pair[1]), m: String(w.m | 0), ys: String(state.ys | 0)});
     if (j === thKey || !/^#|^rgb/.test(a)) return; thKey = j;
     fetch('/__island/theme', {method: 'POST', headers: {'X-YD': '1'}, body: j}).catch(() => { thKey = ''; });
   }

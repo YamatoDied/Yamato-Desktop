@@ -30,10 +30,49 @@
     ['Елегантний', 'Elegant', 'font:italic 300 26px Georgia,"Times New Roman",serif'],
     ['Хром', 'Chrome', 'font:800 26px ' + fnt + ';color:transparent;background:linear-gradient(180deg,var(--text),var(--accent));-webkit-background-clip:text;background-clip:text'],
     ['Піксель', 'Pixel', 'font:800 22px "Courier New",monospace;text-shadow:3px 3px 0 rgba(var(--a),.7);letter-spacing:.08em'],
-    ['Windows', 'Windows', 'font:600 26px "Segoe UI","Segoe UI Semibold",sans-serif']
+    ['Windows 11', 'Windows 11', 'font:600 26px "Segoe UI Variable Display","Segoe UI",sans-serif'],
+    /* 2.0: clocks in the style of other systems (28-39). Their CSS: clocks.css, part "2.0 SYSTEM LOOKS" */
+    ['iPhone', 'iPhone', 'font:650 30px "SF Pro Rounded","Segoe UI Variable Display","Segoe UI",sans-serif;letter-spacing:-.04em;color:#fff'],
+    ['Pixel', 'Pixel', 'font:500 15px/0.9 "Google Sans","Segoe UI Variable Display",sans-serif;display:flex;flex-direction:column;align-items:center;font-size:21px;color:color-mix(in srgb,var(--accent) 60%,#fff)', '12\n34'],
+    ['macOS', 'macOS', 'font:700 27px "SF Pro Rounded","Segoe UI Variable Display","Segoe UI",sans-serif;letter-spacing:-.03em;color:rgba(255,255,255,.78)'],
+    ['GNOME', 'GNOME', 'font:700 25px Cantarell,Ubuntu,"Segoe UI",sans-serif;color:#fff'],
+    ['KDE Plasma', 'KDE Plasma', 'font:300 27px "Noto Sans","Segoe UI",sans-serif;color:#fff'],
+    ['Перекидний', 'Flip clock', 'font:700 19px Bahnschrift,"Segoe UI",sans-serif;color:#f2f2f2;background:linear-gradient(180deg,#2c2c30 0 49%,#000 49% 52%,#1e1e22 52%);padding:3px 7px;border-radius:5px'],
+    ['Nixie', 'Nixie', 'font:300 25px "Segoe UI",sans-serif;color:#ffb25a;text-shadow:0 0 4px #ff8a1e,0 0 10px rgba(255,100,0,.8)'],
+    ['LCD-годинник', 'LCD watch', 'font:italic 700 19px Bahnschrift,Consolas,monospace;color:#1d2318;background:linear-gradient(180deg,#aab69b,#8e9b7f);padding:2px 8px;border-radius:3px;box-shadow:0 0 0 3px #1b1b1d'],
+    ['Windows XP', 'Windows XP', 'font:400 18px Tahoma,"Segoe UI",sans-serif;color:#fff;text-shadow:1px 1px 0 rgba(0,0,0,.45);background:linear-gradient(180deg,#3d95ff,#0a58d2 60%,#0848b6);padding:3px 10px;border-radius:3px'],
+    ['Windows 98', 'Windows 98', 'font:400 17px Tahoma,"MS Sans Serif",sans-serif;color:#000;background:#c0c0c0;padding:3px 8px;box-shadow:inset -1px -1px #fff,inset 1px 1px #808080'],
+    ['Mac OS 9', 'Mac OS 9', 'font:700 18px Charcoal,Chicago,Geneva,"Segoe UI",sans-serif;color:#000;background:#dedede;padding:3px 9px;box-shadow:0 0 0 1px #000,inset 1px 1px #fff'],
+    ['Термінал', 'Terminal', 'font:400 17px "Cascadia Mono",Consolas,monospace;color:#5af78e;background:#0c0c0e;padding:3px 8px;border-radius:5px', '$ 12:34▌']
   ];
+  // the order in the CLOCK tab: system looks first (the best looking first), then the other designs, the old templates last
+  const DS_SYS = [28, 30, 29, 27, 31, 32, 33, 34, 35, 39, 36, 37, 38];
+  const DS_MORE = [16, 18, 25, 19, 20, 21, 24, 17, 22, 23, 26];
   const dsName = i => i < 16 ? (typeof tpls !== 'undefined' && tpls[i] ? tpls[i][0] : 'Style ' + (i + 1)) : L(DS_NEW[i - 16][0], DS_NEW[i - 16][1]);
-  const dsPrev = i => { const d = document.createElement('span'); d.textContent = (i >= 16 && DS_NEW[i - 16][3]) || '12:34'; d.style.cssText = i < 16 ? 'font:' + tpls[i][1] : DS_NEW[i - 16][2]; return d; };
+  const dsPrev = i => { const d = document.createElement('span'); d.textContent = (i >= 16 && DS_NEW[i - 16][3]) || '12:34'; d.style.cssText = i < 16 ? 'font:' + tpls[i][1] : DS_NEW[i - 16][2]; if (i === 29) d.style.whiteSpace = 'pre'; return d; };
+  /* the date in the words of each system (only with the default LONG date format; the user's own choice still wins) */
+  const DF = {27: 'wdm', 28: 'wdm', 29: 'wdm', 30: 'mac', 31: 'wdm', 32: 'wdm', 33: 'wdm', 34: 'wdm', 35: 'lcd', 36: 'num', 37: 'num', 38: 'mac', 39: 'term'};
+  const DF_YS = {1: 'wdm', 2: 'wdm', 4: 'wdm'};   // "like the style": the lock-screen clocks of iOS / Pixel / Yamato 2.0
+  function sysDate(f, now) {
+    const ua = state.uiLang === 'UA', d = now.getDate(), m = now.getMonth(), w = now.getDay(), p2 = n => String(n).padStart(2, '0');
+    const cap = s => s.charAt(0).toUpperCase() + s.slice(1).toLowerCase();
+    const wd = cap((ua ? weekdaysUA : weekdays)[w]), mn = (ua ? monthsUA : months)[m].toLowerCase(), mnE = cap(mn);
+    if (f === 'wdm') return ua ? wd + ', ' + d + ' ' + mn : wd + ', ' + mnE + ' ' + d;
+    if (f === 'mac') return ua ? cap(wdShortUA[w]) + ', ' + d + ' ' + mn : wd.slice(0, 3) + ' ' + d + ' ' + mnE;
+    if (f === 'num') return p2(d) + '.' + p2(m + 1) + '.' + now.getFullYear();
+    if (f === 'lcd') return (ua ? wdShortUA[w] : weekdays[w].slice(0, 2).toUpperCase()) + ' ' + p2(d) + '-' + p2(m + 1);
+    if (f === 'term') return (ua ? cap(wdShortUA[w]) + ' ' + p2(d) + ' ' + mn.slice(0, 3) : wd.slice(0, 3) + ' ' + mnE.slice(0, 3) + ' ' + p2(d)) + ' ' + now.getFullYear();
+    return '';
+  }
+  if (typeof window.fmtDate === 'function' && !window.fmtDate._ck) {
+    const base = window.fmtDate;
+    window.fmtDate = function (now) {
+      const K = state.clk;
+      if (K && (K.dfmt | 0) === 0) { const f = K.ds >= 0 ? DF[K.ds] : DF_YS[state.ys | 0]; if (f) return sysDate(f, now); }
+      return base(now);
+    };
+    window.fmtDate._ck = 1;
+  }
 
   /* ---------- analog designs: [name UA, name EN, preview params] ---------- */
   const AS = [
@@ -48,11 +87,26 @@
     ['Товсті стрілки', 'Bold hands', {ring: 2, bold: 1, accent: 1}],
     ['Сегменти', 'Segments', {ring: 1, ticks: 'seg'}],
     ['Градієнт', 'Gradient', {ring: 5, grad: 1, fill: 1}],
-    ['Подвійне коло', 'Double ring', {ring: 2, dbl: 1}]
+    ['Подвійне коло', 'Double ring', {ring: 2, dbl: 1}],
+    /* 2.0: 12-15 */
+    ['iPhone', 'iPhone', {face: '#f5f5f7', hc: '#1c1c1e', sc: '#ff9500', num: 1}],
+    ['Вокзальний', 'Station', {face: '#fafafa', hc: '#111', sc: '#e5261f', bars: 1, ring: 1}],
+    ['Pixel', 'Pixel', {face: 'color-mix(in srgb,var(--accent) 32%,#1b1b1f)', hc: '#fff', sc: 'var(--accent)', fat: 1}],
+    ['Темний iOS', 'Dark iOS', {face: '#1c1c1e', hc: '#fff', sc: '#ff9500', num: 1}]
   ];
+  const AS_ORDER = [12, 15, 13, 14, 4, 5, 6, 8, 10, 0, 1, 2, 3, 7, 9, 11];   // the best looking first
   function asSvg(p) {
     const ln = (a, r1, r2, w, cls) => { const x = Math.sin(a * Math.PI / 180), y = -Math.cos(a * Math.PI / 180); return `<line x1="${(50 + r1 * x).toFixed(1)}" y1="${(50 + r1 * y).toFixed(1)}" x2="${(50 + r2 * x).toFixed(1)}" y2="${(50 + r2 * y).toFixed(1)}" stroke-width="${w}" class="${cls}" stroke-linecap="round"/>`; };
     let s = '<svg viewBox="0 0 100 100" aria-hidden="true">';
+    if (p.face) {   // 2.0: a solid face with its own hand colours
+      s += `<circle cx="50" cy="50" r="47" style="fill:${p.face}"${p.ring ? ' stroke="#222" stroke-width="2"' : ''}/>`;
+      if (p.num) [[50, 17, '12'], [83, 53, '3'], [50, 89, '6'], [17, 53, '9']].forEach(n => { s += `<text x="${n[0]}" y="${n[1] + 4}" text-anchor="middle" font-size="13" font-weight="600" font-family="Segoe UI" style="fill:${p.hc}">${n[2]}</text>`; });
+      if (p.bars) for (let a = 0; a < 360; a += 30) s += ln(a, 34, 44, 4, '').replace('class=""', `style="stroke:${p.hc}"`);
+      const w1 = p.fat ? 9 : 4.4, w2 = p.fat ? 6 : 3.2;
+      s += ln(300, 0, 22, w1, '').replace('class=""', `style="stroke:${p.hc}"`) + ln(60, 0, 33, w2, '').replace('class=""', `style="stroke:${p.hc}"`);
+      s += ln(150, -8, 36, 1.6, '').replace('class=""', `style="stroke:${p.sc}"`) + `<circle cx="50" cy="50" r="3.4" style="fill:${p.sc}"/></svg>`;
+      return s;
+    }
     const ringCls = p.grad ? 'g' : p.accent ? 'a' : 't', fill = p.fill === 2 ? 'fp' : p.fill ? 'ft' : 'fn';
     if (p.sq) s += `<rect x="5" y="5" width="90" height="90" rx="22" class="${fill} ${ringCls}" stroke-width="${p.ring * 1.6}"/>`;
     else s += `<circle cx="50" cy="50" r="${p.ring > 4 ? 44 : 46}" class="${fill} ${ringCls}" stroke-width="${p.ring * 1.6}"/>`;
@@ -93,10 +147,12 @@
     c.classList.add('ck-card');
     w2Sw(c, L('Цифровий годинник', 'Digital clock'), L('Показувати на робочому столі', 'Show it on the desktop'), () => K.don, v => K.don = v);
     root.append(c);
-    c = w2Card(L('ЦИФРОВИЙ: ДИЗАЙН', 'DIGITAL: DESIGN'));
-    const dItems = [{v: -1, name: fl, prev: dsPrev(Math.min(state.tpl, 15)), follow: 'd'}];
-    for (let i = 0; i < YD_DS_N; i++) dItems.push({v: i, name: String(i + 1).padStart(2, '0') + ' · ' + dsName(i), prev: dsPrev(i)});
-    grid(c, '', dItems, () => K.ds, v => K.ds = v);
+    c = w2Card(L('ЦИФРОВИЙ: ДИЗАЙН', 'DIGITAL: DESIGN'), L('«Як у стилі» — годинник обраного стилю віджетів. Свій дизайн завжди перемагає стиль.', '"Like the style" is the clock of the chosen widget style. A design picked here always wins over the style.'));
+    const it = i => ({v: i, name: dsName(i), prev: dsPrev(i)});
+    grid(c, L('Як в інших системах', 'Like other systems'), [{v: -1, name: L('Як у стилі', 'Like the style'), prev: dsPrev(Math.min(state.tpl, 15)), follow: 'd'}].concat(DS_SYS.filter(i => i < YD_DS_N).map(it)), () => K.ds, v => K.ds = v);
+    grid(c, L('Ще дизайни', 'More designs'), DS_MORE.map(it), () => K.ds, v => K.ds = v);
+    const old = []; for (let i = 0; i < 16; i++) old.push(it(i));
+    grid(c, L('Класичні шаблони', 'Classic templates'), old, () => K.ds, v => K.ds = v);
     root.append(c);
     c = w2Card(L('ЦИФРОВИЙ: ЩО ПОКАЗУВАТИ', 'DIGITAL: WHAT TO SHOW'));
     w2Sw(c, L('Секунди', 'Seconds'), '', () => K.sec, v => K.sec = v);
@@ -125,7 +181,7 @@
     root.append(c);
     c = w2Card(L('СТРІЛКОВИЙ: ДИЗАЙН', 'ANALOG: DESIGN'));
     const aItems = [{v: -1, name: fl, prev: svgNode(AS[AS_FOLLOW[state.tpl] || 0][2]), follow: 'a'}];
-    AS.forEach((a, i) => aItems.push({v: i, name: String(i + 1).padStart(2, '0') + ' · ' + L(a[0], a[1]), prev: svgNode(a[2])}));
+    AS_ORDER.filter(i => i < YD_AS_N && AS[i]).forEach(i => aItems.push({v: i, name: L(AS[i][0], AS[i][1]), prev: svgNode(AS[i][2])}));
     grid(c, '', aItems, () => K.ast, v => K.ast = v);
     root.append(c);
     c = w2Card(L('СТРІЛКОВИЙ: ЩО ПОКАЗУВАТИ', 'ANALOG: WHAT TO SHOW'));
@@ -162,6 +218,11 @@
       const B = document.body, K = state.clk, R = document.documentElement.style, sh = show(); if (!K) return;
       B.classList.toggle('no-analog', !sh.analog); B.classList.toggle('no-clock', !sh.clock); B.classList.toggle('no-date', !sh.date);
       B.dataset.dstyle = effDS(); B.dataset.astyle = effAS();
+      // 2.0: a clock design picked by hand wins over the clock of the widget style (yd15.css: body:not(.ck-own))
+      B.classList.toggle('ck-own', K.ds >= 0);
+      B.classList.toggle('ck-sd', (K.dfmt | 0) === 0 && !!(K.ds >= 0 ? DF[K.ds] : DF_YS[state.ys | 0]));
+      const hc = document.getElementById('heroCopy'); if (hc) hc.dataset.ckt = K.ds === 39 ? 'yamato@desktop: ~' : L('Годинник', 'Clock');
+      flipWatch();
       B.classList.toggle('clk-blink', !!K.blink); B.classList.toggle('clk-t3', K.ticks === 3);
       B.classList.toggle('dc-a', K.dcol === 1); B.classList.toggle('dc-w', K.dcol === 2); B.classList.toggle('dc-c', K.dcol === 3);
       B.classList.toggle('ac-a', K.acol === 1); B.classList.toggle('ac-w', K.acol === 2);
@@ -180,6 +241,17 @@
       }
     } catch (e) { if (typeof ydNote === 'function') ydNote('ckApply: ' + (e && e.message)); }
   };
+  /* the flip clock: a card turns over when its number changes */
+  let flipMo = null;
+  function flipWatch() {
+    if (flipMo) return;
+    const ids = ['ch', 'cm', 'cs'].map(i => document.getElementById(i)).filter(Boolean); if (!ids.length || !window.MutationObserver) return;
+    flipMo = new MutationObserver(ms => {
+      if (document.body.dataset.dstyle !== '33') return;
+      ms.forEach(m => { const el = m.target.nodeType === 1 ? m.target : m.target.parentElement; if (!el || !el.id) return; el.classList.remove('ck-flip'); void el.offsetWidth; el.classList.add('ck-flip'); });
+    });
+    ids.forEach(e => flipMo.observe(e, {childList: true, characterData: true, subtree: true}));
+  }
   window.ckTime = function (now) {
     const K = state.clk, e = document.getElementById('anDate'); if (!K || !K.adate || !e) return;
     const v = (window.ydWdShort ? ydWdShort(now.getDay()) : weekdays[now.getDay()].slice(0, 3).toUpperCase()) + ' ' + String(now.getDate()).padStart(2, '0');

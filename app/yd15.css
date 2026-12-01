@@ -37,8 +37,8 @@ html[data-ys="4"] body :is(.panel,.timer-widget,.daily-widget,.calculator-widget
   -webkit-backdrop-filter:blur(20px) saturate(1.5)!important;backdrop-filter:blur(20px) saturate(1.5)!important;font-family:var(--ys-txt)}
 html[data-ys="4"] body :is(.panel-head,.tw-head,.dw-head,.cl-head,.pw-head,.wt-head,.ch-head,.sq-head){
   font-family:var(--ys-txt)!important;font-size:12px!important;font-weight:600!important;letter-spacing:.01em!important;text-transform:none!important;color:rgba(245,245,247,.48)!important}
-html[data-ys="4"] .clock{font-family:var(--ys-font)!important;font-weight:600!important;--ls:-.035em!important;font-variant-numeric:tabular-nums}
-html[data-ys="4"] .date{font-family:var(--ys-txt);font-weight:500;--ls:.01em;text-transform:none;opacity:.7}
+html[data-ys="4"] body:not(.ck-own) .clock{font-family:var(--ys-font)!important;font-weight:600!important;--ls:-.035em!important;font-variant-numeric:tabular-nums}
+html[data-ys="4"] body:not(.ck-own) .date{font-family:var(--ys-txt);font-weight:500;--ls:.01em;text-transform:none;opacity:.7}
 html[data-ys="4"] body .bar{height:4px!important;border-radius:99px!important;background:rgba(255,255,255,.09)!important;overflow:visible}
 html[data-ys="4"] body .bar i{border-radius:99px!important;background:var(--accent)!important;box-shadow:0 0 10px rgba(var(--a),.55)!important}
 html[data-ys="4"] body .metric span{font-family:var(--ys-txt);letter-spacing:0;text-transform:none;font-weight:500;color:rgba(245,245,247,.55)}
@@ -46,15 +46,15 @@ html[data-ys="4"] body .metric b{font-family:var(--ys-font);font-weight:650;lett
 html[data-ys="4"] body :is(.mw-widget,.media-hub-widget,.timer-widget,.calculator-widget) button{border-radius:99px!important}
 /* 2.0: the big clock like a phone's lock screen (Yamato 2.0 and iOS): no box, the date small ABOVE the time, huge tight digits with a soft shadow
    so they read on any wallpaper. The user's clock template still decides the font of the classic style. */
-html:is([data-ys="1"],[data-ys="4"]) body #heroCopy{background:none!important;border-color:transparent!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+html:is([data-ys="1"],[data-ys="4"]) body:not(.ck-own) #heroCopy{background:none!important;border-color:transparent!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;
   display:flex!important;flex-direction:column-reverse;align-items:center;gap:0}
-html:is([data-ys="1"],[data-ys="4"]) body #heroCopy::before,html:is([data-ys="1"],[data-ys="4"]) body #heroCopy::after{display:none!important}
-html:is([data-ys="1"],[data-ys="4"]) body #clock{font-family:var(--ys-font)!important;font-weight:600!important;letter-spacing:-.045em!important;line-height:.92!important;
+html:is([data-ys="1"],[data-ys="4"]) body:not(.ck-own) #heroCopy::before,html:is([data-ys="1"],[data-ys="4"]) body:not(.ck-own) #heroCopy::after{display:none!important}
+html:is([data-ys="1"],[data-ys="4"]) body:not(.ck-own) #clock{font-family:var(--ys-font)!important;font-weight:600!important;letter-spacing:-.045em!important;line-height:.92!important;
   font-size:clamp(84px,9.5vw,190px)!important;color:rgba(255,255,255,.96)!important;text-shadow:0 2px 2px rgba(0,0,0,.12),0 10px 40px rgba(0,0,0,.35)!important;font-variant-numeric:tabular-nums}
-html:is([data-ys="1"],[data-ys="4"]) body #clock #cs,html:is([data-ys="1"],[data-ys="4"]) body #clock i:last-of-type{display:none!important}   /* no seconds on a lock screen */
-html:is([data-ys="1"],[data-ys="4"]) body #date{font-family:var(--ys-txt,var(--ys-font))!important;font-size:clamp(15px,1.25vw,22px)!important;font-weight:600!important;letter-spacing:.01em!important;
+html:is([data-ys="1"],[data-ys="4"]) body:not(.ck-own) #clock #cs,html:is([data-ys="1"],[data-ys="4"]) body:not(.ck-own) #clock i:last-of-type{display:none!important}   /* no seconds on a lock screen */
+html:is([data-ys="1"],[data-ys="4"]) body:not(.ck-own) #date{font-family:var(--ys-txt,var(--ys-font))!important;font-size:clamp(15px,1.25vw,22px)!important;font-weight:600!important;letter-spacing:.01em!important;
   text-transform:lowercase!important;color:rgba(255,255,255,.86)!important;text-shadow:0 1px 10px rgba(0,0,0,.4)!important;margin-bottom:.2em;opacity:1}
-html:is([data-ys="1"],[data-ys="4"]) body #date::first-letter{text-transform:uppercase}   /* "SUNDAY · 29 NOVEMBER" -> "Sunday · 29 november" */
+html:is([data-ys="1"],[data-ys="4"]) body:not(.ck-own) #date::first-letter{text-transform:uppercase}   /* "SUNDAY · 29 NOVEMBER" -> "Sunday · 29 november" */
 html[data-ys="4"] body .tw-time{font-family:var(--ys-font)!important;font-weight:600!important;letter-spacing:-.03em!important;font-variant-numeric:tabular-nums}
 
 /* ---------- iOS (1): dark frosted glass, big radius, tight SF-like type, round pills ---------- */
@@ -65,8 +65,8 @@ html[data-ys="1"] body :is(.panel,.timer-widget,.daily-widget,.calculator-widget
   -webkit-backdrop-filter:blur(14px) saturate(1.7)!important;backdrop-filter:blur(14px) saturate(1.7)!important;font-family:var(--ys-font)}
 html[data-ys="1"] body :is(.panel-head,.tw-head,.dw-head,.cl-head,.pw-head,.wt-head,.ch-head,.sq-head){
   font-family:var(--ys-font)!important;font-size:13px!important;font-weight:600!important;letter-spacing:0!important;text-transform:none!important;color:rgba(255,255,255,.62)!important}
-html[data-ys="1"] .clock{font-family:var(--ys-font)!important;font-weight:600!important;--ls:-.02em!important}
-html[data-ys="1"] .date{font-family:var(--ys-font);font-weight:600;--ls:.02em;text-transform:none}
+html[data-ys="1"] body:not(.ck-own) .clock{font-family:var(--ys-font)!important;font-weight:600!important;--ls:-.02em!important}
+html[data-ys="1"] body:not(.ck-own) .date{font-family:var(--ys-font);font-weight:600;--ls:.02em;text-transform:none}
 html[data-ys="1"] body .bar{height:6px!important;border-radius:99px!important;background:rgba(255,255,255,.14)!important;overflow:hidden}
 html[data-ys="1"] body .bar i{border-radius:99px!important;background:var(--accent)!important;box-shadow:none!important}
 html[data-ys="1"] body .metric span{font-family:var(--ys-font);letter-spacing:0;text-transform:none;font-weight:500}
@@ -81,9 +81,9 @@ html[data-ys="2"] body :is(.panel,.timer-widget,.daily-widget,.calculator-widget
   box-shadow:0 6px 20px -10px rgba(0,0,0,.6)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;font-family:var(--ys-font)}
 html[data-ys="2"] body :is(.panel-head,.tw-head,.dw-head,.cl-head,.pw-head,.wt-head,.ch-head,.sq-head){
   font-family:var(--ys-font)!important;font-size:14px!important;font-weight:500!important;letter-spacing:.01em!important;text-transform:none!important;color:var(--ys-on)!important}
-html[data-ys="2"] .clock{font-family:var(--ys-font)!important;font-weight:400!important;--ls:-.01em!important;color:var(--ys-on)!important}
-html[data-ys="2"] .date{font-family:var(--ys-font);font-weight:500;color:var(--ys-on);--ls:.04em}
-html[data-ys="2"] #heroCopy{background:var(--ys-surf);border-radius:36px;padding:18px 34px 20px;border:0}
+html[data-ys="2"] body:not(.ck-own) .clock{font-family:var(--ys-font)!important;font-weight:400!important;--ls:-.01em!important;color:var(--ys-on)!important}
+html[data-ys="2"] body:not(.ck-own) .date{font-family:var(--ys-font);font-weight:500;color:var(--ys-on);--ls:.04em}
+html[data-ys="2"] body:not(.ck-own) #heroCopy{background:var(--ys-surf);border-radius:36px;padding:18px 34px 20px;border:0}
 html[data-ys="2"] body .bar{height:10px!important;border-radius:99px!important;background:var(--ys-surf2)!important;overflow:hidden}
 html[data-ys="2"] body .bar i{border-radius:99px!important;background:var(--accent)!important;box-shadow:none!important}
 html[data-ys="2"] body .metric span{font-family:var(--ys-font);letter-spacing:0;text-transform:none;font-weight:500;color:var(--ys-on)}
@@ -101,10 +101,10 @@ html[data-ys="3"] body :is(.panel-head,.tw-head,.dw-head,.cl-head,.pw-head,.wt-h
 html[data-ys="3"] body :is(.panel-head,.tw-head,.dw-head,.cl-head,.pw-head,.wt-head,.ch-head,.sq-head)>span:first-child::before{
   content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--ys-red);margin-right:9px;vertical-align:1px;box-shadow:0 0 8px rgba(255,43,43,.65)}
 /* 2.0: the big clock is a real dot-matrix display (#ndClock, drawn by yd15.js); no box around it, the date sits under it */
-html[data-ys="3"] body #heroCopy{background:none!important;border-color:transparent!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+html[data-ys="3"] body:not(.ck-own) #heroCopy{background:none!important;border-color:transparent!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;
   display:flex!important;flex-direction:column;align-items:center;gap:14px}
-html[data-ys="3"] body #heroCopy::before,html[data-ys="3"] body #heroCopy::after{display:none!important}
-html[data-ys="3"] body #heroCopy #clock{display:none!important}
+html[data-ys="3"] body:not(.ck-own) #heroCopy::before,html[data-ys="3"] body:not(.ck-own) #heroCopy::after{display:none!important}
+html[data-ys="3"] body:not(.ck-own) #heroCopy #clock{display:none!important}
 #ndClock{display:flex;align-items:flex-start;gap:.6em;height:clamp(84px,8.6vw,170px);filter:drop-shadow(0 4px 24px rgba(0,0,0,.45))}
 #ndClock svg{height:100%;width:auto;overflow:visible}
 #ndClock circle.on{fill:#fff}
@@ -117,10 +117,10 @@ html.yd-paused #ndClock circle.cl{animation:none}
 html[data-ys="3"] body .tw-time{font-family:"Bahnschrift","Segoe UI",sans-serif!important;font-weight:700!important;
   background:var(--ys-dots);-webkit-background-clip:text;background-clip:text;color:transparent!important}
 html[data-ys="3"] body .timer-widget.is-done .tw-time{background:radial-gradient(circle at 50% 50%,var(--ys-red) 0 42%,transparent 46%) 0 0/calc(1em/11) calc(1em/11);-webkit-background-clip:text;background-clip:text}
-html[data-ys="3"] .date{font-family:var(--ys-font)!important;font-weight:500!important;--ls:.3em;font-size:clamp(12px,.95vw,17px)!important;color:rgba(255,255,255,.72)!important;white-space:nowrap;text-shadow:0 1px 8px rgba(0,0,0,.5)}
+html[data-ys="3"] body:not(.ck-own) .date{font-family:var(--ys-font)!important;font-weight:500!important;--ls:.3em;font-size:clamp(12px,.95vw,17px)!important;color:rgba(255,255,255,.72)!important;white-space:nowrap;text-shadow:0 1px 8px rgba(0,0,0,.5)}
 /* Nothing is monochrome: inside the widgets the accent (sliders, bars, icons) is white */
 html[data-ys="3"] body :is(.panel,.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.weather-widget,.chaos-widget,.ai-panel,.media-hub-widget,.wk-widget,.sq-widget){--accent:#f2f2f2;--a:242,242,242}
-html[data-ys="3"] .date::after{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--ys-red);margin-left:12px;vertical-align:2px}
+html[data-ys="3"] body:not(.ck-own) .date::after{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--ys-red);margin-left:12px;vertical-align:2px}
 html[data-ys="3"] body .metric b{font-family:var(--ys-font);font-weight:600}
 html[data-ys="3"] body .metric span{font-family:var(--ys-font);letter-spacing:.12em}
 /* segmented bars, like the Nothing glyph lights */
@@ -157,18 +157,18 @@ html .eq-card input.eq-r::-webkit-slider-runnable-track,html .editor-shell[data-
 
 /* ---------- the picker card in WIDGETS ---------- */
 /* 2.0: the Pixel clock like Android's lock screen: hours ABOVE minutes, very big and round, in two tones of the accent, the date small under them */
-html[data-ys="2"] body #heroCopy{background:none!important;border-color:transparent!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+html[data-ys="2"] body:not(.ck-own) #heroCopy{background:none!important;border-color:transparent!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;
   display:flex!important;flex-direction:column;align-items:center;gap:10px}
-html[data-ys="2"] body #heroCopy::before,html[data-ys="2"] body #heroCopy::after{display:none!important}
-html[data-ys="2"] body #clock{display:flex!important;flex-direction:column;align-items:center;font-family:var(--ys-font)!important;font-weight:500!important;
+html[data-ys="2"] body:not(.ck-own) #heroCopy::before,html[data-ys="2"] body:not(.ck-own) #heroCopy::after{display:none!important}
+html[data-ys="2"] body:not(.ck-own) #clock{display:flex!important;flex-direction:column;align-items:center;font-family:var(--ys-font)!important;font-weight:500!important;
   font-size:clamp(80px,7.4vw,150px)!important;line-height:.86!important;letter-spacing:-.02em!important;font-variant-numeric:tabular-nums;text-shadow:none!important}
-html[data-ys="2"] body #clock i,html[data-ys="2"] body #clock #cs,html[data-ys="2"] body #clock #clkAp{display:none!important}
+html[data-ys="2"] body:not(.ck-own) #clock i,html[data-ys="2"] body:not(.ck-own) #clock #cs,html[data-ys="2"] body:not(.ck-own) #clock #clkAp{display:none!important}
 /* the tones come from the accent mixed with the theme's own text colour: light on a dark wallpaper, dark on a light one */
-html[data-ys="2"] body #clock #ch{color:color-mix(in srgb,var(--accent) 78%,rgb(var(--t)))!important}
-html[data-ys="2"] body #clock #cm{color:color-mix(in srgb,var(--accent) 30%,rgb(var(--t)))!important}
-html[data-ys="2"] body #date{font-family:var(--ys-font)!important;font-size:clamp(14px,1.1vw,20px)!important;font-weight:600!important;letter-spacing:.01em!important;
+html[data-ys="2"] body:not(.ck-own) #clock #ch{color:color-mix(in srgb,var(--accent) 78%,rgb(var(--t)))!important}
+html[data-ys="2"] body:not(.ck-own) #clock #cm{color:color-mix(in srgb,var(--accent) 30%,rgb(var(--t)))!important}
+html[data-ys="2"] body:not(.ck-own) #date{font-family:var(--ys-font)!important;font-size:clamp(14px,1.1vw,20px)!important;font-weight:600!important;letter-spacing:.01em!important;
   text-transform:lowercase!important;color:color-mix(in srgb,var(--accent) 35%,rgb(var(--t)))!important;text-shadow:none!important}
-html[data-ys="2"] body #date::first-letter{text-transform:uppercase}
+html[data-ys="2"] body:not(.ck-own) #date::first-letter{text-transform:uppercase}
 
 /* 2.0: LOOKS card (looks2.js) */
 .lk-card,.ys-card{flex:none!important}   /* the editor pages are flex columns: without this the card was squeezed to 58 px and its tiles spilled over the next settings */

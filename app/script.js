@@ -15,7 +15,7 @@ const HOST = location.protocol === 'http:' && location.hostname === '127.0.0.1';
 const MON = (typeof YD_MON === 'number') ? YD_MON : 0;
 const SECONDARY = HOST && MON > 0;
 if (SECONDARY) document.body.classList.add('secondary');
-const YD_DS_N = 28, YD_AS_N = 12;   // 1.4: number of digital clock designs / analog clock designs (clocks.js)
+const YD_DS_N = 40, YD_AS_N = 16;   // 1.4: number of digital clock designs / analog clock designs (clocks.js)
 const TPL_COUNT = 16;   // 3.01: +3 clock styles (Gradient, Flip, Frame)
 const SCALES = [.7, .85, 1, 1.15, 1.3, 1.5];          // editor menu zoom steps
 /* default visibility per template: [analog clock, code text] */
@@ -349,6 +349,9 @@ function sanitize(s) {
   s.scfav = Array.isArray(s.scfav) ? [...new Set(s.scfav.filter(x => typeof x === 'string' && /^[a-z0-9]{1,24}$/.test(x)))].slice(0, 80) : [];   // 3.96: favourite scenes (ids)
   if (![0,1,5,15,30,60].includes(s.scrot)) s.scrot = 0;   // 3.96: auto-change of the scene, minutes (0 = off)
   if (!(s.tpl >= 0 && s.tpl < TPL_COUNT)) s.tpl = 0;
+  { const g = (s.wg && typeof s.wg === 'object') ? s.wg : {}, hx = v => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v), per = {};   // 2.0: widget colours (wg2.js): m 0 colourful, 1 calm, 2 mono glass, 3 two colours
+    if (g.per && typeof g.per === 'object') for (const k in g.per) { const p = g.per[k]; if (/^[A-Za-z][\w-]{0,40}$/.test(k) && Array.isArray(p) && hx(p[0]) && hx(p[1])) per[k] = [p[0], p[1]]; }
+    s.wg = {m: [0, 1, 2, 3].includes(g.m) ? g.m : 0, c1: hx(g.c1) ? g.c1 : '#7c5cff', c2: hx(g.c2) ? g.c2 : '#ff4f9a', ang: nm(g.ang, 0, 359, 135), i: nm(g.i, 0, 200, 100), per}; }
   if (![0, 1, 2, 3, 4].includes(s.ys)) s.ys = 0;   // 1.5: widget family (yd15.js / yd15.css): 0 classic, 1 iOS, 2 Material You, 3 Nothing; 2.0: 4 Yamato 2.0 (the Island's look)
   if (!(Number.isInteger(s.uiScale) && s.uiScale >= 0 && s.uiScale < SCALES.length)) s.uiScale = 2;
   const sh = {};

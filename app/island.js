@@ -54,6 +54,12 @@
       if (!t) return; const k = JSON.stringify(t); if (k === thK) return; thK = k;
       const a = typeof t.a === 'string' && /^(#[0-9a-fA-F]{3,8}|rgba?\([0-9., %]+\))$/.test(t.a) ? t.a : '';
       if (a) document.documentElement.style.setProperty('--desk-a', a); else document.documentElement.style.removeProperty('--desk-a');
+      // 2.0 stage 2: the two glow colours of the widgets (wg2.js) and the wallpaper's own background colour, so the Island wears the same look
+      [['g', '--desk-g'], ['h', '--desk-h'], ['b', '--desk-b']].forEach(([k, v]) => {
+        const c = typeof t[k] === 'string' && /^#[0-9a-fA-F]{6}$/.test(t[k]) ? t[k] : '';
+        if (c) document.documentElement.style.setProperty(v, c); else document.documentElement.style.removeProperty(v);
+      });
+      document.documentElement.dataset.wg = /^[0-3]$/.test(t.m || '') ? t.m : '0';
       if (t.ys && /^[0-4]$/.test(t.ys)) document.documentElement.dataset.ys = t.ys;   // the style changes at once, not after the next state read
     }).catch(() => {});
   }

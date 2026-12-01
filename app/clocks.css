@@ -120,3 +120,149 @@ body[data-dstyle="26"] .date{font-family:"Courier New",monospace;--ls:.25em;font
 .an-prev .tf{fill:rgba(var(--t),.85)}.an-prev .af{fill:var(--accent)}
 .an-prev .fn{fill:none}.an-prev .ft{fill:rgba(var(--t),.07)}.an-prev .fp{fill:rgba(var(--t),.2)}
 @media(max-width:1000px){.ck-grid.tpl-grid{grid-template-columns:repeat(3,1fr)}}
+
+/* ===========================================================================================================================================
+   2.0 SYSTEM LOOKS: digital designs 28-39 (and 27 Windows 11 reworked), analog designs 12-15. body.ck-own = a design picked by hand
+   (it wins over the clock of the widget style, see yd15.css). Each look clears the template's card around the clock.
+   =========================================================================================================================================== */
+:root{--ck-sf:"SF Pro Rounded","SF Pro Display","Segoe UI Variable Display","Segoe UI",system-ui,sans-serif}
+html body:is([data-dstyle="27"],[data-dstyle="28"],[data-dstyle="29"],[data-dstyle="30"],[data-dstyle="31"],[data-dstyle="32"],[data-dstyle="33"],[data-dstyle="34"]) #heroCopy{
+  background:none!important;border-color:transparent!important;border-left:0!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;padding:0!important}
+html body:is([data-dstyle="27"],[data-dstyle="28"],[data-dstyle="29"],[data-dstyle="30"],[data-dstyle="31"],[data-dstyle="32"],[data-dstyle="33"],[data-dstyle="34"],[data-dstyle="35"],[data-dstyle="36"]) #heroCopy::before,
+html body:is([data-dstyle="27"],[data-dstyle="28"],[data-dstyle="29"],[data-dstyle="30"],[data-dstyle="31"],[data-dstyle="32"],[data-dstyle="33"],[data-dstyle="34"],[data-dstyle="35"],[data-dstyle="36"],[data-dstyle="37"],[data-dstyle="38"],[data-dstyle="39"]) #heroCopy::after{display:none!important}
+/* lock screens show no seconds */
+html body:is([data-dstyle="27"],[data-dstyle="28"],[data-dstyle="29"],[data-dstyle="30"],[data-dstyle="31"],[data-dstyle="32"]) #clock :is(#cs,i:last-of-type){display:none!important}
+/* the colour options of the CLOCK tab still work: white by default, the chosen colour when there is one */
+html body:is([data-dstyle="27"],[data-dstyle="28"],[data-dstyle="30"],[data-dstyle="31"],[data-dstyle="32"]) :is(#clock,#date){--ckc:rgba(255,255,255,.95)}
+html body:is(.dc-a,.dc-w,.dc-c,.dc-h) :is(#clock,#date){--ckc:var(--text)!important}
+:root body.ck-sd.ck-sd #date{text-transform:none!important}
+html body.ck-own #clock{letter-spacing:var(--ls)!important}
+
+/* 27 Windows 11: date above, Segoe UI Variable semibold */
+html body[data-dstyle="27"] #heroCopy{flex-direction:column-reverse!important;gap:0}
+html body[data-dstyle="27"] #clock{font:600 clamp(78px,7.4vw,150px)/1 "Segoe UI Variable Display","Segoe UI",sans-serif!important;--ls:-.01em;color:var(--ckc)!important;text-shadow:0 2px 24px rgba(0,0,0,.3)!important}
+html body[data-dstyle="27"] #date{margin:0 0 4px!important;font:600 clamp(16px,1.35vw,26px)/1.2 "Segoe UI Variable Display","Segoe UI",sans-serif!important;--ls:0em;color:var(--ckc)!important;opacity:.95}
+
+/* 28 iPhone lock screen: the date small above, huge round tight digits */
+html body[data-dstyle="28"] #heroCopy{flex-direction:column-reverse!important;gap:0}
+html body[data-dstyle="28"] #clock{font:650 clamp(96px,10.4vw,210px)/.9 var(--ck-sf)!important;--ls:-.045em;color:var(--ckc)!important;text-shadow:0 1px 1px rgba(0,0,0,.08),0 8px 40px rgba(0,0,0,.28)!important;filter:none!important}
+html body[data-dstyle="28"] #clock i{opacity:.92;position:relative;top:-.06em;margin:0 .02em}
+html body[data-dstyle="28"] #date{margin:0 0 .15em!important;font:600 clamp(16px,1.32vw,26px)/1.2 var(--ck-sf)!important;--ls:.005em;color:var(--ckc)!important;opacity:.9;text-shadow:0 1px 10px rgba(0,0,0,.35)!important}
+
+/* 29 Pixel / Android: hours above minutes, two tones of the accent */
+html body[data-dstyle="29"] #heroCopy{gap:12px}
+html body[data-dstyle="29"] #clock{display:flex!important;flex-direction:column;align-items:center;font:500 clamp(84px,7.8vw,160px)/.84 "Google Sans","Product Sans","Segoe UI Variable Display","Segoe UI",sans-serif!important;--ls:-.02em;text-shadow:none!important}
+html body[data-dstyle="29"] #clock :is(i,#cs,#clkAp){display:none!important}
+html body[data-dstyle="29"] #clock #ch{color:color-mix(in srgb,var(--accent) 78%,#fff)!important}
+html body[data-dstyle="29"] #clock #cm{color:color-mix(in srgb,var(--accent) 28%,#fff)!important}
+html body[data-dstyle="29"] #date{margin:0!important;font:600 clamp(14px,1.1vw,21px)/1.2 "Google Sans","Segoe UI Variable Text","Segoe UI",sans-serif!important;--ls:.01em;color:color-mix(in srgb,var(--accent) 35%,#fff)!important}
+
+/* 30 macOS: date above, bold rounded digits like frosted glass */
+html body[data-dstyle="30"] #heroCopy{flex-direction:column-reverse!important;gap:2px}
+html body[data-dstyle="30"] #clock{font:700 clamp(86px,8.6vw,176px)/.95 var(--ck-sf)!important;--ls:-.03em;color:transparent!important;
+  background:linear-gradient(180deg,rgba(255,255,255,.96),rgba(255,255,255,.7));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;text-shadow:none!important;filter:drop-shadow(0 6px 26px rgba(0,0,0,.28))!important}
+html body:is(.dc-a,.dc-w,.dc-c,.dc-h)[data-dstyle="30"] #clock{background:var(--text);-webkit-background-clip:text;background-clip:text}
+html body[data-dstyle="30"] #date{margin:0!important;font:600 clamp(16px,1.3vw,25px)/1.2 var(--ck-sf)!important;--ls:0em;color:var(--ckc)!important;opacity:.88}
+
+/* 31 GNOME: bold time, the date under it */
+html body[data-dstyle="31"] #clock{font:700 clamp(80px,7.6vw,156px)/1 Cantarell,Ubuntu,"Segoe UI Variable Display","Segoe UI",sans-serif!important;--ls:0em;color:var(--ckc)!important;text-shadow:0 2px 20px rgba(0,0,0,.4)!important}
+html body[data-dstyle="31"] #date{margin-top:10px!important;font:500 clamp(16px,1.35vw,26px)/1.2 Cantarell,Ubuntu,"Segoe UI",sans-serif!important;--ls:0em;color:var(--ckc)!important}
+
+/* 32 KDE Plasma: thin big time, the date under it, a soft shadow */
+html body[data-dstyle="32"] #clock{font:300 clamp(88px,8.4vw,170px)/1 "Noto Sans","Segoe UI Variable Display","Segoe UI",sans-serif!important;--ls:.01em;color:var(--ckc)!important;text-shadow:0 0 18px rgba(0,0,0,.5)!important}
+html body[data-dstyle="32"] #date{margin-top:6px!important;font:400 clamp(17px,1.45vw,28px)/1.2 "Noto Sans","Segoe UI",sans-serif!important;--ls:.01em;color:var(--ckc)!important;text-shadow:0 0 12px rgba(0,0,0,.5)!important}
+
+/* 33 flip clock: two dark cards with a split line; a card turns over when its number changes (clocks.js) */
+html body[data-dstyle="33"] #clock{display:flex!important;align-items:center;gap:.1em;font:700 clamp(64px,6.2vw,124px)/1 Bahnschrift,"Segoe UI",sans-serif!important;--ls:.02em;text-shadow:none!important;filter:drop-shadow(0 12px 22px rgba(0,0,0,.45))!important;perspective:600px}
+html body[data-dstyle="33"] #clock>span:not(#clkAp){display:inline-block;padding:.1em .16em .08em;border-radius:.13em;color:#f3f3f3!important;
+  background:linear-gradient(180deg,#323238 0,#26262b 49.4%,#060607 49.4% 50.8%,#1d1d21 50.8%,#151518 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.1),inset 0 -1px 0 rgba(0,0,0,.6),0 .03em 0 #0a0a0b,0 .06em 0 #0f0f11}
+html body[data-dstyle="33"] #clock i{opacity:.75;font-size:.6em;color:#f3f3f3}
+html body[data-dstyle="33"] #clock #clkAp{font-size:.3em;align-self:flex-end;color:#f3f3f3}
+html body[data-dstyle="33"] #clock .ck-flip{animation:ckFlip .45s cubic-bezier(.3,.7,.3,1)}
+@keyframes ckFlip{0%{transform:rotateX(-80deg);filter:brightness(.6)}100%{transform:none}}
+html body[data-dstyle="33"] #date{margin-top:16px!important;font:600 clamp(14px,1.1vw,20px)/1.2 "Segoe UI Variable Text","Segoe UI",sans-serif!important;--ls:.02em;color:#fff!important}
+
+/* 34 Nixie tubes: glowing orange digits in dark glass tubes with a fine mesh */
+html body[data-dstyle="34"] #clock{display:flex!important;align-items:center;gap:.12em;font:300 clamp(64px,6vw,118px)/1 "Segoe UI","Segoe UI Light",sans-serif!important;--ls:0em;filter:none!important;font-variant-numeric:tabular-nums}
+html body[data-dstyle="34"] #clock>span:not(#clkAp){display:inline-block;padding:.12em .08em .1em;border-radius:.5em .5em .16em .16em;color:#ffb35c!important;
+  text-shadow:0 0 .04em #fff2c8,0 0 .14em #ff8a1e,0 0 .4em rgba(255,104,10,.75),0 0 .9em rgba(255,70,0,.35)!important;
+  background:radial-gradient(42% 46% at 50% 52%,rgba(255,120,40,.16),transparent 70%) 0 0/1ch 100% content-box,
+    repeating-linear-gradient(60deg,rgba(255,255,255,.035) 0 1px,transparent 1px 5px),repeating-linear-gradient(-60deg,rgba(255,255,255,.035) 0 1px,transparent 1px 5px),
+    linear-gradient(180deg,rgba(40,30,26,.55),rgba(10,8,8,.8));
+  border:1px solid rgba(255,210,170,.16);box-shadow:inset 0 0 .3em rgba(255,120,40,.12),inset .08em 0 .1em rgba(255,255,255,.06),0 .1em .4em rgba(0,0,0,.5)}
+html body[data-dstyle="34"] #clock i{color:#ff9a3c;font-size:.5em;text-shadow:0 0 .3em #ff7a10;opacity:.9}
+html body[data-dstyle="34"] #date{margin-top:16px!important;font:500 clamp(13px,1vw,18px)/1.2 "Segoe UI",sans-serif!important;--ls:.18em;color:#ffcf99!important;text-shadow:0 0 10px rgba(255,120,20,.6)!important}
+
+/* 35 LCD watch: a black resin case, a greenish LCD, the day printed in gold above it */
+html body[data-dstyle="35"] #heroCopy{flex-direction:column-reverse!important;gap:8px;padding:14px 18px 18px!important;border-radius:26px!important;border:0!important;
+  background:linear-gradient(180deg,#2c2d31,#141417)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.12),inset 0 -2px 0 rgba(0,0,0,.6),0 20px 40px rgba(0,0,0,.45)!important;text-shadow:none!important}
+html body[data-dstyle="35"] #clock{font:italic 700 clamp(56px,5.2vw,100px)/1 Bahnschrift,"DS-Digital",Consolas,monospace!important;--ls:.03em;color:#1c2317!important;padding:.1em .3em .06em;border-radius:.12em;
+  background:linear-gradient(180deg,#b3bfa3,#93a083)!important;box-shadow:inset 0 0 0 .04em #5e6a54,inset 0 .1em .25em rgba(0,0,0,.3)!important;text-shadow:.04em .04em 0 rgba(0,0,0,.14)!important;filter:none!important}
+html body[data-dstyle="35"] #clock #cs{font-size:.55em}
+html body[data-dstyle="35"] #date{margin:0!important;font:700 clamp(11px,.8vw,15px)/1 Bahnschrift,"Segoe UI",sans-serif!important;--ls:.3em;color:#d8b25a!important;text-shadow:none!important}
+
+/* 36 Windows XP: the blue tray clock with a yellow tooltip */
+html body[data-dstyle="36"] #heroCopy{gap:10px}
+html body[data-dstyle="36"] #clock{font:400 clamp(44px,4vw,80px)/1.1 Tahoma,"Segoe UI",sans-serif!important;--ls:0em;color:#fff!important;padding:.08em .45em .1em;border-radius:.12em;border:1px solid #0b3e9a;
+  background:linear-gradient(180deg,#5fb2ff 0,#1d84f2 6%,#0f6ae0 40%,#0b58cc 70%,#0a4cb6 100%)!important;box-shadow:inset 1px 1px 0 rgba(255,255,255,.35),inset -1px -1px 0 rgba(0,0,0,.2),0 8px 22px rgba(0,0,0,.4)!important;text-shadow:1px 1px 0 rgba(0,0,0,.45)!important;filter:none!important}
+html body[data-dstyle="36"] #date{margin:0!important;padding:3px 8px;font:400 clamp(12px,.9vw,16px)/1.3 Tahoma,"Segoe UI",sans-serif!important;--ls:0em;color:#000!important;background:#ffffe1;border:1px solid #000;border-radius:3px;box-shadow:2px 2px 4px rgba(0,0,0,.35);text-shadow:none!important}
+
+/* 37 Windows 98: a small grey window with a navy title bar, the time in a sunken field */
+html body[data-dstyle="37"] #heroCopy,html body[data-dstyle="38"] #heroCopy{gap:8px;padding:0 6px 8px!important;border-radius:0!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;text-shadow:none!important}
+html body[data-dstyle="37"] #heroCopy{background:#c0c0c0!important;border:0!important;box-shadow:inset -1px -1px #0a0a0a,inset 1px 1px #dfdfdf,inset -2px -2px #808080,inset 2px 2px #fff,6px 6px 0 rgba(0,0,0,.25)!important}
+html body:is([data-dstyle="37"],[data-dstyle="38"],[data-dstyle="39"]) #heroCopy::before{content:attr(data-ckt)!important;display:block!important;position:static!important;inset:auto!important;align-self:stretch;margin:3px -3px 2px;opacity:1!important;border:0!important;transform:none!important;animation:none!important}
+html body[data-dstyle="37"] #heroCopy::before{padding:3px 6px;text-align:left;font:700 12px/1.2 Tahoma,"MS Sans Serif",sans-serif;color:#fff;background:linear-gradient(90deg,#000080,#1084d0)!important;border-radius:0!important}
+html body[data-dstyle="37"] #clock{margin:0 4px;font:400 clamp(44px,3.8vw,76px)/1.1 Tahoma,"MS Sans Serif",sans-serif!important;--ls:0em;color:#000!important;padding:.06em .4em;background:#c0c0c0!important;
+  box-shadow:inset -1px -1px #fff,inset 1px 1px #808080,inset -2px -2px #dfdfdf,inset 2px 2px #0a0a0a!important;text-shadow:none!important;filter:none!important}
+html body[data-dstyle="37"] #date{margin:0 4px!important;align-self:stretch;padding:2px 6px;font:400 12px/1.3 Tahoma,"MS Sans Serif",sans-serif!important;--ls:0em;color:#000!important;text-align:left;box-shadow:inset -1px -1px #fff,inset 1px 1px #808080;text-shadow:none!important}
+
+/* 38 Mac OS 9 (Platinum): pinstriped title bar, a black outline, bold black digits */
+html body[data-dstyle="38"] #heroCopy{background:#dddddd!important;border:0!important;border-radius:2px!important;box-shadow:0 0 0 1px #000,inset 1px 1px #fff,inset -1px -1px #999,4px 4px 0 rgba(0,0,0,.3)!important}
+html body[data-dstyle="38"] #heroCopy::before{margin:3px -3px 4px!important;padding:1px 0;text-align:center;font:700 12px/1.2 Charcoal,Chicago,Geneva,"Segoe UI",sans-serif;color:#000;
+  background:linear-gradient(#dddddd,#dddddd) center/7em 100% no-repeat,repeating-linear-gradient(180deg,#a8a8a8 0 1px,#f2f2f2 1px 2px)!important;border-radius:0!important}
+html body[data-dstyle="38"] #clock{margin:0 8px;font:700 clamp(46px,4vw,80px)/1.1 Charcoal,Chicago,Geneva,"Segoe UI",sans-serif!important;--ls:0em;color:#000!important;padding:.04em .3em;background:#fff!important;box-shadow:inset 1px 1px #777,inset -1px -1px #eee!important;text-shadow:none!important;filter:none!important}
+html body[data-dstyle="38"] #date{margin:0 8px!important;font:400 12.5px/1.3 Geneva,"Segoe UI",sans-serif!important;--ls:0em;color:#000!important;text-shadow:none!important}
+
+/* 39 Terminal: a dark terminal window, the time as a command with a blinking cursor */
+html body[data-dstyle="39"] #heroCopy{align-items:flex-start!important;text-align:left!important;gap:6px;padding:0 22px 16px!important;border-radius:12px!important;border:1px solid rgba(255,255,255,.1)!important;
+  background:rgba(12,12,14,.88)!important;box-shadow:0 24px 50px rgba(0,0,0,.5)!important;-webkit-backdrop-filter:blur(10px)!important;backdrop-filter:blur(10px)!important;text-shadow:none!important}
+html body[data-dstyle="39"] #heroCopy::before{order:-2;margin:0 -22px 6px!important;padding:7px 0;text-align:center;font:500 12px/1.2 "Cascadia Mono",Consolas,monospace;color:rgba(255,255,255,.55);background:rgba(255,255,255,.05)!important;border-bottom:1px solid rgba(255,255,255,.07)!important;border-radius:12px 12px 0 0!important}
+html body[data-dstyle="39"] #clock{font:400 clamp(48px,4.4vw,88px)/1.1 "Cascadia Mono","Cascadia Code",Consolas,monospace!important;--ls:0em;color:#5af78e!important;text-shadow:0 0 18px rgba(90,247,142,.25)!important;filter:none!important}
+html body[data-dstyle="39"] #clock::before{content:"$ ";color:#57c7ff;font-size:.6em;vertical-align:.25em}
+html body[data-dstyle="39"] #clock::after{content:"";display:inline-block;width:.5em;height:.9em;margin-left:.15em;vertical-align:-.08em;background:#5af78e;animation:ckCur 1.1s steps(1) infinite}
+@keyframes ckCur{50%{opacity:0}}
+html.yd-paused body[data-dstyle="39"] #clock::after{animation:none}
+html body[data-dstyle="39"] #date{order:-1;margin:0!important;font:400 clamp(13px,1vw,17px)/1.3 "Cascadia Mono",Consolas,monospace!important;--ls:0em;color:rgba(255,255,255,.6)!important}
+html body[data-dstyle="39"] #date::before{content:"# ";color:rgba(255,255,255,.3)}
+
+/* ---------- analog 12 iPhone / 15 dark iOS: a solid face, numerals, black (white) hands, an orange second hand ---------- */
+body:is([data-astyle="12"],[data-astyle="13"],[data-astyle="14"],[data-astyle="15"]) .analog-clock{border:0!important;box-shadow:0 20px 50px rgba(0,0,0,.35)!important}
+body:is([data-astyle="12"],[data-astyle="14"],[data-astyle="15"]) .analog-clock:before{display:none}
+body[data-astyle="12"] .analog-clock{background:#f5f5f7;--t:28,28,30;--text:#1c1c1e}
+body[data-astyle="15"] .analog-clock{background:#1c1c1e;--t:255,255,255;--text:#fff;box-shadow:0 20px 50px rgba(0,0,0,.45),inset 0 0 0 1px rgba(255,255,255,.08)!important}
+body:is([data-astyle="12"],[data-astyle="15"]):not(.an-n1):not(.an-n3) .an-num{display:block}
+body:is([data-astyle="12"],[data-astyle="15"]) .an-num{font:600 11cqw "SF Pro Rounded","Segoe UI Variable Display","Segoe UI",sans-serif;color:rgba(var(--t),.92)}
+body:is([data-astyle="12"],[data-astyle="15"]) .tick{display:none}
+body:is([data-astyle="12"],[data-astyle="15"]) .hour-hand{width:3.2%;border-radius:99px;background:var(--text)}
+body:is([data-astyle="12"],[data-astyle="15"]) .minute-hand{width:2.4%;height:39%;border-radius:99px;background:var(--text)}
+body:is([data-astyle="12"],[data-astyle="15"]) .second-hand{width:.8%;height:44%;background:#ff9500}
+body:is([data-astyle="12"],[data-astyle="15"]) .hub{width:4.4%;height:4.4%;background:#ff9500;box-shadow:0 0 0 1.6px var(--text)}
+/* 13 station: white face, black bars for the hours and fine minute marks, a red second hand with a disc */
+body[data-astyle="13"] .analog-clock{background:#fafafa;--t:17,17,17;--text:#111;box-shadow:0 0 0 .6cqw #1b1b1b,0 20px 50px rgba(0,0,0,.4)!important}
+body[data-astyle="13"] .analog-clock:before,body[data-astyle="13"] .analog-clock:after{content:"";display:block;position:absolute;inset:4%;border:0;border-radius:50%;pointer-events:none}
+body[data-astyle="13"] .analog-clock:before{background:repeating-conic-gradient(from -.4deg,#111 0 .8deg,transparent .8deg 6deg);-webkit-mask:radial-gradient(closest-side,transparent 92%,#000 92.5%);mask:radial-gradient(closest-side,transparent 92%,#000 92.5%)}
+body[data-astyle="13"] .analog-clock:after{background:repeating-conic-gradient(from -1.3deg,#111 0 2.6deg,transparent 2.6deg 30deg);-webkit-mask:radial-gradient(closest-side,transparent 74%,#000 74.5%);mask:radial-gradient(closest-side,transparent 74%,#000 74.5%)}
+body[data-astyle="13"] .tick,body[data-astyle="13"] .an-num{display:none!important}
+body[data-astyle="13"] .hour-hand{width:5.4%;height:27%;border-radius:0;background:#111}
+body[data-astyle="13"] .minute-hand{width:4.2%;height:40%;border-radius:0;background:#111}
+body[data-astyle="13"] .second-hand{width:1.2%;height:34%;background:#e5261f;border-radius:0}
+body[data-astyle="13"] .second-hand:after{content:"";position:absolute;left:50%;top:-4%;width:11cqw;height:11cqw;border-radius:50%;background:#e5261f;transform:translate(-50%,-50%)}
+body[data-astyle="13"] .hub{width:3%;height:3%;background:#e5261f}
+/* 14 Pixel: a tonal face from the accent, fat round hands, the second as a dot running round */
+body[data-astyle="14"] .analog-clock{background:color-mix(in srgb,var(--accent) 30%,#1b1b1f);--text:#fff}
+body[data-astyle="14"] .tick,body[data-astyle="14"] .an-num{display:none!important}
+body[data-astyle="14"] .hour-hand{width:9%;height:26%;border-radius:99px;background:color-mix(in srgb,var(--accent) 55%,#fff)}
+body[data-astyle="14"] .minute-hand{width:6%;height:38%;border-radius:99px;background:#fff}
+body[data-astyle="14"] .second-hand{width:5%;height:44%;background:none}
+body[data-astyle="14"] .second-hand:after{content:"";position:absolute;left:50%;top:0;width:100%;aspect-ratio:1;border-radius:50%;background:var(--accent);transform:translateX(-50%);box-shadow:0 0 8px var(--accent)}
+body[data-astyle="14"] .hub{display:none}
