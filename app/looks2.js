@@ -76,6 +76,7 @@
     if (ph) ph.after(c); else page.prepend(c);
     mark();
   }
+  window.ydLooks = {list: LOOKS, apply, name: nm, sceneIdx};   // 2.0 stage 4: the first-run wizard (qs.js) offers the same looks
   function start() { card(); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
   setInterval(() => { if (document.querySelectorAll('.lk-card').length < 3) card(); mark(); }, 1000);

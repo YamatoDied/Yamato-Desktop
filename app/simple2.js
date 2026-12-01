@@ -104,6 +104,8 @@
     }
     q.append(sw(L('Сніг', 'Snow'), L('Падає за іконками й лягає на віджети', 'Falls behind the icons and settles on the widgets'),
       () => !!(state.snow && state.snow.on), v => { state.snow = Object.assign({}, state.snow || {}, {on: v ? 1 : 0}); try { save(); } catch (_) {} if (window.ydSnowApply) ydSnowApply(); return v; }));
+    q.append(sw(L('Легке скло', 'Lite glass'), L('Без розмиття під склом — менше навантаження на відеокарту', 'No blur behind the glass — less work for the graphics card'),
+      () => !!state.lite, v => { state.lite = v ? 1 : 0; try { save(); } catch (_) {} if (window.ydLiteApply) ydLiteApply(); return v; }));
     page.append(q);
 
     // tidy grid

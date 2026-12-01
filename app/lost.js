@@ -18,7 +18,7 @@
   const T = {
     btn: ['ЗАГУБИВСЯ?', 'LOST?'], btnTip: ['Не знаєш, де що лежить? Натисни: підкажу й проведу до потрібного налаштування.', 'Cannot find a setting? Click: I will show where it is and take you there.'],
     title: ['ЗАГУБИВСЯ?', 'LOST?'], sub: ['Напиши своїми словами, що хочеш зробити. Натисни на відповідь, і я відкрию потрібне місце.', 'Write in your own words what you want to do. Click an answer and I will open the right place.'],
-    here: ['ТИ ЗАРАЗ ТУТ', 'YOU ARE HERE'], ph: ['Що хочеш зробити? Наприклад: змінити колір годинника, лагає, сховати кнопку EDIT…', 'What do you want to do? For example: change clock colour, it lags, hide the EDIT button…'],
+    here: ['ТИ ЗАРАЗ ТУТ', 'YOU ARE HERE'], ph: ['Що хочеш зробити? Наприклад: змінити колір годинника, лагає, сховати бокову панель…', 'What do you want to do? For example: change clock colour, it lags, hide the EDIT button…'],
     common: ['ЧАСТІ ПИТАННЯ', 'COMMON QUESTIONS'], map: ['КАРТА: ЩО ДЕ ЛЕЖИТЬ', 'MAP: WHAT IS WHERE'], res: ['ЗНАЙДЕНО', 'FOUND'],
     none: ['Нічого не знайшов. Спробуй інше слово: колір, розмір, звук, шрифт, клавіша, лагає… Або глянь карту нижче.', 'Nothing found. Try another word: colour, size, sound, font, key, lag… Or look at the map below.'],
     go: ['Відкрити', 'Open'], close: ['Закрити', 'Close'], hint: ['↑ ↓ вибір · Enter відкрити · Esc закрити', '↑ ↓ choose · Enter open · Esc close'],
@@ -42,7 +42,7 @@
     ai: ['ШІ: провайдер, ключ, модель, голос, поведінка.', 'AI: provider, key, model, voice, behaviour.'],
     chat: ['Чат із ШІ-помічником.', 'Chat with the AI assistant.'],
     perf: ['Лагає? Тут усе про швидкість: графіка, процесор, пам’ять, другий монітор.', 'Lags? Everything about speed: graphics, CPU, memory, the second monitor.'],
-    system: ['Автозапуск з Windows, GPU, оновлення, панель EDIT / EXIT, вихід.', 'Start with Windows, GPU, updates, the EDIT / EXIT panel, quit.'],
+    system: ['Автозапуск з Windows, GPU, оновлення, бокова панель, вихід.', 'Start with Windows, GPU, updates, the EDIT / EXIT panel, quit.'],
     edwin: ['Вигляд самого вікна редагування: розмір, прозорість, тема.', 'Look of the Edit window itself: size, opacity, theme.'],
     about: ['Версія, автор, інформація про шпалери.', 'Version, author, info about the wallpaper.']
   };
@@ -82,7 +82,7 @@
     ['Показати FPS на шпалерах', 'Show FPS on the wallpaper', 'фпс fps профайлер лічильник counter profiler', 'perf', ['Панель FPS', 'FPS panel']],
     ['Запускати разом із Windows (автозапуск)', 'Start with Windows (autostart)', 'автозапуск windows старт запуск разом autostart startup boot', 'system', ['Запускати разом із Windows', 'Start with Windows']],
     ['Оновити програму', 'Update the program', 'оновлення оновити апдейт версія update upgrade version', 'system', ['ОНОВЛЕННЯ', 'UPDATE']],
-    ['Сховати кнопки EDIT / EXIT на екрані', 'Hide the EDIT / EXIT buttons on screen', 'кнопка edit exit панель сховати прибрати button panel hide remove', 'system', ['Сховати панель', 'Hide the EDIT']],
+    ['Сховати бокову панель на екрані', 'Hide the EDIT / EXIT buttons on screen', 'кнопка edit exit панель сховати прибрати button panel hide remove', 'system', ['Сховати панель', 'Hide the EDIT']],
     ['Вийти з програми / перезапустити', 'Quit / restart the program', 'вийти вихід закрити перезапуск exit quit close restart', 'system', null],
     ['Зберегти поточний вигляд (пресет)', 'Save the current look (preset)', 'зберегти пресет слот шаблон збереження save preset slot', 'presets', ['ЗБЕРЕГТИ ПОТОЧНИЙ', 'SAVE CURRENT']],
     ['Поділитися налаштуваннями з другом', 'Share settings with a friend', 'поділитися експорт імпорт файл share export import file', 'presets', ['ПОДІЛИТИСЯ', 'SHARE']],
@@ -283,7 +283,7 @@
     } else {
       BODY.append(el('div', 'lost-h', t('common')));
       const list = el('div', 'lost-list'), tabsNow = new Map(tabInfo().map(x => [x.k, x]));
-      ['Змінити колір / палітру шпалер', 'Змінити вигляд годинника (секунди, 12 годин, шрифт)', 'Гарячі клавіші (змінити комбінацію)', 'Лагає, гальмує, мало FPS', 'Увімкнути або вимкнути віджет', 'Запускати разом із Windows (автозапуск)', 'Сховати кнопки EDIT / EXIT на екрані', 'Іконки на столі не клікаються / віджети заважають', 'Зберегти поточний вигляд (пресет)', 'ШІ: ключ, провайдер, модель']
+      ['Змінити колір / палітру шпалер', 'Змінити вигляд годинника (секунди, 12 годин, шрифт)', 'Гарячі клавіші (змінити комбінацію)', 'Лагає, гальмує, мало FPS', 'Увімкнути або вимкнути віджет', 'Запускати разом із Windows (автозапуск)', 'Сховати бокову панель на екрані', 'Іконки на столі не клікаються / віджети заважають', 'Зберегти поточний вигляд (пресет)', 'ШІ: ключ, провайдер, модель']
         .forEach(u => { const k = TASKS.find(x => x[0] === u), tb = k && tabsNow.get(k[3]); if (!k || !tb) return; const row = resRow({kind: 'task', task: k, tab: k[3], tabName: tb.name, g: tb.g, title: k[li()]}); list.append(row); rows.push(row); });
       BODY.append(list); mapView(); pick(0);
     }

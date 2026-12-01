@@ -169,7 +169,7 @@
     });
     const bulk = mk('div', 'wk-btns'), anyOn = W.SLOTS.some(k => s[k] && !state.hidden[k]);
     bulk.append(btn(L('Показати всі', 'Show all'), () => { W.SLOTS.forEach(k => { if (s[k]) state.hidden[k] = false; }); if (typeof applyOffsets === 'function') applyOffsets(); persist(); render(); }), btn(L('Сховати всі', 'Hide all'), () => { W.SLOTS.forEach(k => { if (s[k]) state.hidden[k] = true; }); if (typeof applyOffsets === 'function') applyOffsets(); persist(); render(); }), btn(L('Звільнити всі слоти', 'Empty all slots'), () => { if (!confirm(L('Прибрати всі віджети зі столу? У списку вони залишаться.', 'Take every widget off the desktop? They stay in the list.'))) return; W.SLOTS.forEach(k => { s[k] = ''; state.hidden[k] = true; }); if (typeof applyOffsets === 'function') applyOffsets(); persist(); render(); }, 'wk-del'), btn(L('Розкласти слоти', 'Tidy the slots'), () => { W.syncAll(); W.tidy(W.SLOTS.filter(k => s[k] && !state.hidden[k])); persist(); say('Слоти розкладено по місцях', 'The slots are back in their places'); }));
-    c.append(g, bulk, mk('div', 'wk-note', L('Віджет зі слота рухається й змінює розмір, як усі: EDIT → режим руху.', 'A widget from a slot moves and resizes like all the others: EDIT → move mode.')));
+    c.append(g, bulk, mk('div', 'wk-note', L('Віджет зі слота рухається й змінює розмір, як усі: Редагування на боковій панелі.', 'A widget from a slot moves and resizes like all the others: EDIT → move mode.')));
     return c;
   }
   function exportCard() {

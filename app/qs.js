@@ -45,22 +45,22 @@
   const TXT = {
     title: ['Швидкий старт', 'Quick start'],
     s0t: ['Привіт! Як тебе звати?', 'Hi! What is your name?'],
-    s0p: ['Нік з’явиться в написі на столі. Усе можна змінити пізніше в EDIT.', 'Your name goes into the label on the desktop. You can change everything later in EDIT.'],
+    s0p: ['Нік з’явиться в написі на столі. Усе можна змінити пізніше в Налаштуваннях.', 'Your name goes into the label on the desktop. You can change everything later in Settings.'],
     nickL: ['Твій нік', 'Your name'], nickPh: ['Yamato', 'Yamato'],
     prevL: ['Так виглядатиме напис', 'The label will look like this'],
     bposT: ['Де напис?', 'Where is the label?'], bpos: [['Над годинником', 'Above the clock'], ['Внизу по центру', 'Bottom, centred'], ['Без напису', 'No label']],
-    s4t: ['Вигляд', 'Look'], palT: ['Кольорова тема', 'Colour theme'], styT: ['Стиль годинника', 'Clock style'],
+    s4t: ['Вигляд', 'Look'], palT: ['Кольорова тема', 'Colour theme'], styT: ['Стиль годинника', 'Clock style'], lookT: ['Образ: шпалера + стиль віджетів', 'Look: a wallpaper + a widget style'], lookKeep: ['Без змін', 'Keep as is'], ysT: ['Стиль віджетів', 'Widget style'],
     sty: [['Скляний', 'Glass'], ['Тонкий', 'Thin'], ['Неон', 'Neon'], ['Мінімал', 'Minimal']],
     s5t: ['Звук і ефекти', 'Sound and effects'], s5p: ['Усе це можна точно налаштувати пізніше у вкладках ЗВУК і СТІЛ І МИША.', 'All of this can be fine-tuned later in the SOUND and DESKTOP & MOUSE tabs.'],
     barsT: ['Спектр унизу', 'Spectrum at the bottom'], edgeT: ['Кільця по краях екрана', 'Rings on the screen edges'], onoff: [['Увімк.', 'On'], ['Вимк.', 'Off']],
     curT: ['Ефект за курсором', 'Cursor effect'], cur: [['Без', 'None'], ['Слід', 'Trail'], ['Іскри', 'Sparkles'], ['Кільце', 'Ring']],
     clkT: ['Ефект кліку', 'Click effect'], clk: [['Без', 'None'], ['Хвиля', 'Ripple'], ['Вибух', 'Burst']],
-    s6t: ['Підсумок', 'Summary'], s6p: ['Перевір вибір і натисни ГОТОВО. Стіл перезавантажиться й розставить усе сам.', 'Check your choices and press DONE. The desktop reloads and places everything for you.'],
+    s6t: ['Підсумок', 'Summary'], s6p: ['Перевір вибір і натисни «Готово». Стіл перезавантажиться й розставить усе сам.', 'Check your choices and press Done. The desktop reloads and places everything for you.'],
     sumName: ['Напис', 'Label'], sumLay: ['Розкладка', 'Layout'], sumClock: ['Годинник', 'Clock'], sumW: ['Віджети', 'Widgets'], sumLook: ['Вигляд', 'Look'], sumFx: ['Звук і ефекти', 'Sound and effects'],
     none: ['немає', 'none'], hrs: [['24 год', '24 h'], ['12 год', '12 h']], secS: [['із секундами', 'with seconds'], ['без секунд', 'no seconds']],
     stepOf: ['Крок {a} з {b}', 'Step {a} of {b}'],
     s1t: ['Що тобі потрібно?', 'What do you need?'],
-    s1p: ['Три швидких питання, і я запропоную розкладку столу. Усе можна змінити пізніше в EDIT.', 'Three quick questions and I will suggest a desktop layout. You can change everything later in EDIT.'],
+    s1p: ['Три швидких питання, і я запропоную розкладку столу. Усе можна змінити пізніше в Налаштуваннях.', 'Three quick questions and I will suggest a desktop layout. You can change everything later in Settings.'],
     q1: ['Для чого тобі комп’ютер найчастіше?', 'What do you use the computer for most?'],
     q1a: [['Робота й навчання', 'Work and study'], ['Музика, відео, ігри', 'Music, video, games'], ['Просто хочу гарний стіл', 'I just want a nice desktop']],
     q2: ['Скільки всього має бути на екрані?', 'How much should be on the screen?'],
@@ -69,17 +69,17 @@
     q3a: [['Цифровий', 'Digital'], ['Аналоговий', 'Analog']],
     s2t: ['Обери розкладку', 'Pick a layout'],
     s2p: ['Підібрано за твоїми відповідями. Найкращий збіг позначено.', 'Picked from your answers. The best match is marked.'],
-    best: ['РЕКОМЕНДУЮ', 'BEST MATCH'],
+    best: ['Рекомендую', 'Best match'],
     s3t: ['Годинник і віджети', 'Clock and widgets'],
     clockT: ['Годинник', 'Clock'], kinds: [['Цифровий', 'Digital'], ['Аналоговий', 'Analog']],
     hours: [['24 години', '24-hour'], ['12 годин', '12-hour']],
     secs: [['Із секундами', 'With seconds'], ['Без секунд', 'No seconds']],
     wT: ['Віджети', 'Widgets'],
-    wP: ['У цій розкладці є місце для {n}. Щоб додати ще один, вимкни котрийсь із вибраних; решту можна додати пізніше в EDIT.', 'This layout has room for {n}. To add another one, turn one of the chosen off; the rest can be added later in EDIT.'],
+    wP: ['У цій розкладці є місце для {n}. Щоб додати ще один, вимкни котрийсь із вибраних; решту можна додати пізніше кнопкою «Редагування» → «Додати віджет».', 'This layout has room for {n}. To add another one, turn one of the chosen off; the rest can be added later with Edit → Add widget.'],
     wNone: ['Ця розкладка без віджетів: лише годинник.', 'This layout has no widgets: just the clock.'],
     wNet: ['Погоду й інші віджети можна ввімкнути пізніше у вкладці ВІДЖЕТИ.', 'Weather and other widgets can be turned on later in the WIDGETS tab.'],
     wFull: ['місць немає', 'no room left'],
-    next: ['ДАЛІ', 'NEXT'], back: ['НАЗАД', 'BACK'], done: ['ГОТОВО', 'DONE'], skip: ['Пропустити', 'Skip'], cancel: ['Скасувати', 'Cancel'],
+    next: ['Далі', 'Next'], back: ['Назад', 'Back'], done: ['Готово', 'Done'], skip: ['Пропустити', 'Skip'], cancel: ['Скасувати', 'Cancel'],
     working: ['Налаштовую стіл…', 'Setting up your desktop…'],
     sysTitle: ['ШВИДКИЙ СТАРТ', 'QUICK START'],
     sysText: ['Кілька питань про твої потреби й готова розкладка робочого столу: годинник, віджети, мова.', 'A few questions about what you need and a ready desktop layout: clock, widgets, language.'],
@@ -145,6 +145,8 @@
       plan.push(W.bpos === 'bottom' ? {k: 'brand', x: .5, y: 962 / 1080, c: 1} : {k: 'brand', x: hx, y: Math.max(34, hy * 1080 - dy) / 1080, c: 1});
     }
     state.qsPlan = {hk: analog ? 'analog' : 'heroGroup', h: h || null, s: plan};
+    try { const LK = window.ydLooks; if (LK && W.look >= 0 && LK.list[W.look]) LK.apply(LK.list[W.look]); } catch (_) {}   // 2.0 stage 4: the chosen look (wallpaper + widget style)
+    if (Number.isInteger(W.ys) && W.ys >= 0 && W.ys <= 4) state.ys = W.ys;
     state.qsSeen = true;
     try { sanitize(state); } catch (_) {}
     save();
@@ -261,7 +263,7 @@
       row('sumLay', P.n[L]) +
       row('sumClock', TXT.kinds[W.kind === 'analog' ? 1 : 0][L] + ', ' + TXT.hrs[W.h12 ? 1 : 0][L] + ', ' + TXT.secS[W.sec ? 0 : 1][L]) +
       row('sumW', list.length ? list.map(k => WN[k][L]).join(', ') : t('none')) +
-      row('sumLook', esc((palettes[W.pal] || {}).name || '') + (W.kind === 'analog' ? '' : ' · ' + (STYV.indexOf(W.tpl) >= 0 ? TXT.sty[STYV.indexOf(W.tpl)][L] : esc((tpls[W.tpl] || [''])[0])))) +
+      row('sumLook', (window.ydLooks && W.look >= 0 && ydLooks.list[W.look] ? esc(ydLooks.name(ydLooks.list[W.look][2])) + ' · ' + ['Класичний', 'iOS', 'Pixel', 'Nothing', 'Yamato 2.0'][W.ys | 0] : esc((palettes[W.pal] || {}).name || '')) + (W.kind === 'analog' ? '' : ' · ' + (STYV.indexOf(W.tpl) >= 0 ? TXT.sty[STYV.indexOf(W.tpl)][L] : esc((tpls[W.tpl] || [''])[0])))) +
       row('sumFx', [(W.bars ? t('barsT') : ''), (W.edge ? t('edgeT') : ''), (cur && W.cur ? cur[L] : ''), (clk && W.clk2 ? clk[L] : '')].filter(Boolean).join(', ') || t('none')) +
       '</dl><p class="qs-hint">' + t('s6p') + '</p>';
   }
@@ -296,10 +298,16 @@
         }).join('') + '</div><p class="qs-hint">' + fill(t('wP'), {n: c}) + '</p>' : '<p class="qs-hint">' + t('wNone') + '</p>') +
         '<p class="qs-hint">' + t('wNet') + '</p>';
     } else if (W.step === S.look) {
+      const LK = window.ydLooks, SL = window.ydSceneList || [];   // 2.0 stage 4: the ready looks (looks2.js) instead of the old colour themes
       body = '<h2>' + t('s4t') + '</h2>' +
-        '<div class="qs-q">' + t('palT') + '</div><div class="qs-sw">' + PAL.concat(PAL.includes(W.pal) ? [] : [W.pal]).filter(i => palettes[i]).map(i => {
+        (LK ? '<div class="qs-q">' + t('lookT') + '</div><div class="qs-looks">' + LK.list.slice(0, 11).map((x, k) => {
+          const i = LK.sceneIdx(x[0]); if (i < 0) return ''; const sc = SL[i];
+          return '<button type="button" data-look="' + k + '" class="qs-look ' + (W.look === k ? 'on' : '') + '"><span class="qs-lpv" style="background:' + esc(sc[3]) + '"></span><b>' + esc(LK.name(x[2])) + '</b><small>' + esc(LK.name(x[3])) + '</small></button>';
+        }).join('') + '<button type="button" data-look="-1" class="qs-look qs-keep ' + (W.look === -1 ? 'on' : '') + '"><span class="qs-lpv"></span><b>' + t('lookKeep') + '</b><small>&nbsp;</small></button></div>' +
+          '<div class="qs-q">' + t('ysT') + '</div>' + seg('ys', [['Класичний', 'Classic'], ['iOS', 'iOS'], ['Pixel', 'Pixel'], ['Nothing', 'Nothing'], ['Yamato 2.0', 'Yamato 2.0']].map((a, i) => ({v: String(i), l: a[L]})), String(W.ys))
+        : '<div class="qs-q">' + t('palT') + '</div><div class="qs-sw">' + PAL.concat(PAL.includes(W.pal) ? [] : [W.pal]).filter(i => palettes[i]).map(i => {
           const q = palettes[i]; return '<button type="button" data-pal="' + i + '" class="' + (W.pal === i ? 'on' : '') + '"><i style="background:linear-gradient(135deg,' + q.bg + ' 52%,' + q.accent + ' 52%)"></i>' + q.name + '</button>';
-        }).join('') + '</div>' +
+        }).join('') + '</div>') +
         (W.kind === 'analog' ? '' : '<div class="qs-q">' + t('styT') + '</div>' + seg('tpl', TXT.sty.map((a, i) => ({v: String(STYV[i]), l: a[L]})), String(W.tpl)));
     } else if (W.step === S.fx) {
       body = '<h2>' + t('s5t') + '</h2><p>' + t('s5p') + '</p>' +
@@ -311,7 +319,7 @@
       body = '<h2>' + t('s6t') + '</h2>' + summary();
     }
     const prog = '<div class="qs-prog">' + [0, 1, 2, 3, 4, 5, 6].map(i => '<i class="' + (i <= W.step ? 'on' : '') + '"></i>').join('') + '</div>';
-    box.innerHTML = '<div class="qs-box" role="dialog" aria-modal="true"><div class="qs-top"><span class="qs-step">' + t('title').toUpperCase() + ' · ' + fill(t('stepOf'), {a: W.step + 1, b: LAST + 1}) + '</span>' + langSw() + '</div>' + prog + body +
+    box.innerHTML = '<div class="qs-box" role="dialog" aria-modal="true"><div class="qs-top"><span class="qs-step">' + t('title') + ' · ' + fill(t('stepOf'), {a: W.step + 1, b: LAST + 1}) + '</span>' + langSw() + '</div>' + prog + body +
       '<div class="qs-foot">' + (W.step > 0 ? '<button type="button" data-go="back">' + t('back') + '</button>' : '') +
       '<span class="sp"></span><button type="button" class="qs-link" data-go="skip">' + (W.rerun ? t('cancel') : t('skip')) + '</button>' +
       '<button type="button" class="main" data-go="' + (W.step === LAST ? 'done' : 'next') + '">' + (W.step === LAST ? t('done') : t('next')) + '</button></div></div>';
@@ -337,6 +345,8 @@
     });
     ['use', 'dens', 'clock', 'bpos'].forEach(k => q('[data-' + k + ']', b => b.onclick = () => { W[k] = b.dataset[k]; render(); }));
     q('[data-pal]', b => b.onclick = () => { W.pal = +b.dataset.pal; render(); });
+    q('[data-look]', b => b.onclick = () => { W.look = +b.dataset.look; const LK = window.ydLooks; if (LK && W.look >= 0 && LK.list[W.look]) W.ys = LK.list[W.look][1]; render(); });
+    q('[data-ys]', b => b.onclick = () => { W.ys = +b.dataset.ys; render(); });
     q('[data-tpl]', b => b.onclick = () => { W.tpl = +b.dataset.tpl; render(); });
     q('[data-bars]', b => b.onclick = () => { W.bars = b.dataset.bars === '1'; render(); });
     q('[data-edge]', b => b.onclick = () => { W.edge = b.dataset.edge === '1'; render(); });
@@ -373,6 +383,7 @@
     W = {step: 0, use: null, dens: null, clock: null, preset: 'classic', rank: PRESETS.map(p => p.id), kind: 'digital', h12: !!(state.clk && state.clk.h12), sec: !(state.clk && state.clk.sec === 0), sel: [], rerun: !!rerun,
       nick: (bm && bm[1] && bm[1].toLowerCase() !== 'yamato') ? bm[1] : '', bpos: (state.hidden && state.hidden.brand) ? 'off' : 'above',
       pal: Number.isInteger(state.palette) ? state.palette : 0, tpl: Number.isInteger(state.tpl) ? state.tpl : 8,
+      look: rerun ? -1 : 0, ys: Number.isInteger(state.ys) ? state.ys : 4,
       bars: mu.bars !== false, edge: mu.edge !== false, cur: (cx.cur | 0), clk2: (cx.clk | 0)};
     box = document.createElement('div'); box.id = 'ydQs';
     document.body.appendChild(box);

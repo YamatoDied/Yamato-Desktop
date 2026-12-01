@@ -9,10 +9,10 @@
   if (typeof HOST === 'undefined' || !HOST || (typeof SECONDARY !== 'undefined' && SECONDARY)) return;
   const $ = id => document.getElementById(id);
   const SEL = ['#notesPanel', '#progressPanel', '#sysPanel', '#mediaPanel', '#aiPanel', '#mwWidget', '#timerWidget', '#dailyWidget', '#calcWidget', '#pctWidget', '#chaosWidget', '#weatherWidget', '#mediaHubWidget', '#wkWidget1', '#wkWidget2', '#wkWidget3', '#wkWidget4', '#calWidget', '#remWidget', '#faceWidget', '#ringsWidget', '#nowpWidget', '#wxsqWidget', '#batrWidget',
-    '#openEditor', '#wxEmph', '#wxHide', '#restartBtn', '#quitBtn', '#lockBtn', '#hostHint'];
+    '#openEditor', '#dkMove', '#dkBtn', '#wxEmph', '#wxHide', '#restartBtn', '#quitBtn', '#lockBtn', '#hostHint'];
   const EDIT_SEL = ['.editor-shell', '#moveBar', '#kbSheet.open', '#moveLayer > *', '#aiShell'];
   /* 1.3.49: the EDIT / RESTART / LOCK / EXIT panel must work even when the widgets are NOT clickable (switch "Widgets can be clicked without Edit" off): before, it had no mouse then */
-  const EDGE_SEL = ['#openEditor', '#wxEmph', '#wxHide', '#restartBtn', '#quitBtn', '#lockBtn', '#hostHint'];
+  const EDGE_SEL = ['#openEditor', '#dkMove', '#dkBtn', '#wxEmph', '#wxHide', '#restartBtn', '#quitBtn', '#lockBtn', '#hostHint'];
   /* ... and when it hides itself (state.eu.a) its whole place stays a hot zone, so the mouse reaches the page there and the panel can appear */
   function edgeZone(out) {
     const eu = $('edgeUi'); if (!eu || !eu.classList.contains('eu-auto')) return;

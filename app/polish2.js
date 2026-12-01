@@ -27,16 +27,38 @@
       }).join('');
     }).join('');
   }
-  const ROOTS = ['#edgeUi', '#moveBar', '#moveLayer', '#kbSheet', '#aiChat', '#toast'];
+  /* 2.0 stage 4 (H): the settings window too - but not the live widget previews inside it (the Workshop templates, widget faces) */
+  const ROOTS = ['#edgeUi', '#moveBar', '#moveLayer', '#kbSheet', '#aiChat', '#toast', '.editor-shell'];
+  const SKIP = '.wk-widget,.wk-tpl-pv,.panel-code,.wk-lbl,.wk-b,.s2-ys-pv,.lk-pv,.ydg-pv,.clock-preview,.ck-pv,.qs-th,textarea,input,code,pre';
   function softIn(root) {
     const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); let n;
-    while ((n = w.nextNode())) { const v = n.nodeValue; if (v && v.trim().length > 2 && isCaps(v.replace(/Ctrl\+Alt\+\w|Ctrl|Alt|Shift/g, 'X'))) { const s = soft(v); if (s !== v) n.nodeValue = s; } else if (v && /[А-ЯA-Z]{3,}/.test(v) && v.indexOf(' · ') > 0) { const s = soft(v); if (s !== v) n.nodeValue = s; } }
+    while ((n = w.nextNode())) { const v = n.nodeValue; if (root.classList && root.classList.contains('editor-shell') && n.parentElement && n.parentElement.closest(SKIP)) continue; if (v && v.trim().length > 2 && isCaps(v.replace(/Ctrl\+Alt\+\w|Ctrl|Alt|Shift/g, 'X'))) { const s = soft(v); if (s !== v) n.nodeValue = s; } else if (v && /[А-ЯA-Z]{3,}/.test(v) && v.indexOf(' · ') > 0) { const s = soft(v); if (s !== v) n.nodeValue = s; } }
   }
   /* Stage 1 (E): this used to run 30 ms LATER, so the CAPS text was painted first and then replaced: a button whose text is re-set every few seconds
      (LOCK, every 3 s) blinked between "БЛОКУВАТИ" and "Блокувати" for ever. A MutationObserver callback runs before the next paint, so doing it
      right there means the CAPS text is never seen. Only the root that changed is walked; our own change triggers one more (empty) pass. */
-  function softAll() { ROOTS.forEach(sel => { const r = document.querySelector(sel); if (r) softIn(r); }); }
-  ROOTS.forEach(sel => { const r = document.querySelector(sel); if (r) new MutationObserver(() => softIn(r)).observe(r, {subtree: true, childList: true, characterData: true}); });
+  function softAll() { ROOTS.forEach(sel => { const r = document.querySelector(sel); if (r) { if (sel === '.editor-shell') softPart(r, r); else softIn(r); } }); }
+  ROOTS.forEach(sel => { const r = document.querySelector(sel); if (!r) return;
+    if (sel !== '.editor-shell') { new MutationObserver(() => softIn(r)).observe(r, {subtree: true, childList: true, characterData: true}); return; }
+    /* the settings window is big and some pages tick every second: only the changed parts are walked */
+    new MutationObserver(recs => { const seen = new Set(); recs.forEach(m => { const t = m.type === 'characterData' ? m.target.parentElement : m.target; if (t && !seen.has(t)) { seen.add(t); softPart(r, t); } }); }).observe(r, {subtree: true, childList: true, characterData: true});
+  });
+  /* word by word, for the settings: "НЕ на весь екран" -> "Не на весь екран", "ГАРЯЧА КЛАВІША (Ctrl+Alt+E)" -> "Гаряча клавіша (Ctrl+Alt+E)".
+     Only words written fully in capitals change; short Latin ones (GPU, BPM, GLSL) and the KEEP list stay. */
+  const LET = /[A-Za-zА-Яа-яІіЇїЄєҐґ]/, CAPW = /^[^a-zа-яіїєґ]*[A-ZА-ЯІЇЄҐ]{2,}[^a-zа-яіїєґ]*$/;
+  function soft2(s) {
+    if (!/[A-ZА-ЯІЇЄҐ]{2,}/.test(s)) return s;
+    let start = true;
+    return s.split(/(\s+)/).map(w => {
+      if (/^\s+$/.test(w) || !LET.test(w)) { if (/[.!?:]$/.test(w)) start = true; return w; }
+      const core = w.replace(/[^A-Za-zА-Яа-яІіЇїЄєҐґ]/g, ''), wasStart = start; start = /[.!?:]$/.test(w);
+      if (!wasStart && /^[ЗВІУАЙОКСЯ]$/.test(core) && /^[^A-Za-zА-Яа-яІіЇїЄєҐґ]*[ЗВІУАЙОКСЯ][^A-Za-zА-Яа-яІіЇїЄєҐґ]*$/.test(w)) return w.toLowerCase();   // a lone Ukrainian preposition left in capitals (ЧАТ З ШІ)
+      if (!CAPW.test(w) || KEEP.test(core) || (/^[A-Z]+$/.test(core) && core.length <= 4) || /\d/.test(w) && /^[A-Z0-9]+$/.test(core)) return w;
+      let o = w.toLowerCase(); if (wasStart) o = o.replace(/[a-zа-яіїєґ]/, c => c.toUpperCase());
+      return o;
+    }).join('');
+  }
+  function softPart(root, el) { if (el.closest && el.closest(SKIP)) return; const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); let n; while ((n = w.nextNode())) { if (n.parentElement && n.parentElement.closest(SKIP)) continue; const v = n.nodeValue; if (v && v.trim().length > 2) { const s = soft2(v); if (s !== v) n.nodeValue = s; } } }
   softAll();
 
   /* ---------------- 1. MOVE MODE ---------------- */
