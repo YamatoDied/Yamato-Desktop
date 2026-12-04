@@ -14,10 +14,10 @@
   const $ = id => document.getElementById(id), UA = () => state.uiLang !== 'EN', L = (u, e) => UA() ? u : e;
   const esc = v => String(v).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
   const mk = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
-  const SQK = ['face', 'cal', 'rings', 'wxsq', 'nowp', 'batr', 'rem'];
+  const SQK = ['face', 'cal', 'rings', 'wxsq', 'nowp', 'batr', 'act', 'rem'];
   const STD = ['nowp', 'rings', 'cal', 'batr'];   // the standard set. No weather: it goes online, so it waits in the catalogue
   /* what the wizard offers: key, name, icon (sq2.js has the icons of the square ones) */
-  const POOL = [['nowp', 'Плеєр', 'Player'], ['rings', 'Комп’ютер', 'Computer'], ['cal', 'Календар', 'Calendar'], ['batr', 'Батареї', 'Batteries'], ['rem', 'Нагадування', 'Reminders'], ['face', 'Циферблат', 'Clock face'],
+  const POOL = [['nowp', 'Плеєр', 'Player'], ['rings', 'Комп’ютер', 'Computer'], ['cal', 'Календар', 'Calendar'], ['batr', 'Батареї', 'Batteries'], ['act', 'Активність', 'Activity'], ['rem', 'Нагадування', 'Reminders'], ['face', 'Циферблат', 'Clock face'],
     ['timer', 'Таймер', 'Timer', '<circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4l2.5 1.5M9.5 3h5"/>'], ['daily', 'Задачі дня', 'Daily tasks', '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8.5 12l2.5 2.5 4.5-5"/>'],
     ['notesPanel', 'Нотатки', 'Notes', '<path d="M6 3.5h8l4 4v13H6zM9 11h6M9 15h6"/>'], ['calc', 'Калькулятор', 'Calculator', '<rect x="5" y="3" width="14" height="18" rx="3"/><path d="M8.5 7h7M9 12h.01M12 12h.01M15 12h.01M9 16h.01M12 16h.01M15 16h.01"/>'], ['wxsq', 'Погода', 'Weather']];
   const WKEYS = POOL.map(p => p[0]).concat(['musicw', 'progressPanel', 'sysPanel', 'mediaPanel', 'pct', 'chaos', 'weather', 'mediaHub', 'aiPanel', 'wk1', 'wk2', 'wk3', 'wk4']);

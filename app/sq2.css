@@ -15,6 +15,7 @@ body:not(.swin) #wxsqWidget{left:var(--sq-c0);top:var(--sq-r1)}
 body:not(.swin) #nowpWidget{left:var(--sq-c1);top:var(--sq-r1)}
 body:not(.swin) #remWidget{left:var(--sq-c2);top:var(--sq-r1)}
 body:not(.swin) #batrWidget{left:var(--sq-c0);top:calc(110px + 428px*var(--wgs,1))}
+body:not(.swin) #actWidget{left:var(--sq-c1);top:calc(110px + 428px*var(--wgs,1))}
 /* life: a soft entrance when switched on, a small lift under the mouse (the "scale" property, so the move offset in "transform" stays untouched) */
 .sq-widget{transition:--sc .16s cubic-bezier(.2,.8,.2,1),box-shadow .16s ease,background-color .35s ease}
 .sq-widget:hover{--sc:1.025}
@@ -73,7 +74,7 @@ html[data-ys="3"] .sq-head{letter-spacing:.16em}
 html[data-ys="2"] .sq-day.sq-today{box-shadow:none}
 
 /* settings: both cards sit in the DAILY WIDGETS group (ui3.css orders: timer 21 .. battery 24, the next group starts at 30) */
-html .editor-page.active[data-page="widgets"] .layout-card:is([data-wkey="face"],[data-wkey="rings"],[data-wkey="cal"],[data-wkey="wxsq"],[data-wkey="nowp"],[data-wkey="batr"],[data-wkey="rem"]){order:25}
+html .editor-page.active[data-page="widgets"] .layout-card:is([data-wkey="face"],[data-wkey="rings"],[data-wkey="cal"],[data-wkey="wxsq"],[data-wkey="nowp"],[data-wkey="batr"],[data-wkey="act"],[data-wkey="rem"]){order:25}
 /* settings: the list of reminders in the WIDGETS tab */
 .sq-ed-list{display:flex;flex-direction:column;gap:4px;margin:8px 0}
 .sq-ed-row{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:8px;background:rgba(var(--t),.05);font-size:12px;min-width:0}

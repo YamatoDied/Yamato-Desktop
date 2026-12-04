@@ -10,7 +10,7 @@
 :root{--yd-g:var(--accent,#8b7bff);--yd-g2:color-mix(in oklch,var(--accent,#8b7bff),#ff4f9a 60%)}
 #notesPanel{--yd-g:#ffb347;--yd-g2:var(--accent)}
 :is(#mwWidget,#mediaPanel,#nowpWidget,#mediaHubWidget){--yd-g:#ff4f9a;--yd-g2:#7c5cff}
-:is(#progressPanel,#ringsWidget){--yd-g:var(--accent);--yd-g2:#3ddc84}
+:is(#progressPanel,#ringsWidget,#actWidget){--yd-g:var(--accent);--yd-g2:#3ddc84}
 :is(#sysPanel,#aiPanel){--yd-g:#5ac8fa;--yd-g2:#7c5cff}
 :is(#weatherWidget,#wxsqWidget){--yd-g:#5ac8fa;--yd-g2:#ffd76a}
 #timerWidget{--yd-g:#ff7a59;--yd-g2:var(--accent)}

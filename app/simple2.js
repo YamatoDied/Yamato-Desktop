@@ -35,7 +35,7 @@
   }
   /* TIDY GRID (like Familiar): the big clock stays where it is; every visible widget goes into neat columns in the top-left corner,
      with the same gap between them. Only the saved offsets change, so Undo brings the old places back (button: wiz2.js, Ready layouts). */
-  const TIDY_ORDER = ['analog', 'mediaHub', 'musicw', 'weather', 'face', 'cal', 'rings', 'wxsq', 'nowp', 'batr', 'rem', 'pct', 'timer', 'daily', 'calc', 'notesPanel', 'progressPanel', 'sysPanel', 'mediaPanel', 'aiPanel', 'chaos', 'wk1', 'wk2', 'wk3', 'wk4'];
+  const TIDY_ORDER = ['analog', 'mediaHub', 'musicw', 'weather', 'face', 'cal', 'rings', 'wxsq', 'nowp', 'batr', 'act', 'rem', 'pct', 'timer', 'daily', 'calc', 'notesPanel', 'progressPanel', 'sysPanel', 'mediaPanel', 'aiPanel', 'chaos', 'wk1', 'wk2', 'wk3', 'wk4'];
   function tidy() {
     if (typeof state === 'undefined' || !state.offsets) return false;
     const W = innerWidth, H = innerHeight, M = Math.round(W * .018), TOP = 64, GAP = 14, BOTTOM = H - 64;

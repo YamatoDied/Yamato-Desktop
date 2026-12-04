@@ -8,7 +8,7 @@
 (function () {
   if (typeof HOST === 'undefined' || !HOST) return;
   const $ = id => document.getElementById(id);
-  const SEL = ['#notesPanel', '#progressPanel', '#sysPanel', '#mediaPanel', '#aiPanel', '#mwWidget', '#timerWidget', '#dailyWidget', '#calcWidget', '#pctWidget', '#chaosWidget', '#weatherWidget', '#mediaHubWidget', '#wkWidget1', '#wkWidget2', '#wkWidget3', '#wkWidget4', '#calWidget', '#remWidget', '#faceWidget', '#ringsWidget', '#nowpWidget', '#wxsqWidget', '#batrWidget'];
+  const SEL = ['#notesPanel', '#progressPanel', '#sysPanel', '#mediaPanel', '#aiPanel', '#mwWidget', '#timerWidget', '#dailyWidget', '#calcWidget', '#pctWidget', '#chaosWidget', '#weatherWidget', '#mediaHubWidget', '#wkWidget1', '#wkWidget2', '#wkWidget3', '#wkWidget4', '#calWidget', '#remWidget', '#faceWidget', '#ringsWidget', '#nowpWidget', '#wxsqWidget', '#batrWidget', '#actWidget'];
   const EDIT_SEL = ['.editor-shell', '#moveBar', '#kbSheet.open', '#moveLayer > *', '#aiShell'];
   const panel = out => { if (window.ydPanel) ydPanel.zones().forEach(r => { if (r.right - r.left >= 4 && r.bottom - r.top >= 4) out.push(box(r, r.drop ? 2 : 1)); }); };   // 2.0: the control panel says itself where it takes the mouse
   /* part 20: the things that were NOT in SEL (clocks, brand text, free labels): a click on them went to the file under them */

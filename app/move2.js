@@ -114,7 +114,7 @@
 
   /* ---------- 3. add widget ---------- */
   const GROUPS = [
-    {n: ['Квадратні', 'Squares'], k: ['face', 'cal', 'rings', 'wxsq', 'nowp', 'batr', 'rem']},
+    {n: ['Квадратні', 'Squares'], k: ['face', 'cal', 'rings', 'wxsq', 'nowp', 'batr', 'act', 'rem']},
     {n: ['Віджети', 'Widgets'], k: ['musicw', 'mediaHub', 'weather', 'notesPanel', 'daily', 'timer', 'progressPanel', 'sysPanel', 'mediaPanel', 'pct', 'calc', 'chaos', 'aiPanel']},
     {n: ['Годинник і написи', 'Clock and labels'], k: ['heroGroup', 'analog', 'brand', 'custom1', 'custom2', 'custom3', 'bottomGrid']},
     {n: ['Майстерня', 'Workshop'], k: ['wk1', 'wk2', 'wk3', 'wk4']}

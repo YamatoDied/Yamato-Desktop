@@ -88,6 +88,29 @@ def taskbar(p, q, post, body):
     if p == '/__tb/icon': return 200, icon(q), 'text/plain'
     return 404, b'no', 'text/plain'
 
+USE = {'on': False, 'a': None}
+
+
+def usage(q, post):
+    """the time in every program (act5.js): a made-up day with a break, so the session is shorter than the day"""
+    a = dict(x.split('=', 1) for x in q.split('&') if '=' in x)
+    s = int(time.time() // 600)
+    if post:
+        if 'clear' in a: USE['a'] = []
+        else: USE['on'] = a.get('on') == '1'
+        return 'ok'
+    if 'icon' in a: return icon(a['icon']).decode()
+    if USE['a'] is None:
+        rnd = random.Random(7); USE['a'] = []
+        progs = [('Google Chrome', 'chrome.exe', 0, 5), ('Visual Studio Code', 'code.exe', 0, 5), ('Cyberpunk 2077', 'cyberpunk2077.exe', 1, 3), ('Telegram', 'telegram.exe', 0, 2), ('Spotify', 'spotify.exe', 0, 1), ('Blender', 'blender.exe', 0, 2), ('File Explorer', 'explorer.exe', 0, 1), ('Discord', 'discord.exe', 0, 1), ('Some program with a very long name', 'x.exe', 0, 1), ('', '', 0, 1), ('Microsoft Word', 'winword.exe', 0, 1), ('Steam', 'steam.exe', 0, 1)]
+        for i, (n, x, g, w) in enumerate(progs):
+            sl = [[k, rnd.randint(10, 60 * w)] for k in range(s - 125, s + 1) if not s - 70 < k < s - 22 and (rnd.random() < .35 + w * .08)]
+            USE['a'].append({'id': '%012x' % (i + 1) if n else 'desk', 'n': n, 'x': x, 'g': g, 's': sl})
+    if 'id' in a:
+        p = next((x for x in USE['a'] if x['id'] == a['id']), {'s': []})
+        return json.dumps({'w': [{'n': 'Window %d of this program - a long title' % i, 's': [[k, v // i] for k, v in p['s'][::i]]} for i in range(1, 12)]})
+    return json.dumps({'on': USE['on'], 's': s, 'cur': '', 'a': USE['a']})
+
 class H(SimpleHTTPRequestHandler):
     def __init__(self, *a, **k):
         super().__init__(*a, directory=APP, **k)
@@ -130,6 +153,8 @@ class H(SimpleHTTPRequestHandler):
         q = self.path.split('?', 1)[1] if '?' in self.path else ''
         if p.startswith('/__tb/'):
             return self._send(*taskbar(p, q, self.command == 'POST', body))
+        if p == '/__activity':
+            return self._send(200, usage(q, self.command == 'POST').encode(), 'application/json')
         if p == '/__bg/list':
             items = [{'f': f, 'size': os.path.getsize(os.path.join(BG, f)), 't': 0} for f in sorted(os.listdir(BG)) if BGRE.match(f)]
             return self._send(200, json.dumps({'ok': True, 'items': items}).encode(), 'application/json')

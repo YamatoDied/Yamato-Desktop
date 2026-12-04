@@ -257,6 +257,7 @@ class HostContext : ApplicationContext
         indexPath = Path.Combine(appDir, "index.html");
         dataDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "YamatoDesktop");
         AppList.CustomFile = Path.Combine(dataDir, "apps-custom.txt");   // before the server starts: the first request builds the list of programs
+        Usage.FileName = Path.Combine(dataDir, "activity.txt");
         profileDir = Path.Combine(dataDir, "profile");
         stateFile = Path.Combine(dataDir, "state.json");
 
@@ -2449,6 +2450,14 @@ class HostContext : ApplicationContext
                 if (tj != null) Send(r, 200, "application/json; charset=utf-8", Encoding.UTF8.GetBytes(tj)); else SendText(r, tok ? 200 : 404, tok ? "ok" : "no");
                 return;
             }
+            if (path == "/__activity")   // 2.0 (2.5): the time in every program (class Usage)
+            {
+                System.Collections.Specialized.NameValueCollection q = c.Request.QueryString;
+                if (!post && q["icon"] != null) { SendText(r, 200, Usage.Icon(q["icon"], Path.Combine(dataDir, "icons"))); return; }
+                if (!post) { Send(r, 200, "application/json; charset=utf-8", Encoding.UTF8.GetBytes(Usage.Json(q["id"]))); return; }
+                if (q["clear"] == "1") Usage.Clear(); else Usage.Switch(q["m"], q["on"] == "1", q["w"] != "0");
+                SendText(r, 200, "ok"); return;
+            }
             if (path == "/__eq")   // Release 1.5: system-wide equalizer through Equalizer APO (class EqApo)
             {
                 string eqBody = post ? Encoding.UTF8.GetString(ReadBody(c.Request, 4096)) : null;
@@ -4504,6 +4513,7 @@ while($true){
             try { AskFlush(); } catch (Exception) { }   // 3.32: the settings are written first, then the windows are closed, and only then the local server
             exiting = true;
             try { DeskHide.Restore(); } catch (Exception) { }
+            try { Usage.Save(); } catch (Exception) { }
             try { watchTimer.Stop(); findTimer.Stop(); reEmbedTimer.Stop(); } catch (Exception) { }
             try { Native.UnregisterHotKey(msg.Handle, HK_EDIT); Native.UnregisterHotKey(msg.Handle, HK_ASSIST);
                   Native.UnregisterHotKey(msg.Handle, HK_MEDIA); Native.UnregisterHotKey(msg.Handle, HK_DESK); Native.UnregisterHotKey(msg.Handle, HK_RANDOM); } catch (Exception) { }
@@ -4537,7 +4547,7 @@ static class Afk
     }
     [DllImport("user32.dll")] static extern bool GetLastInputInfo(ref LASTINPUTINFO plii);
 
-    static uint GetIdleTimeSeconds()
+    public static uint Seconds()   // since the last key or mouse move
     {
         try
         {
@@ -4553,7 +4563,7 @@ static class Afk
         return 0;
     }
 
-    public static bool IsAfk() { return GetIdleTimeSeconds() >= (uint)AfkSec; }
+    public static bool IsAfk() { return Seconds() >= (uint)AfkSec; }
 }
 
 // 3.41: MUSIC. What the computer plays is listened to with WASAPI loopback (the same sound that goes to the speakers: any player, YouTube, Spotify ...).
@@ -4606,7 +4616,7 @@ static class AudioTap
     }
 
     [ComImport, Guid("C02216F6-8C67-4B5B-9D00-D008E73E0064"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-    interface IAudioMeterInformation
+    public interface IAudioMeterInformation
     {
         [PreserveSig] int GetPeakValue(out float peak);
     }
@@ -6501,6 +6511,21 @@ static class TaskWins
             Thread.Sleep(280);
         }
     }
+    // the program in front, for the Activity widget: {name, path for its icon, exe file, title}; an empty name = the desktop, null = nobody is at the computer (lock screen)
+    public static string[] Front()
+    {
+        IntPtr h = Native.GetForegroundWindow(); if (h == IntPtr.Zero) return null;
+        IntPtr o = GetAncestor(h, 3); if (o != IntPtr.Zero) h = o;
+        StringBuilder sb = new StringBuilder(64); Native.GetClassName(h, sb, 64); string c = sb.ToString(); uint pid; Native.GetWindowThreadProcessId(h, out pid);
+        string[] desk = { "", "", "", "" };
+        if (c == "Progman" || c == "WorkerW" || c == "Shell_TrayWnd" || c == "Shell_SecondaryTrayWnd" || pid == (uint)Process.GetCurrentProcess().Id || (Own != null && Own(h))) return desk;
+        Grp g; lock (lk) g = GroupOf(h);
+        string exe = Path.GetFileName(g.Exe).ToLowerInvariant();
+        if (exe == "lockapp.exe" || exe == "logonui.exe") return null;
+        if (exe.Length == 0 || exe == "searchhost.exe" || exe == "startmenuexperiencehost.exe" || exe == "shellexperiencehost.exe" || (exe == "explorer.exe" && c != "CabinetWClass")) return desk;   // the Start menu, the search, Alt+Tab
+        sb = new StringBuilder(300); Native.GetWindowText(h, sb, 300);
+        return new string[] { g.Name.Length > 0 ? g.Name : exe, PathOf(g), g.Aum.Contains("!") ? g.Aum.ToLowerInvariant() : exe, sb.ToString() };
+    }
     static Win Find(string h) { long v; if (!long.TryParse(h, out v)) return null; lock (lk) foreach (Win w in wins) if (w.H.ToInt64() == v && Native.IsWindow(w.H)) return w; return null; }
     static Grp FindGrp(string g) { lock (lk) { Grp r; return g != null && groups.TryGetValue(g, out r) ? r : null; } }
     static string PathOf(Grp g) { return g.Aum.Contains("!") ? @"shell:AppsFolder\" + g.Aum : g.Exe; }
@@ -6569,6 +6594,117 @@ static class TaskWins
     }
 }
 
+// 2.0 (stage 2.5): the time spent in every program, for the widget "Activity" (act5.js). Counted only while some monitor shows the widget, kept for 24 hours in activity.txt
+// (names of programs only) and never sent anywhere. The titles of windows stay in the memory. Time lies in slots of 10 minutes (UTC); "the current session" is worked out from them by the page.
+static class Usage
+{
+    class Row { public string Id, Name = "", Path = "", Exe = ""; public Dictionary<int, int> S = new Dictionary<int, int>(); public Dictionary<string, Row> W = new Dictionary<string, Row>(); }   // S: slot -> milliseconds, W: its windows
+    const int DAY = 144, AWAY = 180, FILM = 10800;   // seconds without keyboard and mouse: nobody is here; a film (the screen is kept on AND there is sound) is watched for longer. Some programs keep the screen on all the time, so that alone says nothing
+    public static string FileName;
+    static readonly object lk = new object();
+    static readonly Dictionary<string, Row> rows = new Dictionary<string, Row>();
+    static readonly List<string> who = new List<string>();   // the monitors that show the widget
+    static bool titles = true, loaded = false, dirty = false; static string cur = ""; static int at = 0, saved = 0; static System.Threading.Timer timer;
+    [DllImport("powrprof.dll")] static extern int CallNtPowerInformation(int level, IntPtr i, int il, out uint o, int ol);
+    static bool ScreenHeld() { uint e; return CallNtPowerInformation(16, IntPtr.Zero, 0, out e, 4) == 0 && (e & 2) != 0; }   // SystemExecutionState, ES_DISPLAY_REQUIRED
+    static int Slot { get { return (int)((DateTime.UtcNow - new DateTime(1970, 1, 1)).TotalMinutes / 10); } }
+
+    public static void Switch(string mon, bool on, bool wins)
+    {
+        lock (lk)
+        {
+            Load(); who.Remove(mon ?? ""); if (on) { who.Add(mon ?? ""); titles = wins; }
+            if (!titles) foreach (Row r in rows.Values) r.W.Clear();
+            if (who.Count > 0 && timer == null) { at = Environment.TickCount; timer = new System.Threading.Timer(delegate { try { Tick(); } catch (Exception) { } }, null, 3000, 3000); }
+            else if (who.Count == 0 && timer != null) { timer.Dispose(); timer = null; cur = ""; Save(); }
+        }
+    }
+    public static void Clear() { lock (lk) { Load(); rows.Clear(); dirty = true; Save(); } }
+    static void Tick()
+    {
+        string[] f = null; uint idle = Afk.Seconds(); if (idle < AWAY || (idle < FILM && ScreenHeld() && Snd.Playing())) f = TaskWins.Front();
+        lock (lk)
+        {
+            if (timer == null) return;
+            int now = Environment.TickCount, dt = unchecked(now - at); at = now; cur = "";
+            if (f == null || dt <= 0 || dt > 15000) return;   // a longer step = the computer slept
+            string id = f[0].Length == 0 ? "desk" : Shell.Id("act:" + f[0]); Row r;
+            if (!rows.TryGetValue(id, out r)) { r = new Row(); r.Id = id; rows[id] = r; }
+            r.Name = f[0]; r.Path = f[1]; r.Exe = f[2]; cur = id; int s = Slot; Add(r, s, dt);
+            string t = titles ? Title(f[3], f[0]) : ""; Row w;
+            if (t.Length > 0) { if (!r.W.TryGetValue(t, out w)) { if (r.W.Count > 250) Old(r.W, s - 6); if (r.W.Count > 250) r.W.Clear(); w = new Row(); r.W[t] = w; } Add(w, s, dt); }
+            dirty = true; if (unchecked(now - saved) > 60000) { Old(rows, s - DAY); foreach (Row x in rows.Values) Old(x.W, s - DAY); Save(); }
+        }
+    }
+    static void Add(Row r, int s, int ms) { int v; r.S.TryGetValue(s, out v); r.S[s] = v + ms; }
+    static void Old(Dictionary<string, Row> d, int min)
+    {
+        foreach (string k in new List<string>(d.Keys))
+        {
+            Row r = d[k]; foreach (int s in new List<int>(r.S.Keys)) if (s <= min) r.S.Remove(s);
+            if (r.S.Count == 0) d.Remove(k);
+        }
+    }
+    // "(3) Song - YouTube - Google Chrome" -> "Song - YouTube"; a private window has no title here
+    static string Title(string t, string prog)
+    {
+        if (Regex.IsMatch(t, @"incognito|inprivate|private brows|інкогніто|инкогнито|приватн|анонімн", RegexOptions.IgnoreCase)) return "";
+        t = Regex.Replace(t, "[​-‏ ]", " ").Replace("  ", " ").Trim(); t = Regex.Replace(t, @"^(\(\d+\+?\)|[●•*])\s*", "");
+        t = Regex.Replace(t, @"\s[-–—]\s(Google Chrome|Microsoft ?Edge|Mozilla Firefox|Opera|Brave|Vivaldi|" + Regex.Escape(prog) + @")( \([^)]*\))?$", "", RegexOptions.IgnoreCase);
+        t = Regex.Replace(t, @"\s(and|та ще|і ще|и еще|и ещё)\s\d+\s(more|стор|стр).*$", "");   // Edge counts its tabs in the title
+        t = t.Trim(); return t.Length > 120 ? t.Substring(0, 120) : t;
+    }
+    static void Load()
+    {
+        if (loaded) return; loaded = true;
+        try
+        {
+            if (FileName == null || !File.Exists(FileName)) return;
+            foreach (string ln in File.ReadAllLines(FileName, Encoding.UTF8))
+            {
+                string[] p = ln.Split('\t'); if (p.Length < 5) continue; Row r = new Row(); r.Id = p[0]; r.Name = p[1]; r.Path = p[2]; r.Exe = p[3];
+                foreach (string x in p[4].Split(' ')) { string[] kv = x.Split(':'); int k, v; if (kv.Length == 2 && int.TryParse(kv[0], out k) && int.TryParse(kv[1], out v)) r.S[k] = v; }
+                rows[r.Id] = r;
+            }
+            Old(rows, Slot - DAY);
+        }
+        catch (Exception) { }
+    }
+    public static void Save()
+    {
+        lock (lk)
+        {
+            saved = Environment.TickCount; if (!dirty || FileName == null) return;
+            try
+            {
+                List<string> l = new List<string>();
+                foreach (Row r in rows.Values) { List<string> s = new List<string>(); foreach (KeyValuePair<int, int> kv in r.S) s.Add(kv.Key + ":" + kv.Value); l.Add(string.Join("\t", new string[] { r.Id, r.Name.Replace('\t', ' '), r.Path, r.Exe, string.Join(" ", s.ToArray()) })); }
+                File.WriteAllLines(FileName + ".tmp", l.ToArray(), new UTF8Encoding(false)); if (File.Exists(FileName)) File.Delete(FileName); File.Move(FileName + ".tmp", FileName); dirty = false;
+            }
+            catch (Exception) { }
+        }
+    }
+    static string Slots(Row r, int s) { StringBuilder sb = new StringBuilder(); foreach (KeyValuePair<int, int> kv in r.S) if (kv.Key > s - DAY) sb.Append(sb.Length > 0 ? "," : "").Append('[').Append(kv.Key).Append(',').Append((kv.Value + 500) / 1000).Append(']'); return sb.ToString(); }
+    // s: [slot, seconds]. Without an id: the programs; with one: the windows of that program
+    public static string Json(string id)
+    {
+        lock (lk)
+        {
+            Load(); int s = Slot, i = 0; Row p; StringBuilder sb = new StringBuilder("{\"on\":").Append(timer != null ? "true" : "false").Append(",\"s\":").Append(s).Append(",\"cur\":\"").Append(cur).Append('"');
+            if (!string.IsNullOrEmpty(id))
+            {
+                sb.Append(",\"w\":["); if (rows.TryGetValue(id, out p)) foreach (KeyValuePair<string, Row> kv in p.W) sb.Append(i++ > 0 ? "," : "").Append("{\"n\":\"").Append(Shell.Esc(kv.Key)).Append("\",\"s\":[").Append(Slots(kv.Value, s)).Append("]}");
+                return sb.Append("]}").ToString();
+            }
+            sb.Append(",\"a\":[");
+            foreach (Row r in rows.Values)
+                sb.Append(i++ > 0 ? "," : "").Append("{\"id\":\"").Append(r.Id).Append("\",\"n\":\"").Append(Shell.Esc(r.Name)).Append("\",\"x\":\"").Append(Shell.Esc(r.Exe)).Append("\",\"g\":").Append(Regex.IsMatch(r.Path, @"\\(steamapps|epic games|riot games|gog games|gog galaxy\\games|ubisoft game launcher\\games|xboxgames|battle\.net|roblox)\\", RegexOptions.IgnoreCase) ? 1 : 0).Append(",\"s\":[").Append(Slots(r, s)).Append("]}");
+            return sb.Append("]}").ToString();
+        }
+    }
+    public static string Icon(string id, string dir) { string p = ""; lock (lk) { Row r; if (id != null && rows.TryGetValue(id, out r)) p = r.Path; } return p.Length == 0 ? "" : AppList.IconOf("u" + id, p, dir); }
+}
+
 // the sound of Windows: the devices (also Bluetooth headphones that are not connected yet), the main volume, the volume of every program
 static class Snd
 {
@@ -6625,6 +6761,8 @@ static class Snd
     static readonly Shell.PKEY PK_NAME = new Shell.PKEY("a45c254e-df1c-4efd-8020-67d146a850e0", 2), PK_HW = new Shell.PKEY("026e516e-b814-414b-83cd-856d6fef4822", 2), PK_FORM = new Shell.PKEY("1da5d803-d492-4edd-8c23-e0c0ffee7f0e", 0), PK_BOX = new Shell.PKEY("8c7ed206-3f8a-4827-b3ab-ae9e1faefc6c", 2);
     static object Act(IDev d, string iid) { Guid g = new Guid(iid); object o; return d != null && d.Activate(ref g, 23, IntPtr.Zero, out o) == 0 ? o : null; }
     static IEnum En() { return (IEnum)new AudioTap.MMDeviceEnumeratorCom(); }
+    // something can be heard right now
+    public static bool Playing() { float p = 0; AudioTap.IAudioMeterInformation m = (AudioTap.IAudioMeterInformation)Act(Def(), "C02216F6-8C67-4B5B-9D00-D008E73E0064"); if (m != null) m.GetPeakValue(out p); return p > .0005f; }
     static IDev Def() { IDev d; return En().GetDefaultAudioEndpoint(0, 1, out d) == 0 ? d : null; }
     class Out { public string Id, Name, Hw, Box; public int State, Form; public IDev D; public string Bt; }
     // the device behind an endpoint; for Bluetooth it is the part that can be asked to connect
