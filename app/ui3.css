@@ -191,31 +191,6 @@ html .editor-page.active[data-page="widgets"] .layout-card:not([data-wkey]){orde
 }
 
 /* ---------- 3) presets: quick slots ---------- */
-.slot-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:12px}
-.slot-card{position:relative;display:flex;flex-direction:column;gap:10px;min-height:128px;padding:12px 12px 10px;border-radius:14px;border:1px solid var(--ed-line);background:rgba(255,255,255,.03);transition:border-color .18s,transform .18s,background .18s,box-shadow .18s;overflow:hidden}
-.slot-card.full{cursor:pointer;background:linear-gradient(180deg,color-mix(in srgb,var(--ed-acc) 9%,transparent),rgba(255,255,255,.02))}
-.slot-card.full:hover,.slot-card.full:focus-visible{border-color:color-mix(in srgb,var(--ed-acc) 60%,transparent);transform:translateY(-2px);box-shadow:0 10px 24px rgba(0,0,0,.3);outline:none}
-.slot-card.empty{border-style:dashed;background:transparent}
-.slot-card.last{border-color:rgba(88,214,141,.55);box-shadow:0 0 0 1px rgba(88,214,141,.25) inset}
-.slot-n{position:absolute;right:10px;top:6px;font-size:30px;font-weight:800;line-height:1;color:rgba(231,238,243,.07);pointer-events:none}
-.slot-card.full .slot-n{top:9px;right:auto;left:9px;z-index:2;font-size:11px;font-weight:700;line-height:1;padding:3px 8px;border-radius:99px;background:rgba(6,10,14,.72);color:#fff;border:1px solid rgba(255,255,255,.2)}
-.slot-body{flex:1;display:flex;flex-direction:column;gap:6px;min-width:0}
-.slot-sw{display:flex;height:34px;border-radius:9px;overflow:hidden;border:1px solid rgba(255,255,255,.14)}
-.slot-sw span{flex:1;display:block}
-.slot-name{font-size:13px;font-weight:600;color:#e4f1fa;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:26px}
-.slot-meta{font-size:10px;letter-spacing:.08em;color:rgba(231,238,243,.45)}
-.slot-card.last .slot-meta{color:#8fe0b0}
-.slot-empty{flex:1;display:flex;align-items:center;font-size:10.5px;letter-spacing:.14em;color:rgba(231,238,243,.3)}
-.slot-act{display:flex;gap:6px}
-.slot-act .mini-act{flex:1;white-space:nowrap}
-.slot-act .mini-act.armed,.preset-row .mini-act.armed{color:#ffb4a2;border-color:rgba(255,140,110,.5)}
-.preset-row{border-radius:12px;gap:8px;flex-wrap:wrap}
-.preset-row.last{border-color:rgba(88,214,141,.4)}
-.preset-row .ex-input{flex:1 1 140px;min-width:110px}
-.preset-row .preset-sw{border-radius:7px}
-.preset-slot-sel{flex:none;height:30px;border-radius:8px;border:1px solid var(--ed-line);background:rgba(255,255,255,.05);color:inherit;font:inherit;font-size:11px;padding:0 6px}
-.preset-row .mini-act.primary{color:var(--ed-acc);border-color:color-mix(in srgb,var(--ed-acc) 40%,transparent)}
-@media (max-width:1100px){.slot-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 /* ---------- 4) sliders: the colour of the wallpaper (--accent) ---------- */
 html input[type=range]:not(.mw-range){-webkit-appearance:none;appearance:none;width:100%;height:22px;margin:2px 0 0;padding:0;background:transparent;cursor:pointer;outline:none;--p:50%;--sl:var(--accent,#73a8d4)}

@@ -97,6 +97,7 @@ static class Native
     [DllImport("user32.dll")] public static extern bool DestroyIcon(IntPtr h);
     [DllImport("gdi32.dll")] public static extern bool DeleteObject(IntPtr h);
     [DllImport("user32.dll")] public static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);   // YD Release: media keys (volume, previous, next, play/pause)
+    [DllImport("user32.dll")] public static extern void mouse_event(uint flags, int dx, int dy, uint data, UIntPtr extra);
     // 2.9: system info (CPU load from the system times, installed / free memory)
     [StructLayout(LayoutKind.Sequential)]
     public struct MEMORYSTATUSEX
@@ -1504,11 +1505,28 @@ class HostContext : ApplicationContext
         bool inside = false;
         for (int i = 0; i + 4 < rc.Length; i += 5)
         {
-            if (cx >= rc[i] && cy >= rc[i + 1] && cx < rc[i] + rc[i + 2] && cy < rc[i + 1] + rc[i + 3]) { inside = true; if (rc[i + 4] == 1) solid = true; }
+            if (cx >= rc[i] && cy >= rc[i + 1] && cx < rc[i] + rc[i + 2] && cy < rc[i + 1] + rc[i + 3]) { inside = true; if (rc[i + 4] != 0) solid = true; }   // 2 = the dock: it also takes desktop icons (OverDock)
         }
         return inside && DesktopHit(px, py, s);
     }
     // part 22: the page owns this point: a widget (an icon / folder lying on it wins) or the Edit window (it covers icons, nothing wins over it)
+    // 2.0: a desktop icon was dragged onto the dock
+    bool OverDock(int px, int py, Slot s)
+    {
+        if (!Alive(s) || !OverWidget(px, py, s)) return false;
+        int[] rc; double dpr; lock (hitLock) { rc = s.HitRects; dpr = s.HitDpr; }
+        double cx = (px - s.Bounds.Left) / dpr, cy = (py - s.Bounds.Top) / dpr;
+        for (int i = 0; i + 4 < rc.Length; i += 5) if (rc[i + 4] == 2 && cx >= rc[i] && cy >= rc[i + 1] && cx < rc[i] + rc[i + 2] && cy < rc[i + 1] + rc[i + 3]) return true;
+        return false;
+    }
+    bool iconDrag = false; int dragX, dragY;   // the left button went down on an icon here
+    // the real release was kept from Explorer: Esc ends its drag (the icon stays where it was), then it gets a release after all
+    static void EndDrop(int mon)
+    {
+        Native.keybd_event(0x1B, 0, 0, UIntPtr.Zero); Native.keybd_event(0x1B, 0, 2, UIntPtr.Zero); Thread.Sleep(60);
+        Native.mouse_event(4, 0, 0, 0, UIntPtr.Zero); Thread.Sleep(60);
+        TaskWins.Dropped(mon, AppList.AddDesktopSelection());
+    }
     bool OverPage(int px, int py, Slot s) { bool solid; return OverWidget(px, py, s, out solid) && (solid || !OverIcon(px, py)); }
     bool OverDesktop(int px, int py, Slot s)
     {
@@ -1654,6 +1672,13 @@ class HostContext : ApplicationContext
         }
         if (!over && pad != null) pad.Place(0, 0, false);   // this click belongs to somebody else: the pad must not lie under it
         if (isUp && !over && OverDesktop(mx, my, s)) { iconDirty = true; iconWake.Set(); }   // an icon may have been moved, sorted, deleted ...
+        bool dropped = false;
+        if (btn == 1 && isDown) { iconDrag = !over && OverIcon(mx, my); dragX = mx; dragY = my; }
+        else if (btn == 1 && iconDrag)
+        {
+            iconDrag = false; Slot ds = SlotAt(mx, my);
+            if (Math.Abs(mx - dragX) + Math.Abs(my - dragY) > 12 && OverDock(mx, my, ds)) { dropped = true; int mon = ds.Id; Thread t = new Thread(delegate() { try { EndDrop(mon); } catch (Exception) { } }); t.SetApartmentState(ApartmentState.STA); t.IsBackground = true; t.Start(); }
+        }
         if (isDown)
         {
             if (over)
@@ -1676,9 +1701,9 @@ class HostContext : ApplicationContext
             }
             return false;
         }
-        if (iconPress && isUp) { iconPress = false; iconDirty = true; iconWake.Set(); return false; }   // the icon may have been dragged somewhere else: rescan soon
+        if (iconPress && isUp) { iconPress = false; iconDirty = true; iconWake.Set(); return dropped; }   // the icon may have been dragged somewhere else: rescan soon
         if (fxDown && btn == fxBtn) { fxDown = false; PostMouse(s, upMsg, mx, my, 0, false); }
-        return false;   // a release without our press (it started on the desktop): not ours
+        return dropped;   // a release without our press (it started on the desktop): not ours
     }
     // keys while the page has a text field in focus: posted to the page, not given to the program that has the focus
     bool HandleKey(int m, IntPtr lParam)
@@ -2140,6 +2165,14 @@ class HostContext : ApplicationContext
                     return;
                 }
                 SendText(r, 404, "not found");
+                return;
+            }
+            if (path == "/__setup/save")   // 2.0: a whole desktop as one file: "YAMATO1", a line of JSON from the page and, when f names an own wallpaper, its picture / video. The user picks the place in a Windows dialog
+            {
+                byte[] sd = post ? ReadBody(c.Request, 1048576) : null; string sf = c.Request.QueryString["f"] ?? "";
+                if (sd == null || sd.Length == 0) { SendText(r, 400, "empty"); return; }
+                string sp = Regex.IsMatch(sf, @"^bg_\d+\.[a-z0-9]{2,5}$") ? Path.Combine(Path.Combine(dataDir, "media"), sf) : null; if (sp != null && !File.Exists(sp)) sp = null;
+                Send(r, 200, "application/json; charset=utf-8", Encoding.UTF8.GetBytes(Setup.Save(sd, sp, c.Request.QueryString["n"] ?? "")));
                 return;
             }
             if (path == "/__sys/mouse" || path == "/__sys/brightness")   // Release 1.4 part 28 (part 35: was nested inside the /__yt/ block = always 404 on the real host): Workshop widgets: the mouse speed and the screen brightness
@@ -5168,6 +5201,27 @@ static class AppList
         }
         return "{\"id\":\"" + Hash("custom:" + picked) + "\",\"n\":\"" + Esc(name) + "\"}";
     }
+    // the icons selected on the desktop join the list (one that is a program of the list already keeps its id): "id,id". STA thread
+    public static string AddDesktopSelection()
+    {
+        List<string> ids = new List<string>();
+        try
+        {
+            System.Reflection.BindingFlags M = System.Reflection.BindingFlags.InvokeMethod, G = System.Reflection.BindingFlags.GetProperty;
+            object sh = Activator.CreateInstance(Type.GetTypeFromProgID("Shell.Application")), win = Call(Call(sh, "Windows", M), "FindWindowSW", M, 0, 0, 8, 0, 1);   // 8 = the desktop, 1 = with its automation object
+            object sel = Call(Call(win, "Document", G), "SelectedItems", M); int n = Convert.ToInt32(Call(sel, "Count", G));
+            for (int i = 0; i < n && i < 12; i++)
+            {
+                object o = Call(sel, "Item", M, i); string p = Call(o, "Path", G) as string, nm = Call(o, "Name", G) as string; if (string.IsNullOrEmpty(p)) continue;
+                if (p.StartsWith("::")) p = "shell:" + p;   // This PC, the Recycle Bin
+                string id = null; foreach (Item it in Get(false)) if (it.Path.Equals(p, StringComparison.OrdinalIgnoreCase)) id = it.Id;
+                if (id == null) { Match m = Regex.Match(AddPath(p, string.IsNullOrEmpty(nm) ? NameOf(p) : nm), "\"id\":\"([0-9a-f]+)\""); if (m.Success) id = m.Groups[1].Value; }
+                if (id != null) ids.Add(id);
+            }
+        }
+        catch (Exception) { }
+        return string.Join(",", ids.ToArray());
+    }
     public static bool RemoveCustom(string id)
     {
         Item it = Find(id); if (it == null || it.Kind != "custom") return false;
@@ -6419,10 +6473,44 @@ static class Shell
     }
 }
 
+// 2.0 (stage 2.6): saving a desktop as a .yamato file
+static class Setup
+{
+    public static void Write(string file, byte[] head, string media)
+    {
+        string tmp = file + ".tmp";
+        using (FileStream o = new FileStream(tmp, FileMode.Create, FileAccess.Write))
+        {
+            byte[] m = Encoding.ASCII.GetBytes("YAMATO1\n"); o.Write(m, 0, m.Length); o.Write(head, 0, head.Length); o.WriteByte(10);
+            if (media != null) using (FileStream i = new FileStream(media, FileMode.Open, FileAccess.Read, FileShare.ReadWrite)) i.CopyTo(o);
+        }
+        if (File.Exists(file)) File.Delete(file); File.Move(tmp, file);
+    }
+    public static string Save(byte[] head, string media, string name)
+    {
+        string res = "{\"cancel\":true}"; foreach (char ch in Path.GetInvalidFileNameChars()) name = name.Replace(ch, ' '); name = name.Trim(); if (name.Length == 0) name = "Yamato";
+        Thread t = new Thread(delegate()
+        {
+            try
+            {
+                using (Form top = new Form())   // an invisible topmost owner: without one the dialog opens behind the other windows
+                using (SaveFileDialog d = new SaveFileDialog())
+                {
+                    top.TopMost = true; top.ShowInTaskbar = false; top.FormBorderStyle = FormBorderStyle.None; top.Opacity = 0; top.Size = new Size(1, 1); top.StartPosition = FormStartPosition.CenterScreen; top.Show(); top.Activate();
+                    d.Title = "Yamato Desktop"; d.Filter = "Yamato Desktop|*.yamato"; d.DefaultExt = "yamato"; d.AddExtension = true; d.FileName = name + ".yamato"; d.InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
+                    if (d.ShowDialog(top) == DialogResult.OK) { Write(d.FileName, head, media); res = "{\"ok\":true,\"n\":\"" + Shell.Esc(Path.GetFileName(d.FileName)) + "\"}"; }
+                }
+            }
+            catch (Exception e) { res = "{\"err\":\"" + Shell.Esc(e.Message) + "\"}"; }
+        });
+        t.SetApartmentState(ApartmentState.STA); t.IsBackground = true; t.Start(); t.Join(); return res;
+    }
+}
+
 // the windows a taskbar shows, grouped by program
 static class TaskWins
 {
-    class Grp { public string Id, Name, Aum, Exe; public string[] Pins; }
+    class Grp { public string Id, Name, Aum, Exe; public string[] Pins; public bool Game; }
     class Win { public IntPtr H; public string Title; public Grp G; public bool Min, Act; }
     class Known { public uint Pid; public Grp G; public int At; }
     [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr h, uint cmd);
@@ -6449,9 +6537,28 @@ static class TaskWins
         if (!groups.TryGetValue(id, out g))
         {
             g = new Grp(); g.Id = id; g.Aum = aum; g.Exe = exe; string n; g.Pins = AppList.Match(aum, exe, out n);
-            g.Name = n ?? (exe.Length > 0 ? Shell.NameOf(exe) : ""); groups[id] = g;
+            g.Name = n ?? (exe.Length > 0 ? Shell.NameOf(exe) : ""); g.Game = IsGame(exe); groups[id] = g;
         }
         k = new Known(); k.Pid = pid; k.G = g; k.At = Environment.TickCount; known[h] = k; return g;
+    }
+    // is it a game? Windows keeps its own list (the Game Bar); a game it does not know yet is told by the folder of its store
+    static readonly Regex GameDir = new Regex(@"\\(steamapps\\common|XboxGames|GOG Games|GOG Galaxy\\Games|Riot Games|Ubisoft Game Launcher\\games|EA Games|Origin Games|Epic Games\\(?!Launcher))\\", RegexOptions.IgnoreCase), NoGame = new Regex(@"wallpaper_engine|launcher[^\\]*$|riot ?client|steamvr|\\(blender|obs studio|soundpad|aseprite|krita)\\|crash[^\\]*$", RegexOptions.IgnoreCase);
+    static HashSet<string> games = null; static int gamesAt = 0;
+    static bool IsGame(string exe)
+    {
+        if (exe.Length == 0) return false;
+        if (games == null || unchecked(Environment.TickCount - gamesAt) > 600000)
+        {
+            HashSet<string> s = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            try
+            {
+                using (RegistryKey k = Registry.CurrentUser.OpenSubKey(@"System\GameConfigStore\Children"))
+                    if (k != null) foreach (string n in k.GetSubKeyNames()) using (RegistryKey c = k.OpenSubKey(n)) { string p = c == null ? null : c.GetValue("MatchedExeFullPath") as string; if (!string.IsNullOrEmpty(p)) s.Add(p); }
+            }
+            catch (Exception) { }
+            games = s; gamesAt = Environment.TickCount;
+        }
+        return games.Contains(exe) || (GameDir.IsMatch(exe) && !NoGame.IsMatch(exe));
     }
     static void Scan()
     {
@@ -6476,6 +6583,8 @@ static class TaskWins
         if (known.Count > 400) known.Clear();
         wins = l;
     }
+    static int dropN = Environment.TickCount & 0xFFFF; static string drop = "";   // what was dropped on the dock last: "number:monitor:id,id" (no ids = it cannot be added)
+    public static void Dropped(int mon, string ids) { lock (lk) { drop = (++dropN) + ":" + mon + ":" + ids; lastAt -= 1000; groups.Clear(); known.Clear(); } }
     static IntPtr FocusWin() { GUITHREADINFO g = new GUITHREADINFO(); g.cb = Marshal.SizeOf(typeof(GUITHREADINFO)); return GetGUIThreadInfo(0, ref g) && g.focus != IntPtr.Zero ? g.focus : Native.GetForegroundWindow(); }
     static string LangJson()
     {
@@ -6493,11 +6602,11 @@ static class TaskWins
         lock (lk)
         {
             if (unchecked(Environment.TickCount - lastAt) < 200) return last;   // several monitors ask at the same time
-            Scan(); StringBuilder sb = new StringBuilder("\"w\":["); int i = 0;
+            Scan(); StringBuilder sb = new StringBuilder("\"w\":["); int i = 0; bool game = false; foreach (Win w in wins) if (w.G.Game) game = true;
             List<Win> o = new List<Win>(wins); o.Sort(delegate(Win a, Win b) { return a.H.ToInt64().CompareTo(b.H.ToInt64()); });   // the order must not jump when another window comes to the front
             foreach (Win w in o)
                 sb.Append(i++ > 0 ? "," : "").Append("{\"h\":").Append(w.H.ToInt64()).Append(",\"g\":\"").Append(w.G.Id).Append("\",\"n\":\"").Append(Shell.Esc(w.G.Name)).Append("\",\"p\":\"").Append(string.Join(" ", w.G.Pins)).Append("\",\"t\":\"").Append(Shell.Esc(w.Title)).Append("\",\"m\":").Append(w.Min ? 1 : 0).Append(",\"a\":").Append(w.Act ? 1 : 0).Append('}');
-            sb.Append("],").Append(LangJson()); last = sb.ToString(); lastAt = Environment.TickCount; return last;
+            sb.Append("],\"gm\":").Append(game ? 1 : 0).Append(",\"dr\":\"").Append(drop).Append("\",").Append(LangJson()); last = sb.ToString(); lastAt = Environment.TickCount; return last;
         }
     }
     // a long request: answers when something changed (or after 15 s)

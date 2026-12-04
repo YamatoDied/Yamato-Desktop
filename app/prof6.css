@@ -1,0 +1,49 @@
+/* prof6.css - the profiles: the settings page and the row in the control centre */
+#profPage{display:contents}
+#profPage>.layout-card{flex:none}
+.pf6-i svg{width:100%;height:100%;display:block}
+.pf6-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(176px,1fr));gap:12px}
+.pf6-t{position:relative;border-radius:16px;background:rgba(255,255,255,.045);box-shadow:inset 0 0 0 1px rgba(255,255,255,.07);overflow:hidden;transition:background-color .18s,box-shadow .18s}
+.pf6-t:hover{background:rgba(255,255,255,.085)}
+.pf6-t.on{box-shadow:inset 0 0 0 2px var(--accent)}
+.pf6-b{all:unset;box-sizing:border-box;display:block;width:100%;cursor:pointer}
+.pf6-b:focus-visible,.pf6-m:focus-visible,.pf6-ic:focus-visible,.pf6-x:focus-visible,.pf6-o:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.pf6-v{position:relative;display:grid;place-items:center;height:92px;margin:6px 6px 0;border-radius:11px;background:rgba(255,255,255,.06);overflow:hidden}
+.pf6-v .pf6-i{width:22px;height:22px;padding:10px;border-radius:50%;background:rgba(14,14,18,.62);color:#fff;box-sizing:content-box}
+.pf6-t.neu .pf6-v{opacity:.62;transition:opacity .18s}
+.pf6-t.neu:hover .pf6-v{opacity:1}
+.pf6-n{display:flex;flex-direction:column;gap:2px;padding:10px 42px 12px 13px;min-width:0}
+.pf6-n b{font:600 14px/1.25 "Segoe UI Variable Text","Segoe UI",sans-serif;color:rgba(255,255,255,.94);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pf6-n small{font:400 12px/1.3 "Segoe UI Variable Text","Segoe UI",sans-serif;color:rgba(255,255,255,.58);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pf6-t.on .pf6-n small{color:var(--accent)}
+.pf6-m{all:unset;position:absolute;right:6px;bottom:12px;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;cursor:pointer;font-size:9px;letter-spacing:1px;color:rgba(255,255,255,.7)}
+.pf6-m:hover,.pf6-m[aria-expanded=true]{background:rgba(255,255,255,.14);color:#fff}
+.pf6-e{margin-top:16px;padding-top:16px;border-top:1px solid rgba(255,255,255,.08)}
+.pf6-h{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:12px}
+.pf6-h .ex-input{flex:1 1 180px}
+.pf6-ics{display:flex;flex-wrap:wrap;gap:4px}
+.pf6-ic{all:unset;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;cursor:pointer;color:rgba(255,255,255,.66)}
+.pf6-ic .pf6-i{width:19px;height:19px}
+.pf6-ic:hover{background:rgba(255,255,255,.1)}
+.pf6-ic.on{background:var(--accent);color:#101014}
+.pf6-a{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:4px 0 12px}
+.pf6-a .ex-input{flex:1 1 220px}
+.pf6-x{all:unset;padding:9px 13px;border-radius:99px;background:rgba(255,255,255,.1);color:rgba(255,255,255,.9);font-size:13px;cursor:pointer}
+.pf6-x:hover{background:rgba(255,120,110,.28)}
+.pf6-f{display:flex;flex-wrap:wrap;gap:6px}
+.pf6-f:not(:empty){padding-bottom:12px}
+.pf6-o{all:unset;display:flex;align-items:center;gap:8px;padding:7px 13px 7px 9px;border-radius:99px;background:rgba(255,255,255,.06);color:rgba(255,255,255,.9);font-size:13px;cursor:pointer}
+.pf6-o:hover{background:rgba(255,255,255,.14)}
+.pf6-o>:first-child{width:20px;height:20px;flex:none}
+.pf6-r{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.pf6-r .wide-btn{flex:1 1 150px;width:auto!important;margin:0!important}
+.pf6-del:hover{color:#ffb4a8!important}
+.pf6-st{margin:10px 0 0!important;min-height:1.3em}
+.pf6-st.err{color:#ffb4a8!important}
+/* the control centre */
+.pn-prs{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.pn-pr{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 4px 9px;border-radius:18px;background:var(--pn-f);min-width:0;transition:background-color .15s}
+.pn-pr .pf6-i{width:22px;height:22px}
+.pn-pr span{max-width:100%;font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pn-pr.pn-h{background:var(--pn-f2)}
+.pn-pr.on{background:var(--accent);color:#101014}

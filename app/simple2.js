@@ -9,7 +9,7 @@
   const UA = () => state.uiLang !== 'EN', L = (u, e) => UA() ? u : e;
   const HOST_ON = typeof HOST !== 'undefined' && HOST;
   const ed = () => (state.ed && typeof state.ed === 'object') ? state.ed : (state.ed = {});
-  const SIMPLE = ['home', 'style', 'widgets', 'clock', 'sound'];
+  const SIMPLE = ['home', 'presets', 'style', 'widgets', 'clock', 'sound'];
   const mk = (t, c, txt) => { const e = document.createElement(t); if (c) e.className = c; if (txt != null) e.textContent = txt; return e; };
   const api = (p, body) => fetch(p, {method: body === undefined ? 'GET' : 'POST', headers: {'X-YD': '1'}, body: body === undefined ? undefined : body, cache: 'no-store'}).then(r => r.ok ? r.json() : null).catch(() => null);
 

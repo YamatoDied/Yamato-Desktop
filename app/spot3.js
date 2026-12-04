@@ -30,7 +30,7 @@
     ((ydDock.live && ydDock.live.w) || []).forEach(w => add(g.w, w.t, 'win', () => ydDock.act('show', w.h)));
     ydDock.list().forEach(a => add(g.a, a.n, () => ydDock.icon(a.id), () => ydDock.run(a.id)));
     [[L('Редагувати стіл', 'Edit the desktop'), 'edit', A.edit], [L('Випадкові шпалери', 'Random wallpaper'), 'rnd', () => K.step(0)], [L('Наступні шпалери', 'Next wallpaper'), 'next', () => K.step(1)], [L('Показати або сховати віджети', 'Show or hide the widgets'), 'wid', () => K.press('wxHide')], [L('Відкрити налаштування', 'Open the settings'), 'set', A.set]].forEach(x => add(g.c, x[0], x[1], x[2]));
-    (state.presets || []).forEach(p => add(g.p, p.name, 'wid', () => applyPresetFull(p)));
+    if (window.ydProf) ydProf.items().forEach(i => add(g.p, i.t, () => i.k, i.fn));
     document.querySelectorAll('.editor-tabs .editor-tab[data-tab]').forEach(b => { if (b.textContent.trim()) add(g.s, b.textContent.trim(), 'set', () => A.page(b.dataset.tab)); });
     if (window.ydScOrder && window.ydSceneList) ydScOrder().forEach(i => { const n = ydSceneList[i][1].split('|'); add(g.b, n[state.uiLang === 'EN' ? 1 : 0] || n[0], 'pic', () => { if ((state.scene | 0) - 1 !== i) ydScSet(i); }); });
     return o;

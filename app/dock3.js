@@ -2,7 +2,7 @@
    The host keeps the pins (/__apps/cfg), starts programs only by id and tells which windows are open (/__tb/live, a long request: it answers when something changes).
    A click switches to the window, minimizes it or starts the program; several windows: a list. Under the mouse: pictures of the windows. Right click: a menu.
    EVERYTHING in the dock can be dragged, the buttons too: another order, out of the dock = gone (except the control centre), an open program among the pinned ones = pinned.
-   New programs: "+" (a click adds, a drag puts it right on its place) or an icon of the desktop dropped on the dock (the host should see the drop and say so in ydDock.live.dr: NOT WRITTEN YET, see PLAN-2.0.md).
+   New programs: "+" (a click adds, a drag puts it right on its place) or an icon of the desktop dropped on the dock (the host sees the drop and says so in ydDock.live.dr).
    CF.pins = the order of it all: program ids and '@' parts ('@run' = where the open windows stand); CF.off = the buttons the user took out.
    ydDock.live = the last answer of the host (bar3.js takes the keyboard layout from it). */
 (function () {

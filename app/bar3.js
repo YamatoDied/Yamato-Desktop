@@ -20,10 +20,9 @@
     ['wp', L('Шпалери', 'Wallpaper'), () => [{t: L('Наступні', 'Next'), k: 'next', stay: 1, fn: () => K.step(1)}, {t: L('Попередні', 'Previous'), k: 'prev', stay: 1, fn: () => K.step(-1)}, {t: L('Випадкові', 'Random'), k: 'rnd', stay: 1, fn: () => K.step(0)}, null, {t: L('Усі шпалери', 'All wallpapers'), k: 'pic', fn: () => A.page('style')}]],
     ['wd', L('Віджети', 'Widgets'), () => [{t: L('Показувати віджети', 'Show the widgets'), on: !(state.wx && state.wx.h), fn: () => press('wxHide')}, {t: L('Додати віджет', 'Add a widget'), k: 'add', fn() { A.edit(); setTimeout(() => press('mvAdd'), 120); }}, null, {t: L('Налаштувати віджети', 'Set up the widgets'), k: 'wid', fn: () => A.page('widgets')}]],
     ['pr', L('Профілі', 'Profiles'), () => {
-      const own = (state.presets || []).map(p => ({t: p.name, on: lastPreset() === p.id, fn: () => applyPresetFull(p)})), packs = window.ydPacks ? ydPacks.list.map(p => ({t: L(p.n[0], p.n[1]), fn() { ydPacks.run(p); state.wzPack = p.id; K.keep(); }})) : [];
-      return (own.length ? [{t: L('Мої', 'Mine')}].concat(own, null) : []).concat([{t: L('Готові столи', 'Ready desktops')}], packs, null, {t: L('Зберегти цей стіл…', 'Save this desktop…'), fn: () => A.page('presets')});
+      const own = window.ydProf ? ydProf.items() : [], packs = window.ydPacks ? ydPacks.list.map(p => ({t: L(p.n[0], p.n[1]), fn() { ydPacks.run(p); state.wzPack = p.id; K.keep(); }})) : [];
+      return own.concat(null).concat([{t: L('Готові столи', 'Ready desktops')}], packs, null, {t: L('Налаштувати профілі', 'Set up the profiles'), fn: () => A.page('presets')});
     }]];
-  const lastPreset = () => { try { return localStorage.getItem('yd.lastPreset'); } catch (_) { return ''; } };
   function build() {
     if (lang === state.uiLang) return; lang = state.uiLang; l.textContent = r.textContent = '';
     MENUS().forEach(([k, t, f]) => { const b = mk('button', 'pn-m' + (k === 'yd' ? ' pn-brand' : ''), t); b.type = 'button'; b._open = () => K.show(menu(f(), 'm-' + k), b, 't'); b.onclick = b._open; l.append(b); });

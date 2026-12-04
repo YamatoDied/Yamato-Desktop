@@ -15,7 +15,7 @@
     effects: ['Ефекти шпалер', 'Effects'],
     sound:   ['Звук і спектр', 'Sound & spectrum'],
     edges:   ['Світіння країв', 'Edge glow'],
-    presets: ['Мої пресети', 'My presets'],
+    presets: ['Профілі', 'Profiles'],
     auto:    ['Автозміна теми', 'Auto theme'],
     chat:    ['Чат з ШІ', 'AI chat'],
     ai:      ['Налаштування ШІ', 'AI settings'],

@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   if (typeof state === 'undefined' || OWN) return;
-  const LIVE = ['tpl', 'palette', 'custom', 'show', 'dtheme', 'scene', 'scrot', 'wfx', 'offsets', 'panelSizes', 'hidden', 'wz', 'wl', 'note', 'nts', 'prg', 'aiw', 'fm', 'mw', 'pct', 'cx', 'clk', 'snap', 'texts', 'uiScale', 'presets', 'scfav', 'auto', 'wk', 'ed', 'uiLang', 'mybg', 'videoPlaylist', 'ys', 'wg', 'lite', 'eco', 'pn', 'mvg', 'wzLayout'];   // 2.0: widget style / colours / lite glass were a full reload (flash + the shader restarts = lag)
+  const LIVE = ['tpl', 'palette', 'custom', 'show', 'dtheme', 'scene', 'scrot', 'wfx', 'offsets', 'panelSizes', 'hidden', 'wz', 'wl', 'note', 'nts', 'prg', 'aiw', 'fm', 'mw', 'pct', 'cx', 'clk', 'snap', 'texts', 'uiScale', 'presets', 'scfav', 'auto', 'wk', 'ed', 'uiLang', 'mybg', 'videoPlaylist', 'ys', 'wg', 'lite', 'eco', 'pn', 'mvg', 'wzLayout', 'wzPack', 'gt', 'dn', 'sq', 'music', 'mbacc', 'wsp'];   // 2.0: widget style / colours / lite glass were a full reload (flash + the shader restarts = lag)
   const HAND = ['timer', 'daily', 'calc', 'mons', 'wx', 'snow'];   // these have their own live handlers (timer.js, daily.js, calc.js, mons.js, wx.js, snow.js)
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b), cl = v => JSON.parse(JSON.stringify(v));
   window.mirrorLive = function (txt) {
@@ -23,19 +23,7 @@
     const mine = changed.filter(k => LIVE.includes(k)); if (!mine.length) return true;
     try {
       mine.forEach(k => { state[k] = cl(ns[k]); });
-      const run = f => { try { f(); } catch (_) {} };
-      run(() => { if (typeof applyVisual === 'function') applyVisual(); }); run(() => { if (typeof applyOffsets === 'function') applyOffsets(); }); run(() => { if (typeof applyUiScale === 'function') applyUiScale(); });
-      run(() => { if (typeof renderAll === 'function') renderAll(); }); run(() => { if (typeof w2Apply === 'function') w2Apply(); }); run(() => { if (typeof wzApply === 'function') wzApply(); }); run(() => { if (typeof cfxApply === 'function') cfxApply(); });
-      if (mine.includes('mybg') || mine.includes('videoPlaylist')) run(() => { if (typeof ydMyBgSync === 'function') ydMyBgSync(); });
-      if (mine.includes('scene') || mine.includes('scrot') || mine.includes('mybg')) { run(() => { if (typeof ydScSync === 'function') ydScSync(); }); run(() => { if (typeof ydScUi === 'function') ydScUi(); }); }
-      if (mine.includes('wfx')) run(() => { if (typeof ydWfxSync === 'function') ydWfxSync(); });
-      if (mine.some(k => ['wl', 'clk', 'pct', 'mw', 'fm', 'wz', 'cx', 'hidden', 'panelSizes'].includes(k))) run(() => { if (typeof w2Build === 'function') w2Build(); });
-      if (mine.includes('ys')) run(() => { if (typeof ydYsApply === 'function') ydYsApply(); });
-      if (mine.includes('wg')) run(() => { if (typeof ydWgApply === 'function') ydWgApply(true); });
-      if (mine.includes('eco')) run(() => { if (typeof ydEcoApply === 'function') ydEcoApply(); });
-      if (mine.includes('lite')) run(() => { if (typeof ydLiteApply === 'function') ydLiteApply(); });
-      run(() => { document.body.classList.toggle('grid-mode', state.snap === 'grid'); });
-      run(() => document.dispatchEvent(new Event('yd-state')));
+      ydRedraw(mine);   // undo.js
       return true;
     } catch (_) { return false; }
   };

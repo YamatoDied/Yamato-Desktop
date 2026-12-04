@@ -48,7 +48,7 @@
       t.classList.toggle('on', i >= 0 && (state.scene | 0) === i + 1 && (state.ys | 0) === L[1]);
     });
   }
-  function card() { ['style', 'presets'].forEach(cardIn); }   // at the top of STYLE and of MY PRESETS (HOME has the ready desktops, wiz2.js)
+  function card() { cardIn('style'); }   // at the top of STYLE (HOME has the ready desktops, wiz2.js)
   function cardIn(pageName) {
     const page = document.querySelector('.editor-page[data-page="' + pageName + '"]'); if (!page || page.querySelector('.lk-card')) return;
     const c = document.createElement('div'); c.className = 'layout-card lk-card';

@@ -399,24 +399,26 @@ function sanitize(s) {
   if (typeof sanitizeWeather === 'function') sanitizeWeather(s);   // 1.3 part 16: weather.js is loaded AFTER this file, so at start it does not exist yet (the ReferenceError threw away ALL settings, see load()); weather.js cleans state.weather itself once it is loaded
   return s;
 }
-/* Release 1.1: a preset may carry `desk` (the visual part of the whole desktop, see presets2.js); it is cleaned again whenever it is applied or imported */
+/* Release 1.1: a preset may carry `desk` (the visual part of the whole desktop, see prof6.js); it is cleaned again whenever it is applied or imported */
 function ydKeepDesk(d) { try { if (!d || typeof d !== 'object' || Array.isArray(d)) return undefined; const s = JSON.stringify(d); return s.length > 40000 ? undefined : JSON.parse(s); } catch (_) { return undefined; } }
 /* 2.9: saved looks (presets) and the auto theme / schedule settings */
 const HM_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 function sanitizeExtra(s) {
   const hex = (v, d) => /^#[0-9a-f]{6}$/i.test(v) ? v : d;
   if (!Array.isArray(s.presets)) s.presets = [];
-  const seen = {}, seenSlot = {};
+  const seen = {};
   s.presets = s.presets.filter(p => p && typeof p === 'object' && typeof p.name === 'string' && p.look && typeof p.look === 'object').slice(0, 24).map(p => {
     const l = p.look, tpl = Number.isInteger(l.tpl) && l.tpl >= 0 && l.tpl < TPL_COUNT ? l.tpl : 0;
     const pal = (l.palette === -1 || (Number.isInteger(l.palette) && palettes[l.palette])) ? l.palette : 0;
     const c = l.custom && typeof l.custom === 'object' ? l.custom : {}, d = tplDef(tpl), sh = l.show && typeof l.show === 'object' ? l.show : {};
     let id = typeof p.id === 'string' && /^[A-Za-z0-9_-]{1,24}$/.test(p.id) ? p.id : 'p' + Math.random().toString(36).slice(2, 9);
     while (seen[id]) id += 'x'; seen[id] = 1;
-    return {id, slot: (Number.isInteger(p.slot) && p.slot >= 1 && p.slot <= 6 && !seenSlot[p.slot] && (seenSlot[p.slot] = 1)) ? p.slot : 0, name: p.name.trim().slice(0, 24) || 'Look',
+    return {id, name: p.name.trim().slice(0, 24) || 'Look',
       look: {tpl, palette: pal, custom: {bg: hex(c.bg, defaults.custom.bg), text: hex(c.text, defaults.custom.text), accent: hex(c.accent, defaults.custom.accent), warm: hex(c.warm, defaults.custom.warm)},
-        show: {analog: typeof sh.analog === 'boolean' ? sh.analog : d.analog, clock: typeof sh.clock === 'boolean' ? sh.clock : d.clock, date: typeof sh.date === 'boolean' ? sh.date : d.date, code: false}}, desk: ydKeepDesk(p.desk)};
+        show: {analog: typeof sh.analog === 'boolean' ? sh.analog : d.analog, clock: typeof sh.clock === 'boolean' ? sh.clock : d.clock, date: typeof sh.date === 'boolean' ? sh.date : d.date, code: false}}, desk: ydKeepDesk(p.desk), ic: typeof p.ic === 'string' && /^[a-z]{2,8}$/.test(p.ic) ? p.ic : 'star', lk: p.lk ? 1 : 0, g: p.g ? 1 : 0, tp: typeof p.tp === 'string' ? p.tp.slice(0, 8) : '',
+      a: (Array.isArray(p.a) ? p.a : []).filter(x => x && /^[0-9a-f]{12}$|^a\d+$/.test(x.id) && typeof x.n === 'string').slice(0, 8).map(x => ({id: x.id, n: x.n.slice(0, 40)}))};   // prof6.js
   });
+  const wp = s.wsp && typeof s.wsp === 'object' ? s.wsp : {}; s.wsp = {}; ['cur', 'back', 'hot'].forEach(k => { s.wsp[k] = s.presets.some(p => p.id === wp[k]) ? wp[k] : ''; });
   const D = defaults.auto, a = (s.auto && typeof s.auto === 'object') ? s.auto : {};
   const th = (a.theme && typeof a.theme === 'object') ? a.theme : {}, sc = (a.sched && typeof a.sched === 'object') ? a.sched : {}, tt = (th.t && typeof th.t === 'object') ? th.t : {};
   const ref = v => (typeof v === 'string' && ((/^p:[A-Za-z0-9_-]+$/.test(v) && s.presets.some(p => 'p:' + p.id === v)) || (/^pal:\d+$/.test(v) && palettes[Number(v.slice(4))]))) ? v : '';

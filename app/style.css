@@ -401,12 +401,7 @@ body:not(.host) #sysPanel{display:none}
 .wide-btn.ex-inline{width:auto;margin-top:0;padding-left:18px;padding-right:18px;flex:none;white-space:nowrap}
 .ex-hint{margin:8px 0 0!important;font-size:11px!important;line-height:1.5!important}
 .ex-status{margin:12px 0 4px;font-size:12px;line-height:1.55;color:#9ec5df;letter-spacing:.04em;min-height:18px}
-.preset-list{display:flex;flex-direction:column;gap:8px}
 .preset-empty{font-size:12px;color:rgba(231,238,243,.42);line-height:1.6}
-.preset-row{display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid rgba(255,255,255,.09);background:rgba(255,255,255,.025)}
-.preset-sw{display:flex;flex:none;border:1px solid rgba(255,255,255,.14);border-radius:3px;overflow:hidden}.preset-sw span{width:16px;height:30px;display:block}
-.preset-row .ex-input{padding:7px 9px}
-.preset-meta{flex:none;font-size:10px;letter-spacing:.08em;color:rgba(231,238,243,.4);white-space:nowrap}
 .mini-act{flex:none;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.04);color:#b5d6ea;font:11px var(--font);letter-spacing:.1em;padding:9px 12px;border-radius:3px;cursor:pointer;white-space:nowrap}
 .mini-act:hover{background:rgba(115,168,212,.16)}
 .mini-act.armed{color:#f0b8a4;border-color:rgba(217,144,116,.7);background:rgba(217,144,116,.16)}
@@ -2372,7 +2367,6 @@ body:not(.swin) .mw-docked:not(.wg-custom) .mw-ctl{margin-top:2px!important}
 /* Release 1.1: no native up/down arrows in number fields; export / import code box */
 input[type=number]{-moz-appearance:textfield;appearance:textfield}
 input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;appearance:none;margin:0;display:none}
-.preset-code{display:block;margin-top:10px;min-height:76px;resize:vertical;font:11px/1.45 Consolas,monospace;letter-spacing:0;word-break:break-all;white-space:pre-wrap}
 
 /* ===== Release 1.1: note editor without the on-screen keyboard ===== */
 .kb-sheet .note-editor{height:76px;user-select:text;-webkit-user-select:text;resize:none;font-size:16px;line-height:1.5}
@@ -2428,7 +2422,6 @@ body .wd-prev.panel{width:100%;height:62px;flex:none;padding:10px 12px;display:f
 .editor-page .layout-card .ex-row{display:flex;gap:10px;align-items:stretch;margin-top:12px}
 .editor-page .layout-card .ex-row .ex-input{flex:1 1 auto;min-width:0}
 .editor-page .layout-card .ex-row .wide-btn.ex-inline{width:auto;flex:0 0 auto;margin-top:0}
-.editor-page .layout-card .preset-code{margin:12px 0 0}
 .editor-page .layout-card .size-row,.editor-page .layout-card .panel-size-list>*{padding:9px 12px;border-radius:10px}
 .editor-page .layout-card .panel-size-list{display:flex;flex-direction:column;gap:8px;margin-top:12px}
 .editor-page .layout-card .size-controls .size-lock,.editor-page .layout-card .size-row button{white-space:nowrap}

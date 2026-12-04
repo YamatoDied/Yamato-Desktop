@@ -81,7 +81,8 @@
     close(); form.textContent = ''; form.className = 'pn-form pn-' + p.f; form.hidden = p.f === 'none';
     const c = btn('pn-b pn-ccb', 'cc', L('Центр керування', 'Control centre'), e => { e.stopPropagation(); toggle(c); });
     const ed = btn('pn-b', 'edit', L('Редагувати стіл', 'Edit the desktop'), A.edit), st = btn('pn-b', 'set', L('Налаштування', 'Settings'), A.set);
-    if (p.f === 'dock') { if (part.dock) form.append(part.dock.el); else form.append(ed, st, c); }   // the dock has these buttons among its own icons: they can be dragged else if (p.f === 'edge') form.append(c, ed, st);
+    if (p.f === 'dock') { if (part.dock) form.append(part.dock.el); else form.append(ed, st, c); }   // the dock has these buttons among its own icons: they can be dragged
+    else if (p.f === 'edge') form.append(c, ed, st);
     if (part.dock) part.dock[p.f === 'dock' ? 'on' : 'off']();
     if (part.bar) part.bar[p.b ? 'on' : 'off']();
   }
@@ -170,6 +171,7 @@
       hideOk && tile('file', L('Іконки столу', 'Desktop icons'), () => !HIDE.icons, () => hide.set('icons', !HIDE.icons), [L('Показано', 'Shown'), L('Сховано', 'Hidden')])].filter(Boolean);
     const grid = mk('div', 'pn-grid'); T.forEach(t => grid.append(t.b));
 
+    const prs = mk('div', 'pn-prs');
     const w = mk('div', 'pn-wall'), bar = mk('div', 'pn-wb'), nm = mk('button', 'pn-wn'); nm.type = 'button'; nm.onclick = () => A.page('style'); nm.title = L('Усі шпалери', 'All wallpapers');
     bar.append(nm, btn('pn-ws', 'prev', L('Попередні шпалери', 'Previous wallpaper'), () => step(-1)), btn('pn-ws', 'rnd', L('Випадкові шпалери', 'Random wallpaper'), () => step(0)), btn('pn-ws', 'next', L('Наступні шпалери', 'Next wallpaper'), () => step(1)));
     w.append(bar);
@@ -178,7 +180,7 @@
     const bri = slider('sun', L('Яскравість екрана', 'Screen brightness'), null, v => fetch('/__sys/brightness', {method: 'POST', headers: H, body: JSON.stringify({v})}).catch(() => {}));
     vol.r.hidden = bri.r.hidden = true;
 
-    cc.append(top, grid, w, vol.r, bri.r); ui = {T, w, nm, vol, bri};
+    cc.append(top, prs, grid, w, vol.r, bri.r); ui = {T, w, nm, vol, bri, prs};
     if (onHost) {
       const f = mk('div', 'pn-foot'), a = mk('button', '', L('Перезапустити', 'Restart')), q = mk('button', 'pn-quit', L('Вийти', 'Exit')); a.type = q.type = 'button';
       a.onclick = () => { close(); press('restartBtn'); };
@@ -196,7 +198,7 @@
     if (end) { clearTimeout(volT); volT = 0; mwCmd('vol', v); } else if (!volT) volT = setTimeout(() => { volT = 0; mwCmd('vol', MD.vv); }, 110);
   }
   function paint() {
-    if (!ui.T) return; ui.T.forEach(t => t.paint()); if (ui.x) ui.x.hidden = !(window.ydFullNow && ydFullNow());
+    if (!ui.T) return; ui.T.forEach(t => t.paint()); if (window.ydProf) ydProf.chips(ui.prs); if (ui.x) ui.x.hidden = !(window.ydFullNow && ydFullNow());
     const mb = state.mybg, sc = window.ydSceneList && ydSceneList[(state.scene | 0) - 1];
     if (mb && mb.on) {
       const pic = mb.f && /\.(jpe?g|png|webp|gif|bmp)$/i.test(mb.f);
@@ -322,7 +324,7 @@
       if (gone()) return [];
       if (open || (drag && drag.on)) return [{left: 0, top: 0, right: innerWidth, bottom: innerHeight}];
       const z = []; if (P().b) z.push(barBox());
-      if (!form.hidden) { const f = P().a && !awake ? strip() : box(); z.push(f); if (peek) { const q = peek.getBoundingClientRect(), g = 24; z.push({left: q.left - g, top: q.top - g, right: q.right + g, bottom: q.bottom + g}); } }   // with the gap between it and the dock
+      if (!form.hidden) { const f = P().a && !awake ? strip() : box(); f.drop = P().f === 'dock'; z.push(f); if (peek) { const q = peek.getBoundingClientRect(), g = 24; z.push({left: q.left - g, top: q.top - g, right: q.right + g, bottom: q.bottom + g}); } }   // with the gap between it and the dock
       return z;
     },
     /* the places other things must keep free */

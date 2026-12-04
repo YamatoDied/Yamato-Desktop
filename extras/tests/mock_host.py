@@ -54,6 +54,9 @@ def taskbar(p, q, post, body):
     js = lambda o: (200, json.dumps(o).encode(), 'application/json')
     if post:
         LOG.append([p + '?' + q, body.decode('utf-8', 'replace')[:500]]); del LOG[:-50]
+    if p == '/__tb/test' and post:   # for tests: {'gm': 1} = a game runs, {'dr': '1:0:a5'} = an icon was dropped on the dock
+        with COND: TB.update(json.loads(body)); TBV[0] += 1; COND.notify_all()
+        return js({'ok': True})
     if p == '/__tb/live':
         with COND:
             if a.get('s') == str(TBV[0]): COND.wait(20)
@@ -181,6 +184,9 @@ class H(SimpleHTTPRequestHandler):
             if p == '/__rects': LOG[:] = [x for x in LOG if x[0] != p]   # only the last hot zones
             LOG.append([self.path, body.decode('utf-8', 'replace')[:2000]]); del LOG[:-50]
             return self._send(200, b'ok', 'text/plain')
+        if p == '/__setup/save':
+            LOG.append([self.path, body.decode('utf-8', 'replace')])
+            return self._send(200, json.dumps({'ok': True, 'n': 'test.yamato'}).encode(), 'application/json')
         if p == '/__log':
             return self._send(200, json.dumps(LOG).encode(), 'application/json')
         if p == '/__apps/cfg' and self.command == 'POST':   # GET answers 404 until the page saves its first list, like a new install
