@@ -10,7 +10,7 @@
   const $ = id => document.getElementById(id);
   const SEL = ['#notesPanel', '#progressPanel', '#sysPanel', '#mediaPanel', '#aiPanel', '#mwWidget', '#timerWidget', '#dailyWidget', '#calcWidget', '#pctWidget', '#chaosWidget', '#weatherWidget', '#mediaHubWidget', '#wkWidget1', '#wkWidget2', '#wkWidget3', '#wkWidget4', '#calWidget', '#remWidget', '#faceWidget', '#ringsWidget', '#nowpWidget', '#wxsqWidget', '#batrWidget'];
   const EDIT_SEL = ['.editor-shell', '#moveBar', '#kbSheet.open', '#moveLayer > *', '#aiShell'];
-  const panel = out => { if (window.ydPanel) ydPanel.zones().forEach(r => { if (r.right - r.left >= 4 && r.bottom - r.top >= 4) out.push(box(r, true)); }); };   // 2.0: the control panel says itself where it takes the mouse
+  const panel = out => { if (window.ydPanel) ydPanel.zones().forEach(r => { if (r.right - r.left >= 4 && r.bottom - r.top >= 4) out.push(box(r, r.drop ? 2 : 1)); }); };   // 2.0: the control panel says itself where it takes the mouse
   /* part 20: the things that were NOT in SEL (clocks, brand text, free labels): a click on them went to the file under them */
   const SEL_EXTRA = ['#heroCopy', '#analogWrap', '#brandText', '#customText1', '#customText2', '#customText3'];
   let mouseRecv = 0;   // part 55: real (trusted) mouse events that reached the page; the host compares it with what it posted
@@ -47,7 +47,7 @@
   const box = (r, solid) => {
     const p = PAD, l = Math.max(0, r.left - p), t = Math.max(0, r.top - p);
     const a = [Math.round(l), Math.round(t), Math.round(r.right + p - l), Math.round(r.bottom + p - t)];
-    if (solid) a.push(1);   // part 22: the Edit window: a desktop icon under it must not take the click / wheel
+    if (solid) a.push(solid === 2 ? 2 : 1);   // 2 = also takes desktop icons that are dropped on it (the dock)   // part 22: the Edit window: a desktop icon under it must not take the click / wheel
     return a.join(',');
   };
   function rects() {
@@ -148,23 +148,9 @@
     if (hostEdit && !hostEditOpened && !isEditing()) { hostEdit = false; fetch('/__desktop', {method: 'POST', headers: H, body: '1'}).catch(() => {}); }
     if (hostEditOpened && !isEditing()) { hostEditOpened = false; if (hostEdit) { hostEdit = false; fetch('/__desktop', {method: 'POST', headers: H, body: '1'}).catch(() => {}); } }
   }
-  /* part 3e: fullscreen without the Edit window: a small pill says how to leave (click, Esc or the hotkey again) */
-  const fsPill = document.createElement('button'); fsPill.id = 'fsExit'; fsPill.type = 'button'; fsPill.className = 'fs-exit'; document.body.append(fsPill);
-  const fsLeave = () => { fetch('/__desktop', {method: 'POST', headers: H, body: '1'}).catch(() => {}); };
-  fsPill.onclick = e => { e.stopPropagation(); fsLeave(); };
-  let fsHoverTop = false;
-  document.addEventListener('pointermove', e => {
-    if (!document.body.classList.contains('yd-fs')) return;
-    const nearTop = e.clientY <= 36;
-    if (nearTop && !fsHoverTop) { fsHoverTop = true; fsPill.classList.add('fs-visible'); }
-    else if (!nearTop && e.clientY > 55 && fsHoverTop) { fsHoverTop = false; fsPill.classList.remove('fs-visible'); }
-  });
-  function fsUi() {
-    const on = hostFull && !isEditing();
-    document.body.classList.toggle('yd-fs', on);
-    if (!on) { fsHoverTop = false; fsPill.classList.remove('fs-visible'); }
-    else { const tx = t('fsExit'); if (fsPill.textContent !== tx) fsPill.textContent = tx; }
-  }
+  /* part 3e: fullscreen without the Edit window. 2.0: no pill at the top any more (the top bar is there): the way out is Esc, the hotkey, the control centre or the Yamato menu */
+  const fsLeave = window.ydFullLeave = () => { fetch('/__desktop', {method: 'POST', headers: H, body: '1'}).catch(() => {}); };
+  function fsUi() { document.body.classList.toggle('yd-fs', hostFull && !isEditing()); }
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && hostFull && !isEditing() && !(window.ydChaosOn && window.ydChaosOn())) { e.preventDefault(); fsLeave(); } }, true);
   const asleep = () => document.hidden || document.documentElement.classList.contains('yd-paused');   // a covered / sleeping picture costs nothing here
   function tick() { fsUi(); sendOpts(); sendTyping(); sendLoose(); sendRects(); syncHostEdit(); }   // part 55: the hot zones are sent even while the picture sleeps: a wrong "covered" state must not kill the mouse

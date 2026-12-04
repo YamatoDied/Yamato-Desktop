@@ -32,7 +32,7 @@ The user writes in Ukrainian; answer in Ukrainian, short and plain.
 - Never push, publish a release or post anything without the user's explicit OK.
 
 ## State on 2026-12-04 (the big review: wallpapers repaired, new control panel; waits for the user's check, not committed)
-**Control panel** = `app/panel.js|css` (the only one; `dock2.*` and `bar2.*` are in `extras/old-panel/`). One control centre, three ways to open it: `state.pn = {f: 'edge'|'bar'|'dock', s: 'r'|'l'|'t'|'b', p: 0-100, a: 1 = hidden until the pointer comes}`. `state.dk / dkc / eu` are gone (`sanitize()` migrates them). API `window.ydPanel` = `apply, card, close, zones(), rect(), free(x, y, w, h, gap)`. The old engine buttons live hidden in `#ydCmds` (`openEditor`, `wxEmph`, `wxHide`, `restartBtn`, `lockBtn`, `quitBtn`) and are clicked by code.
+**Control panel** = `app/panel.js|css` (the only one; `dock2.*` and `bar2.*` are in `extras/old-panel/`). One control centre, opened by the dock, the edge pill or the top bar: `state.pn = {f: 'dock'|'edge'|'none', s / p: edge and place of the pill, d: side of the dock b|t|l|r, a: 1 = hidden until the pointer comes, b: 1 = top bar, w: 1 = open windows in the dock}`. `state.dk / dkc / eu` are gone (`sanitize()` migrates them). API `window.ydPanel` = `apply, card, close, zones(), rects(), free(x, y, w, h, gap)`. The old engine buttons live hidden in `#ydCmds` (`openEditor`, `wxEmph`, `wxHide`, `restartBtn`, `lockBtn`, `quitBtn`) and are clicked by code.
 - `deskclick.js` takes the mouse zones from `ydPanel.zones()`. A new clickable thing on the desktop must be in the zones, else it cannot be clicked on the real desktop (the old looks had this bug).
 - `:hover` does not work when the mouse is played by `mouseinj.js`: the panel uses the class `.pn-h`.
 
@@ -60,6 +60,14 @@ The user writes in Ukrainian; answer in Ukrainian, short and plain.
 - The size of a widget under the mouse is `--sc` (inside `transform`), never the CSS `scale` property: that one multiplies the move offset too and the widget jumps aside.
 - **Layout per size (2.2 done)**: `scale()` in `sq2.js` sets `data-z="1x1"` ... `"3x2"` on a square tile; the render functions read it with `Z(el)`, the layouts are in `sq5.css` ("THE SIZES"), drawn for exact block px (no more `sq-wide`). `--sq-k` only evens out free sizes. World clocks: `state.sq.face.tz`. A classic widget gets its block size when added: `ydGrid.birth(k)` (list `TALL` = 2x2, the rest 2x1).
 - `rect()` in `grid3.js` takes the place a gliding widget goes to, not where it is now (else quick size changes in a row overlap).
+**Stage 2.3 taskbar dock + top bar (mock only; the read-only host parts were tried on the real PC):**
+- `dock3.js` (pins + open windows, previews, right-click menu, drag), `bar3.js` (top bar), `spot3.js` (search, `ydSpot.open()`). They build with `ydPanel.kit` and register with `ydPanel.add(name, {on, off, sync})`; everything that opens goes through `kit.show` (one at a time). After the USER moves the panel call `kit.changed()`: it saves and `ydGrid.clear()` moves the widgets out from under it.
+- Host: classes `TaskWins`, `Snd`, `Wifi`, `Shell`, `DeskHide`, routes `/__tb/live` (long request: windows + keyboard layout), `snd`, `net`, `hide`, `icon`, `shot`, `win`, `pin`, `open`. Programs start through explorer.exe, else they die with the host.
+- Hidden icons / Windows taskbar: a second process (`--guard <pid>`) puts them back if the host is killed.
+- The dock lives on the desktop: a maximized window covers it. Always on top = native core (stage 3).
+- One COM class (`[ComImport]` + Guid) per object in the whole host: a second class with the same Guid throws (killed `/__tb/snd` on the real host, not in a test exe).
+- The mouse hook ignores injected clicks: computer use cannot click the wallpaper, the user has to.
+- The Browser pane flips `document.hidden` about every second: the dock sleeps then, so updates look late there. Override `document.hidden` in a test.
 - Backups: `backup/stage-2-grid` (the newest). Everything is uncommitted on `yamato-2.0`.
 
 ## Next ideas (agreed with the user)

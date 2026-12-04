@@ -36,7 +36,7 @@
     const o = []; const add = el => { if (visible(el)) { const r = rect(el); if (r.w > 4 && r.h > 4) o.push(r); } };
     if (!state.hidden.heroGroup) ['clock', 'ndClock', 'date'].forEach(id => add($(id)));
     ['analog', 'custom1', 'custom2', 'custom3'].forEach(k => { if (k !== skip && !state.hidden[k]) { const e = $(elementIds[k]); if (k === 'analog' ? document.body.classList.contains('no-analog') : !e || !e.textContent.trim()) return; add(e); } });
-    const p = window.ydPanel && ydPanel.rect(); if (p) o.push({x: p.left, y: p.top, w: p.width, h: p.height});
+    if (window.ydPanel) ydPanel.rects().forEach(p => o.push({x: p.left, y: p.top, w: p.width, h: p.height}));
     return o;
   }
   function field() {   // the lattice: half blocks, centred on the screen
@@ -143,13 +143,20 @@
     for (const p of list.slice(0, 60)) { const pl = plan(s, p); if (!pl) continue; pl.forEach((q, o) => { if (q) moveTo(o.k, q.x, q.y); }); moveTo(k, p.x, p.y); break; }
     save(); later();
   }
+  /* the panel took another place (panel.js): the widgets under it step aside */
+  function clear() {
+    if (!on() || !window.ydPanel) return; const z = ydPanel.rects().map(p => ({x: p.left, y: p.top, w: p.width, h: p.height})), F = field(), all = others(''), bad = all.filter(o => z.some(p => hit(o.r, p, 2)));
+    const busy = walls('').concat(lockedWalls(''), all.filter(o => !bad.includes(o)).map(o => o.r));
+    bad.sort((a, b) => a.r.y - b.r.y || a.r.x - b.r.x).forEach(o => { const p = free(F, o.r.w, o.r.h, o.r.x, o.r.y, busy); if (p) { busy.push(p); moveTo(o.k, p.x, p.y); } else busy.push(o.r); });   // together, so a column stays a column
+    if (bad.length) { save(); later(); }
+  }
   function setSize(k, c, r) { const [w, h] = px(c, r); const g = window.ydStack && ydStack.group(k); (g || [k]).forEach(x => wzSetSize(x, w, h)); if (window.sqTick) sqTick(); requestAnimationFrame(() => { settle(k); if (typeof positionChips === 'function') positionChips(); }); }
   const sizeOf = k => { const e = $(elementIds[k]), s = scale(); return e && e.offsetWidth ? fit(e.offsetWidth / s, e.offsetHeight / s) : [1, 1]; };
   /* a widget that was just added gets a block size; the tall ones do not fit into one row. The squares are 1x1 already, a size chosen by hand stays */
   const TALL = ['mediaHub', 'musicw', 'weather', 'pct', 'calc', 'aiPanel', 'wk1', 'wk2', 'wk3', 'wk4'];
   function birth(k) { if (!on() || !isBlock(k) || state.wz.s[k] || $(elementIds[k]).classList.contains('sq-widget')) return; const p = px(2, TALL.includes(k) ? 2 : 1); wzSetSize(k, p[0], p[1]); }
   function split(k) { const g = ydStack.split(k); requestAnimationFrame(() => g.slice(1).forEach(settle)); }
-  window.ydGrid = {on, fit: (w, h) => { const s = fit(w, h); return px(s[0], s[1]); }, name: (w, h) => fit(w, h).join(' × '), settle, birth, setSize, sizeOf, split, px, isBlock};
+  window.ydGrid = {on, fit: (w, h) => { const s = fit(w, h); return px(s[0], s[1]); }, name: (w, h) => fit(w, h).join(' × '), settle, clear, birth, setSize, sizeOf, split, px, isBlock};
 
   /* ---------- the bar: Blocks | Magnets | Grid; the size button on the labels ---------- */
   const seg = document.querySelector('#moveBar .seg'), bb = mk('button', 'mini-btn'); bb.type = 'button'; bb.id = 'modeBlock';

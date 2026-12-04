@@ -162,7 +162,7 @@
       const cs = getComputedStyle(o); if (cs.display === 'none' || cs.visibility === 'hidden') return;
       busy.push(q);
     });
-    const pr = window.ydPanel && ydPanel.rect(); if (pr) busy.push(pr);
+    if (window.ydPanel) busy.push(...ydPanel.rects());
     const hit = (x, y) => busy.some(q => x < q.right + GAP && x + w + GAP > q.left && y < q.bottom + GAP && y + h + GAP > q.top);
     const st = 16;
     for (let x = M; x + w <= W - M; x += st) for (let y = TOP; y + h <= H - M; y += st) if (!hit(x, y)) return [x, y];

@@ -256,6 +256,7 @@ class HostContext : ApplicationContext
         appDir = Path.Combine(exeDir, "app");
         indexPath = Path.Combine(appDir, "index.html");
         dataDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "YamatoDesktop");
+        AppList.CustomFile = Path.Combine(dataDir, "apps-custom.txt");   // before the server starts: the first request builds the list of programs
         profileDir = Path.Combine(dataDir, "profile");
         stateFile = Path.Combine(dataDir, "state.json");
 
@@ -291,7 +292,9 @@ class HostContext : ApplicationContext
         KillStaleBrowser(profileDir, false);     // leftovers of ALL our profiles (profile, profile_m1, ...) after a crash
         CleanOldData();                          // Release 1.3: leftovers in %LocalAppData%\YamatoDesktop (old browser components, crash dumps, metrics) are removed
         Reconcile();                             // opens one wallpaper window per monitor
-        AppList.CustomFile = Path.Combine(dataDir, "apps-custom.txt");
+        TaskWins.Own = delegate(IntPtr h) { foreach (Slot s in slots.ToArray()) if (s.Hwnd == h) return true; return false; };
+        DeskHide.Start();
+        SystemEvents.SessionEnding += delegate { DeskHide.Restore(); };   // sign-out: Windows remembers the hidden taskbar, we may not be there next time
         started = true;
         if (first) tray.ShowBalloonTip(7000, "Yamato Desktop", "\u0410\u0432\u0442\u043e\u0437\u0430\u043f\u0443\u0441\u043a \u0437 Windows \u0443\u0432\u0456\u043c\u043a\u043d\u0435\u043d\u043e. \u0420\u0435\u0436\u0438\u043c \u0440\u0435\u0434\u0430\u0433\u0443\u0432\u0430\u043d\u043d\u044f (Edit): Ctrl+Alt+E. \u0412\u0438\u043c\u043a\u043d\u0443\u0442\u0438 \u0430\u0432\u0442\u043e\u0437\u0430\u043f\u0443\u0441\u043a: Edit \u2192 \u0420\u043e\u0437\u043a\u043b\u0430\u0434\u043a\u0430 \u2192 \u0421\u0438\u0441\u0442\u0435\u043c\u0430.", ToolTipIcon.Info);
         watchTimer.Start();
@@ -2427,6 +2430,25 @@ class HostContext : ApplicationContext
                 SendText(r, 404, "no");
                 return;
             }
+            if (path.StartsWith("/__tb/"))   // 2.0 (2.3): the dock as a taskbar and the top bar
+            {
+                System.Collections.Specialized.NameValueCollection q = c.Request.QueryString; string tj = null, icd = Path.Combine(dataDir, "icons"); bool tok = false;
+                if (path == "/__tb/live") tj = TaskWins.Wait(q["s"] ?? "");
+                else if (path == "/__tb/snd" && !post) tj = Snd.Json(q["apps"] == "1");
+                else if (path == "/__tb/net" && !post) tj = Wifi.Json(q["full"] == "1");
+                else if (path == "/__tb/hide" && !post) tj = DeskHide.Json();
+                else if (path == "/__tb/icon") { SendText(r, 200, q["g"] != null ? TaskWins.Icon(q["g"], icd) : Snd.Icon(q["a"], icd)); return; }
+                else if (path == "/__tb/shot") { byte[] sh = null; try { sh = TaskWins.Shot(q["h"]); } catch (Exception) { } if (sh == null) SendText(r, 404, "none"); else Send(r, 200, "image/jpeg", sh); return; }
+                else if (!post) { SendText(r, 405, "post only"); return; }
+                else if (path == "/__tb/win") tok = TaskWins.Do(q["a"], q["h"], q["g"]);
+                else if (path == "/__tb/pin") tj = TaskWins.Pin(q["g"]);
+                else if (path == "/__tb/open") tok = TaskWins.Open(q["u"]);
+                else if (path == "/__tb/net") tok = Wifi.Connect(q["id"] ?? "");
+                else if (path == "/__tb/snd") { byte[] sb = ReadBody(c.Request, 512); tok = sb != null && Snd.Set(Encoding.UTF8.GetString(sb)); }
+                else if (path == "/__tb/hide") { DeskHide.Set(q["k"], q["on"] == "1"); tj = DeskHide.Json(); }
+                if (tj != null) Send(r, 200, "application/json; charset=utf-8", Encoding.UTF8.GetBytes(tj)); else SendText(r, tok ? 200 : 404, tok ? "ok" : "no");
+                return;
+            }
             if (path == "/__eq")   // Release 1.5: system-wide equalizer through Equalizer APO (class EqApo)
             {
                 string eqBody = post ? Encoding.UTF8.GetString(ReadBody(c.Request, 4096)) : null;
@@ -4251,6 +4273,7 @@ while($true){
     }
     void WatchOnce()
     {
+        DeskHide.Keep(false);
         DateTime now = DateTime.UtcNow;
         foreach (Slot s in slots.ToArray())
         {
@@ -4369,6 +4392,7 @@ while($true){
         {
             try { AskFlush(); } catch (Exception) { }   // 3.32: the settings are written first, then the windows are closed, and only then the local server
             exiting = true;
+            try { DeskHide.Restore(); } catch (Exception) { }
             try { watchTimer.Stop(); findTimer.Stop(); reEmbedTimer.Stop(); } catch (Exception) { }
             try { Native.UnregisterHotKey(msg.Handle, HK_EDIT); Native.UnregisterHotKey(msg.Handle, HK_ASSIST);
                   Native.UnregisterHotKey(msg.Handle, HK_MEDIA); Native.UnregisterHotKey(msg.Handle, HK_DESK); Native.UnregisterHotKey(msg.Handle, HK_RANDOM); } catch (Exception) { }
@@ -4428,7 +4452,7 @@ static class Afk
 static class AudioTap
 {
     [ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")]
-    class MMDeviceEnumeratorCom { }
+    internal class MMDeviceEnumeratorCom { }   // the only class for this object: .NET hands out the first wrapper again, a second class with the same Guid throws (class Snd uses this one too)
 
     [ComImport, Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     interface IMMDeviceEnumerator
@@ -4932,6 +4956,7 @@ static class AppList
             Sys(seen, "Settings", "ms-settings:", Path.Combine(win, @"ImmersiveControlPanel\SystemSettings.exe"));
             Sys(seen, "Task Manager", Path.Combine(sys32, "taskmgr.exe"), Path.Combine(sys32, "taskmgr.exe"));
             Sys(seen, "Calculator", Path.Combine(sys32, "calc.exe"), Path.Combine(sys32, "calc.exe"));
+            Store(seen);
             // programs the user added himself (a file chosen in a normal Windows file dialog): "path<TAB>name" per line
             try
             {
@@ -4940,7 +4965,7 @@ static class AppList
                     {
                         string[] pp = line.Split('\t'); if (pp.Length < 2 || pp[0].Trim().Length == 0) continue;
                         Item it = new Item(); it.Path = pp[0].Trim(); it.Name = pp[1].Trim().Length > 0 ? pp[1].Trim() : Path.GetFileNameWithoutExtension(it.Path);
-                        it.IconPath = File.Exists(it.Path) || Directory.Exists(it.Path) ? it.Path : Path.Combine(win, "explorer.exe");
+                        it.IconPath = File.Exists(it.Path) || Directory.Exists(it.Path) || it.Path.StartsWith("shell:") ? it.Path : Path.Combine(win, "explorer.exe");
                         it.Kind = "custom"; it.Id = Hash("custom:" + it.Path);
                         seen["custom:" + it.Id] = it;
                     }
@@ -4996,12 +5021,19 @@ static class AppList
         });
         t.SetApartmentState(ApartmentState.STA); t.IsBackground = true; t.Start(); t.Join();
         if (string.IsNullOrEmpty(picked)) return "{\"cancel\":true}";
-        string name = Path.GetFileNameWithoutExtension(picked);
+        return AddPath(picked, NameOf(picked));
+    }
+    public static string NameOf(string file)
+    {
         try
         {
-            if (picked.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) { FileVersionInfo fv = FileVersionInfo.GetVersionInfo(picked); if (!string.IsNullOrEmpty(fv.FileDescription) && fv.FileDescription.Trim().Length < 40) name = fv.FileDescription.Trim(); }
+            if (file.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) { FileVersionInfo fv = FileVersionInfo.GetVersionInfo(file); if (!string.IsNullOrEmpty(fv.FileDescription) && fv.FileDescription.Trim().Length > 0 && fv.FileDescription.Trim().Length < 40) return fv.FileDescription.Trim(); }
         }
         catch (Exception) { }
+        return Path.GetFileNameWithoutExtension(file);
+    }
+    public static string AddPath(string picked, string name)
+    {
         lock (lk)
         {
             try
@@ -5033,8 +5065,117 @@ static class AppList
     }
     public static bool Run(string id)
     {
-        Item it = Find(id); if (it == null) return false;
-        try { ProcessStartInfo p = new ProcessStartInfo(it.Path); p.UseShellExecute = true; Process.Start(p); return true; } catch (Exception) { return false; }
+        Item it = Find(id); return it != null && Launch(it.Path);
+    }
+    // Explorer starts the program, not we: a program started by us is our child, and EXIT (KillEverythingWeStarted) or a rebuild closed it together with the wallpaper
+    public static bool Launch(string path)
+    {
+        try
+        {
+            string ex = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe");
+            ProcessStartInfo p = new ProcessStartInfo(ex, path.Equals(ex, StringComparison.OrdinalIgnoreCase) ? "" : "\"" + path + "\""); p.UseShellExecute = false;
+            using (Process q = Process.Start(p)) { } return true;
+        }
+        catch (Exception) { return false; }
+    }
+    // programs from the Microsoft Store have no shortcut file: they come from the "Applications" folder of the shell
+    static List<string[]> store = null; static DateTime storeAt = DateTime.MinValue;
+    static object Call(object o, string name, System.Reflection.BindingFlags kind, params object[] a) { return o.GetType().InvokeMember(name, kind, null, o, a); }
+    static void Store(Dictionary<string, Item> seen)
+    {
+        if (store == null || (DateTime.UtcNow - storeAt).TotalMinutes > 15)
+        {
+            List<string[]> l = new List<string[]>();
+            Thread t = new Thread(delegate()
+            {
+                try
+                {
+                    System.Reflection.BindingFlags M = System.Reflection.BindingFlags.InvokeMethod, G = System.Reflection.BindingFlags.GetProperty;
+                    object sh = Activator.CreateInstance(Type.GetTypeFromProgID("Shell.Application")), its = Call(Call(sh, "NameSpace", M, "shell:AppsFolder"), "Items", M);
+                    int n = Convert.ToInt32(Call(its, "Count", G));
+                    for (int i = 0; i < n && i < 1500; i++)
+                    {
+                        object o = Call(its, "Item", M, i); if (o == null) continue;
+                        string p = Call(o, "Path", G) as string, nm = Call(o, "Name", G) as string;
+                        if (p != null && nm != null && Regex.IsMatch(p, @"^[\w.\-]+![\w.\-]+$") && !Junk.IsMatch(nm)) l.Add(new string[] { nm.Trim(), p });
+                    }
+                }
+                catch (Exception) { }
+            });
+            t.SetApartmentState(ApartmentState.STA); t.IsBackground = true; t.Start(); if (t.Join(6000)) { store = l; storeAt = DateTime.UtcNow; }
+        }
+        if (store != null) foreach (string[] s in store)
+        {
+            string k = s[0].ToLowerInvariant(); if (seen.ContainsKey(k)) continue;
+            Item it = new Item(); it.Name = s[0]; it.Path = it.IconPath = @"shell:AppsFolder\" + s[1]; it.Kind = "store"; it.Id = Hash(it.Path); seen[k] = it;
+        }
+    }
+    // ---- which program of the list does an open window belong to ----
+    class Key { public string Aum = "", Exe = "", Sq = ""; }
+    static readonly Dictionary<string, Key> keys = new Dictionary<string, Key>();
+    [ComImport, Guid("00021401-0000-0000-C000-000000000046")] class ShellLinkCom { }
+    [ComImport, Guid("000214F9-0000-0000-C000-000000000046"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IShellLinkW
+    {
+        [PreserveSig] int GetPath([Out, MarshalAs(UnmanagedType.LPWStr)] StringBuilder f, int cch, IntPtr fd, uint flags);
+        [PreserveSig] int GetIDList(out IntPtr l); [PreserveSig] int SetIDList(IntPtr l);
+        [PreserveSig] int GetDescription([Out, MarshalAs(UnmanagedType.LPWStr)] StringBuilder f, int cch); [PreserveSig] int SetDescription([MarshalAs(UnmanagedType.LPWStr)] string s);
+        [PreserveSig] int GetWorkingDirectory([Out, MarshalAs(UnmanagedType.LPWStr)] StringBuilder f, int cch); [PreserveSig] int SetWorkingDirectory([MarshalAs(UnmanagedType.LPWStr)] string s);
+        [PreserveSig] int GetArguments([Out, MarshalAs(UnmanagedType.LPWStr)] StringBuilder f, int cch);
+    }
+    [DllImport("shell32.dll")] static extern int SHGetNameFromIDList(IntPtr pidl, uint kind, out IntPtr name);
+    static void Resolve(List<Item> l)   // on an STA thread
+    {
+        foreach (Item it in l)
+        {
+            Key k = new Key(); string p = it.Path;
+            try
+            {
+                if (p.StartsWith(@"shell:AppsFolder\")) k.Aum = p.Substring(17).ToLowerInvariant();
+                else if (p == "ms-settings:") k.Aum = "windows.immersivecontrolpanel_cw5n1h2txyewy!microsoft.windows.immersivecontrolpanel";
+                else if (p.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) k.Exe = p.ToLowerInvariant();
+                else if (p.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase))
+                {
+                    object o = new ShellLinkCom();
+                    try
+                    {
+                        ((System.Runtime.InteropServices.ComTypes.IPersistFile)o).Load(p, 0);
+                        StringBuilder sb = new StringBuilder(1024); ((IShellLinkW)o).GetPath(sb, sb.Capacity, IntPtr.Zero, 0); k.Exe = sb.ToString().ToLowerInvariant();
+                        sb.Length = 0; ((IShellLinkW)o).GetArguments(sb, sb.Capacity); string ar = sb.ToString().ToLowerInvariant();
+                        k.Aum = (Shell.Prop((Shell.IPropertyStore)o, Shell.PK_AUMID) ?? "").ToLowerInvariant();
+                        IntPtr il, nm; if (k.Aum.Length == 0 && k.Exe.Length == 0 && ((IShellLinkW)o).GetIDList(out il) == 0 && il != IntPtr.Zero)   // a shortcut of a Store program has no file behind it, only a shell item
+                        {
+                            if (SHGetNameFromIDList(il, 0x80018001, out nm) == 0) { string tp = Marshal.PtrToStringUni(nm) ?? ""; if (tp.Contains("!")) k.Aum = tp.ToLowerInvariant(); Marshal.FreeCoTaskMem(nm); }
+                            Marshal.FreeCoTaskMem(il);
+                        }
+                        Match m = Regex.Match(ar, "--processstart(?:andwait)?[= ]+\"?([^\\s\"]+\\.exe)");   // Discord and others: Update.exe starts the program
+                        if (m.Success) { k.Sq = m.Groups[1].Value; k.Exe = Path.GetDirectoryName(k.Exe) + "\\"; }
+                        else if (ar.Trim().Length > 0 && k.Aum.Length == 0 && Regex.IsMatch(k.Exe, @"\\(cmd|powershell|pwsh|explorer|rundll32|mmc|chrome_proxy|msedge_proxy|wscript|javaw?|pythonw?)\.exe$")) k.Exe = "";   // a script or a web page, not the program itself
+                    }
+                    finally { Marshal.ReleaseComObject(o); }
+                }
+            }
+            catch (Exception) { }
+            lock (keys) keys[it.Id] = k;
+        }
+    }
+    // the ids of the list that start this program (a desktop and a Start menu shortcut may both be there); name = how the list calls it
+    public static string[] Match(string aum, string exe, out string name)
+    {
+        name = null; List<Item> all = Get(false), todo = new List<Item>(); List<string> r = new List<string>(); aum = (aum ?? "").ToLowerInvariant(); exe = (exe ?? "").ToLowerInvariant();
+        lock (keys) foreach (Item it in all) if (!keys.ContainsKey(it.Id)) todo.Add(it);
+        if (todo.Count > 0) { Thread t = new Thread(delegate() { Resolve(todo); }); t.SetApartmentState(ApartmentState.STA); t.IsBackground = true; t.Start(); t.Join(8000); }
+        for (int pass = 0; pass < 3 && r.Count == 0; pass++)   // 0: the same application id, 1: the same file, 2: a helper of the same program (steam.exe -> steamwebhelper.exe)
+            foreach (Item it in all)
+            {
+                Key k; lock (keys) if (!keys.TryGetValue(it.Id, out k)) continue; bool ok = false;
+                if (pass == 0) ok = aum.Length > 0 && k.Aum == aum;
+                else if (aum.Contains("_crx_") || exe.Length == 0 || k.Exe.Length == 0) continue;
+                else if (pass == 1) ok = k.Sq.Length > 0 ? exe.StartsWith(k.Exe) && exe.EndsWith("\\" + k.Sq) : k.Exe == exe;
+                else if (k.Sq.Length == 0 && k.Exe.EndsWith(".exe") && !exe.Contains("steamapps")) { string d = Path.GetDirectoryName(k.Exe), b = Path.GetFileNameWithoutExtension(k.Exe); ok = b.Length > 3 && exe.StartsWith(d + "\\") && Path.GetFileName(exe).StartsWith(b); }
+                if (ok) { r.Add(it.Id); if (name == null) name = it.Name; }
+            }
+        return r.ToArray();
     }
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
     struct SHFILEINFO { public IntPtr hIcon; public int iIcon; public uint dwAttributes; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)] public string szDisplayName; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 80)] public string szTypeName; }
@@ -5059,17 +5200,30 @@ static class AppList
     public static string Icon(string id, string cacheDir)
     {
         Item it = Find(id); if (it == null) return "";
-        string file = Path.Combine(cacheDir, id + ".png");
+        return IconOf(id, it.IconPath, cacheDir);
+    }
+    [ComImport, Guid("BCC18B79-BA16-442F-80C4-8A59C30C463B"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IShellItemImageFactory { [PreserveSig] int GetImage(Size size, int flags, out IntPtr hbm); }
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode, PreserveSig = true)] static extern int SHCreateItemFromParsingName(string path, IntPtr bc, ref Guid iid, out IShellItemImageFactory f);
+    // src = a file, or shell:AppsFolder\<application id>
+    public static string IconOf(string id, string src, string cacheDir)
+    {
+        string file = Path.Combine(cacheDir, id + "_b.png");
         lock (iconLk) try   // one at a time: the page asks for all its icons at once, and the shell's image list fails when read from several threads together
         {
             if (!File.Exists(file))
             {
                 Directory.CreateDirectory(cacheDir);
-                string src = it.IconPath; bool ok = false;
+                bool ok = false;
                 Thread t = new Thread(delegate()   // the shell wants a single-threaded (STA) thread for this
                 {
                     try
                     {
+                        Guid gf = new Guid("BCC18B79-BA16-442F-80C4-8A59C30C463B"); IShellItemImageFactory f; IntPtr hb;   // 128 px: sharp in the dock, also when it grows under the mouse
+                        if (SHCreateItemFromParsingName(src, IntPtr.Zero, ref gf, out f) == 0 && f.GetImage(new Size(128, 128), 4, out hb) == 0 && hb != IntPtr.Zero)
+                            try { using (Bitmap b = FromHbm(hb, System.Drawing.Imaging.PixelFormat.Format32bppPArgb)) if (b != null) { b.Save(file, System.Drawing.Imaging.ImageFormat.Png); ok = true; return; } }
+                            finally { Native.DeleteObject(hb); }
+                        if (src.StartsWith("shell:")) return;
                         SHFILEINFO fi = new SHFILEINFO();
                         if (SHGetFileInfo(src, 0, ref fi, (uint)Marshal.SizeOf(typeof(SHFILEINFO)), 0x4000) == IntPtr.Zero) return;   // SHGFI_SYSICONINDEX
                         Guid g = new Guid("46EB5926-582E-4017-9FDF-E8998DAA0950"); IImageList il;
@@ -5093,29 +5247,31 @@ static class AppList
     static Bitmap ToArgb(Icon ico)
     {
         ICONINFO ii; if (!GetIconInfo(ico.Handle, out ii) || ii.hbmColor == IntPtr.Zero) return ico.ToBitmap();
-        try
-        {
-            using (Bitmap col = Bitmap.FromHbitmap(ii.hbmColor))
+        try { return FromHbm(ii.hbmColor, System.Drawing.Imaging.PixelFormat.Format32bppArgb) ?? ico.ToBitmap(); }   // null = an old icon without alpha: the mask is used by ToBitmap
+        finally { Native.DeleteObject(ii.hbmColor); if (ii.hbmMask != IntPtr.Zero) Native.DeleteObject(ii.hbmMask); }
+    }
+    // a 32-bit bitmap with its alpha channel (Bitmap.FromHbitmap drops it); null when it has none
+    static Bitmap FromHbm(IntPtr hbm, System.Drawing.Imaging.PixelFormat fmt)
+    {
+            using (Bitmap col = Bitmap.FromHbitmap(hbm))
             {
                 int w = col.Width, h = col.Height;
                 System.Drawing.Imaging.BitmapData bd = col.LockBits(new Rectangle(0, 0, w, h), System.Drawing.Imaging.ImageLockMode.ReadOnly, col.PixelFormat);
                 try
                 {
-                    if (System.Drawing.Image.GetPixelFormatSize(col.PixelFormat) != 32) return ico.ToBitmap();
+                    if (System.Drawing.Image.GetPixelFormatSize(col.PixelFormat) != 32) return null;
                     byte[] px = new byte[w * 4 * h];   // rows top to bottom (the stride of a bottom-up bitmap is negative)
                     for (int y = 0; y < h; y++) Marshal.Copy(new IntPtr(bd.Scan0.ToInt64() + (long)y * bd.Stride), px, y * w * 4, w * 4);
                     bool anyAlpha = false; for (int i = 3; i < px.Length; i += 4) if (px[i] != 0) { anyAlpha = true; break; }
-                    if (!anyAlpha) return ico.ToBitmap();   // an old icon without alpha: the mask is used by ToBitmap
-                    Bitmap res = new Bitmap(w, h, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
-                    System.Drawing.Imaging.BitmapData rd = res.LockBits(new Rectangle(0, 0, w, h), System.Drawing.Imaging.ImageLockMode.WriteOnly, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+                    if (!anyAlpha) return null;
+                    Bitmap res = new Bitmap(w, h, fmt);
+                    System.Drawing.Imaging.BitmapData rd = res.LockBits(new Rectangle(0, 0, w, h), System.Drawing.Imaging.ImageLockMode.WriteOnly, fmt);
                     for (int y = 0; y < h; y++) Marshal.Copy(px, y * w * 4, new IntPtr(rd.Scan0.ToInt64() + (long)y * rd.Stride), w * 4);
                     res.UnlockBits(rd);
                     return res;
                 }
                 finally { col.UnlockBits(bd); }
             }
-        }
-        finally { Native.DeleteObject(ii.hbmColor); if (ii.hbmMask != IntPtr.Zero) Native.DeleteObject(ii.hbmMask); }
     }
 }
 
@@ -6084,6 +6240,514 @@ static class WeLib
     }
 }
 
+// ================= 2.0 (stage 2.3): THE DOCK AS A TASKBAR AND THE TOP BAR =================
+// What the page may see and do here: the open windows (TaskWins), the sound devices and the volume of every program (Snd), the Wi-Fi (Wifi), the keyboard layout,
+// and hiding the desktop icons / the Windows taskbar (DeskHide). All under /__tb/. The page only sends numbers and ids from these lists, never a path or a command.
+static class Shell
+{
+    [StructLayout(LayoutKind.Sequential, Pack = 4)] public struct PKEY { public Guid F; public int Id; public PKEY(string g, int i) { F = new Guid(g); Id = i; } }
+    [StructLayout(LayoutKind.Explicit, Size = 24)] public struct PVAR { [FieldOffset(0)] public ushort Vt; [FieldOffset(8)] public IntPtr P; [FieldOffset(8)] public uint U; }
+    [ComImport, Guid("886d8eeb-8cf2-4446-8d02-cdba1dbdcf99"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    public interface IPropertyStore
+    {
+        [PreserveSig] int GetCount(out uint n); [PreserveSig] int GetAt(uint i, out PKEY k);
+        [PreserveSig] int GetValue(ref PKEY k, out PVAR v); [PreserveSig] int SetValue(ref PKEY k, ref PVAR v); [PreserveSig] int Commit();
+    }
+    [DllImport("ole32.dll")] static extern int PropVariantClear(ref PVAR v);
+    [DllImport("shell32.dll")] public static extern int SHGetPropertyStoreForWindow(IntPtr h, ref Guid iid, out IPropertyStore s);
+    public static PKEY PK_AUMID = new PKEY("9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3", 5);
+    // a text (or an id as text); numbers come back as text too
+    public static string Prop(IPropertyStore s, PKEY k)
+    {
+        PVAR v; if (s == null || s.GetValue(ref k, out v) != 0) return null;
+        try
+        {
+            if (v.Vt == 31 && v.P != IntPtr.Zero) return Marshal.PtrToStringUni(v.P);
+            if (v.Vt == 72 && v.P != IntPtr.Zero) return ((Guid)Marshal.PtrToStructure(v.P, typeof(Guid))).ToString();
+            if (v.Vt == 19) return v.U.ToString();
+            return null;
+        }
+        finally { PropVariantClear(ref v); }
+    }
+    public static string Esc(string s)
+    {
+        StringBuilder sb = new StringBuilder();
+        foreach (char ch in s ?? "") { if (ch == '"' || ch == '\\') sb.Append('\\').Append(ch); else if (ch < 32 || ch == 0x2028 || ch == 0x2029) sb.Append(' '); else sb.Append(ch); }
+        return sb.ToString();
+    }
+    public static string Id(string s)
+    {
+        using (System.Security.Cryptography.MD5 md = System.Security.Cryptography.MD5.Create()) return BitConverter.ToString(md.ComputeHash(Encoding.UTF8.GetBytes(s.ToLowerInvariant())), 0, 6).Replace("-", "").ToLowerInvariant();
+    }
+    static readonly Dictionary<string, string> names = new Dictionary<string, string>();
+    public static string NameOf(string exe) { lock (names) { string n; if (!names.TryGetValue(exe, out n)) names[exe] = n = AppList.NameOf(exe); return n; } }
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern bool QueryFullProcessImageName(IntPtr p, int flags, StringBuilder sb, ref int n);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern int GetApplicationUserModelId(IntPtr p, ref int n, StringBuilder sb);
+    // the id of a packaged (Microsoft Store) program; its window may wear another one
+    public static string StoreId(uint pid)
+    {
+        IntPtr p = Native.OpenProcess(0x1000, false, pid); if (p == IntPtr.Zero) return "";
+        try { StringBuilder sb = new StringBuilder(256); int n = sb.Capacity; return GetApplicationUserModelId(p, ref n, sb) == 0 ? sb.ToString() : ""; } catch (Exception) { return ""; }
+        finally { Native.CloseHandle(p); }
+    }
+    public static string ExeOf(uint pid)
+    {
+        IntPtr p = Native.OpenProcess(0x1000, false, pid); if (p == IntPtr.Zero) return "";   // QUERY_LIMITED_INFORMATION: also for programs that run as administrator
+        try { StringBuilder sb = new StringBuilder(1024); int n = sb.Capacity; return QueryFullProcessImageName(p, 0, sb, ref n) ? sb.ToString() : ""; }
+        finally { Native.CloseHandle(p); }
+    }
+}
+
+// the windows a taskbar shows, grouped by program
+static class TaskWins
+{
+    class Grp { public string Id, Name, Aum, Exe; public string[] Pins; }
+    class Win { public IntPtr H; public string Title; public Grp G; public bool Min, Act; }
+    class Known { public uint Pid; public Grp G; public int At; }
+    [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr h, uint cmd);
+    [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr h, uint f);
+    [DllImport("user32.dll")] static extern bool ShowWindowAsync(IntPtr h, int cmd);
+    [DllImport("user32.dll")] static extern bool PrintWindow(IntPtr h, IntPtr dc, uint flags);
+    [DllImport("user32.dll")] static extern int GetKeyboardLayoutList(int n, [Out] IntPtr[] l);
+    [StructLayout(LayoutKind.Sequential)] struct GUITHREADINFO { public int cb, flags; public IntPtr act, focus, cap, menu, move, caret; public Native.RECT rc; }
+    [DllImport("user32.dll")] static extern bool GetGUIThreadInfo(uint tid, ref GUITHREADINFO g);
+    public static Func<IntPtr, bool> Own;   // our own wallpaper windows
+    static readonly Dictionary<IntPtr, Known> known = new Dictionary<IntPtr, Known>();
+    static readonly Dictionary<string, Grp> groups = new Dictionary<string, Grp>();
+    static readonly object lk = new object();
+    static string last = ""; static int lastAt = -100000; static List<Win> wins = new List<Win>();
+
+    static Grp GroupOf(IntPtr h)
+    {
+        uint pid; Native.GetWindowThreadProcessId(h, out pid); Known k;
+        if (known.TryGetValue(h, out k) && k.Pid == pid && unchecked(Environment.TickCount - k.At) < 5000) return k.G;   // asked again now and then: a browser names its window a moment after it appears
+        string aum = "", exe = Shell.ExeOf(pid); Guid iid = new Guid("886d8eeb-8cf2-4446-8d02-cdba1dbdcf99"); Shell.IPropertyStore ps;
+        try { if (Shell.SHGetPropertyStoreForWindow(h, ref iid, out ps) == 0) { aum = Shell.Prop(ps, Shell.PK_AUMID) ?? ""; Marshal.ReleaseComObject(ps); } } catch (Exception) { }
+        if (!aum.Contains("!") && exe.IndexOf("\\WindowsApps\\", StringComparison.OrdinalIgnoreCase) > 0) { string st = Shell.StoreId(pid); if (st.Length > 0) aum = st; }
+        string id = Shell.Id(aum.Length > 0 ? aum : exe.Length > 0 ? exe : "pid" + pid); Grp g;
+        if (!groups.TryGetValue(id, out g))
+        {
+            g = new Grp(); g.Id = id; g.Aum = aum; g.Exe = exe; string n; g.Pins = AppList.Match(aum, exe, out n);
+            g.Name = n ?? (exe.Length > 0 ? Shell.NameOf(exe) : ""); groups[id] = g;
+        }
+        k = new Known(); k.Pid = pid; k.G = g; k.At = Environment.TickCount; known[h] = k; return g;
+    }
+    static void Scan()
+    {
+        List<Win> l = new List<Win>(); IntPtr fg = Native.GetForegroundWindow(); if (fg != IntPtr.Zero) fg = GetAncestor(fg, 3);   // a dialog belongs to its program's main window
+        uint me = (uint)Process.GetCurrentProcess().Id;
+        Native.EnumWindows(delegate(IntPtr h, IntPtr lp)
+        {
+            try
+            {
+                if (!Native.IsWindowVisible(h)) return true;
+                int ex = Native.GetWindowLong(h, -20); bool app = (ex & 0x40000) != 0;
+                if (!app && ((ex & (0x80 | 0x08000000)) != 0 || GetWindow(h, 4) != IntPtr.Zero)) return true;
+                int cl; if (Native.DwmGetWindowAttribute(h, 14, out cl, 4) == 0 && cl != 0) return true;   // a sleeping Store program or another virtual desktop
+                uint pid; Native.GetWindowThreadProcessId(h, out pid); if (pid == me || (Own != null && Own(h))) return true;
+                StringBuilder sb = new StringBuilder(64); Native.GetClassName(h, sb, 64); string c = sb.ToString(); if (c == "Progman" || c == "WorkerW" || c == "Windows.UI.Core.CoreWindow" || c == "Shell_TrayWnd") return true;
+                sb = new StringBuilder(300); Native.GetWindowText(h, sb, 300); if (sb.Length == 0) return true;
+                Win w = new Win(); w.H = h; w.Title = sb.ToString(); w.Min = Native.IsIconic(h); w.Act = h == fg && !w.Min; w.G = GroupOf(h); l.Add(w);
+            }
+            catch (Exception) { }
+            return true;
+        }, IntPtr.Zero);
+        if (known.Count > 400) known.Clear();
+        wins = l;
+    }
+    static IntPtr FocusWin() { GUITHREADINFO g = new GUITHREADINFO(); g.cb = Marshal.SizeOf(typeof(GUITHREADINFO)); return GetGUIThreadInfo(0, ref g) && g.focus != IntPtr.Zero ? g.focus : Native.GetForegroundWindow(); }
+    static string LangJson()
+    {
+        IntPtr[] a = new IntPtr[16]; int n = GetKeyboardLayoutList(a.Length, a); uint pid; IntPtr cur = Native.GetKeyboardLayout(Native.GetWindowThreadProcessId(FocusWin(), out pid));
+        StringBuilder sb = new StringBuilder("\"k\":\"").Append(unchecked((uint)cur.ToInt64()).ToString("x8")).Append("\",\"kl\":[");
+        for (int i = 0; i < n; i++)
+        {
+            string s = "??", f = ""; try { System.Globalization.CultureInfo ci = new System.Globalization.CultureInfo((int)(a[i].ToInt64() & 0xFFFF)); s = ci.TwoLetterISOLanguageName.ToUpperInvariant(); f = ci.IsNeutralCulture ? ci.NativeName : ci.Parent.NativeName; } catch (Exception) { }
+            sb.Append(i > 0 ? "," : "").Append("{\"id\":\"").Append(unchecked((uint)a[i].ToInt64()).ToString("x8")).Append("\",\"n\":\"").Append(s == "UK" ? "UA" : s).Append("\",\"t\":\"").Append(Shell.Esc(f)).Append("\"}");
+        }
+        return sb.Append(']').ToString();
+    }
+    static string Json()
+    {
+        lock (lk)
+        {
+            if (unchecked(Environment.TickCount - lastAt) < 200) return last;   // several monitors ask at the same time
+            Scan(); StringBuilder sb = new StringBuilder("\"w\":["); int i = 0;
+            List<Win> o = new List<Win>(wins); o.Sort(delegate(Win a, Win b) { return a.H.ToInt64().CompareTo(b.H.ToInt64()); });   // the order must not jump when another window comes to the front
+            foreach (Win w in o)
+                sb.Append(i++ > 0 ? "," : "").Append("{\"h\":").Append(w.H.ToInt64()).Append(",\"g\":\"").Append(w.G.Id).Append("\",\"n\":\"").Append(Shell.Esc(w.G.Name)).Append("\",\"p\":\"").Append(string.Join(" ", w.G.Pins)).Append("\",\"t\":\"").Append(Shell.Esc(w.Title)).Append("\",\"m\":").Append(w.Min ? 1 : 0).Append(",\"a\":").Append(w.Act ? 1 : 0).Append('}');
+            sb.Append("],").Append(LangJson()); last = sb.ToString(); lastAt = Environment.TickCount; return last;
+        }
+    }
+    // a long request: answers when something changed (or after 15 s)
+    public static string Wait(string sig)
+    {
+        int end = Environment.TickCount + 15000;
+        while (true)
+        {
+            string j = Json(), s = Shell.Id(j);
+            if (s != sig || unchecked(end - Environment.TickCount) <= 0) return "{\"s\":\"" + s + "\"," + j + "}";
+            Thread.Sleep(280);
+        }
+    }
+    static Win Find(string h) { long v; if (!long.TryParse(h, out v)) return null; lock (lk) foreach (Win w in wins) if (w.H.ToInt64() == v && Native.IsWindow(w.H)) return w; return null; }
+    static Grp FindGrp(string g) { lock (lk) { Grp r; return g != null && groups.TryGetValue(g, out r) ? r : null; } }
+    static string PathOf(Grp g) { return g.Aum.Contains("!") ? @"shell:AppsFolder\" + g.Aum : g.Exe; }
+    public static bool Do(string a, string h, string grp)
+    {
+        if (a == "lang")
+        {
+            IntPtr[] l = new IntPtr[16]; int n = GetKeyboardLayoutList(l.Length, l); IntPtr f = FocusWin();
+            for (int i = 0; i < n; i++) if (unchecked((uint)l[i].ToInt64()).ToString("x8") == h) return Native.PostMessage(f, 0x50, IntPtr.Zero, l[i]);   // WM_INPUTLANGCHANGEREQUEST
+            return false;
+        }
+        if (a == "new") { Grp g = FindGrp(grp); if (g != null && g.Pins.Length > 0) return AppList.Run(g.Pins[0]); return g != null && PathOf(g).Length > 0 && AppList.Launch(PathOf(g)); }
+        Win w = Find(h); if (w == null) return false;
+        if (a == "min") return ShowWindowAsync(w.H, 6);
+        if (a == "close") return Native.PostMessage(w.H, 0x112, new IntPtr(0xF060), IntPtr.Zero);   // SC_CLOSE: the program asks about unsaved work as usual
+        if (a == "max") { ShowWindowAsync(w.H, 3); Front(w.H); return true; }
+        if (a == "show") { if (Native.IsIconic(w.H)) ShowWindowAsync(w.H, 9); Front(w.H); return true; }
+        return false;
+    }
+    static void Front(IntPtr h)
+    {
+        Native.keybd_event(0xFC, 0, 0, UIntPtr.Zero); Native.keybd_event(0xFC, 0, 2, UIntPtr.Zero);   // VK_NONAME does nothing, but Windows lets only the program with the last input change the front window
+        Native.SetForegroundWindow(h);
+    }
+    // the program of an open window joins the list, so that it can be pinned
+    public static string Pin(string grp)
+    {
+        Grp g = FindGrp(grp); if (g == null) return "{}";
+        if (g.Pins.Length > 0) return "{\"id\":\"" + g.Pins[0] + "\"}";
+        if (PathOf(g).Length == 0) return "{}";
+        string r = AppList.AddPath(PathOf(g), g.Name); lock (lk) { groups.Clear(); known.Clear(); lastAt -= 1000; } return r;
+    }
+    public static string Icon(string grp, string dir) { Grp g = FindGrp(grp); if (g != null && g.Pins.Length > 0) return AppList.Icon(g.Pins[0], dir); return g == null || PathOf(g).Length == 0 ? "" : AppList.IconOf(g.Id, PathOf(g), dir); }
+    // a small picture of a window (a minimized one has none)
+    public static byte[] Shot(string h)
+    {
+        Win w = Find(h); Native.RECT r; if (w == null || Native.IsIconic(w.H) || !Native.GetWindowRect(w.H, out r)) return null;
+        int cw = r.Right - r.Left, ch = r.Bottom - r.Top; if (cw < 40 || ch < 40 || cw > 8000 || ch > 5000) return null;
+        using (Bitmap b = new Bitmap(cw, ch, System.Drawing.Imaging.PixelFormat.Format32bppRgb))
+        {
+            using (Graphics g = Graphics.FromImage(b)) { IntPtr dc = g.GetHdc(); bool ok = PrintWindow(w.H, dc, 2); g.ReleaseHdc(dc); if (!ok) return null; }   // 2 = PW_RENDERFULLCONTENT
+            double k = Math.Min(1, Math.Min(400.0 / cw, 250.0 / ch));
+            using (Bitmap s = new Bitmap(Math.Max(1, (int)(cw * k)), Math.Max(1, (int)(ch * k)), System.Drawing.Imaging.PixelFormat.Format24bppRgb))
+            using (Graphics g = Graphics.FromImage(s))
+            using (MemoryStream ms = new MemoryStream())
+            {
+                g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBilinear; g.DrawImage(b, 0, 0, s.Width, s.Height);
+                s.Save(ms, System.Drawing.Imaging.ImageFormat.Jpeg); return ms.ToArray();
+            }
+        }
+    }
+    // parts of Windows the bar can open
+    public static bool Open(string u)
+    {
+        string p = u == "wifi" ? "ms-settings:network-wifi" : u == "nets" ? "ms-availablenetworks:" : u == "bt" ? "ms-settings:bluetooth" : u == "sound" ? "ms-settings:sound" : u == "power" ? "ms-settings:batterysaver" : u == "lang" ? "ms-settings:regionlanguage" : null;
+        if (p != null) { try { using (Process q = Process.Start(new ProcessStartInfo(p) { UseShellExecute = true })) { } return true; } catch (Exception) { return false; } }
+        if (u == "notif") { Keys(0x5B, 0x4E); return true; }   // Win + N
+        if (u == "tray") { Keys(0x5B, 0x42); Thread.Sleep(220); Keys(0, 0x0D); return true; }   // Win + B, Enter: the hidden icons
+        return false;
+    }
+    static void Keys(byte mod, byte vk)
+    {
+        if (mod != 0) Native.keybd_event(mod, 0, 1, UIntPtr.Zero);
+        Native.keybd_event(vk, 0, 0, UIntPtr.Zero); Native.keybd_event(vk, 0, 2, UIntPtr.Zero);
+        if (mod != 0) Native.keybd_event(mod, 0, 3, UIntPtr.Zero);
+    }
+}
+
+// the sound of Windows: the devices (also Bluetooth headphones that are not connected yet), the main volume, the volume of every program
+static class Snd
+{
+    [ComImport, Guid("870af99c-171d-4f9e-af0d-e63df40c2bc9")] class PolicyCom { }
+    [ComImport, Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IEnum { [PreserveSig] int EnumAudioEndpoints(int flow, int mask, out IColl c); [PreserveSig] int GetDefaultAudioEndpoint(int flow, int role, out IDev d); [PreserveSig] int GetDevice([MarshalAs(UnmanagedType.LPWStr)] string id, out IDev d); }
+    [ComImport, Guid("0BD7A1BE-7A1A-44DB-8397-CC5392387B5E"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IColl { [PreserveSig] int GetCount(out uint n); [PreserveSig] int Item(uint i, out IDev d); }
+    [ComImport, Guid("D666063F-1587-4E43-81F1-B948E807363F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IDev
+    {
+        [PreserveSig] int Activate(ref Guid iid, int ctx, IntPtr p, [MarshalAs(UnmanagedType.IUnknown)] out object o); [PreserveSig] int OpenPropertyStore(int access, out Shell.IPropertyStore s);
+        [PreserveSig] int GetId([MarshalAs(UnmanagedType.LPWStr)] out string id); [PreserveSig] int GetState(out int st);
+    }
+    [ComImport, Guid("5CDF2C82-841E-4546-9722-0CF74078229A"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IVol
+    {
+        [PreserveSig] int Reg(IntPtr p); [PreserveSig] int Unreg(IntPtr p); [PreserveSig] int GetChannelCount(out uint n); [PreserveSig] int SetDb(float v, ref Guid g); [PreserveSig] int Set(float v, ref Guid g);
+        [PreserveSig] int GetDb(out float v); [PreserveSig] int Get(out float v); [PreserveSig] int SetChDb(uint c, float v, ref Guid g); [PreserveSig] int SetCh(uint c, float v, ref Guid g);
+        [PreserveSig] int GetChDb(uint c, out float v); [PreserveSig] int GetCh(uint c, out float v); [PreserveSig] int SetMute(int m, ref Guid g); [PreserveSig] int GetMute(out int m);
+    }
+    [ComImport, Guid("77AA99A0-1BD6-484F-8BC7-2C654C9A9B6F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IMgr { [PreserveSig] int A(IntPtr a, int b, out IntPtr c); [PreserveSig] int B(IntPtr a, int b, out IntPtr c); [PreserveSig] int GetSessionEnumerator(out ISesEnum e); }
+    [ComImport, Guid("E2F5BB11-0570-40CA-ACDD-3AA01277DEE8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface ISesEnum { [PreserveSig] int GetCount(out int n); [PreserveSig] int GetSession(int i, [MarshalAs(UnmanagedType.IUnknown)] out object s); }
+    [ComImport, Guid("bfb7ff88-7239-4fc9-8fa2-07c950be9c6d"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface ISes
+    {
+        [PreserveSig] int GetState(out int s); [PreserveSig] int GetDisplayName(out IntPtr p); [PreserveSig] int SetDisplayName(IntPtr p, IntPtr g); [PreserveSig] int GetIconPath(out IntPtr p); [PreserveSig] int SetIconPath(IntPtr p, IntPtr g);
+        [PreserveSig] int GetGroupingParam(out Guid g); [PreserveSig] int SetGroupingParam(IntPtr a, IntPtr b); [PreserveSig] int Reg(IntPtr p); [PreserveSig] int Unreg(IntPtr p);
+        [PreserveSig] int GetSessionIdentifier(out IntPtr p); [PreserveSig] int GetSessionInstanceIdentifier(out IntPtr p); [PreserveSig] int GetProcessId(out uint pid); [PreserveSig] int IsSystemSoundsSession();
+    }
+    [ComImport, Guid("87CE5498-68D6-44E5-9215-6DA47EF883D8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface ISVol { [PreserveSig] int Set(float v, ref Guid g); [PreserveSig] int Get(out float v); [PreserveSig] int SetMute(int m, ref Guid g); [PreserveSig] int GetMute(out int m); }
+    [ComImport, Guid("f8679f50-850a-41cf-9c72-430f290290c8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IPolicy
+    {
+        [PreserveSig] int P1(); [PreserveSig] int P2(); [PreserveSig] int P3(); [PreserveSig] int P4(); [PreserveSig] int P5(); [PreserveSig] int P6(); [PreserveSig] int P7(); [PreserveSig] int P8(); [PreserveSig] int P9(); [PreserveSig] int P10();
+        [PreserveSig] int SetDefaultEndpoint([MarshalAs(UnmanagedType.LPWStr)] string id, int role);
+    }
+    [ComImport, Guid("2A07407E-6497-4A18-9787-32F79BD0D98F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface ITopo { [PreserveSig] int GetConnectorCount(out uint n); [PreserveSig] int GetConnector(uint i, out IConn c); }
+    [ComImport, Guid("9c2c4058-23f5-41de-877a-df3af236a09e"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IConn
+    {
+        [PreserveSig] int GetType_(out int t); [PreserveSig] int GetDataFlow(out int f); [PreserveSig] int ConnectTo(IntPtr c); [PreserveSig] int Disconnect(); [PreserveSig] int IsConnected(out int b);
+        [PreserveSig] int GetConnectedTo(out IConn c); [PreserveSig] int GetConnectorIdConnectedTo(out IntPtr p); [PreserveSig] int GetDeviceIdConnectedTo([MarshalAs(UnmanagedType.LPWStr)] out string id);
+    }
+    [StructLayout(LayoutKind.Sequential)] struct KSP { public Guid Set; public int Id, Flags; }
+    [ComImport, Guid("28F54685-06FD-11D2-B27A-00A0C9223196"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IKs { [PreserveSig] int KsProperty(ref KSP p, int len, IntPtr data, int dlen, out int ret); }
+
+    static Guid none = Guid.Empty;
+    static readonly Shell.PKEY PK_NAME = new Shell.PKEY("a45c254e-df1c-4efd-8020-67d146a850e0", 2), PK_HW = new Shell.PKEY("026e516e-b814-414b-83cd-856d6fef4822", 2), PK_FORM = new Shell.PKEY("1da5d803-d492-4edd-8c23-e0c0ffee7f0e", 0), PK_BOX = new Shell.PKEY("8c7ed206-3f8a-4827-b3ab-ae9e1faefc6c", 2);
+    static object Act(IDev d, string iid) { Guid g = new Guid(iid); object o; return d != null && d.Activate(ref g, 23, IntPtr.Zero, out o) == 0 ? o : null; }
+    static IEnum En() { return (IEnum)new AudioTap.MMDeviceEnumeratorCom(); }
+    static IDev Def() { IDev d; return En().GetDefaultAudioEndpoint(0, 1, out d) == 0 ? d : null; }
+    class Out { public string Id, Name, Hw, Box; public int State, Form; public IDev D; public string Bt; }
+    // the device behind an endpoint; for Bluetooth it is the part that can be asked to connect
+    static string BtOf(IDev d)
+    {
+        try
+        {
+            ITopo t = (ITopo)Act(d, "2A07407E-6497-4A18-9787-32F79BD0D98F"); IConn c; string id;
+            if (t != null && t.GetConnector(0, out c) == 0 && c.GetDeviceIdConnectedTo(out id) == 0 && id != null && id.IndexOf("\\bth", StringComparison.OrdinalIgnoreCase) >= 0) return id;
+        }
+        catch (Exception) { }
+        return null;
+    }
+    static List<Out> Devs(int flow)
+    {
+        List<Out> l = new List<Out>(); IColl c; uint n; if (En().EnumAudioEndpoints(flow, 1 | 8, out c) != 0 || c.GetCount(out n) != 0) return l;   // active + unplugged
+        for (uint i = 0; i < n; i++)
+        {
+            Out o = new Out(); Shell.IPropertyStore ps; if (c.Item(i, out o.D) != 0 || o.D.GetId(out o.Id) != 0 || o.D.GetState(out o.State) != 0) continue;
+            if (o.D.OpenPropertyStore(0, out ps) == 0) { o.Name = Shell.Prop(ps, PK_NAME); o.Hw = Shell.Prop(ps, PK_HW); o.Box = Shell.Prop(ps, PK_BOX); int.TryParse(Shell.Prop(ps, PK_FORM), out o.Form); }
+            o.Bt = BtOf(o.D); if (o.State != 1 && o.Bt == null) continue;   // an empty socket
+            l.Add(o);
+        }
+        return l;
+    }
+    public static string Json(bool apps)
+    {
+        IDev def = Def(); string did = null; if (def != null) def.GetId(out did);
+        float v = 0; int m = 0; IVol vol = (IVol)Act(def, "5CDF2C82-841E-4546-9722-0CF74078229A"); if (vol != null) { vol.Get(out v); vol.GetMute(out m); }
+        StringBuilder sb = new StringBuilder("{\"ok\":").Append(vol != null ? "true" : "false").Append(",\"v\":").Append((int)Math.Round(v * 100)).Append(",\"m\":").Append(m != 0 ? 1 : 0).Append(",\"dev\":["); int i = 0; List<string> seen = new List<string>();
+        List<Out> outs = Devs(0); outs.Sort(delegate(Out a, Out b) { return a.State != b.State ? a.State.CompareTo(b.State) : 0; });
+        foreach (Out o in outs)
+        {
+            if (o.Bt != null) { string k = o.Box ?? o.Hw ?? o.Id; if (seen.Contains(k)) continue; seen.Add(k); }   // headphones have a music and a call endpoint: one line
+            string hw = Regex.Replace(o.Hw ?? "", @"\s*(Stereo|Hands-Free.*|Hands-Free AG Audio)$", "").Trim();
+            sb.Append(i++ > 0 ? "," : "").Append("{\"id\":\"").Append(Shell.Id(o.Id)).Append("\",\"n\":\"").Append(Shell.Esc(o.Bt != null && hw.Length > 0 ? hw : o.Name)).Append("\",\"h\":\"").Append(Shell.Esc(o.Bt != null ? "" : hw)).Append("\",\"f\":").Append(o.Form).Append(",\"bt\":").Append(o.Bt != null ? 1 : 0).Append(",\"on\":").Append(o.State == 1 ? 1 : 0).Append(",\"d\":").Append(o.Id == did ? 1 : 0).Append('}');
+        }
+        sb.Append("],\"app\":["); i = 0; List<string> done = new List<string>();
+        if (apps) Sessions(def, delegate(string id, string exe, object s, int st)
+        {
+            if (done.Contains(id)) return; done.Add(id); float av; int am; ISVol x = (ISVol)s; x.Get(out av); x.GetMute(out am);
+            sb.Append(i++ > 0 ? "," : "").Append("{\"id\":\"").Append(id).Append("\",\"n\":\"").Append(exe == null ? "" : Shell.Esc(Shell.NameOf(exe))).Append("\",\"v\":").Append((int)Math.Round(av * 100)).Append(",\"m\":").Append(am != 0 ? 1 : 0).Append(",\"a\":").Append(st == 1 ? 1 : 0).Append('}');
+        });
+        return sb.Append("]}").ToString();
+    }
+    static readonly Dictionary<string, string> exes = new Dictionary<string, string>();
+    static void Sessions(IDev d, Action<string, string, object, int> f)
+    {
+        IMgr m = (IMgr)Act(d, "77AA99A0-1BD6-484F-8BC7-2C654C9A9B6F"); ISesEnum e; int n; if (m == null || m.GetSessionEnumerator(out e) != 0 || e.GetCount(out n) != 0) return;
+        for (int i = 0; i < n; i++)
+        {
+            try
+            {
+                object o; if (e.GetSession(i, out o) != 0) continue; ISes s = (ISes)o; int st; uint pid; s.GetState(out st); if (st == 2) continue;   // expired
+                if (s.IsSystemSoundsSession() == 0) { f("sys", null, o, st); continue; }
+                s.GetProcessId(out pid); string exe = Shell.ExeOf(pid); if (exe.Length == 0) continue;
+                string id = Shell.Id(exe); lock (exes) exes[id] = exe; f(id, exe, o, st);
+            }
+            catch (Exception) { }
+        }
+    }
+    public static string Icon(string id, string dir) { string e; lock (exes) if (id == null || !exes.TryGetValue(id, out e)) return ""; return AppList.IconOf(id, e, dir); }
+    // {"v":n} | {"m":0/1} for the main volume, with "app":id for one program; {"dev":id} = play there; {"off":id} = disconnect Bluetooth headphones
+    public static bool Set(string b)
+    {
+        Match ma = Regex.Match(b, "\"app\"\\s*:\\s*\"(\\w{1,16})\""), mv = Regex.Match(b, "\"v\"\\s*:\\s*(\\d{1,3})"), mm = Regex.Match(b, "\"m\"\\s*:\\s*([01])"), md = Regex.Match(b, "\"(dev|off)\"\\s*:\\s*\"(\\w{12})\"");
+        if (md.Success) return Use(md.Groups[2].Value, md.Groups[1].Value == "off");
+        float v = mv.Success ? Math.Min(100, int.Parse(mv.Groups[1].Value)) / 100f : -1; int mu = mm.Success ? int.Parse(mm.Groups[1].Value) : -1; IDev d = Def(); bool ok = false;
+        if (ma.Success) { Sessions(d, delegate(string id, string exe, object s, int st) { if (id != ma.Groups[1].Value) return; ISVol x = (ISVol)s; if (v >= 0) x.Set(v, ref none); if (mu >= 0) x.SetMute(mu, ref none); ok = true; }); return ok; }
+        IVol vol = (IVol)Act(d, "5CDF2C82-841E-4546-9722-0CF74078229A"); if (vol == null) return false;
+        if (v >= 0) ok = vol.Set(v, ref none) == 0; if (mu >= 0) ok = vol.SetMute(mu, ref none) >= 0; return ok;
+    }
+    static void Default(string id) { IPolicy p = (IPolicy)new PolicyCom(); for (int r = 0; r < 3; r++) p.SetDefaultEndpoint(id, r); }
+    static bool Use(string id, bool off)
+    {
+        Out o = null; foreach (Out x in Devs(0)) if (Shell.Id(x.Id) == id) o = x;
+        if (o == null) return false;
+        if (!off && o.State == 1) { Default(o.Id); return true; }
+        if (o.Bt == null) return false;
+        // Bluetooth: every endpoint of the headphones (music, calls, microphone) is asked to connect / disconnect
+        List<Out> all = Devs(0); all.AddRange(Devs(1)); bool any = false;
+        foreach (Out x in all)
+        {
+            if (x.Bt == null || x.Box != o.Box) continue;
+            try
+            {
+                IDev f; if (En().GetDevice(x.Bt, out f) != 0) continue; IKs ks = (IKs)Act(f, "28F54685-06FD-11D2-B27A-00A0C9223196"); if (ks == null) continue;
+                KSP p = new KSP(); p.Set = new Guid("7FA06C40-B8F6-4C7E-8556-E8C33A12E54D"); p.Id = off ? 1 : 0; p.Flags = 1; int ret; if (ks.KsProperty(ref p, Marshal.SizeOf(typeof(KSP)), IntPtr.Zero, 0, out ret) == 0) any = true;
+            }
+            catch (Exception) { }
+        }
+        if (any && !off)
+        {
+            Thread t = new Thread(delegate()   // they need a few seconds; then the sound goes there
+            {
+                for (int i = 0; i < 30; i++) { Thread.Sleep(400); try { IDev d; int st; if (En().GetDevice(o.Id, out d) == 0 && d.GetState(out st) == 0 && st == 1) { Default(o.Id); return; } } catch (Exception) { } }
+            });
+            t.IsBackground = true; t.Start();
+        }
+        return any;
+    }
+}
+
+// the network: what this computer is connected to, the Wi-Fi networks around it, connecting to a known one
+static class Wifi
+{
+    [DllImport("wlanapi.dll")] static extern int WlanOpenHandle(uint ver, IntPtr r, out uint neg, out IntPtr h);
+    [DllImport("wlanapi.dll")] static extern int WlanCloseHandle(IntPtr h, IntPtr r);
+    [DllImport("wlanapi.dll")] static extern int WlanEnumInterfaces(IntPtr h, IntPtr r, out IntPtr list);
+    [DllImport("wlanapi.dll")] static extern int WlanGetAvailableNetworkList(IntPtr h, ref Guid itf, uint flags, IntPtr r, out IntPtr list);
+    [DllImport("wlanapi.dll")] static extern int WlanScan(IntPtr h, ref Guid itf, IntPtr ssid, IntPtr ie, IntPtr r);
+    [DllImport("wlanapi.dll")] static extern void WlanFreeMemory(IntPtr p);
+    [StructLayout(LayoutKind.Sequential)] struct PARAMS { public int Mode; [MarshalAs(UnmanagedType.LPWStr)] public string Profile; public IntPtr Ssid, Bssids; public int Bss; public uint Flags; }
+    [DllImport("wlanapi.dll")] static extern int WlanConnect(IntPtr h, ref Guid itf, ref PARAMS p, IntPtr r);
+    class Net { public string Name, Profile; public int Q; public bool On, Sec; }
+    static List<Net> List(string connect, out bool card, out bool done)
+    {
+        List<Net> l = new List<Net>(); card = false; done = false; uint neg; IntPtr h, il;
+        try { if (WlanOpenHandle(2, IntPtr.Zero, out neg, out h) != 0) return l; } catch (Exception) { return l; }   // no Wi-Fi service
+        try
+        {
+            if (WlanEnumInterfaces(h, IntPtr.Zero, out il) != 0) return l;
+            Guid itf = Guid.Empty; if (Marshal.ReadInt32(il) > 0) { card = true; itf = (Guid)Marshal.PtrToStructure(new IntPtr(il.ToInt64() + 8), typeof(Guid)); } WlanFreeMemory(il); if (!card) return l;
+            IntPtr nl; if (WlanGetAvailableNetworkList(h, ref itf, 0, IntPtr.Zero, out nl) != 0) return l;   // Windows 11 24H2+ refuses while "location" is off: only the connected network is shown then
+            int n = Marshal.ReadInt32(nl);
+            for (int i = 0; i < n; i++)
+            {
+                long p = nl.ToInt64() + 8 + i * 628L; Net e = new Net(); e.Profile = Marshal.PtrToStringUni(new IntPtr(p)); int len = Math.Min(32, Marshal.ReadInt32(new IntPtr(p + 512))); byte[] sb = new byte[len]; Marshal.Copy(new IntPtr(p + 516), sb, 0, len);
+                e.Name = Encoding.UTF8.GetString(sb); e.Q = Marshal.ReadInt32(new IntPtr(p + 604)); e.Sec = Marshal.ReadInt32(new IntPtr(p + 608)) != 0; e.On = (Marshal.ReadInt32(new IntPtr(p + 620)) & 1) != 0;
+                if (e.Name.Length == 0) continue; Net old = null; foreach (Net x in l) if (x.Name == e.Name) old = x;
+                if (old == null) l.Add(e); else { old.On |= e.On; old.Q = Math.Max(old.Q, e.Q); if (old.Profile.Length == 0) old.Profile = e.Profile; }
+            }
+            WlanFreeMemory(nl);
+            if (connect != null) foreach (Net e in l) if (Shell.Id(e.Name) == connect && e.Profile.Length > 0) { PARAMS q = new PARAMS(); q.Profile = e.Profile; q.Bss = 1; done = WlanConnect(h, ref itf, ref q, IntPtr.Zero) == 0; }
+            if (connect == null) WlanScan(h, ref itf, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
+        }
+        finally { WlanCloseHandle(h, IntPtr.Zero); }
+        l.Sort(delegate(Net a, Net b) { return a.On != b.On ? (a.On ? -1 : 1) : (a.Profile.Length > 0) != (b.Profile.Length > 0) ? (a.Profile.Length > 0 ? -1 : 1) : b.Q - a.Q; });
+        return l;
+    }
+    public static bool Connect(string id) { bool c, d; List(id, out c, out d); return d; }
+    // the name Windows gives the connected network (works without the "location" permission)
+    static string NlmName()
+    {
+        try
+        {
+            object m = Activator.CreateInstance(Type.GetTypeFromCLSID(new Guid("DCB00C01-570F-4A9B-8D69-199FDBA5723B")));
+            foreach (object n in (System.Collections.IEnumerable)m.GetType().InvokeMember("GetNetworks", System.Reflection.BindingFlags.InvokeMethod, null, m, new object[] { 1 }))
+                return n.GetType().InvokeMember("GetName", System.Reflection.BindingFlags.InvokeMethod, null, n, null) as string;
+        }
+        catch (Exception) { }
+        return "";
+    }
+    // k: wifi | lan | none; l only with full
+    public static string Json(bool full)
+    {
+        string k = "none"; int q = -1;
+        try
+        {
+            foreach (System.Net.NetworkInformation.NetworkInterface a in System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces())
+            {
+                if (a.OperationalStatus != System.Net.NetworkInformation.OperationalStatus.Up || a.GetIPProperties().GatewayAddresses.Count == 0) continue;
+                if (a.NetworkInterfaceType == System.Net.NetworkInformation.NetworkInterfaceType.Wireless80211) { k = "wifi"; break; }
+                if (a.NetworkInterfaceType == System.Net.NetworkInformation.NetworkInterfaceType.Ethernet) k = "lan";
+            }
+        }
+        catch (Exception) { }
+        bool card = false, d; List<Net> l = full || k == "wifi" ? List(full ? null : "", out card, out d) : new List<Net>(); string name = k == "none" ? "" : null;
+        foreach (Net e in l) if (e.On && k == "wifi") { name = e.Name; q = e.Q; }
+        if (name == null) name = NlmName();
+        StringBuilder sb = new StringBuilder("{\"k\":\"").Append(k).Append("\",\"n\":\"").Append(Shell.Esc(name)).Append("\",\"q\":").Append(q).Append(",\"card\":").Append(card ? 1 : 0).Append(",\"l\":["); int i = 0;
+        if (full) foreach (Net e in l) { if (i >= 14) break; sb.Append(i++ > 0 ? "," : "").Append("{\"id\":\"").Append(Shell.Id(e.Name)).Append("\",\"n\":\"").Append(Shell.Esc(e.Name)).Append("\",\"q\":").Append(e.Q).Append(",\"on\":").Append(e.On ? 1 : 0).Append(",\"kn\":").Append(e.Profile.Length > 0 ? 1 : 0).Append(",\"sec\":").Append(e.Sec ? 1 : 0).Append('}'); }
+        return sb.Append("]}").ToString();
+    }
+}
+
+// "hide the desktop icons" and "hide the Windows taskbar" (its own auto-hide: it still comes when the mouse touches the edge).
+// Whatever was changed is written to the registry first and put back when the program ends; if it is killed, the guard process (--guard) puts it back.
+static class DeskHide
+{
+    const string KEY = @"Software\YamatoDesktop";
+    [StructLayout(LayoutKind.Sequential)] struct ABD { public int cb; public IntPtr h; public uint msg, edge; public Native.RECT rc; public IntPtr lp; }
+    [DllImport("shell32.dll")] static extern IntPtr SHAppBarMessage(uint m, ref ABD d);
+    public const string MUTEX = "YamatoDesktopHostSingleInstance";
+    static int Reg(string n) { try { using (RegistryKey k = Registry.CurrentUser.OpenSubKey(KEY)) { object v = k == null ? null : k.GetValue(n); return v == null ? -1 : Convert.ToInt32(v); } } catch (Exception) { return -1; } }
+    static void Reg(string n, int v) { try { using (RegistryKey k = Registry.CurrentUser.CreateSubKey(KEY)) if (v < 0) k.DeleteValue(n, false); else k.SetValue(n, v); } catch (Exception) { } }
+    static ABD New() { ABD d = new ABD(); d.cb = Marshal.SizeOf(typeof(ABD)); d.h = Native.FindWindow("Shell_TrayWnd", null); return d; }
+    static int BarState() { ABD d = New(); return SHAppBarMessage(4, ref d).ToInt32(); }
+    static void BarState(int s) { ABD d = New(); d.lp = new IntPtr(s); SHAppBarMessage(10, ref d); }
+    static IntPtr Icons()
+    {
+        IntPtr dv = Native.FindWindowEx(Native.FindWindow("Progman", null), IntPtr.Zero, "SHELLDLL_DefView", null), w = IntPtr.Zero;
+        while (dv == IntPtr.Zero && (w = Native.FindWindowEx(IntPtr.Zero, w, "WorkerW", null)) != IntPtr.Zero) dv = Native.FindWindowEx(w, IntPtr.Zero, "SHELLDLL_DefView", null);
+        return dv == IntPtr.Zero ? IntPtr.Zero : Native.FindWindowEx(dv, IntPtr.Zero, "SysListView32", null);
+    }
+    static bool icons, bar; static bool guard = false;
+    public static string Json() { return "{\"icons\":" + (icons ? "true" : "false") + ",\"bar\":" + (bar ? "true" : "false") + "}"; }
+    public static void Start() { icons = Reg("HideIcons") == 1; bar = Reg("HideTaskbar") == 1; if (!icons) Restore("icons"); if (!bar) Restore("bar"); Keep(true); }   // also puts back what a killed run left behind
+    public static void Set(string what, bool on)
+    {
+        if (what == "icons") { icons = on; Reg("HideIcons", on ? 1 : 0); } else if (what == "bar") { bar = on; Reg("HideTaskbar", on ? 1 : 0); } else return;
+        if (on) Keep(true); else Restore(what);
+    }
+    // also every few seconds: Explorer may have been restarted (then the icons are back). "first": the taskbar is set once; a user who shows it again in the Windows settings wins
+    public static void Keep(bool first)
+    {
+        if (!icons && !bar) return;
+        StartGuard();
+        if (icons) { IntPtr l = Icons(); if (l != IntPtr.Zero && Native.IsWindowVisible(l)) { Reg("IconsWere", 1); Native.ShowWindow(l, 0); } }
+        if (bar && first) { int s = BarState(); if ((s & 1) == 0) { Reg("TaskbarWas", s); BarState(s | 1); } }
+    }
+    public static void Restore() { Restore("icons"); Restore("bar"); }
+    static void Restore(string what)
+    {
+        if (what == "icons" && Reg("IconsWere") == 1) { IntPtr l = Icons(); if (l != IntPtr.Zero) { Native.ShowWindow(l, 5); Reg("IconsWere", -1); } }
+        if (what == "bar") { int s = Reg("TaskbarWas"); if (s >= 0) { BarState(s); Reg("TaskbarWas", -1); } }
+    }
+    static void StartGuard()
+    {
+        if (guard) return; guard = true;
+        try { ProcessStartInfo p = new ProcessStartInfo(Application.ExecutablePath, "--guard0 " + Process.GetCurrentProcess().Id); p.UseShellExecute = false; using (Process q = Process.Start(p)) { } } catch (Exception) { guard = false; }
+    }
+    // --guard0 only starts --guard and ends, so the guard is nobody's child and does not die together with the main program
+    public static bool Guard(string[] a)
+    {
+        int pid; if (a.Length < 2 || (a[0] != "--guard" && a[0] != "--guard0") || !int.TryParse(a[1], out pid)) return false;
+        if (a[0] == "--guard0") { try { ProcessStartInfo p = new ProcessStartInfo(Application.ExecutablePath, "--guard " + pid); p.UseShellExecute = false; using (Process q = Process.Start(p)) { } } catch (Exception) { } return true; }
+        try { Process.GetProcessById(pid).WaitForExit(); } catch (Exception) { }
+        Thread.Sleep(4000);   // a restart or an update: the new program takes over
+        try { Mutex m = Mutex.OpenExisting(MUTEX); m.Close(); return true; } catch (Exception) { }
+        Restore(); return true;
+    }
+}
+
 static class Program
 {
     // Per-Monitor-V2 DPI awareness: monitors with different scaling (100% / 150% ...) all report real pixels,
@@ -6094,12 +6758,13 @@ static class Program
         try { Native.SetProcessDPIAware(); } catch (Exception) { }
     }
     [STAThread]
-    static void Main()
+    static void Main(string[] args)
     {
+        if (DeskHide.Guard(args)) return;
         try { Process.GetCurrentProcess().PriorityClass = ProcessPriorityClass.AboveNormal; } catch (Exception) { }
         SetDpi();
         bool created;
-        Mutex m = new Mutex(true, "YamatoDesktopHostSingleInstance", out created);
+        Mutex m = new Mutex(true, DeskHide.MUTEX, out created);
         if (!created) return;
         Application.EnableVisualStyles();
         Application.Run(new HostContext());

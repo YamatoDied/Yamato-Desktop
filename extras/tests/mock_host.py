@@ -7,7 +7,7 @@
 - a few read-only routes answer with test data; every other /__ route answers 404 like an old host
 - the same checks as the real host: header X-YD: 1 and a local Host, else 403
 """
-import json, os, random, re, sys, tempfile, threading, time
+import base64, colorsys, json, os, random, re, struct, sys, tempfile, threading, time, zlib
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 
 APP = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'app')
@@ -27,7 +27,66 @@ FAKE = {
     '/__apps/list': [{'id': 'a%d' % i, 'n': n, 'k': 'start'} for i, n in enumerate(['File Explorer', 'Google Chrome', 'Telegram', 'Steam', 'Discord', 'OBS Studio', 'Visual Studio Code', 'Paint', 'Notepad', 'Spotify', 'Blender', 'VLC', 'GIMP', 'Audacity'])],
 }
 LOG = []
+# the taskbar (dock3.js, bar3.js): open windows, sound, network. The POSTs really change this data, so the page can be clicked through
+TB = {'w': [{'h': 11, 'g': 'g1', 'n': 'Google Chrome', 'p': 'a1', 't': 'YouTube - Google Chrome', 'm': 0, 'a': 1}, {'h': 12, 'g': 'g1', 'n': 'Google Chrome', 'p': 'a1', 't': 'Documents - Google Chrome', 'm': 0, 'a': 0},
+            {'h': 13, 'g': 'g2', 'n': 'Telegram', 'p': 'a2', 't': 'Telegram', 'm': 1, 'a': 0}, {'h': 14, 'g': 'g3', 'n': 'Paint', 'p': 'a7', 't': 'Untitled - Paint', 'm': 0, 'a': 0}, {'h': 15, 'g': 'g4', 'n': 'Calculator', 'p': '', 't': 'Calculator', 'm': 0, 'a': 0}],
+      'k': 'f0a80422', 'kl': [{'id': '04090409', 'n': 'EN', 't': 'English (United States)'}, {'id': 'f0a80422', 'n': 'UA', 't': 'Ukrainian'}]}
+SND = {'ok': True, 'v': 44, 'm': 0, 'dev': [{'id': 'd1', 'n': 'Speakers', 'h': 'Realtek Audio', 'f': 1, 'bt': False, 'on': True, 'd': True}, {'id': 'd2', 'n': 'OPPO Enco Buds2', 'h': '', 'f': 3, 'bt': True, 'on': False, 'd': False}, {'id': 'd3', 'n': 'LG TV', 'h': 'NVIDIA', 'f': 9, 'bt': False, 'on': True, 'd': False}],
+       'app': [{'id': 's1', 'n': 'Google Chrome', 'v': 80, 'm': 0, 'a': 1}, {'id': 's2', 'n': 'Spotify', 'v': 60, 'm': 0, 'a': 0}, {'id': 'sys', 'n': '', 'v': 100, 'm': 0, 'a': 0}]}
+NET = {'k': 'wifi', 'n': 'Home 5G', 'q': 88, 'card': True, 'l': [{'id': 'n1', 'n': 'Home 5G', 'q': 88, 'on': True, 'kn': True, 'sec': True}, {'id': 'n2', 'n': 'Phone', 'q': 60, 'on': False, 'kn': True, 'sec': True}, {'id': 'n3', 'n': 'Neighbour', 'q': 20, 'on': False, 'kn': False, 'sec': True}]}
+HIDE = {'icons': False, 'bar': False}
+TBV = [1]
 
+
+def icon(s, n=64):
+    """a coloured square as a PNG data URL, so the dock looks like one"""
+    c = colorsys.hsv_to_rgb((sum(map(ord, s)) * 47 % 360) / 360, .6, .9)
+    px = bytes(int(v * 255) for v in c) + b'\xff'
+    row = lambda y: b'\0' + b''.join(px if min(x, n - 1 - x) + min(y, n - 1 - y) > 12 else b'\0\0\0\0' for x in range(n))
+    part = lambda t, d: struct.pack('>I', len(d)) + t + d + struct.pack('>I', zlib.crc32(t + d))
+    png = b'\x89PNG\r\n\x1a\n' + part(b'IHDR', struct.pack('>IIBBBBB', n, n, 8, 6, 0, 0, 0)) + part(b'IDAT', zlib.compress(b''.join(map(row, range(n))))) + part(b'IEND', b'')
+    return b'data:image/png;base64,' + base64.b64encode(png)
+
+
+def taskbar(p, q, post, body):
+    """(code, data, type) for a /__tb/* route"""
+    a = dict(x.split('=', 1) for x in q.split('&') if '=' in x)
+    js = lambda o: (200, json.dumps(o).encode(), 'application/json')
+    if post:
+        LOG.append([p + '?' + q, body.decode('utf-8', 'replace')[:500]]); del LOG[:-50]
+    if p == '/__tb/live':
+        with COND:
+            if a.get('s') == str(TBV[0]): COND.wait(20)
+        return js(dict(TB, s=str(TBV[0])))
+    if p == '/__tb/win':
+        h, k = a.get('h'), a.get('a')
+        with COND:
+            for w in TB['w']:
+                if k == 'show': w['a'] = int(str(w['h']) == h)
+                if str(w['h']) == h and k in ('show', 'min'): w['m'] = int(k == 'min'); w['a'] = int(k == 'show')
+            if k == 'close': TB['w'] = [w for w in TB['w'] if str(w['h']) != h]
+            if k == 'lang': TB['k'] = h
+            TBV[0] += 1; COND.notify_all()
+        return js({'ok': True})
+    if p == '/__tb/snd':
+        if post:
+            o = json.loads(body)
+            t = next((x for x in SND['app'] if x['id'] == o.get('app')), SND)
+            for k in ('v', 'm'):
+                if k in o: t[k] = o[k]
+            for d in SND['dev']:
+                if 'dev' in o: d['d'] = d['id'] == o['dev']; d['on'] = d['on'] or d['d']
+                if d['id'] == o.get('off'): d['on'] = d['d'] = False
+        return js(SND)
+    if p == '/__tb/net': return js(NET)
+    if p == '/__tb/hide':
+        if post and a.get('k') in HIDE: HIDE[a['k']] = a.get('on') == '1'
+        return js(HIDE)
+    if p == '/__tb/pin': return js({'id': next((w['p'] for w in TB['w'] if w['g'] == a.get('g') and w['p']), 'a12')})
+    if p == '/__tb/open': return js({'ok': True})
+    if p == '/__tb/shot': return 200, b'<svg xmlns="http://www.w3.org/2000/svg" width="320" height="200"><rect width="320" height="200" fill="#e8eaf0"/><rect width="320" height="26" fill="#5b6fd6"/></svg>', 'image/svg+xml'
+    if p == '/__tb/icon': return 200, icon(q), 'text/plain'
+    return 404, b'no', 'text/plain'
 
 class H(SimpleHTTPRequestHandler):
     def __init__(self, *a, **k):
@@ -69,6 +128,8 @@ class H(SimpleHTTPRequestHandler):
                 return self._send(200, STATE['v'], 'application/json')
             return self._send(404, b'none', 'text/plain')
         q = self.path.split('?', 1)[1] if '?' in self.path else ''
+        if p.startswith('/__tb/'):
+            return self._send(*taskbar(p, q, self.command == 'POST', body))
         if p == '/__bg/list':
             items = [{'f': f, 'size': os.path.getsize(os.path.join(BG, f)), 't': 0} for f in sorted(os.listdir(BG)) if BGRE.match(f)]
             return self._send(200, json.dumps({'ok': True, 'items': items}).encode(), 'application/json')
@@ -86,7 +147,7 @@ class H(SimpleHTTPRequestHandler):
         if p == '/__sys/brightness' and self.command == 'POST':
             FAKE[p]['v'] = json.loads(body)['v']
         if p == '/__apps/icon':
-            return self._send(200, b'', 'text/plain')
+            return self._send(200, icon(q), 'text/plain')
         if p in ('/__mediacmd', '/__mediakey', '/__apps/run', '/__restart', '/__quit', '/__rects', '/__typing', '/__loose', '/__deskopts', '/__desktop', '/__apps/remove', '/__cursor'):   # what the page asked last: GET /__log
             if p == '/__rects': LOG[:] = [x for x in LOG if x[0] != p]   # only the last hot zones
             LOG.append([self.path, body.decode('utf-8', 'replace')[:2000]]); del LOG[:-50]

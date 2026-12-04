@@ -431,8 +431,8 @@
     const sz = k => { const r = EL[k].getBoundingClientRect(); return [r.width, r.height]; };
     const cw = Math.max(...keys.map(k => sz(k)[0])), ch = Math.max(...keys.map(k => sz(k)[1]));
     const hero = $('heroCopy'), hr = hero && !(state.hidden && state.hidden.heroGroup) && hero.offsetWidth ? hero.getBoundingClientRect() : null;
-    const er = window.ydPanel ? ydPanel.rect() : null;
-    let right = W - M; if (er && er.left > W * .6 && er.top < TOP + ch * 3) right = Math.min(right, er.left - GAP);   // keep clear of the EDIT buttons
+    const er = window.ydPanel ? ydPanel.rects() : [];
+    let right = W - M; er.forEach(r => { if (r.left > W * .6 && r.top < TOP + ch * 3) right = Math.min(right, r.left - GAP); });   // keep clear of the EDIT buttons
     const left = hr ? hr.right + GAP * 2 : W * .55;
     let cols = Math.max(1, Math.floor((right - left + GAP) / (cw + GAP))); cols = Math.min(cols, 3, keys.length);
     const rowsMax = Math.max(1, Math.floor((H - TOP - 64 + GAP) / (ch + GAP)));
@@ -450,7 +450,7 @@
       const cs = getComputedStyle(e); if (cs.display === 'none' || cs.visibility === 'hidden' || +cs.opacity < .05) return;
       add(e.getBoundingClientRect());
     });
-    if (er) add(er);
+    er.forEach(add);
     const free = (x, y) => x >= M / 2 && y >= 8 && x + cw <= W - 4 && y + ch <= H - 8 && !obst.some(o => x < o.r && x + cw > o.l && y < o.b && y + ch > o.t);
     const maxC = Math.max(cols, Math.floor((right - M / 2 + GAP) / (cw + GAP)));
     const spot = () => {

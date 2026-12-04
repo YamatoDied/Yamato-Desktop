@@ -39,13 +39,6 @@ body.chaos-on #chaosTool{display:block}
 .chaos-gone{visibility:hidden!important}
 .chaos-piece,.chaos-piece *{pointer-events:none!important;animation:none!important;transition:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 
-/* ---- fullscreen without the Edit window (Ctrl+Alt+E) ---- */
-.fs-exit{display:none;position:fixed;top:-60px;left:50%;transform:translateX(-50%);z-index:300;padding:8px 18px;border-radius:8px;border:1px solid rgba(var(--a),.55);background:rgba(var(--p),.92);color:rgb(var(--t));
-  font:inherit;font-size:11px;letter-spacing:.14em;cursor:pointer;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);opacity:0;pointer-events:none;transition:top .25s cubic-bezier(.2,.8,.2,1),opacity .2s ease}
-.fs-exit:hover{border-color:var(--accent);box-shadow:0 0 16px rgba(var(--a),.45)}
-body.yd-fs .fs-exit{display:block}
-body.yd-fs .fs-exit.fs-visible{top:12px;opacity:1;pointer-events:auto}
-body.chaos-on .fs-exit{opacity:.0;pointer-events:none}
 
 /* Release 1.2 part 8.5: the note "hard to optimize" in the settings card */
 .chaos-warn{color:#ffcf8a;background:rgba(255,170,60,.10);border:1px solid rgba(255,170,60,.32);border-radius:8px;padding:7px 10px}
