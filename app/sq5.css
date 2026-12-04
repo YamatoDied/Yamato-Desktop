@@ -93,6 +93,7 @@ body.move-mode .sq-radd,body.move-mode .sq-rdel{pointer-events:none}
 .sq-bt small,.sq-bt u{font-size:11px;font-weight:400;text-decoration:none;color:rgba(var(--t),.5);max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sq-net{display:flex;gap:16px;justify-content:center;flex:none;font-size:12px;color:rgba(var(--t),.5)}
 .sq-net b{font-weight:600;color:var(--text)}
+.sq-rings[data-z="1x2"] .sq-net{flex-wrap:wrap;gap:2px 12px}
 .sq-rings:is([data-z="2x1"],[data-z="2x2"]) .sq-pc{grid-template:auto/repeat(4,minmax(0,1fr))}
 .sq-rings[data-z="2x2"] .sq-pc{flex:none}
 .sq-rings:is([data-z="1x2"],[data-z="3x2"]) .sq-pc{grid-template:repeat(4,1fr)/1fr;justify-items:stretch}
@@ -132,7 +133,7 @@ body.move-mode .sq-radd,body.move-mode .sq-rdel{pointer-events:none}
 .sq-nowp:not([data-z="1x1"]) .sq-np-x{display:flex!important;font:600 10.5px/1 var(--yd-ui,system-ui);color:rgba(255,255,255,.75)}
 .sq-nowp:not([data-z="1x1"]) .sq-np-seek{display:grid!important;grid-template-columns:1fr auto;font-size:10.5px;color:rgba(255,255,255,.6)}
 .sq-np-seek input{grid-column:1/3}
-.sq-nowp .mw-range{--accent:#fff;--t:255,255,255;--a:255,255,255}
+.sq-nowp .mw-range{--accent:rgb(var(--np-a,255,255,255));--t:255,255,255;--a:var(--np-a,255,255,255)}
 .sq-np-vol{align-items:center;gap:8px;color:rgba(255,255,255,.7)}
 .sq-np-vol svg{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .sq-nowp:not([data-z="1x1"],[data-z="2x1"]) .sq-np-vol{display:flex!important}
@@ -147,6 +148,7 @@ body.move-mode .sq-radd,body.move-mode .sq-rdel{pointer-events:none}
 .sq-nowp[data-z="3x2"] .sq-np-in{grid-template:minmax(0,1fr) auto auto auto/380px minmax(0,1fr);column-gap:26px;row-gap:16px}
 .sq-nowp[data-z="3x2"] .sq-np-art{width:380px;height:380px;border-radius:22px}
 .sq-nowp[data-z="3x2"] .sq-np-t{font-size:22px;white-space:normal;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical}
+.sq-nowp[data-z="3x2"] .sq-np-t{-webkit-mask:none;mask:none}.sq-nowp[data-z="3x2"] .sq-np-t span{display:inline;animation:none!important}
 .sq-nowp[data-z="3x2"] .sq-np-a{font-size:15px;margin-top:6px}
 .sq-nowp:is([data-z="3x1"],[data-z="2x1"]) .sq-np-t{font-size:16px}.sq-nowp:is([data-z="3x1"],[data-z="2x1"]) .sq-np-a{font-size:12.5px}
 .sq-nowp:is([data-z="3x1"],[data-z="3x2"],[data-z="2x2"]) .sq-np-app{display:block!important}

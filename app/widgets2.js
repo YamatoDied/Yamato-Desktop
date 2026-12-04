@@ -70,7 +70,7 @@ let pctSig = '';
 const PB = {lap: null, dev: [], scan: false, t: 0, got: false, hostOk: null};
 function pbPoll(force) {
   if (state.hidden.pct && state.hidden.batr && !force) return;   // 2.0: the square battery rings (sq2.js) need the same data
-  if (!force && PB.t && performance.now() - PB.t < 10000) return; PB.t = performance.now();
+  if (!force && PB.t && performance.now() - PB.t < 5000) return; PB.t = performance.now();
   const web = () => navigator.getBattery ? navigator.getBattery().then(b => { PB.lap = {p: Math.round(b.level * 100), c: !!b.charging, e: b.charging ? (isFinite(b.chargingTime) ? b.chargingTime : -1) : (isFinite(b.dischargingTime) ? b.dischargingTime : -1)}; }).catch(() => {}) : Promise.resolve();
   if (HOST) fetch('/__battery' + (force ? '?force=1' : ''), {headers: {'X-YD': '1'}, cache: 'no-store'}).then(r => r.ok ? r.json() : Promise.reject(new Error('old exe'))).then(j => { PB.hostOk = true; PB.lap = j.lap || null; PB.dev = Array.isArray(j.dev) ? j.dev : []; PB.scan = !!j.scan; PB.busy = !!j.busy; PB.bt = j.bt !== false; if (PB.ui) PB.ui(); })
     .catch(() => { PB.hostOk = false; return web(); }).then(() => { PB.got = true; });

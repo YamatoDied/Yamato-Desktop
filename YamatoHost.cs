@@ -3123,11 +3123,12 @@ class HostContext : ApplicationContext
         for (int i = 0; i < 3; i++) { string t = BtSuffix.Replace(s, ""); if (t == s || t.Length == 0) break; s = t.Trim(); }
         return s;
     }
-    List<string> fastN = new List<string>(); List<int> fastV = new List<int>();
+    List<string> fastN = new List<string>(); List<int> fastV = new List<int>(); HashSet<string> fastGone = new HashSet<string>(StringComparer.OrdinalIgnoreCase), fastHere = new HashSet<string>(StringComparer.OrdinalIgnoreCase); string plugSig = null;
     long fastMs = -1000000; bool btRadio = true, fastBusy = false;
     void FastBtBattery()
     {
-        List<string> n = new List<string>(); List<int> v = new List<int>(); bool radio = false;
+        List<string> n = new List<string>(); List<int> v = new List<int>(); bool radio = false; string sig = string.Join(",", DevIds("USB").ToArray());
+        HashSet<string> gone = new HashSet<string>(StringComparer.OrdinalIgnoreCase), here = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         try
         {
             radio = DevIds("BTH").Count > 0;   // BTH\MS_BTHBRB, BTH\MS_BTHLE ... exist only while the Bluetooth radio is on
@@ -3139,6 +3140,8 @@ class HostContext : ApplicationContext
                     int inst; if (CM_Locate_DevNodeW(out inst, id, 0) != 0) continue;
                     string nm = DevStr(inst, PK_FNAME) ?? DevStr(inst, PK_DESC); if (nm == null) continue;
                     Match m = BtAddr.Match(id.Substring(id.IndexOf("\\DEV_", StringComparison.OrdinalIgnoreCase) + 5)); if (m.Success) byAddr[m.Groups[1].Value] = nm;
+                    int ct; byte[] cn = DevProp(inst, PK_CONN, out ct);
+                    if (cn != null && cn.Length > 0 && ct == 0x11) (cn[0] == 0 ? gone : here).Add(CleanBtName(nm));
                 }
             foreach (string en in new string[] { "BTHENUM", "BTHLEDEVICE", "BTHLE", "HID" })
                 foreach (string id in DevIds(en))
@@ -3159,21 +3162,29 @@ class HostContext : ApplicationContext
                 }
         }
         catch (Exception) { }
-        lock (batLock) { fastN = n; fastV = v; btRadio = radio; fastMs = sysClock.ElapsedMilliseconds; fastBusy = false; }
+        AddXInputBattery(n, v);
+        gone.UnionWith(fastHere); gone.UnionWith(fastGone); gone.ExceptWith(here);   // with the radio off there are no nodes at all: who was connected before is gone too
+        foreach (string h in here) sig += "|" + h;
+        lock (batLock)
+        {
+            if (plugSig != null && plugSig != sig) batRescan = true;   // something was plugged in, connected or switched off: the full scan now, not in a minute
+            plugSig = sig; fastGone = gone; fastHere = here; fastN = n; fastV = v; btRadio = radio; fastMs = sysClock.ElapsedMilliseconds; fastBusy = false;
+        }
     }
     // fast levels first (fresh), then the PowerShell scan (adb phones, Xbox pads, BLE GATT, devices without a level), then the previous full scan
     string DevJsonAll()
     {
         List<string> n = new List<string>(fastN); List<int> v = new List<int>(fastV);
-        AddOlder(n, v, batPsN, batPsV); AddOlder(n, v, batLastN, batLastV);
+        AddOlder(n, v, batPsN, batPsV, fastGone); AddOlder(n, v, batLastN, batLastV, fastGone);
         return DevJson(n, v, null, null);
     }
     // adds the devices of an older list; a device already there keeps its (fresher) level, only an unknown level (-1) is filled in
-    static void AddOlder(List<string> n, List<int> v, List<string> on, List<int> ov)
+    static void AddOlder(List<string> n, List<int> v, List<string> on, List<int> ov, HashSet<string> gone)
     {
         if (on == null || ov == null) return;
         for (int i = 0; i < on.Count && i < ov.Count; i++)
         {
+            if (gone.Contains(on[i])) continue;   // switched off since that scan
             int at = -1;
             for (int q = 0; q < n.Count; q++) if (string.Compare(n[q], on[i], StringComparison.OrdinalIgnoreCase) == 0) { at = q; break; }
             if (at < 0) { n.Add(on[i]); v.Add(ov[i]); } else if (v[at] < 0 && ov[i] >= 0) v[at] = ov[i];
@@ -3191,14 +3202,14 @@ class HostContext : ApplicationContext
         }
         catch (Exception) { }
         string devs; bool go = false, goFast = false, scanned, radio;
+        lock (batLock) { if (!fastBusy && sysClock.ElapsedMilliseconds - fastMs > (force ? 1500 : 4000)) { fastBusy = true; goFast = true; } }
+        if (goFast) FastBtBattery();   // a few milliseconds, so the answer is always fresh (it used to be the one of the last request)
         lock (batLock)
         {
             devs = DevJsonAll(); scanned = batDevMs >= 0 || fastMs >= 0; radio = btRadio;
-            if (!batBusy && (batRescan || sysClock.ElapsedMilliseconds - batDevMs > 60000 || (force && sysClock.ElapsedMilliseconds - batDevMs > 8000))) { batBusy = true; go = true; batRescan = false; }
-            if (!fastBusy && (sysClock.ElapsedMilliseconds - fastMs > 8000 || (force && sysClock.ElapsedMilliseconds - fastMs > 1500))) { fastBusy = true; goFast = true; }
+            if (!batBusy && (batRescan || sysClock.ElapsedMilliseconds - batDevMs > 120000 || (force && sysClock.ElapsedMilliseconds - batDevMs > 8000))) { batBusy = true; go = true; batRescan = false; }
         }
-        if (go) { Thread bt = new Thread(BatteryScan); bt.IsBackground = true; bt.Start(); }   // 4.1: gadgets (mouse, headphones, ...) are scanned in the background once a minute
-        if (goFast) { Thread ft = new Thread(FastBtBattery); ft.IsBackground = true; ft.Start(); }   // 2.0: the quick Bluetooth levels every ~8 s
+        if (go) { Thread bt = new Thread(BatteryScan); bt.IsBackground = true; bt.Start(); }   // 4.1: gadgets (mouse, headphones, ...) are scanned in the background, every 2 minutes or when something was plugged in
         return "{\"lap\":" + lap + ",\"dev\":" + devs + ",\"scan\":" + (scanned ? "true" : "false") + ",\"busy\":" + (batBusy ? "true" : "false") + ",\"bt\":" + (radio ? "true" : "false") + "}";
     }
 
@@ -3892,9 +3903,9 @@ while($true){
 
             System.Globalization.CultureInfo ic = System.Globalization.CultureInfo.InvariantCulture;   // always a dot as the decimal separator
             sysCache = string.Format(ic,
-                "{{\"ok\":true,\"cpu\":{0:0.0},\"ram\":{{\"pct\":{1:0.0},\"usedGb\":{2:0.0},\"totalGb\":{3:0.0}}},\"gpu\":{4:0.0},\"disk\":{{\"pct\":{5:0.0},\"usedGb\":{6:0.0},\"totalGb\":{7:0.0},\"drive\":\"{8}\"}},\"net\":{{\"down\":{9:0},\"up\":{10:0}}},\"ramTot\":{3:0.0},\"ramUsed\":{2:0.0},\"ramAvail\":{11:0.0},\"ramPct\":{1:0},\"diskName\":\"{8}\",\"diskTot\":{7:0.0},\"diskUsed\":{6:0.0},\"diskFree\":{12:0.0},\"diskPct\":{5:0},\"procMb\":{13:0.0},\"procPrivMb\":{14:0.0},\"cpus\":{15}}}",
+                "{{\"ok\":true,\"cpu\":{0:0.0},\"ram\":{{\"pct\":{1:0.0},\"usedGb\":{2:0.0},\"totalGb\":{3:0.0}}},\"gpu\":{4:0.0},\"disk\":{{\"pct\":{5:0.0},\"usedGb\":{6:0.0},\"totalGb\":{7:0.0},\"drive\":\"{8}\"}},\"net\":{{\"down\":{9:0},\"up\":{10:0}}},\"ramTot\":{3:0.0},\"ramUsed\":{2:0.0},\"ramAvail\":{11:0.0},\"ramPct\":{1:0},\"diskName\":\"{8}\",\"diskTot\":{7:0.0},\"diskUsed\":{6:0.0},\"diskFree\":{12:0.0},\"diskPct\":{5:0},\"procMb\":{13:0.0},\"procPrivMb\":{14:0.0},\"cpus\":{15},\"x\":{16}}}",
                 cpu, ramPct, ramUsed, ramTotal, gpu, diskPct, diskUsed, diskTotal, drive, netDown, netUp,
-                Math.Max(0, ramTotal - ramUsed), Math.Max(0, diskTotal - diskUsed), procMb, procPrivMb, cpus);
+                Math.Max(0, ramTotal - ramUsed), Math.Max(0, diskTotal - diskUsed), procMb, procPrivMb, cpus, Sens.Json(now));
             return sysCache;
         }
     }
@@ -3979,6 +3990,106 @@ while($true){
             return max > 100 ? 100 : max;
         }
         catch (Exception) { gpuRetryMs = now + 120000; return -1; }
+    }
+    // 2.0 (stage 2.5): temperatures, clocks and video memory for the Computer tile, without admin rights and for every maker (the calls Task Manager uses).
+    // ct / cf = processor C / MHz, gt / gf = graphics card C / MHz, vu / vt = video memory used / all, GB. What the PC does not tell is left out.
+    static class Sens
+    {
+        [StructLayout(LayoutKind.Sequential)] struct Adapter { public uint H; public uint Lo; public int Hi; public uint Src; public int Present; }
+        [StructLayout(LayoutKind.Sequential)] struct EnumArg { public uint N; public IntPtr P; }
+        [StructLayout(LayoutKind.Sequential)] struct OpenArg { public uint Lo; public int Hi; public uint H; }
+        [StructLayout(LayoutKind.Sequential)] struct InfoArg { public uint H; public int Type; public IntPtr P; public uint Size; }
+        [DllImport("gdi32.dll")] static extern int D3DKMTEnumAdapters2(ref EnumArg a);
+        [DllImport("gdi32.dll")] static extern int D3DKMTOpenAdapterFromLuid(ref OpenArg a);
+        [DllImport("gdi32.dll")] static extern int D3DKMTQueryAdapterInfo(ref InfoArg a);
+        [DllImport("gdi32.dll")] static extern int D3DKMTCloseAdapter(ref uint h);
+        static long lastMs = -100000, setMs = -1000000; static string last = "{}";
+        static uint lo; static int hi; static double vt;   // the card with the most own memory
+        static PerformanceCounter vram, freq; static readonly List<PerformanceCounter> zones = new List<PerformanceCounter>();
+        static float[] zone0; static bool[] zoneLive;
+
+        static byte[] Ask(uint h, int type, int size)
+        {
+            byte[] b = new byte[size]; GCHandle g = GCHandle.Alloc(b, GCHandleType.Pinned);
+            try { InfoArg q = new InfoArg(); q.H = h; q.Type = type; q.P = g.AddrOfPinnedObject(); q.Size = (uint)size; return D3DKMTQueryAdapterInfo(ref q) == 0 ? b : null; }
+            finally { g.Free(); }
+        }
+        static PerformanceCounter Counter(string cat, string name, string inst)
+        {
+            try { PerformanceCounter c = new PerformanceCounter(cat, name, inst, true); c.NextValue(); return c; } catch (Exception) { return null; }
+        }
+        static void FindCard()
+        {
+            EnumArg e = new EnumArg(); vt = 0;
+            if (D3DKMTEnumAdapters2(ref e) != 0 || e.N == 0) return;
+            int sz = Marshal.SizeOf(typeof(Adapter)); e.P = Marshal.AllocHGlobal(sz * (int)e.N);
+            try
+            {
+                if (D3DKMTEnumAdapters2(ref e) != 0) return;
+                for (int i = 0; i < e.N; i++)
+                {
+                    Adapter a = (Adapter)Marshal.PtrToStructure(new IntPtr(e.P.ToInt64() + i * sz), typeof(Adapter));
+                    byte[] m = Ask(a.H, 3, 24); D3DKMTCloseAdapter(ref a.H);   // KMTQAITYPE_GETSEGMENTSIZE: the own memory of the card comes first
+                    double gb = m == null ? 0 : BitConverter.ToUInt64(m, 0) / 1073741824.0;
+                    if (gb > vt) { vt = gb; lo = a.Lo; hi = a.Hi; }
+                }
+            }
+            finally { Marshal.FreeHGlobal(e.P); }
+        }
+        static void Setup()
+        {
+            if (vram != null) { vram.Dispose(); vram = null; }
+            FindCard();
+            if (vt > 0) vram = Counter("GPU Adapter Memory", "Dedicated Usage", "luid_0x" + hi.ToString("X8") + "_0x" + lo.ToString("X8") + "_phys_0");
+            if (freq == null) freq = Counter("Processor Information", "Actual Frequency", "_Total");
+            if (zones.Count > 0) return;
+            try
+            {
+                foreach (string n in new PerformanceCounterCategory("Thermal Zone Information").GetInstanceNames())
+                { PerformanceCounter c = Counter("Thermal Zone Information", "High Precision Temperature", n); if (c != null) zones.Add(c); }
+            }
+            catch (Exception) { }
+            zone0 = new float[zones.Count]; zoneLive = new bool[zones.Count];
+        }
+        static void Add(StringBuilder sb, string k, double v, string f)
+        {
+            sb.Append(sb.Length > 1 ? "," : "").Append('"').Append(k).Append("\":").Append(v.ToString(f, System.Globalization.CultureInfo.InvariantCulture));
+        }
+        public static string Json(long now)   // called under sysLock
+        {
+            if (now - lastMs < 2500) return last;
+            lastMs = now;
+            StringBuilder sb = new StringBuilder("{");
+            try
+            {
+                if (now - setMs > 300000) { setMs = now; Setup(); }   // every 5 minutes: the driver may have been restarted, a card plugged in
+                double t = 0;
+                for (int i = 0; i < zones.Count; i++)
+                {
+                    float v = zones[i].NextValue(); if (zone0[i] == 0) zone0[i] = v;
+                    if (v != zone0[i]) zoneLive[i] = true;   // some boards have a made-up zone that always says the same: shown only after it has moved
+                    double c = v / 10.0 - 273.15; if (zoneLive[i] && c > 15 && c < 116 && c > t) t = c;
+                }
+                if (t > 0) Add(sb, "ct", t, "0");
+                if (freq != null) { double f = freq.NextValue(); if (f > 100) Add(sb, "cf", f, "0"); }
+                if (vram != null)
+                {
+                    double used = vram.NextValue() / 1073741824.0;
+                    if (vt >= .9) { Add(sb, "vu", used, "0.0"); Add(sb, "vt", vt, "0.0"); }
+                    OpenArg o = new OpenArg(); o.Lo = lo; o.Hi = hi;
+                    if (used > 0 && D3DKMTOpenAdapterFromLuid(ref o) == 0)   // nothing in its memory = a laptop card is asleep: asking it would wake it up
+                        try
+                        {
+                            byte[] p = Ask(o.H, 62, 64), n = Ask(o.H, 61, 56);   // ADAPTERPERFDATA (temperature in 0.1 C), NODEPERFDATA (Hz of the 3D engine)
+                            if (p != null && BitConverter.ToUInt32(p, 56) > 0) Add(sb, "gt", BitConverter.ToUInt32(p, 56) / 10.0, "0");
+                            if (n != null && BitConverter.ToUInt64(n, 8) > 0) Add(sb, "gf", BitConverter.ToUInt64(n, 8) / 1e6, "0");
+                        }
+                        finally { D3DKMTCloseAdapter(ref o.H); }
+                }
+            }
+            catch (Exception) { setMs = now - 240000; }   // try again in a minute
+            return last = sb.Append('}').ToString();
+        }
     }
     // ---------------- Ollama bridge ----------------
     // The page talks to Ollama only through this local server (no CORS setup needed, nothing else on the machine can use it: every /__ call needs the X-YD header).

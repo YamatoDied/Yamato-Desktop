@@ -17,7 +17,7 @@
   const EL = {}; KEYS.forEach(k => { EL[k] = $(k + 'Widget'); });
   const esc = s => String(s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
   const sq = () => { if (!state.sq || typeof state.sq !== 'object') state.sq = {}; const q = state.sq;
-    if (!q.cal) q.cal = {mon: 1, dot: 1}; if (!q.rem) q.rem = {items: [], hd: 0}; if (!q.face) q.face = {num: 1, sec: 1, date: 1}; if (!q.rings) q.rings = {m: 0}; return q; };
+    if (!q.cal) q.cal = {mon: 1, dot: 1}; if (!q.rem) q.rem = {items: [], hd: 0}; if (!q.face) q.face = {num: 1, sec: 1, date: 1}; if (!q.rings) q.rings = {m: 0}; if (!q.nowp) q.nowp = {c: 1, m: 1}; return q; };
   const Z = el => el.dataset.z || '1x1';   // the layout of a tile, see scale()
   const pad = n => (n < 10 ? '0' : '') + n;
   const dkey = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
@@ -26,7 +26,7 @@
   const busy = () => document.body.classList.contains('move-mode');   // while moving widgets a click must not do anything
   const shown = k => EL[k] && !(state.hidden && state.hidden[k]);
   const wgs = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--wgs')) || 1;
-  function commit() { if (SEC) return; try { save(); } catch (_) {} sig = ''; tick(); if (typeof W2S !== 'undefined') W2S.forEach(f => { try { f(); } catch (_) {} }); }
+  function commit() { if (SEC) return; try { save(); } catch (_) {} sig = ''; tick(); if (remEd && remEd.day) remForm(remEd.el, remEd.day); if (typeof W2S !== 'undefined') W2S.forEach(f => { try { f(); } catch (_) {} }); }
   const SVG = 'http://www.w3.org/2000/svg';
 
   /* ================= CALENDAR ================= */
@@ -45,7 +45,7 @@
     for (let i = 0; i < first; i++) h += '<span></span>';
     for (let d = 1; d <= days; d++) {
       const dw = new Date(y, m, d).getDay();
-      h += '<span class="sq-day' + (dw % 6 === 0 ? ' sq-we' : '') + (d === today ? ' sq-today' : '') + (dots[d] ? ' sq-dot' : '') + '">' + d + '</span>';   // own prefix: .dot / .we already exist elsewhere
+      h += '<span class="sq-day' + (dw % 6 === 0 ? ' sq-we' : '') + (d === today ? ' sq-today' : '') + (dots[d] ? ' sq-dot' : '') + '" data-day="' + y + '-' + pad(m + 1) + '-' + pad(d) + '">' + d + '</span>';   // own prefix: .dot / .we already exist elsewhere
     }
     for (let i = first + days; i < 42; i++) h += '<span></span>';   // always 6 rows: the tile never jumps
     return h + '</div></div>';
@@ -62,7 +62,10 @@
     el.innerHTML = '<div class="sq-in">' + h + '</div>';
     el.classList.toggle('sq-away', !!calOff);
   }
-  if (EL.cal) EL.cal.addEventListener('click', e => { const b = e.target.closest('[data-nav]'); if (!b || busy()) return; e.stopPropagation(); calNav(+b.dataset.nav); });
+  if (EL.cal) EL.cal.addEventListener('click', e => {
+    const b = e.target.closest('[data-nav]'), d = e.target.closest('[data-day]'); if (busy()) return;
+    if (b) { e.stopPropagation(); calNav(+b.dataset.nav); } else if (d && !SEC) { e.stopPropagation(); remForm(EL.cal, d.dataset.day); } else remClick(e);
+  });
 
   /* ================= REMINDERS ================= */
   function due(d) {
@@ -105,17 +108,22 @@
     el.innerHTML = '<div class="sq-in">' + h + '</div>';
   }
   /* 2.0 stage 5: add a reminder right on the desktop: "+" opens a small form inside the tile (text + no date / today / tomorrow), Enter saves, Esc closes */
-  let remEd = null;
-  function remForm(el) {
+  let remEd = null;   // {el, d, day}: the open form. In the calendar it belongs to one day and lists what that day already has
+  const remShut = () => { remEd = null; sig = ''; tick(); };
+  function remForm(el, day) {
+    const was = remEd && remEd.el === el && remEd.day === day ? el.querySelector('.sq-rin') : null, text = was ? was.value : '';
+    if (remEd && remEd.el !== el) remShut();
     const tm = new Date(); tm.setDate(tm.getDate() + 1);
-    const opts = [['', L('Без дати', 'No date')], [dkey(new Date()), L('Сьогодні', 'Today')], [dkey(tm), L('Завтра', 'Tomorrow')]];
-    remEd = {d: remEd ? remEd.d : ''};
-    el.innerHTML = '<div class="sq-in sq-rform"><div class="sq-head"><span>' + L('Нове нагадування', 'New reminder') + '</span><button type="button" class="sq-rx" aria-label="' + L('Закрити', 'Close') + '">×</button></div>' +
+    const opts = [['', L('Без дати', 'No date')], [dkey(new Date()), L('Сьогодні', 'Today')], [dkey(tm), L('Завтра', 'Tomorrow')]], has = day ? sq().rem.items.filter(r => r.d === day) : [];
+    remEd = {el, day, d: day || (remEd ? remEd.d : '')};
+    el.innerHTML = '<div class="sq-in sq-rform"><div class="sq-head"><span>' + (day ? esc(fmt({day: 'numeric', month: 'long'}, new Date(day + 'T12:00'))) : L('Нове нагадування', 'New reminder')) + '</span><button type="button" class="sq-rx" aria-label="' + L('Закрити', 'Close') + '">×</button></div>' +
+      (day ? '<div class="sq-list">' + has.slice(0, 2).map(remRow).join('') + remMore(has.length - 2) + '</div>' : '') +
       '<input class="sq-rin" maxlength="60" autocomplete="off" spellcheck="false" placeholder="' + L('Що нагадати?', 'Remind me to…') + '">' +
-      '<div class="sq-rdates">' + opts.map(o => '<button type="button" data-d="' + o[0] + '" class="' + (o[0] === remEd.d ? 'on' : '') + '">' + esc(o[1]) + '</button>').join('') + '</div>' +
+      (day ? '' : '<div class="sq-rdates">' + opts.map(o => '<button type="button" data-d="' + o[0] + '" class="' + (o[0] === remEd.d ? 'on' : '') + '">' + esc(o[1]) + '</button>').join('') + '</div>') +
       '<button type="button" class="sq-rok">' + L('Додати', 'Add') + '</button></div>';
-    const inp = el.querySelector('.sq-rin'); setTimeout(() => { try { inp.focus({preventScroll: true}); } catch (_) {} }, 30);
-    inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); remSave(el); } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); remEd = null; sig = ''; tick(); } });
+    const inp = el.querySelector('.sq-rin'), me = remEd; inp.value = text; setTimeout(() => { try { inp.focus({preventScroll: true}); } catch (_) {} }, 30);
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); remSave(el); } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); remShut(); } });
+    setTimeout(() => { if (remEd === me && !inp.value) remShut(); }, 60000);   // a forgotten empty form does not hide the widget for ever
   }
   function remSave(el) {
     const inp = el.querySelector('.sq-rin'), t = inp ? inp.value.replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 60) : '';
@@ -125,18 +133,19 @@
     remEd = null; commit();
   }
   window.sqRemAdd = () => { if (shown('rem') && EL.rem) remForm(EL.rem); };
-  if (EL.rem) EL.rem.addEventListener('click', e => {
-    if (busy() || SEC) return;
-    if (e.target.closest('.sq-radd')) { e.stopPropagation(); remForm(EL.rem); return; }
-    if (e.target.closest('.sq-rx')) { e.stopPropagation(); remEd = null; sig = ''; tick(); return; }
-    const dd = e.target.closest('.sq-rdates [data-d]'); if (dd) { e.stopPropagation(); remEd.d = dd.dataset.d; EL.rem.querySelectorAll('.sq-rdates button').forEach(x => x.classList.toggle('on', x === dd)); const i = EL.rem.querySelector('.sq-rin'); if (i) i.focus(); return; }
-    if (e.target.closest('.sq-rok')) { e.stopPropagation(); remSave(EL.rem); return; }
+  if (EL.rem) EL.rem.addEventListener('click', remClick);
+  function remClick(e) {
+    const el = e.currentTarget; if (busy() || SEC) return;
+    if (e.target.closest('.sq-radd')) { e.stopPropagation(); remForm(el); return; }
+    if (e.target.closest('.sq-rx')) { e.stopPropagation(); remShut(); return; }
+    const dd = e.target.closest('.sq-rdates [data-d]'); if (dd) { e.stopPropagation(); remEd.d = dd.dataset.d; el.querySelectorAll('.sq-rdates button').forEach(x => x.classList.toggle('on', x === dd)); const i = el.querySelector('.sq-rin'); if (i) i.focus(); return; }
+    if (e.target.closest('.sq-rok')) { e.stopPropagation(); remSave(el); return; }
     const del = e.target.closest('.sq-rdel'); if (del) { e.stopPropagation(); const it = del.closest('.sq-it'), R = sq().rem, i = it ? R.items.findIndex(x => x.id === it.dataset.id) : -1; if (i >= 0) { R.items.splice(i, 1); commit(); } return; }
     const b = e.target.closest('.sq-ck'); if (!b) return;
     const it = b.closest('.sq-it'), r = it && sq().rem.items.find(x => x.id === it.dataset.id); if (!r) return;
     e.stopPropagation(); r.done = !r.done;
     if (r.done) { it.classList.add('sq-done', 'sq-pulse'); setTimeout(commit, 380); } else commit();   // let the tick animation play before the list is redrawn
-  });
+  }
 
   /* ================= CLOCK FACE ================= */
   const FACE = {};
@@ -180,20 +189,24 @@
     const nm = {cpu: L('Процесор', 'CPU'), ram: L('Пам’ять', 'Memory'), gpu: L('Графіка', 'Graphics'), disk: L('Диск', 'Disk')}, z = Z(el), more = z !== '1x1';
     el.innerHTML = '<div class="sq-in sq-pcr"><div class="sq-bat-in sq-bn4 sq-pc">' + PC.k.map(k => '<div class="sq-bt" data-k="' + k + '"><span class="sq-btr"><svg viewBox="0 0 40 40"><circle class="sq-btt" cx="20" cy="20" r="16.5"/><circle class="sq-btv" cx="20" cy="20" r="16.5" pathLength="100" stroke-dasharray="0 100"/></svg><i></i></span><b>' + esc(nm[k]) + '</b>' + (more ? '<small></small>' : '') + '</div>').join('') + '</div>' +
       (z === '2x2' || z[0] === '3' ? '<div class="sq-chs">' + Object.keys(PC.h).map(k => '<div class="sq-ch" data-c="' + k + '"><span>' + esc(nm[k]) + '</span><b></b><div><svg viewBox="0 0 ' + (PCN - 1) + ' 100" preserveAspectRatio="none" aria-hidden="true"><path class="sq-cha"/><path class="sq-chl"/></svg><i></i></div></div>').join('') + '</div>' : '') +
-      (more ? '<div class="sq-net"><span>↓ <b></b></span><span>↑ <b></b></span></div>' : '') + '</div>';
-    PC.k.forEach(k => { const b = el.querySelector('[data-k="' + k + '"]'); PC.n[k] = {b, c: b.querySelector('.sq-btv'), t: b.querySelector('i'), s: b.querySelector('small'), p: null}; });
+      (more ? '<div class="sq-net"><span>↓ <b></b></span><span>↑ <b></b></span><span class="sq-vram" hidden>' + L('Відеопам’ять', 'Video memory') + ' <b></b></span></div>' : '') + '</div>';
+    PC.k.forEach(k => { const b = el.querySelector('[data-k="' + k + '"]'); PC.n[k] = {b, c: b.querySelector('.sq-btv'), t: b.querySelector('i'), s: b.querySelector('small'), l: b.querySelector('b'), nm: nm[k], p: null}; });
     PC.c = [...el.querySelectorAll('.sq-ch')]; PC.net = [...el.querySelectorAll('.sq-net b')]; pcPaint();
   }
   function pcPaint() {
     const j = PC.j || {}, gb = o => o && o.totalGb ? Math.round(o.usedGb) + ' / ' + Math.round(o.totalGb) + L(' ГБ', ' GB') : '', avg = a => a.length ? L('сер. ', 'avg ') + Math.round(a.reduce((x, y) => x + y, 0) / a.length) + '%' : '';
+    const x = j.x || {}, R = sq().rings, deg = v => R.t !== 0 && v > 0 ? Math.round(v) + '°' : '', hz = v => R.f !== 0 && v > 0 ? v < 1000 ? Math.round(v) + L(' МГц', ' MHz') : (v / 1000).toFixed(1) + L(' ГГц', ' GHz') : '';
+    const T = {cpu: deg(x.ct), gpu: deg(x.gt)}, F = {cpu: hz(x.cf), gpu: hz(x.gf)};
     PC.k.forEach(k => {
       const n = PC.n[k], v = PC.v[k]; if (!n) return;
-      if (n.s) { const s = PC.h[k] && k !== 'ram' ? avg(PC.h[k]) : gb(j[k]); if (n.s.textContent !== s) n.s.textContent = s; }
+      const s = n.s ? PC.h[k] && k !== 'ram' ? [T[k], F[k]].filter(Boolean).join(' · ') || avg(PC.h[k]) : gb(j[k]) : T[k] ? n.nm + ' ' + T[k] : n.nm, e = n.s || n.l;   // the small tile has room for the degrees only
+      if (e.textContent !== s) e.textContent = s;
       if (n.p === v && n.t.textContent) return; n.p = v;
       const ok = Number.isFinite(v) && v >= 0, p = ok ? Math.min(100, Math.round(v)) : 0;
       n.t.textContent = ok ? p : '–'; n.c.setAttribute('stroke-dasharray', p + ' 100'); n.c.style.opacity = p ? '' : 0; n.b.classList.toggle('sq-hot', p >= 90);
     });
     if (PC.net && PC.net[0] && typeof fmtRate === 'function') ['down', 'up'].forEach((d, i) => { PC.net[i].textContent = fmtRate(j.net && j.net[d]); });
+    if (PC.net && PC.net[2]) { PC.net[2].parentElement.hidden = !(R.f !== 0 && x.vt > 0); PC.net[2].textContent = x.vt > 0 ? x.vu.toFixed(1) + ' / ' + Math.round(x.vt) + L(' ГБ', ' GB') : ''; }
     PC.c.forEach(c => {
       const a = PC.h[c.dataset.c], x0 = PCN - a.length, p = a.map((v, i) => (x0 + i) + ' ' + (100 - v).toFixed(1)).join('L'), path = c.querySelectorAll('path');
       path[1].setAttribute('d', p ? 'M' + p : ''); path[0].setAttribute('d', p ? 'M' + x0 + ' 100L' + p + 'L' + (PCN - 1) + ' 100Z' : '');
@@ -251,13 +264,13 @@
   function npBuild(el) {
     const b = (k, n, svg, c) => '<button type="button" data-k="' + k + '" class="' + (c || '') + '" aria-label="' + n + '" title="' + n + '">' + svg + '</button>';
     el.innerHTML = '<div class="sq-np-bg"></div><div class="sq-in sq-np-in"><div class="sq-np-top"><span class="sq-np-art"><i>♪</i></span><span class="sq-np-eq" aria-hidden="true"><i></i><i></i><i></i></span></div>' +
-      '<div class="sq-np-meta"><em class="sq-np-app"></em><b class="sq-np-t"></b><span class="sq-np-a"></span></div><div class="sq-np-bar"><i></i></div>' +
+      '<div class="sq-np-meta"><em class="sq-np-app"></em><b class="sq-np-t"><span></span></b><span class="sq-np-a"></span></div><div class="sq-np-bar"><i></i></div>' +
       '<div class="sq-np-seek"><input class="mw-range" type="range" min="0" max="1000" value="0" aria-label="' + L('Перемотати', 'Seek') + '"><span></span><span></span></div>' +
       '<div class="sq-np-ctl">' + b('-10', L('Назад на 10 с', 'Back 10 s'), '−10', 'sq-np-x') + b('prev', L('Попередній', 'Previous'), '<svg viewBox="0 0 24 24"><path d="M7 6v12M18 6l-8 6 8 6z"/></svg>') +
       b('play', L('Грати / пауза', 'Play / pause'), '<svg viewBox="0 0 24 24"><path class="sq-pl" d="M8 5.5v13l11-6.5z"/><path class="sq-pa" d="M8 5.5v13M16 5.5v13"/></svg>', 'sq-np-pp') +
       b('next', L('Наступний', 'Next'), '<svg viewBox="0 0 24 24"><path d="M17 6v12M6 6l8 6-8 6z"/></svg>') + b('10', L('Вперед на 10 с', 'Forward 10 s'), '+10', 'sq-np-x') + '</div>' +
       '<div class="sq-np-vol"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h4l5 4v-13l-5 4z"/><path d="M16.5 9a4.5 4.5 0 0 1 0 6"/></svg><input class="mw-range" type="range" min="0" max="100" value="50" aria-label="' + L('Гучність', 'Volume') + '"></div></div>';
-    NP.bg = el.querySelector('.sq-np-bg'); NP.art = el.querySelector('.sq-np-art'); NP.t = el.querySelector('.sq-np-t'); NP.a = el.querySelector('.sq-np-a'); NP.app = el.querySelector('.sq-np-app'); NP.bar = el.querySelector('.sq-np-bar i'); NP.src = null; NP.tt = null;
+    NP.bg = el.querySelector('.sq-np-bg'); NP.art = el.querySelector('.sq-np-art'); NP.t = el.querySelector('.sq-np-t span'); NP.col = ''; NP.a = el.querySelector('.sq-np-a'); NP.app = el.querySelector('.sq-np-app'); NP.bar = el.querySelector('.sq-np-bar i'); NP.src = null; NP.tt = null;
     const [sk, vr] = el.querySelectorAll('.mw-range'); NP.sk = sk; NP.vr = vr; NP.tm = el.querySelectorAll('.sq-np-seek span');
     const hold = () => { NP.hold = performance.now() + 2500; };
     sk.addEventListener('input', () => { hold(); mwFill(sk, sk.value / 10); NP.tm[0].textContent = mwFmt(sk.value / 1000 * MD.len); });
@@ -267,20 +280,36 @@
     vr.addEventListener('change', () => { clearTimeout(vt); vol(); });
   }
   const npPos = () => (+MD.pos0 || 0) + (MD.st === 4 && MD.at ? (performance.now() - MD.at) / 1000 : 0);
+  function npColor(im) {   // the liveliest colour of the cover as "r,g,b", made light enough for the dark tile; a picture from another site cannot be read
+    try {
+      const c = document.createElement('canvas'), g = c.getContext('2d', {willReadFrequently: true}); c.width = c.height = 16; g.drawImage(im, 0, 0, 16, 16);
+      const d = g.getImageData(0, 0, 16, 16).data; let best = 24, o = '';
+      for (let i = 0; i < d.length; i += 4) {
+        const p = [d[i], d[i + 1], d[i + 2]], hi = Math.max(...p), s = hi - Math.min(...p); if (s <= best) continue; best = s;
+        const k = 255 / hi, q = p.map(v => v * k), l = .3 * q[0] + .59 * q[1] + .11 * q[2], w = Math.max(0, (165 - l) / (255 - l)); o = q.map(v => Math.round(v + (255 - v) * w)).join(',');
+      }
+      return o;
+    } catch (_) { return ''; }
+  }
   function npTick() {
     const el = EL.nowp; if (!NP.t || !el) return;
     const ok = mdOn() && MD.ok && (MD.t || MD.a), play = ok && MD.st === 4;
     const src = ok ? (MD.art || MD.web || '') : '';
     if (src !== NP.src) {
-      NP.src = src; const u = src ? 'url("' + src.replace(/["\\\n\r]/g, '') + '")' : '';
-      NP.bg.style.backgroundImage = u; NP.art.style.backgroundImage = u; el.classList.toggle('sq-np-has', !!src);
+      NP.src = src; const u = src ? 'url("' + src.replace(/["\\\n\r]/g, '') + '")' : '', im = new Image();
+      const put = () => { if (NP.src !== src) return; NP.bg.style.backgroundImage = u; NP.art.style.backgroundImage = u; el.classList.toggle('sq-np-has', !!src); NP.col = src ? npColor(im) : ''; };
+      if (src) { im.src = src; im.decode().then(put, put); } else put();   // decoded first: the old cover melts into the new one, without an empty moment
     }
     const tt = ok ? (MD.t || '') + '\n' + (MD.a || MD.app || '') : '';
     if (tt !== NP.tt) {
       NP.tt = tt; NP.app.textContent = ok ? MD.app || '' : '';
       NP.t.textContent = ok ? (MD.t || MD.app || '') : L('Нічого не грає', 'Nothing playing');
+      const o = NP.t.offsetWidth - NP.t.parentElement.clientWidth, me = NP.t.closest('.sq-np-meta');
+      NP.t.parentElement.classList.toggle('sq-np-long', o > 2 && sq().nowp.m !== 0); NP.t.style.setProperty('--mx', -o - 8 + 'px'); NP.t.style.setProperty('--mt', Math.round(4 + o / 24) + 's');
+      if (NP.was !== tt) { NP.was = tt; me.classList.remove('sq-np-new'); void me.offsetWidth; me.classList.add('sq-np-new'); }   // a new song, not just a redraw
       NP.a.textContent = ok ? (MD.a || MD.app || '') : (HOST_ON ? L('Увімкни музику в будь-якому плеєрі', 'Play music in any player') : L('Потрібна програма YamatoDesktop.exe', 'Needs YamatoDesktop.exe'));
     }
+    const col = sq().nowp.c !== 0 ? NP.col : ''; if (el.style.getPropertyValue('--np-a') !== col) el.style.setProperty('--np-a', col);
     const len = ok ? MD.len : 0, pos = len > 0 ? Math.max(0, Math.min(len, npPos())) : 0, p = len > 0 ? pos / len * 100 : 0;
     NP.bar.style.width = p.toFixed(2) + '%';
     if (Z(el) !== '1x1') {
@@ -350,6 +379,9 @@
   if (EL.wxsq) EL.wxsq.addEventListener('click', e => { if (!e.target.closest('.sq-wxgo') || busy() || SEC || !window.wtAllow) return; e.stopPropagation(); wtAllow(); sig = ''; tick(); });
 
   /* ================= BATTERIES (like the phone's Batteries widget): the laptop + Bluetooth gadgets with a level, up to four rings ================= */
+  const BI = {'💻': '<rect x="5" y="5" width="14" height="10" rx="1.8"/><path d="M2.5 18.5h19"/>', '🎧': '<path d="M4.5 15v-3a7.5 7.5 0 0 1 15 0v3"/><rect x="3.5" y="14" width="4" height="6" rx="1.8"/><rect x="16.5" y="14" width="4" height="6" rx="1.8"/>', '📱': '<rect x="7" y="2.5" width="10" height="19" rx="2.4"/><path d="M11 18.5h2"/>',
+    '🖱️': '<rect x="7" y="3" width="10" height="18" rx="5"/><path d="M12 7v3.5"/>', '⌨️': '<rect x="2.5" y="6.5" width="19" height="11" rx="2"/><path d="M6.5 10.5h0M10 10.5h0M13.5 10.5h0M17 10.5h0M8 14h8"/>', '🔊': '<rect x="6" y="3" width="12" height="18" rx="2.5"/><circle cx="12" cy="14.5" r="3.2"/><path d="M12 7h0"/>',
+    '⌚': '<rect x="6.5" y="6.5" width="11" height="11" rx="3"/><path d="M9 6.5 9.6 3h4.8l.6 3.5M9 17.5l.6 3.5h4.8l.6-3.5"/>', '🎮': '<path d="M8 7h8a5.5 5.5 0 0 1 5.4 6.5l-.5 2.7a2.4 2.4 0 0 1-4.2 1.1L15 15H9l-1.7 2.3a2.4 2.4 0 0 1-4.2-1.1l-.5-2.7A5.5 5.5 0 0 1 8 7z"/><path d="M8.5 9.5v3M7 11h3M15.5 10h0M17 12h0"/>', '🔋': '<rect x="3" y="7.5" width="16" height="9" rx="2.5"/><path d="M21.5 10.5v3"/>'};
   let batSig = '';
   function batRender(el, force) {
     const z = Z(el), items = typeof pbShown === 'function' ? pbShown().slice(0, {'1x2': 6, '2x2': 6, '3x1': 6, '3x2': 8}[z] || 4) : [];
@@ -362,7 +394,7 @@
     }
     const one = it => {
       const m = /^(\S+)\s+(.*)$/.exec(it.n) || [0, '🔋', it.n], v = Math.max(0, Math.min(100, it.p)), sub = it.lap && typeof pbSub === 'function' ? pbSub().replace(/^⚡ /, '') : v <= 20 ? L('Час зарядити', 'Time to charge') : L('Від батареї', 'On battery');
-      return '<div class="sq-bt' + (v <= 20 && !it.c ? ' sq-low' : '') + (it.c ? ' sq-chg' : '') + '" title="' + esc(m[2]) + '"><span class="sq-btr"><svg viewBox="0 0 40 40"><circle class="sq-btt" cx="20" cy="20" r="16.5"/><circle class="sq-btv" cx="20" cy="20" r="16.5" pathLength="100" stroke-dasharray="' + v.toFixed(1) + ' 100"/></svg><i>' + m[1] + '</i>' + (it.c ? '<em>⚡</em>' : '') + '</span><b>' + Math.round(v) + '%</b>' + (z === '1x1' ? '' : '<u>' + esc(m[2]) + '</u><small>' + esc(sub) + '</small>') + '</div>';
+      return '<div class="sq-bt' + (v <= 20 && !it.c ? ' sq-low' : '') + (it.c ? ' sq-chg' : '') + '" title="' + esc(m[2]) + '"><span class="sq-btr"><svg viewBox="0 0 40 40"><circle class="sq-btt" cx="20" cy="20" r="16.5"/><circle class="sq-btv" cx="20" cy="20" r="16.5" pathLength="100" stroke-dasharray="' + v.toFixed(1) + ' 100"/></svg><i>' + (BI[m[1]] ? '<svg viewBox="0 0 24 24">' + BI[m[1]] + '</svg>' : m[1]) + '</i>' + (it.c ? '<em><svg viewBox="0 0 24 24"><path d="M13.5 2 5 13.5h5.5L9.5 22 19 10h-6z"/></svg></em>' : '') + '</span><b>' + Math.round(v) + '%</b>' + (z === '1x1' ? '' : '<u>' + esc(m[2]) + '</u><small>' + esc(sub) + '</small>') + '</div>';
     };
     /* Stage 1 (L): only the laptop and the Bluetooth radio is off -> say so, otherwise "where are my headphones?" has no answer */
     const off = items.length === 1 && items[0].lap && typeof PB !== 'undefined' && PB.bt === false;
@@ -394,8 +426,8 @@
       '|' + (EL.rem ? EL.rem.clientHeight : 0) + '|' + (state.weather && state.weather.unit) + (window.wtAllowed && wtAllowed() ? 1 : 0) + '|' + (wd ? (wd.error ? 'e' : JSON.stringify(wd.current)) : '-');
     if (s !== sig) {
       sig = s; NP.tt = null;
-      if (shown('cal')) calRender(EL.cal);
-      if (shown('rem') && !remEd) remRender(EL.rem);
+      if (shown('cal') && !(remEd && remEd.el === EL.cal)) calRender(EL.cal);
+      if (shown('rem') && !(remEd && remEd.el === EL.rem)) remRender(EL.rem);
       if (shown('face')) faceBuild(EL.face);
       if (shown('rings')) (pcOn() ? pcBuild : ringsBuild)(EL.rings);
       if (shown('nowp') && !NP.t) npBuild(EL.nowp);
@@ -540,9 +572,11 @@
     // computer
     c = w2Card(L('Комп’ютер', 'Computer'), L('Наскільки зайняті процесор, пам’ять, відеокарта й диск.', 'How busy the processor, memory, graphics card and disk are.'));
     w2Inst(c, 'rings'); b = w2El('div', 'w2-box'); c.append(b);
-    w2Sw(b, L('Показувати час замість цього', 'Show time instead'), L('Скільки минуло дня, тижня, місяця й року', 'How much of the day, week, month and year has gone'), () => sq().rings.m === 1 ? 1 : 0, v => { sq().rings.m = v ? 1 : 0; sig = ''; }); root.append(c);
+    w2Sw(b, L('Показувати час замість цього', 'Show time instead'), L('Скільки минуло дня, тижня, місяця й року', 'How much of the day, week, month and year has gone'), () => sq().rings.m === 1 ? 1 : 0, v => { sq().rings.m = v ? 1 : 0; sig = ''; });
+    w2Sw(b, L('Температура', 'Temperature'), L('Процесор і відеокарта', 'Processor and graphics card'), () => sq().rings.t !== 0 ? 1 : 0, v => { sq().rings.t = v ? 1 : 0; sig = ''; });
+    w2Sw(b, L('Частоти й відеопам’ять', 'Clocks and video memory'), L('На плитці від 2×1', 'On a tile of 2×1 and bigger'), () => sq().rings.f !== 0 ? 1 : 0, v => { sq().rings.f = v ? 1 : 0; sig = ''; }); root.append(c);
     // calendar
-    c = w2Card(L('Календар', 'Calendar'), L('Маленький календар на місяць. Сьогодні — у колі, крапка — день із нагадуванням. Стрілки ‹ › з’являються при наведенні.', 'A small month calendar. Today sits in a circle, a dot marks a day with a reminder. The ‹ › arrows show up on hover.'));
+    c = w2Card(L('Календар', 'Calendar'), L('Маленький календар на місяць. Сьогодні — у колі, крапка — день із нагадуванням. Клацни день, щоб додати нагадування. Стрілки ‹ › з’являються при наведенні.', 'A small month calendar. Today sits in a circle, a dot marks a day with a reminder. Click a day to add one. The ‹ › arrows show up on hover.'));
     w2Inst(c, 'cal'); b = w2El('div', 'w2-box'); c.append(b);
     w2Sw(b, L('Тиждень з понеділка', 'Week starts on Monday'), '', () => sq().cal.mon !== 0 ? 1 : 0, v => { sq().cal.mon = v ? 1 : 0; sig = ''; });
     w2Sw(b, L('Крапки на днях із нагадуваннями', 'Dots on days with reminders'), '', () => sq().cal.dot !== 0 ? 1 : 0, v => { sq().cal.dot = v ? 1 : 0; sig = ''; });
@@ -552,7 +586,9 @@
     w2Inst(c, 'wxsq'); root.append(c);
     // now playing
     c = w2Card(L('Зараз грає', 'Now playing'), L('Обкладинка на всю плитку, назва, прогрес і кнопки. Працює з будь-яким плеєром Windows (Spotify, браузер…).', 'The cover fills the tile, with title, progress and buttons. Works with any Windows player (Spotify, a browser…).'));
-    w2Inst(c, 'nowp'); root.append(c);
+    w2Inst(c, 'nowp'); b = w2El('div', 'w2-box'); c.append(b);
+    w2Sw(b, L('Колір з обкладинки', 'Colour of the cover'), '', () => sq().nowp.c !== 0 ? 1 : 0, v => { sq().nowp.c = v ? 1 : 0; sig = ''; });
+    w2Sw(b, L('Довга назва біжить', 'A long title runs'), L('Коли починається пісня і під мишкою', 'When a song starts and under the mouse'), () => sq().nowp.m !== 0 ? 1 : 0, v => { sq().nowp.m = v ? 1 : 0; sig = ''; }); root.append(c);
     // batteries
     c = w2Card(L('Батареї', 'Batteries'), L('Кільця заряду: ноутбук і Bluetooth-пристрої (навушники, мишка, телефон). Які саме показувати — у картці «Віджет заряду».', 'Charge rings: the laptop and Bluetooth gadgets (headphones, mouse, phone). Which ones to show is set in the Battery widget card.'));
     w2Inst(c, 'batr'); root.append(c);

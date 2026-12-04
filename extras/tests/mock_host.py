@@ -18,7 +18,7 @@ COND = threading.Condition()
 BG = tempfile.mkdtemp(prefix='yd_mock_bg_')   # own wallpapers (list / up / del / media) live here, not in the repo
 BGRE = re.compile(r'^bg_\d+\.[a-z0-9]{2,5}$')
 FAKE = {
-    '/__sysinfo': {'ok': True, 'cpu': 37, 'gpu': 12, 'ram': {'pct': 55, 'usedGb': 8.8, 'totalGb': 16}, 'disk': {'pct': 70, 'usedGb': 350, 'totalGb': 500, 'drive': 'C:'}, 'net': {'down': 2048, 'up': 512}},
+    '/__sysinfo': {'ok': True, 'cpu': 37, 'gpu': 12, 'ram': {'pct': 55, 'usedGb': 8.8, 'totalGb': 16}, 'disk': {'pct': 70, 'usedGb': 350, 'totalGb': 500, 'drive': 'C:'}, 'net': {'down': 2048, 'up': 512}, 'x': {'ct': 63, 'cf': 2870, 'gt': 56, 'gf': 1755, 'vu': 1.1, 'vt': 4.0}},
     '/__media': {'ok': True, 't': 'Test Song', 'a': 'Test Artist', 'al': '', 'st': 4, 'app': 'Spotify', 'pos': 10, 'len': 200, 'n': 1, 'an': 0, 'vol': 55, 'mute': 0},
     '/__battery': {'lap': {'p': 76, 'c': True, 'e': 4200}, 'dev': [{'n': 'OPPO Enco Buds2', 'p': 60}, {'n': 'MX Master 3S Mouse', 'p': 15}, {'n': 'Galaxy Phone', 'p': 88}], 'scan': True, 'busy': False, 'bt': True},
     '/__fs': {'fs': 0, 'part': 0, 'busy': 0},
@@ -146,6 +146,10 @@ class H(SimpleHTTPRequestHandler):
             return self._send(200, b'ok', 'text/plain')
         if p == '/__sys/brightness' and self.command == 'POST':
             FAKE[p]['v'] = json.loads(body)['v']
+        if p == '/__mediaart':   # the cover: another colour for another title
+            return self._send(200, icon(FAKE['/__media']['t'], 96), 'text/plain')
+        if p == '/__mediatest' and self.command == 'POST':   # a test changes the song: {"t": "...", "st": 5}
+            FAKE['/__media'].update(json.loads(body), an=FAKE['/__media']['an'] + 1); return self._send(200, b'ok', 'text/plain')
         if p == '/__apps/icon':
             return self._send(200, icon(q), 'text/plain')
         if p in ('/__mediacmd', '/__mediakey', '/__apps/run', '/__restart', '/__quit', '/__rects', '/__typing', '/__loose', '/__deskopts', '/__desktop', '/__apps/remove', '/__cursor'):   # what the page asked last: GET /__log

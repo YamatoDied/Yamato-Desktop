@@ -476,7 +476,9 @@ function sanitizeSq(s) {
   s.sq = {cal: {mon: c.mon === 0 ? 0 : 1, dot: c.dot === 0 ? 0 : 1}, rem: {items, hd: r.hd ? 1 : 0},
     face: {num: f.num === 0 ? 0 : 1, sec: f.sec === 0 ? 0 : 1, date: f.date === 0 ? 0 : 1,   // clock face: numerals, second hand, date window
       tz: (Array.isArray(f.tz) ? f.tz : []).slice(0, 4).map(x => typeof x === 'string' && /^[A-Za-z]+\/[A-Za-z_]+$/.test(x) ? x : '')},   // the cities of the big tile (sq2.js TZ)
-    rings: {m: q.rings && q.rings.m === 1 ? 1 : 0},   // 'Computer' tile: 0 = processor / memory / graphics / disk, 1 = how much of the day / week / month / year has gone
+    rings: {m: q.rings && q.rings.m === 1 ? 1 : 0, t: q.rings && q.rings.t === 0 ? 0 : 1, f: q.rings && q.rings.f === 0 ? 0 : 1},   // t: temperatures, f: clocks + video memory
+    nowp: {c: q.nowp && q.nowp.c === 0 ? 0 : 1, m: q.nowp && q.nowp.m === 0 ? 0 : 1},   // player: colour of the cover, a long title runs
+      // 'Computer' tile: 0 = processor / memory / graphics / disk, 1 = how much of the day / week / month / year has gone
     v2: q.v2 ? 1 : 0,   // 2.0: the square set was shown once (sq2.js)
     stk: (() => { const t = (q.stk && typeof q.stk === 'object') ? q.stk : {}, was = {};   // sq5.js: smart stacks, every widget in one group at most
       const g = (Array.isArray(t.g) ? t.g : t.on && Array.isArray(t.k) ? [t.k] : []).map(a => (Array.isArray(a) ? a : []).filter(x => editKeyList.includes(x) && !was[x] && (was[x] = 1))).filter(a => a.length > 1);
