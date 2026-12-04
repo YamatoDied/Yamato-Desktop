@@ -148,6 +148,7 @@ html.yd-eco .pn-bar .pn-bat:not(.ac)::before{background:#ffd60a}
 .pn-sr.on{background:var(--pn-f2)}
 .pn-sr span:not(.pn-let){flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pn-sr small{color:var(--pn-t2);font-size:12px}
+.pn-sr span i{margin-left:10px;color:var(--pn-t2);font-size:12px;font-style:normal}
 .pn-sr :is(img,.pn-let,.pn-i){width:24px;height:24px;flex:none;font-size:13px;border-radius:7px;object-fit:contain}
 
 /* the windows of a program, next to the dock */

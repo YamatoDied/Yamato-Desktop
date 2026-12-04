@@ -1,4 +1,4 @@
-/* spot3.js - Yamato 2.0 (2.3): SEARCH, like Spotlight. Programs, open windows, sums, wallpapers, saved desktops, settings pages and commands. ydSpot.open() (the magnifier in the top bar). */
+/* spot3.js - Yamato 2.0 (2.3): SEARCH, like Spotlight. Programs, open windows, files, sums, wallpapers, profiles, settings pages and commands. ydSpot.open() (the magnifier in the top bar). Alt+Space opens the window of the host (class SearchBox): this page lies behind the programs. */
 (function () {
   'use strict';
   if (!window.ydPanel || !window.ydDock) return;
@@ -25,6 +25,13 @@
   const EN = "qwertyuiop[]asdfghjkl;'zxcvbnm,.", UA = 'йцукенгшщзхїфівапролджєячсмитьбю', flip = s => [...s].map(c => { const a = EN.indexOf(c), b = UA.indexOf(c); return a >= 0 ? UA[a] : b >= 0 ? EN[b] : c; }).join('');
   const score = (t, s) => { t = t.toLowerCase(); const i = t.indexOf(s); return i < 0 ? 0 : i === 0 ? 3 : /[\s\-_.(«"]/.test(t[i - 1]) ? 2 : 1; };
 
+  /* files by name come from the host a moment later (the index of Windows) */
+  let files = [], asked = 0, ft = 0;
+  function ask() {
+    const s = q.value.trim(), me = ++asked; clearTimeout(ft); files = files.filter(f => s.length > 1 && f.n.toLowerCase().includes(s.toLowerCase())); if (s.length < 2 || sum(s) !== null) return;
+    ft = setTimeout(() => fetch('/__tb/files?q=' + encodeURIComponent(s), {headers: {'X-YD': '1'}, cache: 'no-store'}).then(r => r.ok ? r.json() : []).then(l => { if (me !== asked || !box.isConnected) return; const was = sel && rows[sel] && rows[sel].t; files = l; find(); const i = rows.findIndex(x => x.t === was); if (i > 0) mark(i); }).catch(() => {}), 160);
+  }
+  const pics = {}, fico = id => { const i = mk('img'); i.alt = ''; (pics[id] = pics[id] || fetch('/__tb/ficon?id=' + id, {headers: {'X-YD': '1'}}).then(r => r.ok ? r.text() : '').catch(() => '')).then(u => { if (u) i.src = u; }); return i; };
   function all() {
     const o = [], add = (g, t, k, fn) => o.push({g, t, k, fn}), g = {w: L('Вікно', 'Window'), a: L('Програма', 'Program'), c: L('Дія', 'Action'), p: L('Профіль', 'Profile'), s: L('Налаштування', 'Settings'), b: L('Шпалери', 'Wallpaper')};
     ((ydDock.live && ydDock.live.w) || []).forEach(w => add(g.w, w.t, 'win', () => ydDock.act('show', w.h)));
@@ -40,20 +47,21 @@
     if (!s) r = list.filter(x => x.k === 'win' || ['rnd', 'edit', 'set', 'wid'].includes(x.k) && x.g === L('Дія', 'Action')).slice(0, 8);
     else {
       r = list.map((x, i) => ({x, i, n: Math.max(score(x.t, s) * 2, s.length > 1 ? score(x.t, f) : 0)})).filter(e => e.n).sort((a, b) => b.n - a.n || a.i - b.i).slice(0, 8).map(e => e.x);
+      if (files.length) r = r.slice(0, Math.max(8 - files.length, 5)).concat(files.map(f => ({g: L('Файл', 'File'), d: f.d, t: f.n, k: () => fico(f.id), fn: () => fetch('/__tb/file?id=' + f.id, {method: 'POST', headers: {'X-YD': '1'}})}))).slice(0, 8);
       const v = sum(q.value); if (v !== null) { const t = String(v).replace('.', state.uiLang === 'EN' ? '.' : ','); r.unshift({g: L('Скопіювати', 'Copy'), t: '= ' + t, k: 'calc', fn: () => { if (typeof copyText === 'function') copyText(t); if (typeof toast === 'function') toast(L('Скопійовано: ', 'Copied: ') + t); }}); }
     }
     rows = r; sel = 0; out.textContent = '';
-    r.forEach((x, i) => { const b = mk('button', 'pn-sr'); b.type = 'button'; b.setAttribute('role', 'option'); b.append(typeof x.k === 'function' ? x.k() : ico(x.k), mk('span', '', x.t), mk('small', '', x.g)); b.onclick = () => go(i); b.onpointerenter = () => mark(i); out.append(b); });
+    r.forEach((x, i) => { const b = mk('button', 'pn-sr'); b.type = 'button'; b.setAttribute('role', 'option'); b.append(typeof x.k === 'function' ? x.k() : ico(x.k), mk('span', '', x.t), mk('small', '', x.g)); if (x.d) { b.title = x.d; b.children[1].append(mk('i', '', x.d)); } b.onclick = () => go(i); b.onpointerenter = () => mark(i); out.append(b); });
     if (s && !r.length) out.append(mk('p', '', L('Нічого не знайдено', 'Nothing found'))); mark(0);
   }
   function mark(i) { sel = i; [...out.children].forEach((b, k) => { b.classList.toggle('on', k === i); if (b.type) b.setAttribute('aria-selected', String(k === i)); }); }
   function go(i) { const x = rows[i]; if (!x) return; K.close(); x.fn(); }
-  q.oninput = find;
+  q.oninput = () => { ask(); find(); };
   q.addEventListener('keydown', e => {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (rows.length) mark((sel + (e.key === 'ArrowDown' ? 1 : rows.length - 1)) % rows.length); } else if (e.key === 'Enter') { e.preventDefault(); go(sel); }
   });
   window.ydSpot = {
     sum,
-    open() { q.value = ''; q.placeholder = L('Програми, вікна, шпалери, 12 × 8…', 'Programs, windows, wallpapers, 12 × 8…'); q.setAttribute('aria-label', L('Пошук', 'Search')); find(); if (!K.show(box, pivot, 't')) return; q.focus({preventScroll: true}); ydDock.load().then(() => { if (box.isConnected) find(); }); }
+    open() { q.value = ''; files = []; asked++; clearTimeout(ft); q.placeholder = L('Програми, вікна, файли, шпалери, 12 × 8…', 'Programs, windows, files, wallpapers, 12 × 8…'); q.setAttribute('aria-label', L('Пошук', 'Search')); find(); if (!K.show(box, pivot, 't')) return; q.focus({preventScroll: true}); ydDock.load().then(() => { if (box.isConnected) find(); }); }
   };
 })();

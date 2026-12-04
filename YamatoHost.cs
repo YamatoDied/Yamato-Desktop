@@ -232,9 +232,11 @@ class HostContext : ApplicationContext
     bool editMode = false, exiting = false, allMonitors = true, notFoundShown = false, started = false;
     uint taskbarMsg;
     // 3.3: configurable hotkeys (MOD_ALT=1, MOD_CONTROL=2, MOD_SHIFT=4, MOD_WIN=8 + virtual-key code); saved in the registry
-    const int HK_EDIT = 1, HK_ASSIST = 2, HK_MEDIA = 3, HK_DESK = 4, HK_RANDOM = 5, WM_APP_HOTKEYS = 0x8006;
+    const int HK_EDIT = 1, HK_ASSIST = 2, HK_MEDIA = 3, HK_DESK = 4, HK_RANDOM = 5, HK_FIND = 6, WM_APP_HOTKEYS = 0x8006;
     static uint hkEditMods = 0x3, hkEditVk = 0x45, hkAssistMods = 0x3, hkAssistVk = 0x41;
     static uint hkMediaMods = 0x3, hkMediaVk = 0x4D, hkDeskMods = 0x3, hkDeskVk = 0x44, hkRandomMods = 0x3, hkRandomVk = 0x52;
+    static uint hkFindMods = 0x1, hkFindVk = 0x20;   // 2.0: the search, Alt+Space; vk 0 = switched off
+    SearchBox finder; bool hkFindOk = true;
     bool hkEditOk = true, hkAssistOk = true, hkMediaOk = true, hkDeskOk = true, hkRandomOk = true, hkSuspended = false;
     int rndSeq = 0;
     System.Windows.Forms.Timer hkResumeTimer;
@@ -602,6 +604,7 @@ class HostContext : ApplicationContext
     {
         if ((mods & 0xF) == 0 || (mods & ~0xFu) != 0) return false;
         int cnt = 0; for (int b = 0; b < 4; b++) if ((mods & (1u << b)) != 0) cnt++;
+        if (mods == 1 && vk == 0x20) return true;   // Alt+Space, the usual key of a search
         if (cnt < 2 && (mods & 8) == 0) return false;   // a lone Ctrl / Alt / Shift would hijack ordinary shortcuts (Ctrl+C ...); Win+key or two modifiers are fine
         if (vk < 0x08 || vk > 0xFE) return false;
         if (vk == 0x10 || vk == 0x11 || vk == 0x12 || vk == 0x5B || vk == 0x5C || (vk >= 0xA0 && vk <= 0xA5)) return false;
@@ -626,6 +629,8 @@ class HostContext : ApplicationContext
                 if (mm != null && mv != null && HotkeyValid((uint)Convert.ToInt32(mm), (uint)Convert.ToInt32(mv))) { hkMediaMods = (uint)Convert.ToInt32(mm); hkMediaVk = (uint)Convert.ToInt32(mv); }
                 if (dm != null && dv != null && HotkeyValid((uint)Convert.ToInt32(dm), (uint)Convert.ToInt32(dv))) { hkDeskMods  = (uint)Convert.ToInt32(dm); hkDeskVk  = (uint)Convert.ToInt32(dv); }
                 if (rm != null && rv != null && HotkeyValid((uint)Convert.ToInt32(rm), (uint)Convert.ToInt32(rv))) { hkRandomMods = (uint)Convert.ToInt32(rm); hkRandomVk = (uint)Convert.ToInt32(rv); }
+                object fm = k.GetValue("HkFindMods"), fv = k.GetValue("HkFindVk");
+                if (fm != null && fv != null && (Convert.ToInt32(fv) == 0 || HotkeyValid((uint)Convert.ToInt32(fm), (uint)Convert.ToInt32(fv)))) { hkFindMods = (uint)Convert.ToInt32(fm); hkFindVk = (uint)Convert.ToInt32(fv); }
             }
         }
         catch (Exception) { }
@@ -641,6 +646,7 @@ class HostContext : ApplicationContext
                 k.SetValue("HkMediaMods", (int)hkMediaMods); k.SetValue("HkMediaVk", (int)hkMediaVk);
                 k.SetValue("HkDeskMods",  (int)hkDeskMods);  k.SetValue("HkDeskVk",  (int)hkDeskVk);
                 k.SetValue("HkRandomMods",(int)hkRandomMods); k.SetValue("HkRandomVk",(int)hkRandomVk);
+                    k.SetValue("HkFindMods",  (int)hkFindMods);  k.SetValue("HkFindVk",  (int)hkFindVk);
             }
         }
         catch (Exception) { }
@@ -649,13 +655,14 @@ class HostContext : ApplicationContext
     void RegisterHotkeys()
     {
         try { Native.UnregisterHotKey(msg.Handle, HK_EDIT); Native.UnregisterHotKey(msg.Handle, HK_ASSIST);
-              Native.UnregisterHotKey(msg.Handle, HK_MEDIA); Native.UnregisterHotKey(msg.Handle, HK_DESK); Native.UnregisterHotKey(msg.Handle, HK_RANDOM); } catch (Exception) { }
-        if (hkSuspended) { hkEditOk = true; hkAssistOk = true; hkMediaOk = true; hkDeskOk = true; hkRandomOk = true; return; }
+              Native.UnregisterHotKey(msg.Handle, HK_MEDIA); Native.UnregisterHotKey(msg.Handle, HK_DESK); Native.UnregisterHotKey(msg.Handle, HK_RANDOM); Native.UnregisterHotKey(msg.Handle, HK_FIND); } catch (Exception) { }
+        hkFindOk = true; if (hkSuspended) { hkEditOk = true; hkAssistOk = true; hkMediaOk = true; hkDeskOk = true; hkRandomOk = true; return; }
         hkEditOk   = Native.RegisterHotKey(msg.Handle, HK_EDIT,   hkEditMods   | 0x4000, hkEditVk);        // 0x4000 = MOD_NOREPEAT
         hkAssistOk = Native.RegisterHotKey(msg.Handle, HK_ASSIST, hkAssistMods | 0x4000, hkAssistVk);
         hkMediaOk  = Native.RegisterHotKey(msg.Handle, HK_MEDIA,  hkMediaMods  | 0x4000, hkMediaVk);       // 1.2: Play/Pause media
         hkDeskOk   = Native.RegisterHotKey(msg.Handle, HK_DESK,   hkDeskMods   | 0x4000, hkDeskVk);        // 1.2: Boss key
         hkRandomOk = Native.RegisterHotKey(msg.Handle, HK_RANDOM, hkRandomMods | 0x4000, hkRandomVk);      // 1.2: Random style
+        if (hkFindVk != 0) hkFindOk = Native.RegisterHotKey(msg.Handle, HK_FIND, hkFindMods | 0x4000, hkFindVk);
     }
     void HkSetSuspended(bool on)
     {
@@ -674,6 +681,7 @@ class HostContext : ApplicationContext
              + "\"media\":{\"mods\":" + hkMediaMods + ",\"vk\":" + hkMediaVk + ",\"label\":\"" + JsEsc(HotkeyLabel(hkMediaMods, hkMediaVk)) + "\",\"ok\":" + (hkMediaOk ? "true" : "false") + "},"
              + "\"desk\":{\"mods\":" + hkDeskMods + ",\"vk\":" + hkDeskVk + ",\"label\":\"" + JsEsc(HotkeyLabel(hkDeskMods, hkDeskVk)) + "\",\"ok\":" + (hkDeskOk ? "true" : "false") + "},"
              + "\"random\":{\"mods\":" + hkRandomMods + ",\"vk\":" + hkRandomVk + ",\"label\":\"" + JsEsc(HotkeyLabel(hkRandomMods, hkRandomVk)) + "\",\"ok\":" + (hkRandomOk ? "true" : "false") + "},"
+             + "\"find\":{\"mods\":" + hkFindMods + ",\"vk\":" + hkFindVk + ",\"label\":\"" + (hkFindVk == 0 ? "" : JsEsc(HotkeyLabel(hkFindMods, hkFindVk))) + "\",\"ok\":" + (hkFindOk ? "true" : "false") + "},"
              + "\"status\":\"" + status + "\"}";
     }
     static string JsEsc(string x) { return x.Replace("\\", "\\\\").Replace("\"", "\\\""); }
@@ -694,9 +702,9 @@ class HostContext : ApplicationContext
             {
                 hkResumeTimer.Stop(); hkSuspended = false;
                 hkEditMods = 0x3; hkEditVk = 0x45; hkAssistMods = 0x3; hkAssistVk = 0x41;
-                hkMediaMods = 0x3; hkMediaVk = 0x4D; hkDeskMods = 0x3; hkDeskVk = 0x44; hkRandomMods = 0x3; hkRandomVk = 0x52;
+                hkMediaMods = 0x3; hkMediaVk = 0x4D; hkDeskMods = 0x3; hkDeskVk = 0x44; hkRandomMods = 0x3; hkRandomVk = 0x52; hkFindMods = 0x1; hkFindVk = 0x20;
                 RegisterHotkeys(); SaveHotkeys(); RefreshHotkeyTexts();
-                status = (hkEditOk && hkAssistOk && hkMediaOk && hkDeskOk && hkRandomOk) ? "ok" : "busy";
+                status = (hkEditOk && hkAssistOk && hkMediaOk && hkDeskOk && hkRandomOk && hkFindOk) ? "ok" : "busy";
             }
             else
             {
@@ -712,7 +720,8 @@ class HostContext : ApplicationContext
                 uint mods = (uint)HkField(body, "mods", 0), vk = (uint)HkField(body, "vk", 0);
                 hkResumeTimer.Stop(); hkSuspended = false;
 
-                if (string.IsNullOrEmpty(which) || !HotkeyValid(mods, vk))
+                if (which == "find" && vk == 0 && body.IndexOf("\"off\"", StringComparison.Ordinal) >= 0) { hkFindVk = 0; RegisterHotkeys(); SaveHotkeys(); }
+                else if (string.IsNullOrEmpty(which) || !HotkeyValid(mods, vk))
                 {
                     status = "invalid"; RegisterHotkeys();
                 }
@@ -725,6 +734,7 @@ class HostContext : ApplicationContext
                     if (which != "media" && mods == hkMediaMods && vk == hkMediaVk) duplicate = true;
                     if (which != "desk" && mods == hkDeskMods && vk == hkDeskVk) duplicate = true;
                     if (which != "random" && mods == hkRandomMods && vk == hkRandomVk) duplicate = true;
+                    if (which != "find" && mods == hkFindMods && vk == hkFindVk) duplicate = true;
 
                     if (duplicate)
                     {
@@ -738,10 +748,11 @@ class HostContext : ApplicationContext
                         else if (which == "media") { oM = hkMediaMods; oV = hkMediaVk; hkMediaMods = mods; hkMediaVk = vk; }
                         else if (which == "desk") { oM = hkDeskMods; oV = hkDeskVk; hkDeskMods = mods; hkDeskVk = vk; }
                         else if (which == "random") { oM = hkRandomMods; oV = hkRandomVk; hkRandomMods = mods; hkRandomVk = vk; }
+                        else if (which == "find") { oM = hkFindMods; oV = hkFindVk; hkFindMods = mods; hkFindVk = vk; }
 
                         RegisterHotkeys();
                         bool ok = (which == "edit" && hkEditOk) || (which == "assist" && hkAssistOk) || (which == "media" && hkMediaOk)
-                               || (which == "desk" && hkDeskOk) || (which == "random" && hkRandomOk);
+                               || (which == "desk" && hkDeskOk) || (which == "random" && hkRandomOk) || (which == "find" && hkFindOk);
 
                         if (ok)
                         {
@@ -755,6 +766,7 @@ class HostContext : ApplicationContext
                             else if (which == "media") { hkMediaMods = oM; hkMediaVk = oV; }
                             else if (which == "desk") { hkDeskMods = oM; hkDeskVk = oV; }
                             else if (which == "random") { hkRandomMods = oM; hkRandomVk = oV; }
+                            else if (which == "find") { hkFindMods = oM; hkFindVk = oV; }
                             RegisterHotkeys();
                             status = "busy";
                         }
@@ -2473,7 +2485,10 @@ class HostContext : ApplicationContext
                 else if (path == "/__tb/hide" && !post) tj = DeskHide.Json();
                 else if (path == "/__tb/icon") { SendText(r, 200, q["g"] != null ? TaskWins.Icon(q["g"], icd) : Snd.Icon(q["a"], icd)); return; }
                 else if (path == "/__tb/shot") { byte[] sh = null; try { sh = TaskWins.Shot(q["h"]); } catch (Exception) { } if (sh == null) SendText(r, 404, "none"); else Send(r, 200, "image/jpeg", sh); return; }
+                else if (path == "/__tb/files" && !post) tj = FileFind.Json(q["q"] ?? "");   // the search of the page: files by name
+                else if (path == "/__tb/ficon") { SendText(r, 200, FileFind.Icon(q["id"], icd)); return; }
                 else if (!post) { SendText(r, 405, "post only"); return; }
+                else if (path == "/__tb/file") tok = q["a"] == "show" ? FileFind.Show(q["id"]) : FileFind.Open(q["id"], true);
                 else if (path == "/__tb/win") tok = TaskWins.Do(q["a"], q["h"], q["g"]);
                 else if (path == "/__tb/pin") tj = TaskWins.Pin(q["g"]);
                 else if (path == "/__tb/open") tok = TaskWins.Open(q["u"]);
@@ -4480,6 +4495,7 @@ while($true){
         else if (m.Msg == 0x0312 && m.WParam.ToInt32() == HK_MEDIA)  { Native.keybd_event(0xB3, 0, 0, UIntPtr.Zero); Native.keybd_event(0xB3, 0, 2, UIntPtr.Zero); }  // 1.2: Play/Pause media key (VK_MEDIA_PLAY_PAUSE)
         else if (m.Msg == 0x0312 && m.WParam.ToInt32() == HK_DESK)   { if (editMode) ToggleEdit(); if (assistMode) SetAssist(false); }   // 1.2: Boss key — collapse to desktop
         else if (m.Msg == 0x0312 && m.WParam.ToInt32() == HK_RANDOM) Interlocked.Increment(ref rndSeq);  // 1.2: Random style (notified via /__hostinfo rnd)
+        else if (m.Msg == 0x0312 && m.WParam.ToInt32() == HK_FIND) { if (finder == null) finder = new SearchBox(stateFile, Path.Combine(dataDir, "icons")); finder.Toggle(); }   // 2.0: the search
         else if (m.Msg == WM_APP_HOTKEYS) { string hb; lock (hkLock) hb = hkPendingBody ?? ""; ApplyHotkeyRequest(hb); hkDone.Set(); }   // hotkey change from the page
         else if (m.Msg == WM_APP_ASSIST) SetAssist(m.WParam.ToInt32() != 0);          // chat opened / closed from the page
         else if (m.Msg == WM_APP_LOOSE) SetLoose(m.WParam.ToInt32() != 0);             // part 13: a typing window opened / closed in the page
@@ -4549,7 +4565,7 @@ while($true){
             try { Usage.Save(); } catch (Exception) { }
             try { watchTimer.Stop(); findTimer.Stop(); reEmbedTimer.Stop(); } catch (Exception) { }
             try { Native.UnregisterHotKey(msg.Handle, HK_EDIT); Native.UnregisterHotKey(msg.Handle, HK_ASSIST);
-                  Native.UnregisterHotKey(msg.Handle, HK_MEDIA); Native.UnregisterHotKey(msg.Handle, HK_DESK); Native.UnregisterHotKey(msg.Handle, HK_RANDOM); } catch (Exception) { }
+                  Native.UnregisterHotKey(msg.Handle, HK_MEDIA); Native.UnregisterHotKey(msg.Handle, HK_DESK); Native.UnregisterHotKey(msg.Handle, HK_RANDOM); Native.UnregisterHotKey(msg.Handle, HK_FIND); } catch (Exception) { }
             RemoveMouseHook();
             try { SystemEvents.DisplaySettingsChanged -= OnDisplayChanged; SystemEvents.PowerModeChanged -= OnPowerChanged; SystemEvents.SessionSwitch -= OnSessionChanged; } catch (Exception) { }
             try { tray.Visible = false; tray.Dispose(); } catch (Exception) { }
@@ -5130,6 +5146,12 @@ static class AppList
             items = l; at = DateTime.UtcNow;
             return items;
         }
+    }
+    // {id, name} of every program, for the search: the list that is there, fresh = make it new when it is old (takes a moment)
+    public static List<string[]> All(bool fresh)
+    {
+        List<Item> l = items; if (fresh || l.Count == 0) l = Get(false);
+        List<string[]> r = new List<string[]>(); foreach (Item it in l) r.Add(new string[] { it.Id, it.Name }); return r;
     }
     static string Esc(string s)
     {
@@ -6636,6 +6658,7 @@ static class TaskWins
         return new string[] { g.Name.Length > 0 ? g.Name : exe, PathOf(g), g.Aum.Contains("!") ? g.Aum.ToLowerInvariant() : exe, sb.ToString() };
     }
     static Win Find(string h) { long v; if (!long.TryParse(h, out v)) return null; lock (lk) foreach (Win w in wins) if (w.H.ToInt64() == v && Native.IsWindow(w.H)) return w; return null; }
+    public static List<string[]> All() { Json(); List<string[]> r = new List<string[]>(); lock (lk) foreach (Win w in wins) r.Add(new string[] { w.H.ToInt64().ToString(), w.Title, w.G.Id, w.G.Name }); return r; }   // {window, title, group, program}
     static Grp FindGrp(string g) { lock (lk) { Grp r; return g != null && groups.TryGetValue(g, out r) ? r : null; } }
     static string PathOf(Grp g) { return g.Aum.Contains("!") ? @"shell:AppsFolder\" + g.Aum : g.Exe; }
     public static bool Do(string a, string h, string grp)
@@ -6701,6 +6724,286 @@ static class TaskWins
         Native.keybd_event(vk, 0, 0, UIntPtr.Zero); Native.keybd_event(vk, 0, 2, UIntPtr.Zero);
         if (mod != 0) Native.keybd_event(mod, 0, 3, UIntPtr.Zero);
     }
+}
+
+// 2.0 (stage 2.6): files by name, from the index Windows keeps itself (nothing is scanned here). Only names are asked for, never what is inside.
+static class FileFind
+{
+    public class Hit { public string Id, Name, Path, Shown; public bool Dir; public DateTime At; public int R; }
+    static readonly Dictionary<string, Hit> seen = new Dictionary<string, Hit>();   // what was found lately: the page opens a file only by its id
+    static readonly object lk = new object();
+    static readonly Regex Skip = new Regex(@"\\(node_modules|__pycache__|site-packages|\.[^\\]+|AppData|Windows|ProgramData|CrossDevice)\\|\\[.~$][^\\]*$|\.(lnk|url|pyc|tmp|ini|dll|sys|obj)$", RegexOptions.IgnoreCase), Exec = new Regex(@"\.(exe|com|scr|pif|bat|cmd|ps1|vbs|vbe|js|jse|wsf|hta|msi|msix|appx|reg|jar|cpl|lnk|url)$", RegexOptions.IgnoreCase);
+    static object Call(object o, string name, bool get, params object[] a) { return o.GetType().InvokeMember(name, get ? System.Reflection.BindingFlags.GetProperty : System.Reflection.BindingFlags.InvokeMethod, null, o, a); }
+
+    public static List<Hit> Find(string q, int max)
+    {
+        List<Hit> l = new List<Hit>(); List<string> w = new List<string>(); int len = 0;
+        foreach (string s in Regex.Split(q.ToLowerInvariant(), @"[^\p{L}\p{Nd}.+#&-]+")) if (s.Trim('.', '-').Length > 0 && w.Count < 6) { w.Add(s); len += s.Length; }
+        if (len < 2) return l;
+        Thread t = new Thread(delegate()
+        {
+            object c = null;
+            try
+            {
+                c = Activator.CreateInstance(Type.GetTypeFromProgID("ADODB.Connection")); c.GetType().InvokeMember("CommandTimeout", System.Reflection.BindingFlags.SetProperty, null, c, new object[] { 4 });
+                Call(c, "Open", false, "Provider=Search.CollatorDSO;Extended Properties='Application=Windows';");
+                Rows(c, w, false, l); if (l.Count < max && len > 2) Rows(c, w, true, l);   // first the words that begin so (fast), then anywhere in the name
+            }
+            catch (Exception) { }
+            try { if (c != null) { Call(c, "Close", false); Marshal.FinalReleaseComObject(c); } } catch (Exception) { }
+        });
+        t.SetApartmentState(ApartmentState.STA); t.IsBackground = true; t.Start(); if (!t.Join(5000)) return new List<Hit>();
+        string full = q.Trim().ToLowerInvariant();
+        foreach (Hit h in l)
+        {
+            string n = h.Name.ToLowerInvariant(); double days = (DateTime.UtcNow - h.At).TotalDays;
+            h.R = (n == full || Path.GetFileNameWithoutExtension(n) == full ? 60 : n.StartsWith(full) ? 40 : n.Contains(full) ? 20 : 0) + (days < 2 ? 18 : days < 14 ? 12 : days < 90 ? 6 : 0) + (h.Dir ? 5 : 0) - h.Path.Split('\\').Length;
+        }
+        l.Sort(delegate(Hit a, Hit b) { return a.R != b.R ? b.R.CompareTo(a.R) : b.At.CompareTo(a.At); });
+        if (l.Count > max) l.RemoveRange(max, l.Count - max);
+        lock (lk) { if (seen.Count > 600) seen.Clear(); foreach (Hit h in l) seen[h.Id] = h; }
+        return l;
+    }
+    static void Rows(object c, List<string> w, bool any, List<Hit> l)
+    {
+        StringBuilder sql = new StringBuilder("SELECT TOP 250 System.ItemUrl, System.ItemType, System.DateModified, System.ItemPathDisplay FROM SystemIndex WHERE SCOPE='file:'");
+        foreach (string s in w) sql.Append(any ? " AND System.FileName LIKE '%" + s + "%'" : " AND (System.FileName LIKE '" + s + "%' OR CONTAINS(System.FileName,'\"" + s + "*\"'))");   // the words hold only letters, digits and . + # & -
+        object r = Call(c, "Execute", false, sql.Append(" ORDER BY System.DateModified DESC").ToString());
+        if ((bool)Call(r, "EOF", true)) return;
+        object[,] a = (object[,])Call(r, "GetRows", false); HashSet<string> have = new HashSet<string>(StringComparer.OrdinalIgnoreCase); foreach (Hit h in l) have.Add(h.Path);
+        for (int i = 0; i <= a.GetUpperBound(1); i++)
+        {
+            string p = a[0, i] as string; if (p == null || !p.StartsWith("file:")) continue;
+            p = p.Substring(5).TrimStart('/').Replace('/', '\\'); if (p.Length < 4 || p[1] != ':' || Skip.IsMatch(p) || !have.Add(p)) continue;
+            Hit h = new Hit(); h.Path = p; h.Name = Path.GetFileName(p); h.Dir = (a[1, i] as string) == "Directory"; h.At = a[2, i] is DateTime ? (DateTime)a[2, i] : DateTime.MinValue; h.Id = Shell.Id("file:" + p); h.Shown = a[3, i] as string ?? p;   // the same path the way Explorer shows it (translated names of folders)
+            if (h.Name.Length > 0 && (h.Dir ? Directory.Exists(p) : File.Exists(p))) l.Add(h);
+        }
+    }
+    public static string FolderOf(Hit h)   // "C:\\Users\\me\\Documents\\Work" -> "Documents\\Work"
+    {
+        string u = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile); int i = h.Shown.LastIndexOf('\\'); string d = i < 0 ? "" : h.Shown.Substring(0, i);
+        if (!h.Path.StartsWith(u + "\\", StringComparison.OrdinalIgnoreCase)) return d;
+        string[] s = d.Split('\\'); int n = u.Split('\\').Length; return s.Length <= n ? "" : string.Join("\\", s, n, s.Length - n);
+    }
+    public static string Json(string q)
+    {
+        StringBuilder sb = new StringBuilder("[");
+        foreach (Hit h in Find(q, 6)) sb.Append(sb.Length > 1 ? "," : "").Append("{\"id\":\"").Append(h.Id).Append("\",\"n\":\"").Append(Shell.Esc(h.Name)).Append("\",\"d\":\"").Append(Shell.Esc(FolderOf(h))).Append("\"}");
+        return sb.Append(']').ToString();
+    }
+    static Hit Get(string id) { lock (lk) { Hit h; return id != null && seen.TryGetValue(id, out h) ? h : null; } }
+    public static string Icon(string id, string dir) { Hit h = Get(id); return h == null ? "" : Icon(h, dir); }
+    public static string Icon(Hit h, string dir)   // one picture per kind of file; a program has its own
+    {
+        string e = h.Dir ? "folder" : Path.GetExtension(h.Path).ToLowerInvariant(); return AppList.IconOf(Shell.Id("ext:" + (e == ".exe" || e == ".ico" ? h.Path : e)), h.Path, dir);
+    }
+    // the page never starts a program it found: such a file is shown in its folder
+    public static bool Open(string id, bool page) { Hit h = Get(id); return h != null && (page && Exec.IsMatch(h.Path) ? Show(id) : AppList.Launch(h.Path)); }
+    public static bool Show(string id)
+    {
+        Hit h = Get(id); if (h == null) return false;
+        try { using (Process p = Process.Start(new ProcessStartInfo("explorer.exe", "/select,\"" + h.Path + "\"") { UseShellExecute = false })) { } return true; } catch (Exception) { return false; }
+    }
+}
+
+// 2.0 (stage 2.6): the search over everything (Alt+Space). An own small window: the wallpaper lies behind the programs and its page may be asleep
+class SearchBox : Form
+{
+    class Row { public string Text, Note = "", Kind, Key; public Func<string> Pic; public Action Go, Alt; }
+    const int W = 660, HEAD = 62, ROW = 46, PAD = 8, MAX = 9;
+    static readonly Color Back = Color.FromArgb(29, 29, 34), Ink = Color.FromArgb(242, 242, 245), Dim = Color.FromArgb(158, 158, 168), Line = Color.FromArgb(48, 48, 55), Sel = Color.FromArgb(56, 56, 65);
+    readonly TextBox box = new TextBox(); readonly Label cue = new Label(); readonly System.Windows.Forms.Timer wait = new System.Windows.Forms.Timer();
+    readonly string icons, stateFile; readonly Dictionary<string, Image> pics = new Dictionary<string, Image>();
+    List<Row> rows = new List<Row>(); int sel = 0, asked = 0; float k = 1; bool en = false, none = false; string shown = ""; Font fText, fNote, fIcon; Point mouse;
+    [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int attr, ref int v, int size);
+    [DllImport("shcore.dll")] static extern int GetDpiForMonitor(IntPtr mon, int type, out uint x, out uint y);
+    [DllImport("user32.dll")] static extern IntPtr MonitorFromPoint(Point p, int flags);
+    [DllImport("shell32.dll")] static extern int SHQueryUserNotificationState(out int s);
+
+    public SearchBox(string stateFile, string icons)
+    {
+        this.stateFile = stateFile; this.icons = icons;
+        AutoScaleMode = AutoScaleMode.None; FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; TopMost = true; StartPosition = FormStartPosition.Manual; BackColor = Back; KeyPreview = true; Text = "Yamato";
+        SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
+        box.BorderStyle = BorderStyle.None; box.BackColor = Back; box.ForeColor = Ink; box.MaxLength = 100;
+        cue.BackColor = Back; cue.ForeColor = Dim; cue.UseMnemonic = false; cue.Cursor = Cursors.IBeam; cue.TextAlign = ContentAlignment.MiddleLeft; cue.Click += delegate { box.Focus(); };
+        Controls.Add(cue); Controls.Add(box); cue.BringToFront();
+        box.TextChanged += delegate { cue.Visible = box.TextLength == 0; wait.Stop(); wait.Start(); };
+        wait.Interval = 70; wait.Tick += delegate { wait.Stop(); Ask(); };
+        Deactivate += delegate { Hide(); };
+    }
+    protected override CreateParams CreateParams { get { CreateParams p = base.CreateParams; p.ExStyle |= 0x80; p.ClassStyle |= 0x20000; return p; } }   // not in Alt+Tab, with a shadow
+    protected override void OnHandleCreated(EventArgs e)
+    {
+        base.OnHandleCreated(e);
+        try { int round = 2, line = 0x00403A3A; DwmSetWindowAttribute(Handle, 33, ref round, 4); DwmSetWindowAttribute(Handle, 34, ref line, 4); } catch (Exception) { }   // Windows 11
+    }
+    protected override void WndProc(ref Message m)
+    {
+        if (m.Msg == 0x112 && (m.WParam.ToInt64() & 0xFFF0) == 0xF100) return;   // letting go of Alt would open the window menu and eat the first letter
+        base.WndProc(ref m);
+    }
+    string L(string ua, string eng) { return en ? eng : ua; }
+    int P(float v) { return (int)Math.Round(v * k); }
+
+    public void Toggle()
+    {
+        if (Visible) { Hide(); return; }
+        try { int s; if (SHQueryUserNotificationState(out s) == 0 && s == 3) return; } catch (Exception) { }   // a fullscreen game: it would be thrown out of the screen
+        Open(Cursor.Position);
+    }
+    public void Open(Point at)
+    {
+        try { en = Regex.IsMatch(File.ReadAllText(stateFile, Encoding.UTF8), "\"uiLang\"\\s*:\\s*\"EN\""); } catch (Exception) { }
+        uint dx = 96, dy; try { GetDpiForMonitor(MonitorFromPoint(at, 2), 0, out dx, out dy); } catch (Exception) { }
+        float nk = dx / 96f; if (fText == null || nk != k) Fonts(nk);
+        cue.Text = L("Програми, вікна, файли, 12 × 8…", "Programs, windows, files, 12 × 8…"); box.Text = ""; cue.Visible = true; rows = new List<Row>(); shown = ""; none = false; sel = 0; asked++;
+        Rectangle b = Screen.FromPoint(at).WorkingArea; int w = Math.Min(P(W), b.Width - P(32)); Grow();
+        SetBounds(b.Left + (b.Width - w) / 2, b.Top + (int)(b.Height * .2), w, Height);
+        int h = box.PreferredHeight; box.SetBounds(P(58), (P(HEAD) - h) / 2, w - P(80), h); cue.SetBounds(P(58) + P(3), (P(HEAD) - h) / 2, w - P(90), h);
+        mouse = Cursor.Position; ThreadPool.QueueUserWorkItem(delegate { try { AppList.All(true); } catch (Exception) { } });
+        Show(); Activate(); Native.SetForegroundWindow(Handle); box.Focus();
+    }
+    void Fonts(float nk)
+    {
+        k = nk; string f = "Segoe UI"; using (Font t = new Font("Segoe UI Variable Text", 12)) if (t.Name == "Segoe UI Variable Text") f = t.Name;
+        string g = "Segoe MDL2 Assets"; using (Font t = new Font("Segoe Fluent Icons", 12)) if (t.Name == "Segoe Fluent Icons") g = t.Name;
+        fText = new Font(f, P(15), GraphicsUnit.Pixel); fNote = new Font(f, P(12.5f), GraphicsUnit.Pixel); fIcon = new Font(g, P(18), GraphicsUnit.Pixel);
+        box.Font = cue.Font = new Font(f, P(19), GraphicsUnit.Pixel); lock (pics) pics.Clear();
+    }
+    void Grow() { int n = rows.Count > 0 ? rows.Count : none ? 1 : 0; Height = P(HEAD) + (n > 0 ? n * P(ROW) + P(PAD) * 2 : 0); }
+
+    // programs, windows and sums at once; the files follow a moment later
+    void Ask()
+    {
+        string q = box.Text.Trim(); int me = ++asked; if (q.Length == 0) { Put(me, new List<Row>(), true); return; }
+        ThreadPool.QueueUserWorkItem(delegate
+        {
+            try
+            {
+                List<Row> r = Quick(q); bool more = q.Length > 1 && !(r.Count > 0 && r[0].Key == "="); Put(me, r, !more); if (!more || me != asked) return;
+                List<FileFind.Hit> f = FileFind.Find(q, Math.Max(3, MAX - r.Count)); if (me != asked) return;
+                r = new List<Row>(r); while (r.Count > 0 && r.Count + Math.Min(3, f.Count) > MAX) r.RemoveAt(r.Count - 1);
+                foreach (FileFind.Hit h in f)
+                {
+                    FileFind.Hit x = h; if (r.Count >= MAX) break;
+                    Row w = new Row(); w.Text = x.Name; w.Note = FileFind.FolderOf(x); w.Kind = x.Dir ? L("Тека", "Folder") : L("Файл", "File"); w.Key = "f" + x.Id; w.Pic = delegate { return FileFind.Icon(x, icons); };
+                    w.Go = delegate { FileFind.Open(x.Id, false); }; w.Alt = delegate { FileFind.Show(x.Id); }; r.Add(w);
+                }
+                Put(me, r, true);
+            }
+            catch (Exception) { }
+        });
+    }
+    void Put(int me, List<Row> r, bool last)
+    {
+        MethodInvoker f = delegate
+        {
+            if (me != asked || !Visible) return; string now = box.Text.Trim().ToLowerInvariant();
+            List<Row> l = r; if (!last) { l = new List<Row>(r); foreach (Row x in rows) if (x.Alt != null && l.Count < MAX && x.Text.ToLowerInvariant().Contains(now)) l.Add(x); }   // the files of the last answer that still fit stay until the new ones come: the window does not jump
+            shown = now; string keep = sel > 0 && sel < rows.Count ? rows[sel].Key : null; rows = l; none = last && l.Count == 0 && now.Length > 0; sel = 0; for (int i = 0; i < l.Count; i++) if (keep != null && l[i].Key == keep) sel = i; Grow(); Invalidate();
+        };
+        if (InvokeRequired) BeginInvoke(f); else f();
+        ThreadPool.QueueUserWorkItem(delegate { try { Pics(me, r); } catch (Exception) { } });
+    }
+    void Pics(int me, List<Row> r)   // they come one by one
+    {
+        foreach (Row x in r)
+        {
+            lock (pics) if (x.Pic == null || pics.ContainsKey(x.Key)) continue;
+            if (me != asked) return;
+            string d = x.Pic(); int c = d.IndexOf(','); Image im = null; int s = P(26);
+            if (c > 0) using (MemoryStream ms = new MemoryStream(Convert.FromBase64String(d.Substring(c + 1)))) using (Image a = Image.FromStream(ms))
+            {
+                im = new Bitmap(s, s, System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
+                using (Graphics g = Graphics.FromImage(im)) { g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic; g.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.HighQuality; g.DrawImage(a, 0, 0, s, s); }
+            }
+            lock (pics) { if (pics.Count > 300) pics.Clear(); pics[x.Key] = im; }
+            BeginInvoke(new MethodInvoker(Invalidate));
+        }
+    }
+    const string EN = "qwertyuiop[]asdfghjkl;'zxcvbnm,.", UA = "йцукенгшщзхїфівапролджєячсмитьбю";
+    static string Flip(string s) { StringBuilder sb = new StringBuilder(); foreach (char c in s) { int a = EN.IndexOf(c), b = UA.IndexOf(c); sb.Append(a >= 0 ? UA[a] : b >= 0 ? EN[b] : c); } return sb.ToString(); }   // typed with the other keyboard layout on
+    static int Score(string t, string s) { int i = t.ToLowerInvariant().IndexOf(s, StringComparison.Ordinal); return i < 0 ? 0 : i == 0 ? 3 : " -_.(«\"".IndexOf(t[i - 1]) >= 0 ? 2 : 1; }
+    static int Best(string t, string s, string f) { return Math.Max(Score(t, s) * 2, s.Length > 1 ? Score(t, f) : 0); }
+    List<Row> Quick(string q)
+    {
+        string s = q.ToLowerInvariant(), f = Flip(s); List<KeyValuePair<int, Row>> l = new List<KeyValuePair<int, Row>>(); List<Row> o = new List<Row>(); int n = 0;
+        double v; if (Sum.Try(q, out v)) { string t = v.ToString("G12", System.Globalization.CultureInfo.InvariantCulture); if (!en) t = t.Replace('.', ','); Row w = new Row(); w.Text = "= " + t; w.Kind = L("Скопіювати", "Copy"); w.Key = "="; w.Go = delegate { try { Clipboard.SetText(t); } catch (Exception) { } }; o.Add(w); }
+        foreach (string[] a in AppList.All(false)) { string id = a[0]; int p = Best(a[1], s, f); if (p == 0) continue; Row w = new Row(); w.Text = a[1]; w.Kind = L("Програма", "Program"); w.Key = "a" + id; w.Pic = delegate { return AppList.Icon(id, icons); }; w.Go = delegate { AppList.Run(id); }; l.Add(new KeyValuePair<int, Row>(p * 1000 + 500 - n++, w)); }
+        n = 0;
+        foreach (string[] a in TaskWins.All()) { string h = a[0], g = a[2]; int p = Math.Max(Best(a[1], s, f), Best(a[3], s, f)); if (p == 0) continue; Row w = new Row(); w.Text = a[1]; w.Kind = L("Вікно", "Window"); w.Key = "w" + h; w.Pic = delegate { return TaskWins.Icon(g, icons); }; w.Go = delegate { TaskWins.Do("show", h, null); }; l.Add(new KeyValuePair<int, Row>(p * 1000 + 900 - n++, w)); }
+        l.Sort(delegate(KeyValuePair<int, Row> a, KeyValuePair<int, Row> b) { return b.Key.CompareTo(a.Key); });
+        foreach (KeyValuePair<int, Row> e in l) if (o.Count < MAX) o.Add(e.Value);
+        return o;
+    }
+    void Run(int i, bool alt) { if (i < 0 || i >= rows.Count) return; Row r = rows[i]; Action a = alt && r.Alt != null ? r.Alt : r.Go; Hide(); try { a(); } catch (Exception) { } }
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        bool own = true;
+        if (e.KeyCode == Keys.Escape) Hide();
+        else if (e.KeyCode == Keys.Enter) { if (shown != box.Text.Trim().ToLowerInvariant()) { wait.Stop(); int me = ++asked; Put(me, box.Text.Trim().Length == 0 ? new List<Row>() : Quick(box.Text.Trim()), true); } Run(sel, e.Control); }   // typed and pressed at once: what is on the screen is still the answer to the old text
+        else if (e.KeyCode == Keys.Down || e.KeyCode == Keys.Up) { if (rows.Count > 0) { sel = (sel + (e.KeyCode == Keys.Down ? 1 : rows.Count - 1)) % rows.Count; Invalidate(); } }
+        else if (e.KeyCode == Keys.Back && e.Control) { string t = Regex.Replace(box.Text.Substring(0, box.SelectionStart), @"\S*\s*$", ""); box.Text = t + box.Text.Substring(box.SelectionStart + box.SelectionLength); box.SelectionStart = t.Length; }
+        else own = false;
+        if (own) { e.Handled = true; e.SuppressKeyPress = true; }
+        base.OnKeyDown(e);
+    }
+    int RowAt(Point p) { int y = p.Y - P(HEAD) - P(PAD); int i = y < 0 ? -1 : y / P(ROW); return i < rows.Count ? i : -1; }
+    protected override void OnMouseMove(MouseEventArgs e) { if (Cursor.Position == mouse) return; mouse = Cursor.Position; int i = RowAt(e.Location); if (i >= 0 && i != sel) { sel = i; Invalidate(); } }   // the window grew under a mouse that did not move
+    protected override void OnMouseUp(MouseEventArgs e) { if (e.Button == MouseButtons.Left) Run(RowAt(e.Location), (ModifierKeys & Keys.Control) != 0); }
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        Graphics g = e.Graphics; g.Clear(Back); if (fText == null) return;
+        TextFormatFlags F = TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding, M = TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding; Size all = new Size(9999, 99);
+        TextRenderer.DrawText(g, "\uE721", fIcon, new Rectangle(P(22), 0, P(30), P(HEAD)), Dim, F);
+        if (rows.Count == 0 && !none) return;
+        using (Pen p = new Pen(Line)) g.DrawLine(p, 0, P(HEAD), Width, P(HEAD));
+        int y = P(HEAD) + P(PAD);
+        if (rows.Count == 0) { TextRenderer.DrawText(g, L("Нічого не знайдено", "Nothing found"), fText, new Rectangle(P(22), y, Width - P(44), P(ROW)), Dim, F); return; }
+        for (int i = 0; i < rows.Count; i++, y += P(ROW))
+        {
+            Row r = rows[i];
+            if (i == sel) { g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias; using (SolidBrush b = new SolidBrush(Sel)) using (System.Drawing.Drawing2D.GraphicsPath p = Round(new RectangleF(P(PAD), y, Width - P(PAD) * 2, P(ROW)), P(9))) g.FillPath(b, p); }
+            Image im; lock (pics) pics.TryGetValue(r.Key, out im);
+            if (im != null) g.DrawImage(im, P(20), y + (P(ROW) - im.Height) / 2, im.Width, im.Height); else if (r.Key == "=") TextRenderer.DrawText(g, "\uE8EF", fIcon, new Rectangle(P(24), y, P(28), P(ROW)), Dim, F);
+            string kind = i == sel && r.Alt != null ? L("Ctrl+Enter: показати в теці", "Ctrl+Enter: show in folder") : r.Kind; int kw = TextRenderer.MeasureText(g, kind, fNote, all, M).Width, right = Width - P(22);
+            TextRenderer.DrawText(g, kind, fNote, new Rectangle(right - kw, y, kw + 2, P(ROW)), Dim, F);
+            int x = P(60), room = right - kw - P(16) - x, tw = Math.Min(room, TextRenderer.MeasureText(g, r.Text, fText, all, M).Width + 2);
+            TextRenderer.DrawText(g, r.Text, fText, new Rectangle(x, y, tw, P(ROW)), Ink, F);
+            int left = room - tw - P(12); if (r.Note.Length > 0 && left > P(60)) TextRenderer.DrawText(g, r.Note, fNote, new Rectangle(x + tw + P(12), y + P(1), left, P(ROW)), Dim, F | TextFormatFlags.PathEllipsis);
+        }
+    }
+    static System.Drawing.Drawing2D.GraphicsPath Round(RectangleF r, float q)
+    {
+        System.Drawing.Drawing2D.GraphicsPath p = new System.Drawing.Drawing2D.GraphicsPath(); q *= 2;
+        p.AddArc(r.X, r.Y, q, q, 180, 90); p.AddArc(r.Right - q, r.Y, q, q, 270, 90); p.AddArc(r.Right - q, r.Bottom - q, q, q, 0, 90); p.AddArc(r.X, r.Bottom - q, q, q, 90, 90); p.CloseFigure(); return p;
+    }
+}
+// + - * / ^ % ( ) like in the search of the page (spot3.js): 200 + 10% = 220
+class Sum
+{
+    string s; int i;
+    class Bad : Exception { }
+    public static bool Try(string t, out double v)
+    {
+        v = 0; t = Regex.Replace(t, @"\s+", "").Replace(',', '.'); t = Regex.Replace(Regex.Replace(Regex.Replace(t, "[×хx]", "*"), "[÷:]", "/"), "−", "-").TrimEnd('=');
+        if (!Regex.IsMatch(t, @"^[\d.+\-*/^%()]+$") || !Regex.IsMatch(t, @"\d[+\-*/^%]")) return false;
+        try { Sum m = new Sum(); m.s = t; v = m.Add(); return m.i == t.Length && !double.IsNaN(v) && !double.IsInfinity(v); } catch (Bad) { return false; }
+    }
+    char C { get { return i < s.Length ? s[i] : '\0'; } }
+    double Atom()
+    {
+        double v; if (i > 400) throw new Bad();
+        if (C == '-') { i++; return -Pow(); } if (C == '+') { i++; return Pow(); }
+        if (C == '(') { i++; v = Add(); if (C != ')') throw new Bad(); i++; }
+        else { Match m = new Regex(@"\G(\d+\.?\d*|\.\d+)").Match(s, i); if (!m.Success) throw new Bad(); i += m.Length; v = double.Parse(m.Value, System.Globalization.CultureInfo.InvariantCulture); }
+        while (C == '%' && !(i + 1 < s.Length && (char.IsDigit(s[i + 1]) || s[i + 1] == '.' || s[i + 1] == '('))) { i++; v /= 100; }
+        return v;
+    }
+    double Pow() { double v = Atom(); if (C == '^') { i++; return Math.Pow(v, Pow()); } return v; }
+    double Mul() { double v = Pow(); while (C == '*' || C == '/' || C == '%') { char o = C; i++; double b = Pow(); v = o == '*' ? v * b : o == '/' ? v / b : v % b; } return v; }
+    double Add() { double v = Mul(); while (C == '+' || C == '-') { char o = C; i++; int j = i; double b = Mul(); if (Regex.IsMatch(s.Substring(j, i - j), @"^[\d.]+%$")) b *= v; v = o == '+' ? v + b : v - b; } return v; }
 }
 
 // 2.0 (stage 2.5): the time spent in every program, for the widget "Activity" (act5.js). Counted only while some monitor shows the widget, kept for 24 hours in activity.txt

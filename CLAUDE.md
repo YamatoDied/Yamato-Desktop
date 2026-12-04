@@ -75,6 +75,8 @@ The user writes in Ukrainian; answer in Ukrainian, short and plain.
 
 **Everyday widgets (stage 2.5 done, mock only).** `wd6.js|css`: timer (dial, stopwatch, pomodoro `state.timer.pm`), tasks, calculator (`calcEval`), notes (pages `state.nts`), progress, one layout per `data-z` size; API `ydW6 = {draw, cards, opts}`. `timer.js` / `daily.js` / `calc.js` hold only the logic. A size equal to the default is not saved in `state.wz.s`, so the default width / height must also stand in CSS (end of `wd6.css` and DEFP in `wresize.js`, the same numbers). The old twins (musicw, weather, sysPanel, mediaPanel, pct) are in "Add widget" only while they are on the desktop.
 
+**Stage 2.6 (mock only; the real program was not started).** `prof6.js|css` = profiles (`state.presets` items `{id, name, look, desk, ic, lk, g, a, tp}`, `state.wsp = {cur, back, hot}`, API `ydProf`), switched live through `ydRedraw(keys)` from `undo.js`; `presets2.js` is gone. `sanitize()` makes NEW objects: never keep a reference to a profile or to `state.wsp` across it. `.yamato` file = `YAMATO1`, a line of JSON, the own wallpaper (host class `Setup`). Search: `Alt+Space` = native window `SearchBox` (the wallpaper lies behind the programs), files by name = `FileFind` (Windows index through ADODB; `System.ItemPathDisplay` is translated, use `System.ItemUrl`), the page search `spot3.js` asks `/__tb/files`. A test window of the host takes the keyboard even outside the screen: do not show one while the user works.
+
 ## Next ideas (agreed with the user)
 Done: square widgets (calendar, reminders, face, rings, now playing, weather, batteries), AURORA look, new move mode.
 Plan (2026-11-29), in order:

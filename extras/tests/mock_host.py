@@ -88,6 +88,9 @@ def taskbar(p, q, post, body):
     if p == '/__tb/pin': return js({'id': next((w['p'] for w in TB['w'] if w['g'] == a.get('g') and w['p']), 'a12')})
     if p == '/__tb/open': return js({'ok': True})
     if p == '/__tb/shot': return 200, b'<svg xmlns="http://www.w3.org/2000/svg" width="320" height="200"><rect width="320" height="200" fill="#e8eaf0"/><rect width="320" height="26" fill="#5b6fd6"/></svg>', 'image/svg+xml'
+    if p == '/__tb/files': return js([f for f in [{'id': 'f1', 'n': 'Report 2026.pdf', 'd': 'Documents\\Work'}, {'id': 'f2', 'n': 'Звіт.docx', 'd': 'Desktop'}, {'id': 'f3', 'n': 'Discord backup', 'd': 'Downloads'}] if __import__('urllib.parse').parse.unquote(a.get('q', '')).lower() in f['n'].lower()])
+    if p == '/__tb/ficon': return 200, icon(q), 'text/plain'
+    if p == '/__tb/file': return js({'ok': True})
     if p == '/__tb/icon': return 200, icon(q), 'text/plain'
     return 404, b'no', 'text/plain'
 

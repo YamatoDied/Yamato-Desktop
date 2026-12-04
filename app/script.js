@@ -155,8 +155,8 @@ Object.assign(i18n.EN,{megaLabel:'MEGA optimization',megaSub:'While a maximized 
 Object.assign(i18n.UA,{megaLabel:'МЕГА оптимізація',megaSub:'Поки вікно на весь екран або розгорнуте (гра, відео, браузер) закриває робочий стіл, картинка спить: нічого не малюється й не опитується. Прокидається сама.'});
 Object.assign(i18n.EN,{dskFxLabel:'Wallpaper sees the whole desktop',dskFxSub:'The mouse movement and clicks on the empty desktop reach the wallpaper (cursor trail, click effect). The desktop and icons work as usual.',dskT0:'UNDER ICONS',dskT1:'SHORT',dskT2:'OFF',dskTitle:'DESKTOP CLICKS & EDIT',dskText:'Controls how the wallpaper takes the mouse while the icons stay visible. Needs the standalone program (YamatoDesktop.exe).',dskClickLabel:'Widgets clickable without Edit',dskClickSub:'Buttons, sliders and dragging on widgets work straight on the desktop. OFF: widgets are only touched in Edit mode.',dskEmbedLabel:'Edit mode keeps the icons',dskEmbedSub:'Edit / the editor no longer cover the screen: the wallpaper stays behind the icons. OFF: the old fullscreen Edit.',dskAllLabel:'Edit works everywhere on the screen',dskAllSub:'While editing, the mouse goes to the wallpaper over the whole screen (the icons stay visible but are not clickable). OFF: only over widgets and edit panels.',dskTypeLabel:'Typing in text fields',dskTypeSub:'HIDDEN: the picture stays behind the icons and the keys are passed to it (default; if they do not arrive after 3 keys it switches to SHORT by itself). SHORT: while you type the picture briefly leaves the icon layer. OFF: typing on the desktop is not possible.'});
 Object.assign(i18n.UA,{dskFxLabel:'Шпалери бачать весь стіл',dskFxSub:'Рух миші та кліки по порожньому столу доходять до шпалер (слід від курсора, ефект кліку). Стіл та іконки працюють як завжди.',dskT0:'ПІД ІКОНКАМИ',dskT1:'КОРОТКО',dskT2:'ВИМК',dskTitle:'КЛІКИ ПО СТОЛУ ТА РЕДАГУВАННЯ',dskText:'Як шпалери беруть мишу, поки іконки лишаються видні. Потрібна окрема програма (YamatoDesktop.exe).',dskClickLabel:'Віджети натискаються без Edit',dskClickSub:'Кнопки, повзунки й перетягування на віджетах працюють прямо на столі. ВИМК: віджетів торкаєшся лише в режимі Edit.',dskEmbedLabel:'Edit лишає іконки',dskEmbedSub:'Edit / редактор більше не закривають екран: шпалери лишаються під іконками. ВИМК: старий Edit на весь екран.',dskAllLabel:'Edit працює по всьому екрану',dskAllSub:'Під час редагування миша йде у шпалери по всьому екрану (іконки видно, але не натискаються). ВИМК: лише над віджетами та панелями редагування.',dskTypeLabel:'Друк у полях',dskTypeSub:'ПІД ІКОНКАМИ: картинка не рухається, клавіші передаються їй (за замовчуванням; якщо після 3 клавіш вони не дійшли, сама перемикається на КОРОТКО). КОРОТКО: поки друкуєш, картинка на мить виходить із шару іконок. ВИМК: друкувати на столі не можна.'});
-Object.assign(i18n.EN,{hkTitle:'HOTKEYS',hkText:'Click a button, then press the combination you want: two of Ctrl, Alt, Shift (or Win) plus a key. Esc cancels. It is saved at once and works without a restart.',hkEditLabel:'Fullscreen mode',hkEditSub:'Expands wallpaper to fullscreen (Full)',hkAssistLabel:'AI chat / voice',hkAssistSub:'Opens and closes the chat with the microphone',hkMediaLabel:'Media play / pause',hkMediaSub:'Ctrl+Alt+M by default — sends Play/Pause to the system',hkDeskLabel:'Boss key (hide / show)',hkDeskSub:'Ctrl+Alt+D by default — collapses the wallpaper to the background',hkRandomLabel:'Random style',hkRandomSub:'Ctrl+Alt+R by default — randomises wallpaper, palette and template',hkPress:'Press keys…',hkPressSub:'Press the new combination (Esc to cancel)…',hkSaved:'Saved: ',hkBusy:'This combination is already used by another program. Try a different one.',hkSame:'This combination is already used for the other action.',hkInvalid:'Use two of Ctrl, Alt, Shift (or Win) together with a key. A single modifier would break normal shortcuts like Ctrl+C.',hkNoKey:'This key cannot be used as a hotkey.',hkErr:'Could not change the hotkey.',hkReset:'RESET HOTKEYS TO DEFAULT',hkResetDone:'Default hotkeys restored.',hkBadStart:'Taken by another program, does not work: ',btnRandomLook:'🎲 RANDOM STYLE'});
-Object.assign(i18n.UA,{hkTitle:'ГАРЯЧІ КЛАВІШІ',hkText:'Натисни кнопку, потім потрібну комбінацію: два з Ctrl, Alt, Shift (або Win) плюс клавіша. Esc — скасувати. Зберігається одразу, перезапуск не потрібен.',hkEditLabel:'Повноекранний режим',hkEditSub:'Розгортає шпалери на весь екран (Full)',hkAssistLabel:'ШІ-чат / голос',hkAssistSub:'Відкриває й закриває чат із мікрофоном',hkMediaLabel:'Медіа відтворення / пауза',hkMediaSub:'Ctrl+Alt+M за замовчуванням — надсилає Play/Pause у систему',hkDeskLabel:'Клавіша боса (сховати / показати)',hkDeskSub:'Ctrl+Alt+D за замовчуванням — згортає шпалеру у фон',hkRandomLabel:'Випадковий стиль',hkRandomSub:'Ctrl+Alt+R за замовчуванням — рандомізує шпалеру, палітру, шаблон',hkPress:'Натисни клавіші…',hkPressSub:'Натисни нову комбінацію (Esc — скасувати)…',hkSaved:'Збережено: ',hkBusy:'Ця комбінація вже зайнята іншою програмою. Спробуй іншу.',hkSame:'Ця комбінація вже призначена для іншої дії.',hkInvalid:'Потрібні два з Ctrl, Alt, Shift (або Win) плюс клавіша. Один модифікатор зламає звичайні скорочення на кшталт Ctrl+C.',hkNoKey:'Цю клавішу не можна використати як гарячу.',hkErr:'Не вдалося змінити гарячу клавішу.',hkReset:'СКИНУТИ ГАРЯЧІ КЛАВІШІ',hkResetDone:'Стандартні гарячі клавіші повернуто.',hkBadStart:'Зайнято іншою програмою, не працює: ',btnRandomLook:'🎲 ВИПАДКОВИЙ ВИГЛЯД'});
+Object.assign(i18n.EN,{hkTitle:'HOTKEYS',hkText:'Click a button, then press the combination you want: two of Ctrl, Alt, Shift (or Win) plus a key. Esc cancels. It is saved at once and works without a restart.',hkEditLabel:'Fullscreen mode',hkEditSub:'Expands wallpaper to fullscreen (Full)',hkAssistLabel:'AI chat / voice',hkAssistSub:'Opens and closes the chat with the microphone',hkMediaLabel:'Media play / pause',hkMediaSub:'Ctrl+Alt+M by default — sends Play/Pause to the system',hkDeskLabel:'Boss key (hide / show)',hkDeskSub:'Ctrl+Alt+D by default — collapses the wallpaper to the background',hkRandomLabel:'Random style',hkFindLabel:'Search',hkFindSub:'Programs, windows and files from anywhere. Alt+Space by default, Backspace switches it off',hkOffDone:'The key is switched off.',hkRandomSub:'Ctrl+Alt+R by default — randomises wallpaper, palette and template',hkPress:'Press keys…',hkPressSub:'Press the new combination (Esc to cancel)…',hkSaved:'Saved: ',hkBusy:'This combination is already used by another program. Try a different one.',hkSame:'This combination is already used for the other action.',hkInvalid:'Use two of Ctrl, Alt, Shift (or Win) together with a key. A single modifier would break normal shortcuts like Ctrl+C.',hkNoKey:'This key cannot be used as a hotkey.',hkErr:'Could not change the hotkey.',hkReset:'RESET HOTKEYS TO DEFAULT',hkResetDone:'Default hotkeys restored.',hkBadStart:'Taken by another program, does not work: ',btnRandomLook:'🎲 RANDOM STYLE'});
+Object.assign(i18n.UA,{hkTitle:'ГАРЯЧІ КЛАВІШІ',hkText:'Натисни кнопку, потім потрібну комбінацію: два з Ctrl, Alt, Shift (або Win) плюс клавіша. Esc — скасувати. Зберігається одразу, перезапуск не потрібен.',hkEditLabel:'Повноекранний режим',hkEditSub:'Розгортає шпалери на весь екран (Full)',hkAssistLabel:'ШІ-чат / голос',hkAssistSub:'Відкриває й закриває чат із мікрофоном',hkMediaLabel:'Медіа відтворення / пауза',hkMediaSub:'Ctrl+Alt+M за замовчуванням — надсилає Play/Pause у систему',hkDeskLabel:'Клавіша боса (сховати / показати)',hkDeskSub:'Ctrl+Alt+D за замовчуванням — згортає шпалеру у фон',hkRandomLabel:'Випадковий стиль',hkFindLabel:'Пошук',hkFindSub:'Програми, вікна й файли з будь-якого місця. За замовчуванням Alt+Space, Backspace вимикає',hkOffDone:'Клавішу вимкнено.',hkRandomSub:'Ctrl+Alt+R за замовчуванням — рандомізує шпалеру, палітру, шаблон',hkPress:'Натисни клавіші…',hkPressSub:'Натисни нову комбінацію (Esc — скасувати)…',hkSaved:'Збережено: ',hkBusy:'Ця комбінація вже зайнята іншою програмою. Спробуй іншу.',hkSame:'Ця комбінація вже призначена для іншої дії.',hkInvalid:'Потрібні два з Ctrl, Alt, Shift (або Win) плюс клавіша. Один модифікатор зламає звичайні скорочення на кшталт Ctrl+C.',hkNoKey:'Цю клавішу не можна використати як гарячу.',hkErr:'Не вдалося змінити гарячу клавішу.',hkReset:'СКИНУТИ ГАРЯЧІ КЛАВІШІ',hkResetDone:'Стандартні гарячі клавіші повернуто.',hkBadStart:'Зайнято іншою програмою, не працює: ',btnRandomLook:'🎲 ВИПАДКОВИЙ ВИГЛЯД'});
 
 /* ---------- elements & defaults ---------- */
 const editKeyList = ['brand','heroGroup','analog','bottomGrid','notesPanel','aiPanel','progressPanel','sysPanel','mediaPanel','timer','daily','calc','pct','musicw','chaos','weather','mediaHub','wk1','wk2','wk3','wk4','custom1','custom2','custom3','cal','rem','face','rings','nowp','wxsq','batr','act'];   // 2.0: cal / rem = the small square widgets (sq2.js)
@@ -679,7 +679,7 @@ function hostMega(method, on) {
 if (HOST) { const hb = () => fetch('/__hb?mon=' + MON, {headers: {'X-YD': '1'}, cache: 'no-store'}).catch(() => {}); hb(); (window.ydEvery || ((ms, f) => setInterval(f, ms)))(10000, hb); }   // 3.82: the heartbeat comes from the ticker the browser cannot throttle (mega.js): a page covered by a game is not "frozen"
 function hostCall(path) { return fetch(path, {method: 'POST', headers: {'X-YD': '1'}, body: '{}'}).catch(() => {}); }
 /* 3.3: the hotkeys can be changed (Edit -> Layout -> System); every hint that mentions the default combos shows the current ones */
-var HK = {edit: 'Ctrl+Alt+E', assist: 'Ctrl+Alt+A', media: 'Ctrl+Alt+M', desk: 'Ctrl+Alt+D', random: 'Ctrl+Alt+R'}, hkOk = {edit: true, assist: true, media: true, desk: true, random: true}, hkCapturing = null;
+var HK = {edit: 'Ctrl+Alt+E', assist: 'Ctrl+Alt+A', media: 'Ctrl+Alt+M', desk: 'Ctrl+Alt+D', random: 'Ctrl+Alt+R', find: 'Alt+Space'}, hkOk = {edit: true, assist: true, media: true, desk: true, random: true, find: true}, hkCapturing = null;
 function t(k) {
   const v = (i18n[state.uiLang] || i18n.EN)[k] || i18n.EN[k] || k;
   return typeof v === 'string' ? v.replace(/Ctrl\+Alt\+([EA])/g, (m, c) => c === 'E' ? HK.edit : HK.assist) : v;
@@ -1287,7 +1287,7 @@ const HK_CODES = (() => {
 function hkRule(m) { const n = (m & 1 ? 1 : 0) + (m & 2 ? 1 : 0) + (m & 4 ? 1 : 0); return n >= 2 || (m & 8) !== 0; }
 function hkMsg(text, bad) { const e = $('hkStatus'); e.textContent = text || ''; e.classList.toggle('bad', !!bad); }
 function renderHotkeys() {
-  [['edit', 'hkEditBtn'], ['assist', 'hkAssistBtn'], ['media', 'hkMediaBtn'], ['desk', 'hkDeskBtn'], ['random', 'hkRandomBtn']].forEach(([w, id]) => {
+  [['edit', 'hkEditBtn'], ['assist', 'hkAssistBtn'], ['media', 'hkMediaBtn'], ['desk', 'hkDeskBtn'], ['random', 'hkRandomBtn'], ['find', 'hkFindBtn']].forEach(([w, id]) => {
     const b = $(id); if (!b) return;
     b.textContent = hkCapturing === w ? t('hkPress') : (HK[w] || '—');
     b.classList.toggle('capturing', hkCapturing === w); b.classList.toggle('bad', !hkOk[w] && hkCapturing !== w);
@@ -1296,12 +1296,13 @@ function renderHotkeys() {
 function hkApply(j) {
   if (!j || !j.edit || !j.assist) return;
   const changed = HK.edit !== j.edit.label || HK.assist !== j.assist.label
-    || HK.media !== (j.media && j.media.label) || HK.desk !== (j.desk && j.desk.label) || HK.random !== (j.random && j.random.label);
+    || HK.media !== (j.media && j.media.label) || HK.desk !== (j.desk && j.desk.label) || HK.random !== (j.random && j.random.label) || !!j.find && HK.find !== j.find.label;
   HK.edit = j.edit.label; HK.assist = j.assist.label;
   if (j.media) { HK.media = j.media.label; hkOk.media = !!j.media.ok; }
   if (j.desk)  { HK.desk  = j.desk.label;  hkOk.desk  = !!j.desk.ok; }
   if (j.random){ HK.random = j.random.label; hkOk.random = !!j.random.ok; }
-  hkOk = {edit: !!j.edit.ok, assist: !!j.assist.ok, media: hkOk.media, desk: hkOk.desk, random: hkOk.random};
+  if (j.find)  { HK.find  = j.find.label;  hkOk.find  = !!j.find.ok; }
+  hkOk = {edit: !!j.edit.ok, assist: !!j.assist.ok, media: hkOk.media, desk: hkOk.desk, random: hkOk.random, find: hkOk.find};
   if (changed) applyTranslations(); else renderHotkeys();
 }
 function hostHk(body) {
@@ -1315,6 +1316,7 @@ function hkLoad() {
     if (j.media && !j.media.ok) bad.push(j.media.label);
     if (j.desk  && !j.desk.ok)  bad.push(j.desk.label);
     if (j.random && !j.random.ok) bad.push(j.random.label);
+    if (j.find && !j.find.ok) bad.push(j.find.label);
     if (bad.length) hkMsg(t('hkBadStart') + bad.join(', '), true);
   });
 }
@@ -1330,8 +1332,9 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Escape') { hkStop(); hkMsg(''); return; }
   if (['Control', 'Alt', 'Shift', 'Meta', 'AltGraph', 'OS'].includes(e.key)) return;   // wait for the real key
   const vk = HK_CODES[e.code], mods = (e.altKey ? 1 : 0) | (e.ctrlKey ? 2 : 0) | (e.shiftKey ? 4 : 0) | (e.metaKey ? 8 : 0);
+  if (hkCapturing === 'find' && e.code === 'Backspace' && !mods) { hkCapturing = null; hostHk({which: 'find', off: 1}).then(j => { renderHotkeys(); hkMsg(t(j ? 'hkOffDone' : 'hkErr'), !j); }); return; }
   if (!vk) { hkMsg(t('hkNoKey'), true); return; }
-  if (!hkRule(mods)) { hkMsg(t('hkInvalid'), true); return; }
+  if (!hkRule(mods) && !(mods === 1 && vk === 0x20)) { hkMsg(t('hkInvalid'), true); return; }
   const which = hkCapturing; hkCapturing = null; renderHotkeys();
   hostHk({which, mods, vk}).then(j => {
     if (!j) hkMsg(t('hkErr'), true);
@@ -1347,7 +1350,7 @@ $('hkAssistBtn').onclick = () => hkStart('assist');
 $('hkEditBtn').onblur = () => { if (hkCapturing === 'edit') hkStop(); };
 $('hkAssistBtn').onblur = () => { if (hkCapturing === 'assist') hkStop(); };
 /* 1.2: media / desk / random hotkeys */
-const hkExtra = [['hkMediaBtn','media'],['hkDeskBtn','desk'],['hkRandomBtn','random']];
+const hkExtra = [['hkMediaBtn','media'],['hkDeskBtn','desk'],['hkRandomBtn','random'],['hkFindBtn','find']];
 hkExtra.forEach(([id, w]) => {
   const b = $(id); if (!b) return;
   b.onclick = () => hkStart(w);
