@@ -18,9 +18,9 @@
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
   
   const defUpd = () => { DEF[0] = Math.round(innerWidth / 48 * 10 / wgsNow()); DEF[1] = 240; };   // 10 cells wide (the same as --wg-dw in style.css)
-  const DEFP = {cal: [200, 200], rem: [200, 200], face: [200, 200], rings: [200, 200], nowp: [200, 200], wxsq: [200, 200], batr: [200, 200], act: [200, 200]};   // 2.0: the small square widgets (sq2.js) have a fixed square default, same as --wg-w / --wg-h in sq2.css
+  const DEFP = {cal: [200, 200], rem: [200, 200], face: [200, 200], rings: [200, 200], nowp: [200, 200], wxsq: [200, 200], batr: [200, 200], act: [200, 200], timer: [200, 200], daily: [200, 200], calc: [200, 414]};   // 2.0: the small square widgets (sq2.js) have a fixed square default, same as --wg-w / --wg-h in sq2.css
   const defOf = k => DEFP[k] ? DEFP[k].slice() : [DEFC[k] ?Math.round(DEF[0] * DEFC[k] / 10) : DEF[0], DEFH[k] || DEF[1]];   // same numbers as --wg-w / --wg-h in style.css
-  defUpd();
+  window.wzDef = defOf; defUpd();
   let hov = null, hideT = 0, RZ = null;
 
   /* ---------- apply the saved sizes ---------- */

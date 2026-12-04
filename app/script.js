@@ -6,6 +6,7 @@ function ydZfix(o){const r={chS:(o&&o.chS===1)?1:0};YD_ZK.forEach(k=>{const v=o&
 const $ = id => document.getElementById(id);
 const DONATE_URL = 'https://yamatodied.donatik.ua';
 const STORAGE_KEY = 'yamatoDesktopState24';
+const NOTE_MAX = 2000;                       // characters in a note (the formatting marks count too)
 const STATE_VER = 4;                       // 2.4: layout is exactly centred, old saved positions are reset once
 /* Standalone host (YamatoDesktop.exe) serves this page from http://127.0.0.1 and keeps the settings in a real file,
    so nothing is lost when the browser is killed, Windows restarts or the folder moves. */
@@ -158,7 +159,7 @@ Object.assign(i18n.EN,{hkTitle:'HOTKEYS',hkText:'Click a button, then press the 
 Object.assign(i18n.UA,{hkTitle:'ГАРЯЧІ КЛАВІШІ',hkText:'Натисни кнопку, потім потрібну комбінацію: два з Ctrl, Alt, Shift (або Win) плюс клавіша. Esc — скасувати. Зберігається одразу, перезапуск не потрібен.',hkEditLabel:'Повноекранний режим',hkEditSub:'Розгортає шпалери на весь екран (Full)',hkAssistLabel:'ШІ-чат / голос',hkAssistSub:'Відкриває й закриває чат із мікрофоном',hkMediaLabel:'Медіа відтворення / пауза',hkMediaSub:'Ctrl+Alt+M за замовчуванням — надсилає Play/Pause у систему',hkDeskLabel:'Клавіша боса (сховати / показати)',hkDeskSub:'Ctrl+Alt+D за замовчуванням — згортає шпалеру у фон',hkRandomLabel:'Випадковий стиль',hkRandomSub:'Ctrl+Alt+R за замовчуванням — рандомізує шпалеру, палітру, шаблон',hkPress:'Натисни клавіші…',hkPressSub:'Натисни нову комбінацію (Esc — скасувати)…',hkSaved:'Збережено: ',hkBusy:'Ця комбінація вже зайнята іншою програмою. Спробуй іншу.',hkSame:'Ця комбінація вже призначена для іншої дії.',hkInvalid:'Потрібні два з Ctrl, Alt, Shift (або Win) плюс клавіша. Один модифікатор зламає звичайні скорочення на кшталт Ctrl+C.',hkNoKey:'Цю клавішу не можна використати як гарячу.',hkErr:'Не вдалося змінити гарячу клавішу.',hkReset:'СКИНУТИ ГАРЯЧІ КЛАВІШІ',hkResetDone:'Стандартні гарячі клавіші повернуто.',hkBadStart:'Зайнято іншою програмою, не працює: ',btnRandomLook:'🎲 ВИПАДКОВИЙ ВИГЛЯД'});
 
 /* ---------- elements & defaults ---------- */
-const editKeyList = ['brand','heroGroup','analog','bottomGrid','notesPanel','aiPanel','progressPanel','sysPanel','mediaPanel','timer','daily','calc','pct','musicw','chaos','weather','mediaHub','wk1','wk2','wk3','wk4','custom1','custom2','custom3','cal','rem','face','rings','nowp','wxsq','batr'];   // 2.0: cal / rem = the small square widgets (sq2.js)
+const editKeyList = ['brand','heroGroup','analog','bottomGrid','notesPanel','aiPanel','progressPanel','sysPanel','mediaPanel','timer','daily','calc','pct','musicw','chaos','weather','mediaHub','wk1','wk2','wk3','wk4','custom1','custom2','custom3','cal','rem','face','rings','nowp','wxsq','batr','act'];   // 2.0: cal / rem = the small square widgets (sq2.js)
 const elementIds  = {cal:'calWidget',rem:'remWidget',face:'faceWidget',rings:'ringsWidget',nowp:'nowpWidget',wxsq:'wxsqWidget',batr:'batrWidget',act:'actWidget',brand:'brandText',heroGroup:'heroCopy',analog:'analogWrap',bottomGrid:'bottomGrid',notesPanel:'notesPanel',aiPanel:'aiPanel',progressPanel:'progressPanel',sysPanel:'sysPanel',mediaPanel:'mediaPanel',timer:'timerWidget',daily:'dailyWidget',calc:'calcWidget',pct:'pctWidget',musicw:'mwWidget',chaos:'chaosWidget',weather:'weatherWidget',mediaHub:'mediaHubWidget',wk1:'wkWidget1',wk2:'wkWidget2',wk3:'wkWidget3',wk4:'wkWidget4',custom1:'customText1',custom2:'customText2',custom3:'customText3'};
 const chipNames   = {cal:'elCal',rem:'elRem',face:'elFace',rings:'elRings',nowp:'elNowp',wxsq:'elWxsq',batr:'elBatr',act:'elAct',brand:'elBrand',heroGroup:'elHero',analog:'elAnalog',bottomGrid:'elGrid',notesPanel:'elNotes',aiPanel:'elAi',progressPanel:'elProgress',sysPanel:'elSys',mediaPanel:'elPlayer',timer:'elTimer',daily:'elDaily',calc:'elCalc',pct:'elPct',musicw:'elMusicW',chaos:'elChaos',weather:'elWeather',mediaHub:'elMediaHub',wk1:'elWk1',wk2:'elWk2',wk3:'elWk3',wk4:'elWk4',custom1:'elCustom1',custom2:'elCustom2',custom3:'elCustom3'};
 const textKeys    = ['brand','custom1','custom2','custom3'];
@@ -316,7 +317,7 @@ const defaults = {
   chaos:{pts:0},   // Release 1.2 part 3e: chaos points of the CHAOS widget (chaos.js)
   weather:{lat:null, lon:null, city:'', unit:'C', auto:true},   // Release 1.3: weather widget (weather.js)
   hidden:{...Object.fromEntries(editKeyList.map(k => [k,false])), aiPanel:true, timer:true, daily:true, calc:true, pct:true, musicw:false, chaos:true, weather:true, mediaHub:true, wk1:true, wk2:true, wk3:true, wk4:true, cal:true, rem:true, face:true, rings:true, nowp:true, wxsq:true, batr:true, act:true},   // 3.0: widgets hidden by default until installed
-  timer:{mode:'idle', total:300, left:300, endAt:0, sound:true, size:2, bar:true, ring:true, vol:70, beeps:4, quick:[1,5,10,15,25,45]},   // 3.1: size 0-4, progress bar, pulse, volume, signal length, quick buttons
+  timer:{mode:'idle', subMode:'tm', swStart:0, end:true, pm:{on:false, n:0, f:300}, total:300, left:300, endAt:0, sound:true, size:2, bar:true, ring:true, vol:70, beeps:4, quick:[1,5,10,15,25,45]},   // 3.1: size 0-4, progress bar, pulse, volume, signal length, quick buttons
   daily:{tasks:[], day:'', size:2, hour:6, bar:true, ts:85},   // 3.02: daily tasks widget (tasks keep their names; the done-marks reset every day at `hour`)
   panelSizes:{notesPanel:2,aiPanel:2,progressPanel:2,sysPanel:2,mediaPanel:2},
   props:{},   // last values received from the Wallpaper Engine properties panel
@@ -394,7 +395,7 @@ function sanitize(s) {
   if (!['EN','UA'].includes(s.keyLang)) s.keyLang = 'EN';
   if (!s.blk3) { s.blk3 = 1; s.snap = 'block'; }   // 2.0, one time: the block grid (grid3.js) is the way to place widgets
   if (!['free','grid','block'].includes(s.snap)) s.snap = 'block';
-  sanitizeExtra(s); sanitizeTimer(s); sanitizeDaily(s); sanitizeUpdate(s); sanitizeMusic(s); sanitizeW2(s); sanitizeSq(s);
+  sanitizeExtra(s); sanitizeTimer(s); sanitizeDaily(s); sanitizeCalc(s); sanitizeNotes(s); sanitizeUpdate(s); sanitizeMusic(s); sanitizeW2(s); sanitizeSq(s);
   if (typeof sanitizeWeather === 'function') sanitizeWeather(s);   // 1.3 part 16: weather.js is loaded AFTER this file, so at start it does not exist yet (the ReferenceError threw away ALL settings, see load()); weather.js cleans state.weather itself once it is loaded
   return s;
 }
@@ -439,7 +440,9 @@ function sanitizeTimer(s) {
   const left = Number.isFinite(T.left) ? Math.min(TM_MAX, Math.max(0, Math.round(T.left))) : total;
   const endAt = Number.isFinite(T.endAt) && T.endAt > 0 ? T.endAt : 0;
   const quick = (Array.isArray(T.quick) ? T.quick.map(Number) : []).filter((n, i, a) => Number.isInteger(n) && n >= 1 && n <= 1440 && a.indexOf(n) === i).slice(0, 6);
-  s.timer = {mode: mode === 'run' && !endAt ? 'idle' : mode, total, left: mode === 'idle' ? total : left, endAt, sound: T.sound !== false,
+  const P = T.pm && typeof T.pm === 'object' ? T.pm : {}, sw = T.subMode === 'sw', swStart = Number.isFinite(T.swStart) && T.swStart > 0 ? T.swStart : 0;   // the stopwatch used to get lost on every reload
+  s.timer = {mode: mode === 'run' && !(sw ? swStart : endAt) ? 'idle' : mode, total, left: mode === 'idle' ? (sw ? 0 : total) : left, endAt, sound: T.sound !== false, subMode: sw ? 'sw' : 'tm', swStart, end: T.end !== false,
+    pm: {on: P.on === true, n: Number.isInteger(P.n) && P.n >= 0 && P.n < 8 ? P.n : 0, f: sec(P.f, total)},
     size: [0, 1, 2, 3, 4].includes(T.size) ? T.size : D.size, bar: T.bar !== false, ring: T.ring !== false,
     vol: Number.isFinite(T.vol) ? Math.min(100, Math.max(0, Math.round(T.vol))) : D.vol, beeps: [1, 2, 4].includes(T.beeps) ? T.beeps : D.beeps, quick: quick.length ? quick : D.quick.slice()};
   if (typeof s.hidden.timer !== 'boolean') s.hidden.timer = true;
@@ -459,13 +462,26 @@ function sanitizeDaily(s) {
       due: dk(x.due), pk: dk(x.pk) || (x.done === true ? dk(D.day) : '')};
   });
   s.daily = {tasks, day: typeof D.day === 'string' && /^\d{4}-\d\d-\d\d$/.test(D.day) ? D.day : '', size: [0, 1, 2, 3, 4].includes(D.size) ? D.size : DF.size,
-    hour: Number.isInteger(D.hour) && D.hour >= 0 && D.hour <= 23 ? D.hour : DF.hour, bar: D.bar !== false,
+    hour: Number.isInteger(D.hour) && D.hour >= 0 && D.hour <= 23 ? D.hour : DF.hour, bar: D.bar !== false, hd: D.hd === true, sr: D.sr !== false, st: Number.isInteger(D.st) && D.st > 0 ? Math.min(9999, D.st) : 0,   // hide the done ones, show the streak, the streak in days
     ts: Number.isFinite(D.ts) ? Math.min(130, Math.max(50, Math.round(D.ts))) : DF.ts};   // part 32: size of the task text in the widget, %
   if (typeof s.hidden.daily !== 'boolean') s.hidden.daily = true;
 }
 
 /* 2.0: the small square widgets (sq2.js). rem.items: [{id, t: text, d: 'YYYY-MM-DD' or '' (no date), done}], at most 30; hd = hide the done ones */
 const SQ_MAX = 30;
+/* stage 2.5: the calculator, the pages of the notes panel (s.note = the open page, s.nts.l = all of them) and the progress panel */
+function sanitizeCalc(s) {
+  const C = s.calc && typeof s.calc === 'object' ? s.calc : {};
+  s.calc = {hs: C.hs !== false, cp: C.cp === true, h: (Array.isArray(C.h) ? C.h : []).filter(x => Array.isArray(x) && x.length === 2 && x.every(y => typeof y === 'string' && y.length < 80)).slice(0, 12)};
+}
+function sanitizeNotes(s) {
+  const N = s.nts && typeof s.nts === 'object' ? s.nts : {}, l = (Array.isArray(N.l) ? N.l : []).filter(x => typeof x === 'string').slice(0, 9).map(x => x.slice(0, NOTE_MAX));
+  if (!l.length) l.push(''); const i = Number.isInteger(N.i) && N.i >= 0 && N.i < l.length ? N.i : 0; l[i] = s.note || '';
+  s.nts = {l, i, ed: N.ed !== false, pp: Number.isInteger(N.pp) && N.pp >= 0 && N.pp <= 4 ? N.pp : 0};
+  const P = s.prg && typeof s.prg === 'object' ? s.prg : {}, h = (v, d) => Number.isInteger(v) && v >= 0 && v <= 24 ? v : d; let a = h(P.a, 9), b = h(P.b, 18); if (b <= a) { a = 9; b = 18; }
+  const A = s.aiw && typeof s.aiw === 'object' ? s.aiw : {}; s.aiw = {g: A.g !== false, d: A.d !== false};   // the AI tile: greeting, the dice
+  s.prg = {w: P.w === true, l: P.l !== false, a, b};
+}
 function sanitizeSq(s) {
   const q = (s.sq && typeof s.sq === 'object') ? s.sq : {}, c = (q.cal && typeof q.cal === 'object') ? q.cal : {}, r = (q.rem && typeof q.rem === 'object') ? q.rem : {}, seen = {};
   const items = (Array.isArray(r.items) ? r.items : []).filter(x => x && typeof x === 'object' && typeof x.t === 'string' && x.t.trim()).slice(0, SQ_MAX).map(x => {
@@ -474,7 +490,7 @@ function sanitizeSq(s) {
     return {id, t: x.t.replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 60), d: typeof x.d === 'string' && /^\d{4}-\d\d-\d\d$/.test(x.d) ? x.d : '', done: x.done === true};
   });
   const f = (q.face && typeof q.face === 'object') ? q.face : {};
-  s.sq = {cal: {mon: c.mon === 0 ? 0 : 1, dot: c.dot === 0 ? 0 : 1}, rem: {items, hd: r.hd ? 1 : 0},
+  s.sq = {cal: {mon: c.mon === 0 ? 0 : 1, dot: c.dot === 0 ? 0 : 1}, rem: {items, hd: r.hd ? 1 : 0, td: r.td ? 1 : 0}, wxsq: {f: q.wxsq && q.wxsq.f === 0 ? 0 : 1, p: q.wxsq && q.wxsq.p === 0 ? 0 : 1},   // reminders: only today's; weather: details, chance of rain
     face: {num: f.num === 0 ? 0 : 1, sec: f.sec === 0 ? 0 : 1, date: f.date === 0 ? 0 : 1,   // clock face: numerals, second hand, date window
       tz: (Array.isArray(f.tz) ? f.tz : []).slice(0, 4).map(x => typeof x === 'string' && /^[A-Za-z]+\/[A-Za-z_]+$/.test(x) ? x : '')},   // the cities of the big tile (sq2.js TZ)
     rings: {m: q.rings && q.rings.m === 1 ? 1 : 0, t: q.rings && q.rings.t === 0 ? 0 : 1, f: q.rings && q.rings.f === 0 ? 0 : 1},   // t: temperatures, f: clocks + video memory
@@ -865,7 +881,6 @@ function openSheet(k) {
   setTimeout(() => ta().focus({preventScroll: true}), 80);
 }
 function closeSheet() { sheetOpen = false; sheetFromDesk = false; $('kbSheet').classList.remove('emoji-on'); $('kbSheet').classList.remove('open'); $('kbSheet').setAttribute('aria-hidden', 'true'); ta().blur(); }
-const NOTE_MAX = 2000;   // Release 1.1 part 8: 2000 characters (the formatting marks count too)
 /* Release 1.1: own undo / redo for the text field (Ctrl+Z / Ctrl+Y or Ctrl+Shift+Z, and the buttons): it also sees paste, clear and emoji, which the browser's own undo cannot */
 let hist = [''], hIdx = 0, hLast = 0;
 function ydHistReset() { hist = [ta().value]; hIdx = 0; hLast = 0; ydHistBtns(); }
@@ -923,8 +938,6 @@ $('noteEditBtn').addEventListener('click', e => { e.stopPropagation(); deskNoteE
 
 /* ---------- sizes, templates, palettes ---------- */
 function cycleSize(k, d) {
-  if (k === 'daily') { if (typeof dyCycleSize === 'function') dyCycleSize(d); return; }   // 3.02: the daily tasks widget keeps its size in state.daily.size
-  if (k === 'timer') { if (typeof twCycleSize === 'function') twCycleSize(d); return; }
   if (k === 'pct' || k === 'musicw') { const o = k === 'pct' ? state.pct : state.mw; o.size = Math.max(0, Math.min(4, o.size + d)); save(); if (window.w2Apply) w2Apply(); refreshChip(k); followChips(500); return; }   // 3.1: the timer widget keeps its own size in state.timer.size
   const v = Math.max(0, Math.min(4, (state.panelSizes[k] ?? 2) + d)); if (v === state.panelSizes[k]) return;
   state.panelSizes[k] = v; save(); applySizes(); refreshChip(k); followChips(750);
@@ -1012,7 +1025,7 @@ function setNoteText() {
   const raw = state.note || '';
   if (!raw) { el.textContent = t('notePlaceholder'); el._noteHtml = null; if (window.ydNotePrev) window.ydNotePrev(); return; }   // placeholder as text
   const html = noteMarkdown(raw);
-  if (el._noteHtml !== html) { el._noteHtml = html; el.innerHTML = html; }
+  if (el._noteHtml !== html) { el._noteHtml = html; el.innerHTML = html; if (window.ydNoteTicks) ydNoteTicks(); }
   if (window.ydNotePrev) window.ydNotePrev();   // Part 6: markdown bold/italic; same html = no repaint
 }
 function applyTranslations() {
@@ -1051,7 +1064,7 @@ function setDragMode(mode) {
   $('modeGrid').classList.toggle('active', mode === 'grid');
   $('gridOverlay').style.setProperty('--cell', gridStep() + 'px');
 }
-const hasSizeKey = k => panelKeys.includes(k) || ['timer','daily','pct','musicw'].includes(k);
+const hasSizeKey = k => panelKeys.includes(k) || ['pct','musicw'].includes(k);
 function mkBtn(txt, cls, fn, label) { const b = document.createElement('button'); b.type = 'button'; b.className = cls; b.textContent = txt; if (label) b.setAttribute('aria-label', label); b.onclick = e => { e.stopPropagation(); fn(); }; return b; }
 function buildChips() {
   const layer = $('moveLayer'); layer.innerHTML = '';
@@ -1072,7 +1085,7 @@ function refreshChip(k) {
   const chip = $('moveLayer').querySelector(`[data-key="${k}"]`); if (!chip) return;
   chip.classList.toggle('is-hidden', !!state.hidden[k]); chip.classList.toggle('selected', selectedMove === k);
   chip.querySelector('.chip-vis').textContent = state.hidden[k] ? t('show') : t('hide');
-  if (hasSizeKey(k)) { const v = k === 'pct' ? state.pct.size : k === 'musicw' ? state.mw.size : k === 'timer' ? state.timer.size : k === 'daily' ? state.daily.size : (state.panelSizes[k] ?? 2); chip.querySelector('.chip-m').disabled = v <= 0; chip.querySelector('.chip-p').disabled = v >= 4; }
+  if (hasSizeKey(k)) { const v = k === 'pct' ? state.pct.size : k === 'musicw' ? state.mw.size : (state.panelSizes[k] ?? 2); chip.querySelector('.chip-m').disabled = v <= 0; chip.querySelector('.chip-p').disabled = v >= 4; }
 }
 function layoutChips() {
   if (!moveMode) return;

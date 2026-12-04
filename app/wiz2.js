@@ -25,7 +25,7 @@
   /* ================= READY LAYOUTS =================
      A layout says only WHERE things stand; the widgets are the ones the user picked. They are put together from blocks of the grid (grid3.js) into a full
      rectangle: wide ones alone in a row, small ones in pairs, and a widget grows when a column would end with a hole. */
-  const size = k => k === 'nowp' || k === 'rings' ? [2, 1] : ydGrid.born(k);
+  const size = k => k === 'nowp' || k === 'rings' ? [2, 1] : k === 'calc' ? [2, 2] : ydGrid.born(k);
   function bricks(keys) {   // rows two blocks wide: {h, it: [[key, x, w]]}
     const out = []; let one = null;
     keys.forEach(k => { const z = size(k); if (z[0] > 1) out.push({h: z[1], it: [[k, 0, 2]]}); else if (one) { one.it.push([k, 1, 1]); one = null; } else out.push(one = {h: 1, it: [[k, 0, 1]]}); });
@@ -76,7 +76,7 @@
       make: (C, K) => { clock(C, C.W * .06 + C.clk[0] / 2, C.H * .12 + C.clk[1] / 2); region(C, K, [1, 2], (w, h) => [(C.W - w) / 2, C.H * .96 - h]); }},
     {id: 'calm', n: ['Тиша', 'Calm'], d: ['Лише час посередині — і шпалера', 'Only the time in the middle — and the wallpaper'], cs: 120, only: [],
       make: C => { clock(C, C.W / 2, C.H * .44); }},
-    {id: 'classic', n: ['Класика', 'Classic'], d: ['Як було: годинник і чотири панелі', 'As it was: the clock and four panels'], cs: 100, only: ['notesPanel', 'musicw', 'progressPanel', 'sysPanel'],
+    {id: 'classic', n: ['Класика', 'Classic'], d: ['Годинник, нотатки, плеєр, прогрес і комп’ютер', 'The clock, notes, player, progress and computer'], cs: 100, only: ['notesPanel', 'nowp', 'progressPanel', 'rings'],
       make: (C, K) => { const c = clock(C, C.W / 2, C.H * .22); region(C, K, [2, 3], w => [(C.W - w) / 2, c.y + c.h + C.H * .06]); }}
   ];
 

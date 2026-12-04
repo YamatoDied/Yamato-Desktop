@@ -37,7 +37,7 @@ html[data-ys="4"] body:not(.move-mode) :is(.panel,.timer-widget,.daily-widget,.c
 /* titles: white, with a little two-colour dot */
 html[data-ys="4"] body :is(.panel-head,.tw-head,.dw-head,.cl-head,.pw-head,.wt-head,.ch-head,.sq-head){color:rgba(255,255,255,.9)!important;font-weight:650!important;font-size:12.5px!important}
 html[data-ys="4"] body :is(.panel-head,.tw-head,.dw-head,.cl-head,.pw-head,.wt-head,.ch-head,.sq-head)>span:first-child::before{
-  content:"";display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:8px;vertical-align:1px;
+  content:"";float:left;width:7px;height:7px;border-radius:50%;margin:calc((1lh - 7px)/2) 8px 0 0;   /* float: else ::first-letter (the capital) does not work */
   background:linear-gradient(135deg,var(--yd-g),var(--yd-g2));box-shadow:0 0 8px color-mix(in oklch,var(--yd-g) min(100%,calc(70% * var(--yd-gi,1))),transparent)}
 /* bars: a gradient of the two colours with a glow */
 html[data-ys="4"] body .bar{height:5px!important;background:rgba(255,255,255,.08)!important}

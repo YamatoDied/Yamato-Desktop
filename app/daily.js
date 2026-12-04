@@ -8,7 +8,6 @@
      (so every monitor is right even before the primary monitor saves the clear). Only the primary monitor writes the settings. */
 
 const DY_PRIMARY = !MIRROR;
-const DY_SIZES = [.72, .86, 1, 1.28, 1.65], DY_SIZE_NAMES = ['XS', 'S', 'M', 'L', 'XL'];
 
 Object.assign(i18n.EN, {
   elDaily: 'Tasks', dyTitleW: '// TASKS',
@@ -16,12 +15,11 @@ Object.assign(i18n.EN, {
   dyAddLabel: 'Tasks widget', dyAddSub: 'Show the checklist on the desktop',
   dyTasksTitle: 'YOUR TASKS', dyEmpty: 'No tasks yet. Add the first one below.', dyNewPh: 'New task...', dyAddBtn: 'ADD',
   dyHourLabel: 'NEW DAY STARTS AT (HOUR, 0-23)', dyHourHint: 'Daily, weekly and monthly tasks renew at this hour on their renewal day. Default: 6 (06:00).',
-  dySizeLabel: 'Widget size', dyBarLabel: 'Progress bar', dyBarSub: 'The thin line under the list',
+  dyBarLabel: 'Hide the done ones', dyBarSub: 'The list on the desktop shows only what is left', dySrLabel: 'Show the streak', dySrSub: 'How many days in a row every daily task was done',
   dyResetNow: 'CLEAR ALL MARKS NOW',
-  dyTsLabel: 'Task text size in the widget', dyUp: 'Move up', dyDown: 'Move down', dyRepD: 'Daily', dyRepW: 'Weekly', dyRepM: 'Monthly', dyRepO: 'One-off', dyRepL: 'Repeat', dyOnDay: 'on', dyDueL: 'Deadline', dyNoDue: 'no deadline', dyDomL: 'day of month',
+  dyUp: 'Move up', dyDown: 'Move down', dyRepD: 'Daily', dyRepW: 'Weekly', dyRepM: 'Monthly', dyRepO: 'One-off', dyRepL: 'Repeat', dyOnDay: 'on', dyDueL: 'Deadline', dyNoDue: 'no deadline', dyDomL: 'day of month',
   dySubRenewD: 'renews at {h}', dySubRenewIn: 'renews in {n} d', dySubUntil: 'until {d}', dySubLeft: '{n} d left', dySubToday: 'due today', dySubLate: 'overdue by {n} d', dySubDone: 'done', dyDayOfM: 'on the {n}th',
-  dyHint: 'The wallpaper sits behind the desktop icons, so it cannot be clicked there. Tick tasks here, or click them on the widget while the AI chat is open (Ctrl+Alt+A). In Lively / Wallpaper Engine you can click them directly.',
-  dyEmptyW: 'No tasks yet. Add them in Edit -> Layout -> Tasks.', dyFoot: 'NEW DAY AT {h}',
+  dyHint: 'On the desktop: the ring ticks a task off, + adds a new one.',
   dyStatus: 'Done', dyMax: 'At most {n} tasks.', dyDel: 'Delete', dyDelSure: 'SURE?', dyMarkTip: 'Done / not done',
   dyMsgOn: 'Tasks widget added', dyMsgOff: 'Tasks widget removed', dyMsgCleared: 'All marks cleared', noteEditTip: 'Edit note'
 });
@@ -31,12 +29,11 @@ Object.assign(i18n.UA, {
   dyAddLabel: 'Віджет «Задачі»', dyAddSub: 'Показати чек-лист на робочому столі',
   dyTasksTitle: 'ТВОЇ ЗАДАЧІ', dyEmpty: 'Задач ще немає. Додай першу нижче.', dyNewPh: 'Нова задача...', dyAddBtn: 'ДОДАТИ',
   dyHourLabel: 'НОВИЙ ДЕНЬ ПОЧИНАЄТЬСЯ О (ГОДИНА, 0-23)', dyHourHint: 'О цій годині в день оновлення щоденні, щотижневі й щомісячні задачі знову стають невиконаними. За замовчуванням: 6 (06:00).',
-  dySizeLabel: 'Розмір віджета', dyBarLabel: 'Смужка прогресу', dyBarSub: 'Тонка лінія під списком',
+  dyBarLabel: 'Ховати зроблені', dyBarSub: 'На столі лишаються тільки незроблені', dySrLabel: 'Показувати серію', dySrSub: 'Скільки днів поспіль зроблено всі щоденні задачі',
   dyResetNow: 'ОЧИСТИТИ ВСІ ПОЗНАЧКИ ЗАРАЗ',
-  dyTsLabel: 'Розмір задач у віджеті', dyUp: 'Вгору', dyDown: 'Вниз', dyRepD: 'Щодня', dyRepW: 'Щотижня', dyRepM: 'Щомісяця', dyRepO: 'Разова', dyRepL: 'Повтор', dyOnDay: 'у', dyDueL: 'Строк', dyNoDue: 'без строку', dyDomL: 'число місяця',
+  dyUp: 'Вгору', dyDown: 'Вниз', dyRepD: 'Щодня', dyRepW: 'Щотижня', dyRepM: 'Щомісяця', dyRepO: 'Разова', dyRepL: 'Повтор', dyOnDay: 'у', dyDueL: 'Строк', dyNoDue: 'без строку', dyDomL: 'число місяця',
   dySubRenewD: 'оновл. о {h}', dySubRenewIn: 'оновл. через {n} дн.', dySubUntil: 'до {d}', dySubLeft: 'ще {n} дн.', dySubToday: 'строк сьогодні', dySubLate: 'прострочено на {n} дн.', dySubDone: 'виконано', dyDayOfM: '{n} числа',
-  dyHint: 'Шпалера лежить за іконками робочого столу, тому клікати по ній там не можна. Став галочки тут або клікай по задачах на віджеті, поки відкритий ШІ-чат (Ctrl+Alt+A). У Lively / Wallpaper Engine клікати можна прямо на віджеті.',
-  dyEmptyW: 'Задач ще немає. Додай їх: Edit -> Розкладка -> Задачі.', dyFoot: 'НОВИЙ ДЕНЬ О {h}',
+  dyHint: 'На столі: кружечок позначає задачу зробленою, + додає нову.',
   dyStatus: 'Виконано', dyMax: 'Максимум {n} задач.', dyDel: 'Видалити', dyDelSure: 'ТОЧНО?', dyMarkTip: 'Виконано / не виконано',
   dyMsgOn: 'Віджет «Задачі» додано', dyMsgOff: 'Віджет «Задачі» прибрано', dyMsgCleared: 'Усі позначки очищено', noteEditTip: 'Редагувати нотатку'
 });
@@ -75,9 +72,13 @@ const dyHourText = () => dyPad(state.daily.hour) + ':00';
 /* primary monitor: a new period started for a task -> clear its mark. (A key that went backwards - clock or reset hour changed - is just adopted.) */
 function dyRollover() {
   if (SECONDARY) return false;
-  const D = state.daily, k = dyDayKey(); let ch = D.day !== k;
+  const D = state.daily, k = dyDayKey(), was = D.tasks.filter(x => x.rep === 'd' && x.done && x.pk === D.day).length; let ch = D.day !== k;
   D.tasks.forEach(x => { if (x.done && x.rep !== 'o' && x.pk < dyPeriodKey(x, k)) { x.done = false; ch = true; } });
-  if (ch) { D.day = k; save(); }
+  if (ch) {   // the streak: days in a row on which every daily task was done
+    const dl = D.tasks.filter(x => x.rep === 'd'), gap = D.day ? Math.round((dyDate(k) - dyDate(D.day)) / 86400000) : 0;
+    if (gap > 0) D.st = gap === 1 && dl.length && was === dl.length ? D.st + 1 : 0;
+    D.day = k; save();
+  }
   return ch;
 }
 /* the small grey line under a task: how it repeats, when it renews / is due */
@@ -112,11 +113,11 @@ function dyToggle(id) {
   const x = state.daily.tasks.find(q => q.id === id); if (!x) return;
   x.done = !x.done; if (x.done) x.pk = dyPeriodKey(x); dyCommit();
 }
-function dyAdd(name) {
+function dyAdd(name, rep) {
   if (SECONDARY) return false;
   name = String(name || '').trim().slice(0, 40); if (!name) return false;
   if (state.daily.tasks.length >= DY_MAX) { dyStatusText(t('dyMax').replace('{n}', DY_MAX), true); return false; }
-  const sel = $('dyNewRep'), rep = sel && DY_REPS.includes(sel.value) ? sel.value : 'd';
+  const sel = $('dyNewRep'); if (!rep) rep = sel && DY_REPS.includes(sel.value) ? sel.value : 'd';
   dyRollover(); state.daily.tasks.push({id: dyRandId(), name, done: false, rep, dow: 1, dom: 1, due: '', pk: ''}); dyCommit(); return true;
 }
 function dyRename(id, name) {
@@ -133,48 +134,8 @@ function dyMove(id, d) {   // part 32: move a task up (-1) or down (+1)
 }
 function dyRemove(id) { if (SECONDARY) return; state.daily.tasks = state.daily.tasks.filter(q => q.id !== id); dyCommit(); }
 function dyClearAll() { if (SECONDARY) return; state.daily.tasks.forEach(x => { x.done = false; }); state.daily.day = dyDayKey(); dyCommit(); }
-function dyCycleSize(d) {   // the - / + buttons on the widget tag in "move elements" mode and in the settings
-  if (SECONDARY) return;
-  const D = state.daily, v = Math.max(0, Math.min(4, D.size + d)); if (v === D.size) return;
-  D.size = v; save(); dyApplyLook(); dyRenderEditor();
-  if (typeof refreshChip === 'function') refreshChip('daily');
-  if (typeof followChips === 'function') followChips(750);
-}
-
-/* ---------- widget view ---------- */
-let dyWSig = '';
-function dyRender() {
-  const w = $('dailyWidget'); if (!w) return;
-  const D = state.daily, tasks = D.tasks, done = tasks.filter(dyDone).length;
-  $('dwCount').textContent = `${done}/${tasks.length}`;
-  $('dwFoot').textContent = t('dyFoot').replace('{h}', dyHourText());
-  $('dwBar').style.width = (tasks.length ? done / tasks.length * 100 : 0).toFixed(1) + '%';
-  w.classList.toggle('has-late', tasks.some(x => !dyDone(x) && x.rep === 'o' && x.due && x.due < dyDayKey()));
-  w.classList.toggle('all-done', tasks.length > 0 && done === tasks.length);
-  // the list is rebuilt only when something in it changed (so a click is never lost to a redraw)
-  const sig = state.uiLang + '|' + dyDayKey() + '|' + tasks.map(x => x.id + ':' + x.name + ':' + (dyDone(x) ? 1 : 0) + x.rep + x.dow + '.' + x.dom + x.due).join('|');
-  if (sig === dyWSig) return;
-  dyWSig = sig;
-  const box = $('dwList'); box.innerHTML = '';
-  if (!tasks.length) { const e = document.createElement('div'); e.className = 'dw-empty'; e.textContent = t('dyEmptyW'); box.appendChild(e); return; }
-  tasks.forEach(x => {
-    const on = dyDone(x);
-    const row = document.createElement('div'); row.className = 'dw-row' + (on ? ' is-done' : ''); row.dataset.id = x.id; row.dataset.rep = x.rep;
-    const mk = document.createElement('button'); mk.type = 'button'; mk.className = 'dw-mark'; mk.innerHTML = dyMark(on); mk.title = t('dyMarkTip');
-    const nm = document.createElement('span'); nm.className = 'dw-name'; nm.textContent = x.name;
-    const sb = dySub(x), sp = document.createElement('small'); sp.className = 'dw-sub' + (sb.late && !on ? ' late' : ''); sp.textContent = sb.txt;
-    const tx = document.createElement('div'); tx.className = 'dw-tx'; tx.append(nm, sp);
-    row.append(mk, tx);
-    row.onclick = e => { e.stopPropagation(); dyToggle(x.id); };
-    box.appendChild(row);
-  });
-}
-function dyApplyLook() {
-  const w = $('dailyWidget'); if (!w) return;
-  w.style.setProperty('--dws', DY_SIZES[state.daily.size] ?? 1);
-  w.style.setProperty('--dts', (state.daily.ts / 100).toFixed(2));
-  $('dwBar').parentElement.style.display = state.daily.bar === false ? 'none' : '';
-}
+/* the widget: wd6.js */
+function dyRender() { if (window.ydW6) ydW6.draw('daily'); }
 
 /* ---------- editor card (Edit -> LAYOUT -> DAILY TASKS) ---------- */
 let dyListSig = null, dyArmId = null, dyArmTimer = null;
@@ -242,9 +203,7 @@ function dyRenderEditor(force) {
   const ns = $('dyNewRep'); if (ns && ns._l !== state.uiLang) { ns._l = state.uiLang; const v = ns.value || 'd'; ns.innerHTML = ''; DY_REPS.forEach(r => { const o = document.createElement('option'); o.value = r; o.textContent = {d: t('dyRepD'), w: t('dyRepW'), m: t('dyRepM'), o: t('dyRepO')}[r]; ns.appendChild(o); }); ns.value = v; }
   const st = $('dyStatus'); if (!st.classList.contains('err') || !st.textContent) dyStatusText(`${t('dyStatus')}: ${D.tasks.filter(dyDone).length}/${D.tasks.length} \u00b7 \u21bb ${dyHourText()}`, false);
   if (document.activeElement !== $('dyHour')) $('dyHour').value = D.hour;
-  $('dySizeVal').textContent = DY_SIZE_NAMES[D.size]; $('dySizeDown').disabled = D.size <= 0; $('dySizeUp').disabled = D.size >= 4;
-  const ts = $('dyTs'); if (ts) { if (document.activeElement !== ts) ts.value = D.ts; $('dyTsVal').textContent = D.ts + '%'; }
-  const b = $('dyBarToggle'); b.classList.toggle('on', D.bar !== false); b.setAttribute('aria-checked', String(D.bar !== false));
+  [['dyBarToggle', D.hd], ['dySrToggle', D.sr]].forEach(([id, v]) => { const b = $(id); b.classList.toggle('on', v); b.setAttribute('aria-checked', String(v)); });
 }
 function dyWireEditor() {
   $('dyAddToggle').onclick = () => { if (state.hidden.daily) dyShow(); else dyHide(); dyRenderEditor(); };
@@ -257,9 +216,8 @@ function dyWireEditor() {
     const v = Math.floor(Number($('dyHour').value));
     if (Number.isFinite(v) && v >= 0 && v <= 23) { state.daily.hour = v; dyRollover(); dyCommit(); } else $('dyHour').value = state.daily.hour;
   });
-  $('dyTs').addEventListener('input', () => { if (SECONDARY) return; state.daily.ts = +$('dyTs').value; $('dyTsVal').textContent = state.daily.ts + '%'; save(); dyApplyLook(); });
-  $('dySizeDown').onclick = () => dyCycleSize(-1); $('dySizeUp').onclick = () => dyCycleSize(1);
-  $('dyBarToggle').onclick = () => { if (SECONDARY) return; state.daily.bar = state.daily.bar === false; save(); dyApplyLook(); dyRenderEditor(); };
+  $('dyBarToggle').onclick = () => { state.daily.hd = !state.daily.hd; dyCommit(); };
+  $('dySrToggle').onclick = () => { state.daily.sr = !state.daily.sr; dyCommit(); };
   $('dyResetNow').onclick = () => { dyClearAll(); toast(t('dyMsgCleared')); };
 }
 
@@ -269,7 +227,7 @@ window.dyLive = function (txt) {
     const o = JSON.parse(txt), tmp = {daily: o.daily, hidden: {daily: o.hidden && typeof o.hidden.daily === 'boolean' ? o.hidden.daily : true}};
     sanitizeDaily(tmp);
     state.daily = tmp.daily; state.hidden.daily = tmp.hidden.daily;
-    setOffsetStyle('daily'); dyApplyLook(); dyRender();
+    setOffsetStyle('daily'); dyRender();
     return true;
   } catch (_) { return false; }
 };
@@ -297,11 +255,11 @@ if (typeof localIntent === 'function' && typeof SIDE === 'object') {
   dyRollover();                       // a new task day may have started while the PC was off
   new MutationObserver(() => { if ($('editorOverlay').classList.contains('open')) dyRenderEditor(true); }).observe($('editorOverlay'), {attributes: true, attributeFilter: ['class']});
   document.querySelectorAll('.editor-tab').forEach(b => b.addEventListener('click', () => setTimeout(dyRenderEditor, 0)));
-  setOffsetStyle('daily'); dyApplyLook();
+  setOffsetStyle('daily');
   const dyOrigTranslate = applyTranslations;   // language switch: rebuild the texts of the widget too
-  applyTranslations = function () { dyOrigTranslate(); dyWSig = ''; dyListSig = null; dyApplyLook(); dyRender(); dyRenderEditor(); const p = $('noteEditBtn'); if (p) { p.title = t('noteEditTip'); p.setAttribute('aria-label', t('noteEditTip')); } };   // eslint-disable-line no-global-assign
+  applyTranslations = function () { dyOrigTranslate(); dyListSig = null; dyRender(); dyRenderEditor(); const p = $('noteEditBtn'); if (p) { p.title = t('noteEditTip'); p.setAttribute('aria-label', t('noteEditTip')); } };   // eslint-disable-line no-global-assign
   applyTranslations();
   /* once a second: the new task day starts exactly at the reset hour (the primary monitor saves the clear, extra monitors just redraw) */
   let lastKey = dyDayKey();
-  setInterval(() => { const k = dyDayKey(); if (k !== lastKey) { lastKey = k; dyRollover(); dyWSig = ''; dyRender(); dyRenderEditor(); } }, 1000);
+  setInterval(() => { const k = dyDayKey(); if (k !== lastKey) { lastKey = k; dyRollover(); dyRender(); dyRenderEditor(); } }, 1000);
 })();

@@ -42,7 +42,7 @@ document.title = "Yamato Desktop YD Release [YD" + YD_MON + "]";</script>
   <link rel="stylesheet" href="sq2.css">   <!-- 2.0: small square widgets -->
   <link rel="stylesheet" href="editor2.css">   <!-- 2.0: the settings in the new look -->
   <link rel="stylesheet" href="yd15.css">
-  <link rel="stylesheet" href="yd2x.css"><link rel="stylesheet" href="panel.css"><link rel="stylesheet" href="move2.css"><link rel="stylesheet" href="s4.css"><link rel="stylesheet" href="sq5.css"><link rel="stylesheet" href="act5.css"><link rel="stylesheet" href="wiz2.css"><link rel="stylesheet" href="clk3.css"><link rel="stylesheet" href="grid3.css">   <!-- 2.0 AURORA: glass widgets with two-colour glows, pill buttons, the new settings window; loads last -->   <!-- Release 1.5: the new design layer (readability, widget families), loads last -->   <!-- Release 1.4 part 28: the WORKSHOP -->   <!-- Release 1.4 part 25: snow -->   <!-- Release 1.4 part 21: HIGHLIGHT / HIDE the widgets (one split button by EDIT) -->
+  <link rel="stylesheet" href="yd2x.css"><link rel="stylesheet" href="panel.css"><link rel="stylesheet" href="move2.css"><link rel="stylesheet" href="s4.css"><link rel="stylesheet" href="sq5.css"><link rel="stylesheet" href="act5.css"><link rel="stylesheet" href="wd6.css"><link rel="stylesheet" href="wiz2.css"><link rel="stylesheet" href="clk3.css"><link rel="stylesheet" href="grid3.css">   <!-- 2.0 AURORA: glass widgets with two-colour glows, pill buttons, the new settings window; loads last -->   <!-- Release 1.5: the new design layer (readability, widget families), loads last -->   <!-- Release 1.4 part 28: the WORKSHOP -->   <!-- Release 1.4 part 25: snow -->   <!-- Release 1.4 part 21: HIGHLIGHT / HIDE the widgets (one split button by EDIT) -->
 </head>
 <body>
 <div id="wallpaper" class="wallpaper">
@@ -104,32 +104,12 @@ document.title = "Yamato Desktop YD Release [YD" + YD_MON + "]";</script>
   <div id="customText2" class="custom-label moveable" data-key="custom2"></div>
   <div id="customText3" class="custom-label moveable" data-key="custom3"></div>
 
-  <div id="timerWidget" class="timer-widget moveable" data-key="timer">
-    <div class="tw-head"><span id="twTitle" data-i18n="twTitle">// TIMER</span><span id="twState" class="panel-code">READY</span></div>
-    <div id="twTime" class="tw-time">05:00</div>
-    <div class="bar tw-bar"><i id="twBar"></i></div>
-    <div class="tw-ctl" id="twCtl">
-      <div class="tw-row" id="twPresets"></div>
-      <div class="tw-row"><button id="twMinus" class="tw-btn" type="button">&minus;1</button><button id="twPlus" class="tw-btn" type="button">+1</button><button id="twStart" class="tw-btn tw-main" type="button">&#9654;</button><button id="twReset" class="tw-btn" type="button">&#8634;</button></div>
-    </div>
-  </div>
+  <div id="timerWidget" class="timer-widget moveable" data-key="timer"></div>
 
-  <div id="dailyWidget" class="daily-widget moveable" data-key="daily">
-    <div class="dw-head"><span id="dwTitle" data-i18n="dyTitleW">// DAILY TASKS</span><span id="dwCount" class="panel-code">0/0</span></div>
-    <div id="dwList" class="dw-list"></div>
-    <div class="bar dw-bar"><i id="dwBar"></i></div>
-    <div id="dwFoot" class="dw-foot"></div>
-  </div>
+  <div id="dailyWidget" class="daily-widget moveable" data-key="daily"></div>
 
 
-  <div id="calcWidget" class="calculator-widget moveable" data-key="calc">
-    <div class="cl-head"><span id="clTitle" data-i18n="calcTitle">// CALCULATOR</span></div>
-    <div class="cl-screen">
-      <div id="calcHist" class="cl-hist">&nbsp;</div>
-      <div id="calcDisplay" class="cl-display">0</div>
-    </div>
-    <div id="calcKeys" class="cl-keys"></div>
-  </div>
+  <div id="calcWidget" class="calculator-widget moveable" data-key="calc"></div>
 
   <div id="pctWidget" class="pct-widget moveable battery-widget" data-key="pct" aria-label="Battery Widget"></div>
 
@@ -226,53 +206,8 @@ document.title = "Yamato Desktop YD Release [YD" + YD_MON + "]";</script>
 
         <div id="w2Lay"></div>
 </section>
-<section class="editor-page" data-page="widgets"><div id="w2Root"></div><div id="w2Pre" style="display:none"><div class="layout-card move-card widgets-card">
-            <div class="card-title" data-i18n="twTitle">// ТАЙМЕР / СЕКУНДОМІР</div>
-            <p data-i18n="twAddSub">Віджет таймера та секундоміра на робочому столі</p>
-            <div class="inst-bar">
-              <span id="twStatus" class="inst-status">НЕ ВСТАНОВЛЕНО</span>
-              <button id="twInstallBtn" class="wide-btn primary inst-btn" type="button" data-i18n="twInstallBtn">ВСТАНОВИТИ ТАЙМЕР</button>
-              <button id="twUninstallBtn" class="wide-btn inst-btn uninst" type="button" data-i18n="twUninstallBtn" style="display:none">ДЕІНСТАЛЮВАТИ ВІДЖЕТ</button>
-            </div>
-            <div id="twEditBox" class="tw-editbox">
-              <div class="ex-row"><label class="ex-field half"><span data-i18n="twHours"></span><input id="twInH" class="ex-input" type="number" min="0" max="23" step="1"></label><label class="ex-field half"><span data-i18n="twMinutes"></span><input id="twInM" class="ex-input" type="number" min="0" max="59" step="1"></label><label class="ex-field half"><span data-i18n="twSeconds"></span><input id="twInS" class="ex-input" type="number" min="0" max="59" step="1"></label></div>
-              <div id="twEdStatus" class="ex-status"></div>
-              <button id="twEdStart" class="wide-btn primary" type="button"></button>
-              <button id="twEdReset" class="wide-btn" type="button" data-i18n="twResetBtn"></button>
-              <div class="switch-row tw-sound-row">
-                <div class="switch-text"><b data-i18n="twSoundLabel"></b><small data-i18n="twSoundSub"></small></div>
-                <button id="twSoundToggle" class="switch" type="button" role="switch" aria-checked="true"><i></i></button>
-              </div>
-              <button id="twTestSound" class="wide-btn" type="button" data-i18n="twTest"></button>
-              <div class="card-title sp tw-look-title" data-i18n="twLookTitle"></div>
-              <div class="size-row tw-size-row"><span class="size-row-name" data-i18n="twSizeLabel"></span><div class="size-controls"><button id="twSizeDown" type="button" aria-label="Smaller">&minus;</button><span id="twSizeVal" class="size-value">M</span><button id="twSizeUp" type="button" aria-label="Larger">+</button></div></div>
-              <div class="switch-row tw-sound-row">
-                <div class="switch-text"><b data-i18n="twBarLabel"></b><small data-i18n="twBarSub"></small></div>
-                <button id="twBarToggle" class="switch" type="button" role="switch" aria-checked="true"><i></i></button>
-              </div>
-              <div class="switch-row tw-sound-row">
-                <div class="switch-text"><b data-i18n="twRingLabel"></b><small data-i18n="twRingSub"></small></div>
-                <button id="twRingToggle" class="switch" type="button" role="switch" aria-checked="true"><i></i></button>
-              </div>
-              <label class="ex-field"><span><span data-i18n="twVolLabel"></span> &middot; <span id="twVolVal">70%</span></span><input id="twVol" class="tw-range" type="range" min="0" max="100" step="5"></label>
-              <div class="ex-field"><span data-i18n="twLenLabel"></span><div id="twLen" class="seg tw-seg"><button class="mini-btn" type="button" data-i18n="twLenShort"></button><button class="mini-btn" type="button" data-i18n="twLenMid"></button><button class="mini-btn" type="button" data-i18n="twLenLong"></button></div></div>
-              <label class="ex-field"><span data-i18n="twQuickLabel"></span><input id="twQuick" class="ex-input" type="text" maxlength="40" autocomplete="off" spellcheck="false"></label>
-              <p class="ex-hint" data-i18n="twQuickHint"></p>
-              <button id="twLookReset" class="wide-btn" type="button" data-i18n="twLookReset"></button>
-              <p class="ex-hint" data-i18n="twHint"></p>
-            </div>
-          </div><div class="layout-card move-card calc-card">
-            <div class="card-title" data-i18n="calcTitle">// КАЛЬКУЛЯТОР</div>
-            <p data-i18n="calcAddSub">Показати технічний калькулятор на робочому столі</p>
-            <div class="inst-bar">
-              <span id="calcStatus" class="inst-status">НЕ ВСТАНОВЛЕНО</span>
-              <button id="calcInstallBtn" class="wide-btn primary inst-btn" type="button" data-i18n="calcInstallBtn">ВСТАНОВИТИ КАЛЬКУЛЯТОР</button>
-              <button id="calcUninstallBtn" class="wide-btn inst-btn uninst" type="button" data-i18n="calcUninstallBtn" style="display:none">ДЕІНСТАЛЮВАТИ ВІДЖЕТ</button>
-            </div>
-            <div id="calcEditBox" class="calc-editbox">
-              <div class="size-row calc-size-row"><span class="size-row-name" data-i18n="calcSizeLabel">Розмір калькулятора</span><div class="size-controls"><button id="calcSizeDown" type="button" aria-label="Smaller">&minus;</button><span id="calcSizeVal" class="size-value">M</span><button id="calcSizeUp" type="button" aria-label="Larger">+</button></div></div>
-            </div>
-          </div><div class="layout-card move-card chaos-card" data-wkey="chaos">
+<section class="editor-page" data-page="widgets"><div id="w2Root"></div><div id="w2Pre" style="display:none">
+          <div class="layout-card move-card chaos-card" data-wkey="chaos">
             <div class="card-title" data-i18n="chaosTitle">// ХАОС</div>
             <p data-i18n="chaosAddSub"></p>
             <p class="ex-hint chaos-warn" data-i18n="chaosWarn"></p>
@@ -299,11 +234,13 @@ document.title = "Yamato Desktop YD Release [YD" + YD_MON + "]";</script>
               <div id="dyStatus" class="ex-status"></div>
               <label class="ex-field"><span data-i18n="dyHourLabel"></span><input id="dyHour" class="ex-input" type="number" min="0" max="23" step="1"></label>
               <p class="ex-hint" data-i18n="dyHourHint"></p>
-              <label class="ex-field dy-ts-field"><span><span data-i18n="dyTsLabel"></span> · <span id="dyTsVal"></span></span><input id="dyTs" class="tw-range" type="range" min="50" max="130" step="5"></label>
-              <div class="size-row dy-size-row"><span class="size-row-name" data-i18n="dySizeLabel"></span><div class="size-controls"><button id="dySizeDown" type="button" aria-label="Smaller">&minus;</button><span id="dySizeVal" class="size-value">M</span><button id="dySizeUp" type="button" aria-label="Larger">+</button></div></div>
               <div class="switch-row dy-bar-row">
                 <div class="switch-text"><b data-i18n="dyBarLabel"></b><small data-i18n="dyBarSub"></small></div>
                 <button id="dyBarToggle" class="switch" type="button" role="switch" aria-checked="true"><i></i></button>
+              </div>
+              <div class="switch-row dy-bar-row">
+                <div class="switch-text"><b data-i18n="dySrLabel"></b><small data-i18n="dySrSub"></small></div>
+                <button id="dySrToggle" class="switch" type="button" role="switch" aria-checked="true"><i></i></button>
               </div>
               <button id="dyResetNow" class="wide-btn" type="button" data-i18n="dyResetNow"></button>
               <p class="ex-hint" data-i18n="dyHint"></p>
@@ -677,7 +614,7 @@ document.title = "Yamato Desktop YD Release [YD" + YD_MON + "]";</script>
 <script src="update.js"></script>
 <script src="music.js"></script>
 <script src="widgets2.js"></script>
-<script src="act5.js"></script><script src="sq2.js"></script>   <!-- 2.0: small square widgets (calendar, reminders) -->
+<script src="act5.js"></script><script src="sq2.js"></script><script src="wd6.js"></script>   <!-- 2.0: small square widgets (calendar, reminders) -->
 <script src="clocks.js"></script>
 <script src="wfast.js"></script>
 <script src="wresize.js"></script>

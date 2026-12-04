@@ -601,6 +601,7 @@ function w2Build() {
   const head = w2El('div', 'page-heading', `<div><h2>${t('tabWidgets')}</h2><p>${w2('hdrSub')}</p></div>`); root.append(head);
   wdBuild(root);   // Release 1.1: designs of the widgets + the look sliders
   if (pre) pre.querySelectorAll(':scope > .layout-card').forEach(x => { x.classList.add('w2-static'); root.append(x); });   // timer, calculator, daily first
+  if (window.ydW6) try { ydW6.cards(root); } catch (_) {}   // timer, calculator (wd6.js)
   // % widget
   let c = w2Card(w2('pctT'), w2('pctSub')); w2Inst(c, 'pct');
   const pb = w2El('div', 'w2-box'); c.append(pb); const P = state.pct;
@@ -715,6 +716,7 @@ function w2Build() {
   w2Inst(c, 'mediaHub');
   const hb = w2El('div', 'w2-box'); c.append(hb);
   w2Sw(hb, state.uiLang === 'UA' ? 'Показувати кнопку перемикання' : 'Show quick toggle', state.uiLang === 'UA' ? 'Кнопка перемикання режиму 🎵/🎬 прямо на віджеті' : 'Mode toggle button directly on the widget', () => (state.mediaHub && state.mediaHub.btn !== false) ? 1 : 0, v => { if (!state.mediaHub) state.mediaHub = {}; state.mediaHub.btn = !!v; if (window.ydRenderMediaHub) ydRenderMediaHub(); });
+  w2Sw(hb, state.uiLang === 'UA' ? 'Показувати список' : 'Show the list', state.uiLang === 'UA' ? 'Треки під кнопками плеєра' : 'The tracks under the player buttons', () => state.mediaHub && state.mediaHub.ls === 0 ? 0 : 1, v => { if (!state.mediaHub) state.mediaHub = {}; state.mediaHub.ls = v ? 1 : 0; if (window.ydHubPaint) ydHubPaint(); });
   root.append(c);
   if (window.sqCards) try { sqCards(root); } catch (e) {}   // 2.0: the small square widgets (sq2.js)
   // old panels (same install / remove / size)
@@ -727,6 +729,7 @@ function w2Build() {
       w2Range(ob, t('noteFontLabel'), 10, 44, 1, () => state.wl.nfs || 16, v => { state.wl.nfs = v; }, v => v + 'px');
       const hint = w2El('p', '', t('noteFontHint')); hint.style.cssText = 'font-size:11px;opacity:.5;margin:6px 0 0;line-height:1.5'; ob.append(hint);
     }
+    if (window.ydW6) try { ydW6.opts(k, ob); } catch (_) {}
     root.append(oc);
   });
   // free moving

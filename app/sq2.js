@@ -17,7 +17,7 @@
   const EL = {}; KEYS.forEach(k => { EL[k] = $(k + 'Widget'); });
   const esc = s => String(s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
   const sq = () => { if (!state.sq || typeof state.sq !== 'object') state.sq = {}; const q = state.sq;
-    if (!q.cal) q.cal = {mon: 1, dot: 1}; if (!q.rem) q.rem = {items: [], hd: 0}; if (!q.face) q.face = {num: 1, sec: 1, date: 1}; if (!q.rings) q.rings = {m: 0}; if (!q.nowp) q.nowp = {c: 1, m: 1}; if (!q.act) q.act = {m: 0, w: 1, d: 1, c: {}}; return q; };
+    if (!q.cal) q.cal = {mon: 1, dot: 1}; if (!q.rem) q.rem = {items: [], hd: 0}; if (!q.wxsq) q.wxsq = {f: 1, p: 1}; if (!q.face) q.face = {num: 1, sec: 1, date: 1}; if (!q.rings) q.rings = {m: 0}; if (!q.nowp) q.nowp = {c: 1, m: 1}; if (!q.act) q.act = {m: 0, w: 1, d: 1, c: {}}; return q; };
   const Z = el => el.dataset.z || '1x1';   // the layout of a tile, see scale()
   const pad = n => (n < 10 ? '0' : '') + n;
   const dkey = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
@@ -92,7 +92,7 @@
   }
   function remRender(el) {
     const R = sq().rem, k = r => (r.done ? 2 : 0) + (r.d ? 0 : 1), z = Z(el);
-    const list = R.items.filter(r => !(R.hd && r.done)).slice().sort((a, b) => k(a) - k(b) || (a.d < b.d ? -1 : a.d > b.d ? 1 : 0)), open = R.items.filter(r => !r.done).length;
+    const list = R.items.filter(r => !(R.hd && r.done) && !(R.td && r.d > dkey(new Date()))).slice().sort((a, b) => k(a) - k(b) || (a.d < b.d ? -1 : a.d > b.d ? 1 : 0)), open = R.items.filter(r => !r.done).length;
     const H = (el.clientHeight - 28 * wgs()) / (wgs() * (+el.style.getPropertyValue('--sq-k') || 1)), big = z === '2x2' || z[0] === '3';   // the room inside, in px of the layout
     let h = '<div class="sq-head"><span>' + L('Нагадування', 'Reminders') + '</span>' + (SEC ? '' : '<button type="button" class="sq-radd" aria-label="' + L('Додати нагадування', 'Add a reminder') + '" title="' + L('Додати нагадування', 'Add a reminder') + '">+</button>') + '</div>';
     if (!big || !list.length) h += '<div class="sq-rtop"><span class="sq-ric"><i></i></span><b class="sq-rn">' + open + '</b></div>';
@@ -233,14 +233,14 @@
 
   /* ================= RINGS (the second look of the tile: the time that has gone) ================= */
   const RG = {}, RG_R = [44, 34.5, 25, 15.5];
-  function ringsBuild(el) {
+  function ringsBuild(el, R = RG, first) {   // the panel "Progress" (wd6.js) draws the same rings with its own R
     let s = '<svg class="sq-rg" viewBox="0 0 100 100" aria-hidden="true">';
     RG_R.forEach((r, i) => { s += '<circle class="sq-rt sq-c' + i + '" cx="50" cy="50" r="' + r + '"/><circle class="sq-rv sq-c' + i + '" cx="50" cy="50" r="' + r + '" pathLength="100" stroke-dasharray="0 100"/>'; });
     s += '</svg>';
     const lab = [L('День', 'Day'), L('Тиждень', 'Week'), L('Місяць', 'Month'), L('Рік', 'Year')], one = Z(el) === '1x1';
-    el.innerHTML = '<div class="sq-in sq-rings-in"><div class="sq-rbox">' + s + '<div class="sq-rc"><b></b><small>' + L('дня', 'of day') + '</small></div></div><div class="sq-leg">' +
+    el.innerHTML = '<div class="sq-in sq-rings-in"><div class="sq-rbox">' + s + '<div class="sq-rc"><b></b><small>' + (first || L('дня', 'of day')) + '</small></div></div><div class="sq-leg">' +
       lab.map((n, i) => '<span class="sq-c' + i + '" title="' + esc(n) + '"><i></i><em>' + esc(one ? n.slice(0, 1) : n) + '</em>' + (one ? '' : '<small></small>') + '<b></b></span>').join('') + '</div></div>';
-    RG.v = [...el.querySelectorAll('.sq-rv')]; RG.c = el.querySelector('.sq-rc b'); RG.l = [...el.querySelectorAll('.sq-leg b')]; RG.r = [...el.querySelectorAll('.sq-leg small')]; RG.last = '';
+    R.v = [...el.querySelectorAll('.sq-rv')]; R.c = el.querySelector('.sq-rc b'); R.l = [...el.querySelectorAll('.sq-leg b')]; R.r = [...el.querySelectorAll('.sq-leg small')]; R.last = '';
   }
   function ringsVals() {   // [gone %, what is left in ms]
     const n = new Date(), t = n.getTime(), d0 = new Date(n.getFullYear(), n.getMonth(), n.getDate()), mon = sq().cal.mon !== 0;
@@ -248,14 +248,14 @@
     const m0 = new Date(n.getFullYear(), n.getMonth(), 1), m1 = new Date(n.getFullYear(), n.getMonth() + 1, 1), y0 = new Date(n.getFullYear(), 0, 1), y1 = new Date(n.getFullYear() + 1, 0, 1);
     return [[d0, +d0 + 864e5], [w0, +w0 + 7 * 864e5], [m0, m1], [y0, y1]].map(([a, b]) => [Math.max(0, Math.min(1, (t - a) / (b - a))) * 100, b - t]);
   }
-  function ringsTick() {
-    if (!RG.v || pcOn()) return;
-    const v = ringsVals(), k = v.map(x => x[0].toFixed(1)).join(); if (k === RG.last) return; RG.last = k;
+  function ringsTick() { if (RG.v && !pcOn()) ringsPaint(RG, ringsVals()); }
+  function ringsPaint(R, v) {
+    const k = v.map(x => x[0].toFixed(1)).join(); if (k === R.last) return; R.last = k;
     v.forEach(([p, left], i) => {
-      RG.v[i].setAttribute('stroke-dasharray', Math.max(.01, p).toFixed(2) + ' 100'); RG.l[i].textContent = Math.floor(p) + (RG.r.length ? '%' : '');
-      if (RG.r[i]) RG.r[i].textContent = L('ще ', '') + (left < 864e5 ? Math.ceil(left / 36e5) + L(' год', ' h') : Math.ceil(left / 864e5) + L(' дн', ' d')) + L('', ' left');
+      R.v[i].setAttribute('stroke-dasharray', Math.max(.01, p).toFixed(2) + ' 100'); R.l[i].textContent = Math.floor(p) + (R.r.length ? '%' : '');
+      if (R.r[i]) R.r[i].textContent = L('ще ', '') + (left < 864e5 ? Math.ceil(left / 36e5) + L(' год', ' h') : Math.ceil(left / 864e5) + L(' дн', ' d')) + L('', ' left');
     });
-    RG.c.textContent = Math.floor(v[0][0]) + '%';
+    R.c.textContent = Math.floor(v[0][0]) + '%';
   }
 
   /* ================= NOW PLAYING (the small tile hides the seek line, the times, ±10 s and the volume: sq5.css) ================= */
@@ -356,7 +356,7 @@
   }
   function wxRender(el) {
     const d = window.wtData ? wtData() : null, W = state.weather || {}, z = Z(el);
-    let h;
+    el.classList.toggle('sq-nof', !sq().wxsq.f); el.classList.toggle('sq-nop', !sq().wxsq.p); let h;
     if (window.wtAllowed && !wtAllowed()) {
       h = '<div class="sq-in sq-wx-in sq-wx-msg"><div class="sq-head"><span>' + L('Погода', 'Weather') + '</span></div><div class="sq-empty">' + L('Місто визначиться за IP-адресою', 'The city is guessed by the IP address') + '</div>' + (SEC ? '' : '<button type="button" class="sq-wxgo">' + L('Показати погоду', 'Show the weather') + '</button>') + '</div>';
       el.dataset.sky = 'clear';
@@ -413,6 +413,7 @@
     if (el.dataset.z !== z) el.dataset.z = z;
     return k + z;
   }
+  window.ydSq = {scale, busy, rings: ringsBuild, ringsVals, ringsPaint};   // for wd6.js
   const wasShown = {};
   let sig = '', slow = 0;
   function tick() {
@@ -584,7 +585,9 @@
     root.append(c);
     // weather
     c = w2Card(L('Погода (квадрат)', 'Weather (square)'), L('Температура великими цифрами, а фон — небо за вікном: сонце, ніч, хмари, дощ, сніг. Місто — у картці «Погода».', 'The temperature in big digits on a background of the sky outside: sun, night, clouds, rain, snow. The city is set in the Weather card.'));
-    w2Inst(c, 'wxsq'); root.append(c);
+    w2Inst(c, 'wxsq'); b = w2El('div', 'w2-box'); c.append(b);
+    w2Sw(b, L('Подробиці', 'Details'), L('Як відчувається, вологість, вітер', 'Feels like, humidity, wind'), () => sq().wxsq.f ? 1 : 0, v => { sq().wxsq.f = v ? 1 : 0; sig = ''; });
+    w2Sw(b, L('Імовірність дощу', 'Chance of rain'), '', () => sq().wxsq.p ? 1 : 0, v => { sq().wxsq.p = v ? 1 : 0; sig = ''; }); root.append(c);
     // now playing
     c = w2Card(L('Зараз грає', 'Now playing'), L('Обкладинка на всю плитку, назва, прогрес і кнопки. Працює з будь-яким плеєром Windows (Spotify, браузер…).', 'The cover fills the tile, with title, progress and buttons. Works with any Windows player (Spotify, a browser…).'));
     w2Inst(c, 'nowp'); b = w2El('div', 'w2-box'); c.append(b);
@@ -592,7 +595,9 @@
     w2Sw(b, L('Довга назва біжить', 'A long title runs'), L('Коли починається пісня і під мишкою', 'When a song starts and under the mouse'), () => sq().nowp.m !== 0 ? 1 : 0, v => { sq().nowp.m = v ? 1 : 0; sig = ''; }); root.append(c);
     // batteries
     c = w2Card(L('Батареї', 'Batteries'), L('Кільця заряду: ноутбук і Bluetooth-пристрої (навушники, мишка, телефон). Які саме показувати — у картці «Віджет заряду».', 'Charge rings: the laptop and Bluetooth gadgets (headphones, mouse, phone). Which ones to show is set in the Battery widget card.'));
-    w2Inst(c, 'batr'); root.append(c);
+    w2Inst(c, 'batr'); b = w2El('div', 'w2-box'); c.append(b);
+    w2Sw(b, L('Ноутбук', 'Laptop'), '', () => state.pct.lap, v => { state.pct.lap = v; sig = ''; });
+    w2Sw(b, L('Бездротові пристрої', 'Wireless devices'), L('Навушники, мишка, геймпад, телефон', 'Headphones, mouse, gamepad, phone'), () => state.pct.dev, v => { state.pct.dev = v; sig = ''; }); root.append(c);
     ydAct.card(root);
     // reminders
     c = w2Card(L('Нагадування', 'Reminders'), L('Короткий список справ із датою. На столі клацни кружечок — і справу зроблено.', 'A short to-do list with dates. Click the ring on the desktop to tick one off.'));
@@ -622,6 +627,7 @@
       });
       if (!sq().rem.items.length) list.append(w2El('small', 'w2-devnone', L('Поки порожньо.', 'Nothing yet.')));
     });
+    w2Sw(b, L('Лише сьогоднішні', 'Only for today'), L('Разом із простроченими та без дати', 'With the late ones and the ones without a date'), () => sq().rem.td ? 1 : 0, v => { sq().rem.td = v ? 1 : 0; sig = ''; });
     w2Sw(b, L('Ховати зроблені', 'Hide the done ones'), '', () => sq().rem.hd ? 1 : 0, v => { sq().rem.hd = v ? 1 : 0; sig = ''; });
     const cl = w2El('button', 'wide-btn', L('Прибрати всі зроблені', 'Clear all done')); cl.type = 'button';
     cl.onclick = () => { sq().rem.items = sq().rem.items.filter(x => !x.done); commit(); }; b.append(cl);

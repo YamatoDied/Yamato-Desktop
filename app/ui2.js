@@ -43,8 +43,6 @@
   const topCard = c => !(c.parentElement && c.parentElement.closest('.layout-card'));
   function wkeyOf(card) {
     if (card.dataset.wkey) return card.dataset.wkey;
-    if (card.classList.contains('widgets-card')) return 'timer';
-    if (card.classList.contains('calc-card')) return 'calc';
     if (card.classList.contains('daily-card')) return 'daily';
     return '';
   }

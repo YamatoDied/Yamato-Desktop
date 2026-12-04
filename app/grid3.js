@@ -153,8 +153,8 @@
   function setSize(k, c, r) { const [w, h] = px(c, r); const g = window.ydStack && ydStack.group(k); (g || [k]).forEach(x => wzSetSize(x, w, h)); if (window.sqTick) sqTick(); requestAnimationFrame(() => { settle(k); if (typeof positionChips === 'function') positionChips(); }); }
   const sizeOf = k => { const e = $(elementIds[k]), s = scale(); return e && e.offsetWidth ? fit(e.offsetWidth / s, e.offsetHeight / s) : [1, 1]; };
   /* a widget that was just added gets a block size; the tall ones do not fit into one row. The squares are 1x1 already, a size chosen by hand stays */
-  const TALL = ['mediaHub', 'musicw', 'weather', 'pct', 'calc', 'aiPanel', 'wk1', 'wk2', 'wk3', 'wk4'];
-  const born = k => $(elementIds[k]).classList.contains('sq-widget') ? [1, 1] : [2, TALL.includes(k) ? 2 : 1];
+  const TALL = ['mediaHub', 'musicw', 'weather', 'pct', 'aiPanel', 'wk1', 'wk2', 'wk3', 'wk4'];
+  const born = k => $(elementIds[k]).classList.contains('sq-widget') ? fit(...wzDef(k)) : [2, TALL.includes(k) ? 2 : 1];
   function birth(k) { if (!on() || !isBlock(k) || state.wz.s[k] || $(elementIds[k]).classList.contains('sq-widget')) return; const p = px(...born(k)); wzSetSize(k, p[0], p[1]); }
   function split(k) { const g = ydStack.split(k); requestAnimationFrame(() => g.slice(1).forEach(settle)); }
   window.ydGrid = {field, free, born, moveTo, scale, visible: k => isBlock(k) && visible($(elementIds[k])), fit: (w, h) => { const s = fit(w, h); return px(s[0], s[1]); }, name: (w, h) => fit(w, h).join(' × '), settle, clear, birth, setSize, sizeOf, split, px, isBlock};

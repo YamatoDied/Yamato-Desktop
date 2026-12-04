@@ -380,7 +380,7 @@
     const rows = m.items.length ? m.items.map((it, i) => {
       const th = it.thumb ? `<span class="hub-th"><img src="${esc(it.thumb)}" alt="" loading="lazy" referrerpolicy="no-referrer"></span>` : '';
       return `<div class="hub-item${it.cur ? ' cur' : ''}"><div class="hub-row" role="button" tabindex="0" data-i="${i}"><span class="hub-n">${it.cur && play ? ic('play') : i + 1}</span>${th}<span class="hub-t"><b>${esc(it.title)}</b><small>${esc(it.sub)}</small></span><span class="hub-d">${it.dur ? fmt(it.dur) : ''}</span></div></div>`;
-    }).join('') : `<div class="hub-empty">${m.music ? L('Додай треки у вкладці МУЗИКА', 'Add tracks in the MUSIC tab') : L('Додай відео у вкладці ШПАЛЕРИ', 'Add videos in the WALLPAPERS tab')}</div>`;
+    }).join('') : `<button type="button" class="hub-empty">${m.music ? L('+ Додати музику', '+ Add music') : L('+ Додати відео', '+ Add videos')}</button>`;
     const cover = m.cover ? `<img src="${esc(m.cover)}" alt="" referrerpolicy="no-referrer">` : ic(m.music ? 'note' : 'film');
     const body = `<div class="mw-body"><div class="mw-album">${cover}</div><div class="mw-main"><div class="mw-track">${esc(m.title)}</div><div class="mw-artist">${esc(m.sub)}</div><div id="hubLoad" class="hub-load" hidden><i></i><span></span></div></div></div>
       ${tl}<div class="mw-row">${ctl}${vol}</div>${m.dl ? `<div class="hub-dl"><div class="hub-dl-bar"><i id="hubDlBar" style="width:${m.dlPct | 0}%"></i></div><div class="hub-dl-row"><span id="hubDlTxt">${esc(m.dl)}</span><button type="button" class="hub-dlx" data-a="dlx">${L('СКАСУВАТИ', 'CANCEL')}</button></div></div>` : ''}${m.vsw ? `<button type="button" class="hub-vsw ${m.vsw}" data-a="vsw" aria-pressed="${m.vsw === 'on'}" title="${m.vsw === 'on' ? L('Прибрати відео зі шпалер: повернуться звичайні шпалери. Відео не видаляється', 'Take the video off the wallpaper: the usual wallpapers come back. The video is kept') : L('Знову поставити відео на шпалери', 'Put the video on the wallpaper again')}">${m.vsw === 'on' ? L('ВИМКНУТИ ВІДЕО-ШПАЛЕРИ', 'SWITCH VIDEO WALLPAPER OFF') : L('УВІМКНУТИ ВІДЕО-ШПАЛЕРИ', 'SWITCH VIDEO WALLPAPER ON')}</button>` : ''}<div class="hub-list" role="list">${rows}</div>`;
@@ -411,7 +411,8 @@
     $('hubTop').querySelectorAll('.hub-mode-tab').forEach(b => b.onclick = e => { e.stopPropagation(); if (state.mediaHub.mode !== b.dataset.m) { state.mediaHub.mode = b.dataset.m; started = false; save(); paint(); } });
     const plSel = $('hubTop').querySelector('.hub-pl');
     if (plSel) { plSel.onclick = e => e.stopPropagation(); plSel.onchange = e => { e.stopPropagation(); if (state.userPlaylists[plSel.value]) { state.activePlaylistId = plSel.value; started = false; save(); paint(); } }; }   // another playlist from the tile itself (the same choice as in the MUSIC tab)
-    const B = $('hubBody');
+    const B = $('hubBody'), add = B.querySelector('.hub-empty'); root.classList.toggle('hub-nol', state.mediaHub.ls === 0);
+    if (add) add.onclick = e => { e.stopPropagation(); if (document.body.classList.contains('move-mode')) return; if (!editorOpen) setEditor(true); setTimeout(() => { const b = document.querySelector('.editor-tab[data-tab="' + (isVideo() ? 'style' : 'music') + '"]'); if (b) b.click(); }, 60); };
     B.querySelectorAll('.mw-ctl button').forEach(b => b.onclick = e => {
       e.stopPropagation(); const a = b.dataset.a;
       if (a === 'play') togglePlay(); else if (a === 'next') step(1); else if (a === 'prev') step(-1);

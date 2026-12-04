@@ -114,8 +114,10 @@
 
   /* ---------- 3. add widget ---------- */
   const GROUPS = [
-    {n: ['Квадратні', 'Squares'], k: ['face', 'cal', 'rings', 'wxsq', 'nowp', 'batr', 'act', 'rem']},
-    {n: ['Віджети', 'Widgets'], k: ['musicw', 'mediaHub', 'weather', 'notesPanel', 'daily', 'timer', 'progressPanel', 'sysPanel', 'mediaPanel', 'pct', 'calc', 'chaos', 'aiPanel']},
+    {n: ['Інформація', 'Information'], k: ['cal', 'nowp', 'rings', 'batr', 'wxsq', 'act', 'face', 'progressPanel']},
+    {n: ['Справи', 'To do'], k: ['timer', 'daily', 'rem', 'notesPanel', 'calc']},
+    {n: ['Більше', 'More'], k: ['mediaHub', 'aiPanel', 'chaos']},
+    {n: ['Старі', 'Old ones'], old: 1, k: ['musicw', 'weather', 'sysPanel', 'mediaPanel', 'pct']},   // every one has a newer twin above: only shown while it is on the desktop
     {n: ['Годинник і написи', 'Clock and labels'], k: ['heroGroup', 'analog', 'brand', 'custom1', 'custom2', 'custom3', 'bottomGrid']},
     {n: ['Майстерня', 'Workshop'], k: ['wk1', 'wk2', 'wk3', 'wk4']}
   ];
@@ -139,7 +141,7 @@
     sheet.append(top);
     const ok = keysOk();
     GROUPS.forEach(g => {
-      const ks = g.k.filter(k => ok.includes(k) && $(elementIds[k])); if (!ks.length) return;
+      const ks = g.k.filter(k => ok.includes(k) && $(elementIds[k]) && !(g.old && state.hidden[k])); if (!ks.length) return;
       sheet.append(mk('div', 'mv2-sh-h', L(g.n[0], g.n[1])));
       const grid = mk('div', 'mv2-sh-grid');
       ks.forEach(k => {
