@@ -15,7 +15,7 @@
 (function () {
   'use strict';
   if (typeof window === 'undefined') return;
-  const UA = () => !(window.state && state.uiLang === 'EN');
+  const UA = () => !(typeof state !== 'undefined' && state.uiLang === 'EN');
   const L = (u, e) => UA() ? u : e;
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));

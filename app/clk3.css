@@ -1,0 +1,36 @@
+/* clk3.css - 2.0: the Liquid Glass clock (design 40) and the dot-matrix clock of the Nothing style. Drawn by clk3.js */
+html body[data-dstyle="40"] #heroCopy{flex-direction:column-reverse!important;gap:0;background:none!important;border-color:transparent!important;border-left:0!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;padding:0!important}
+html body[data-dstyle="40"] #heroCopy::before,html body[data-dstyle="40"] #heroCopy::after{display:none!important}
+html body[data-dstyle="40"] #clock{font:500 clamp(96px,10.8vw,220px)/.86 var(--ck-sf)!important;position:relative;color:transparent!important;text-shadow:none!important;filter:none!important;background:none!important;
+  display:block!important;width:max-content;min-width:2.1em;height:.86em;margin:0 auto}
+html body[data-dstyle="40"] #clock>:not(#lgClock){display:none!important}
+html body[data-dstyle="40"] #date{margin:0 0 .15em!important;font:600 clamp(16px,1.32vw,26px)/1.2 var(--ck-sf)!important;--ls:.005em;color:rgba(255,255,255,.92)!important;text-shadow:0 1px 10px rgba(0,0,0,.35)!important}
+html body.lg-dark[data-dstyle="40"] #date{color:rgba(14,16,22,.82)!important;text-shadow:0 1px 10px rgba(255,255,255,.35)!important}
+#lgClock{position:relative;margin:0 auto}
+#lgClock>.lg-b,#lgClock>canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#lgClock>.lg-b{-webkit-mask-size:100% 100%;mask-size:100% 100%}
+#lgClock>canvas{filter:drop-shadow(0 .012em .02em rgba(0,0,0,.16))}
+
+#ndClock{--ndh:clamp(84px,8.6vw,170px);display:flex;flex-direction:column;align-items:center;gap:calc(var(--nd,var(--ndh))*.09)}
+#ndClock .nd-r{display:flex;align-items:flex-start;gap:.6em;height:var(--nd,var(--ndh))}
+#ndClock .nd-t{height:100%}
+#ndClock svg{height:100%;width:auto;overflow:visible;display:block}
+#ndClock rect{rx:.37px;transform-box:fill-box;transform-origin:center;transition:fill .5s ease,transform .55s cubic-bezier(.3,1.5,.5,1)}
+#ndClock.sq rect{rx:.12px}
+#ndClock rect.on{fill:#fff}
+#ndClock rect.off{fill:rgba(255,255,255,.085);transform:scale(.72)}
+#ndClock rect.no{fill:rgba(255,255,255,0);transform:scale(.3)}
+#ndClock rect.cl{fill:var(--ys-red,#ff2b2b)}
+#ndClock.off2 rect.cl{fill:rgba(255,43,43,.22);transform:scale(.8)}
+#ndClock.gl .nd-t svg{filter:drop-shadow(0 0 calc(var(--nd,var(--ndh))*.045) rgba(255,255,255,.42))}
+#ndClock span:empty{display:none}
+#ndClock span{font:500 clamp(13px,1.1vw,20px)/1 "Cascadia Mono","Consolas",monospace;letter-spacing:.2em;color:rgba(255,255,255,.7);padding-top:.3em}
+#ndClock .nd-s{align-self:stretch;display:flex;justify-content:space-between}
+#ndClock .nd-s:empty,#ndClock .nd-d:empty{display:none}
+#ndClock .nd-s i{width:calc(var(--nd,var(--ndh))*.028);aspect-ratio:1;border-radius:50%;background:rgba(255,255,255,.16);transition:background-color .6s ease}
+#ndClock.sq .nd-s i{border-radius:15%}
+#ndClock .nd-s i.p{background:rgba(255,255,255,.75)}
+#ndClock .nd-s i.n{background:var(--ys-red,#ff2b2b);box-shadow:0 0 6px rgba(255,43,43,.8)}
+#ndClock .nd-d{height:calc(var(--nd,var(--ndh))*.17)}
+#ndClock .nd-d rect.on{fill:rgba(255,255,255,.85)}
+body.nd-dd #heroCopy #date{display:none!important}

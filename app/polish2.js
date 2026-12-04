@@ -28,7 +28,7 @@
     }).join('');
   }
   /* 2.0 stage 4 (H): the settings window too - but not the live widget previews inside it (the Workshop templates, widget faces) */
-  const ROOTS = ['#edgeUi', '#moveBar', '#moveLayer', '#kbSheet', '#aiChat', '#toast', '.editor-shell'];
+  const ROOTS = ['#moveBar', '#moveLayer', '#kbSheet', '#aiChat', '#toast', '.editor-shell'];
   const SKIP = '.wk-widget,.wk-tpl-pv,.panel-code,.wk-lbl,.wk-b,.s2-ys-pv,.lk-pv,.ydg-pv,.clock-preview,.ck-pv,.qs-th,textarea,input,code,pre';
   function softIn(root) {
     const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); let n;

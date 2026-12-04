@@ -49,9 +49,10 @@
     return '';
   }
   const isOn = k => { try { return !state.hidden[k]; } catch (_) { return false; } };
+  const put = (e, s) => { if (e.textContent.toLowerCase() !== s.toLowerCase()) e.textContent = s; };   // polish2.js shows it in sentence case: not a change. Comparing the exact text made the two files rewrite each other 16 times a second, for ever
   function paintPill(p, k) {
     const on = isOn(k), tx = on ? L('on') : L('off');
-    if (p.textContent !== tx) p.textContent = tx;
+    put(p, tx);
     if (p.classList.contains('on') !== on) p.classList.toggle('on', on);
     const cd = p.closest('.layout-card'); if (cd && cd.classList.contains('w2-on') !== on) cd.classList.toggle('w2-on', on);   // Release 1.2 part 8.5: the green tile glow for EVERY widget (Chaos has its own install bar and never got it)
   }
@@ -90,11 +91,11 @@
       if (!g1) { g1 = el('div', 'ed-group ed-g1'); root.append(g1); }
       if (!g2) { g2 = el('div', 'ed-group ed-g2'); root.append(g2); }
       let gx = root.querySelector(':scope > .ed-gx'); if (!gx) { gx = el('div', 'ed-group ed-gx'); root.append(gx); }   // 1.3: the standard widgets (bottom row) are a group of their own, the other widgets are below it
-      if (gx.textContent !== L('gX')) gx.textContent = L('gX');
+      put(gx, L('gX'));
       let gy = root.querySelector(':scope > .ed-gy'); if (!gy) { gy = el('div', 'ed-group ed-gy'); root.append(gy); }   // 1.3 part 46: the extra widgets are two groups: daily (timer, tasks, calculator, battery) and online / special (weather, AI, chaos)
-      if (gy.textContent !== L('gY')) gy.textContent = L('gY');
-      if (g1.textContent !== L('gW')) g1.textContent = L('gW');
-      if (g2.textContent !== L('gL')) g2.textContent = L('gL');
+      put(gy, L('gY'));
+      put(g1, L('gW'));
+      put(g2, L('gL'));
     }
     if (obs) obs.takeRecords();
   }

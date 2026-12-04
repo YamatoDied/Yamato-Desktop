@@ -12,9 +12,10 @@
   if (typeof state === 'undefined' || typeof HOST === 'undefined') return;
   const L = (u, e) => state.uiLang === 'UA' ? u : e;
   const H = {'X-YD': '1'};
+  const el = (t, c, h) => { const e = document.createElement(t); if (c) e.className = c; if (h != null) e.innerHTML = h; return e; };
   const MO = id => (state.mons && state.mons.m && state.mons.m[id]) || null;
   const own = id => { if (!state.mons) state.mons = {snd: 0, m: {}}; if (!state.mons.m) state.mons.m = {}; return state.mons.m[id] || (state.mons.m[id] = {p: 0, dim: -1, bl: -1, fit: -1}); };
-  const tidy = id => { const o = state.mons.m[id]; if (o && !o.p && !(o.dim >= 0) && !(o.bl >= 0) && !(o.fit >= 0)) delete state.mons.m[id]; };
+  const tidy = id => { const o = state.mons.m[id]; if (o && !o.p && !o.own && !(o.dim >= 0) && !(o.bl >= 0) && !(o.fit >= 0)) delete state.mons.m[id]; };
 
   /* ---------- apply to THIS page (every monitor runs it) ---------- */
   function apply() {
@@ -32,10 +33,25 @@
       apply(); return true;
     } catch (_) { return false; }
   };
+  if (OWN) { try { monLive(hostLoad('/__state').text); } catch (_) {} }   // the monitor card belongs to the main settings
   apply();
   document.addEventListener('yd-state', apply);
 
-  if (SECONDARY) return;   // the card exists only on the primary monitor (it is the one that edits)
+  /* this screen: its own settings or the same as the main one (a card on the first settings page of every extra monitor) */
+  function ownSet(id, on) {   // written into the MAIN settings file; every page hears about it (script.js) and the screen reloads itself
+    return fetch('/__state', {headers: H, cache: 'no-store'}).then(r => r.json()).then(s => {
+      const M2 = s.mons = s.mons || {snd: 0, m: {}}; M2.m = M2.m || {}; M2.m[id] = Object.assign({p: 0, dim: -1, bl: -1, fit: -1}, M2.m[id], {own: on ? 1 : 0});
+      return fetch('/__state?by=' + MON, {method: 'POST', headers: {'X-YD': '1', 'Content-Type': 'application/json'}, body: JSON.stringify(s)});
+    });
+  }
+  if (EXTRA && window.addEventListener) addEventListener('load', () => { if (!window.ydPages) return; ydPages(() => {
+    const pg = document.querySelector('.editor-page[data-page="home"]'); if (!pg || pg.querySelector('.mon-own')) return;
+    const c = el('div', 'layout-card mon-own'); c.style.cssText = 'flex:none;order:-1';
+    c.append(el('div', 'card-title', L('Цей екран', 'This screen')), sw(OWN, L('Незалежні налаштування на цьому екрані', 'Own settings on this screen'), L('Увімкнено: свої шпалери, віджети, розкладка й стиль. Вимкнено: усе як на головному екрані.', 'On: its own wallpaper, widgets, layout and style. Off: the same as the main screen.'), () => hostFlush().then(() => ownSet(MON, !OWN)).then(() => setTimeout(() => location.reload(), 300))));
+    pg.prepend(c);
+  }); });
+
+  if (EXTRA) return;   // the card exists only on the primary monitor (it is the one that edits)
 
   /* ---------- the list of monitors (host: /__mons); an old host without it -> two monitors ---------- */
   let list = [0, 1], lastFetch = 0, hostList = false;
@@ -47,7 +63,6 @@
   }
 
   /* ---------- the card ---------- */
-  const el = (t, c, h) => { const e = document.createElement(t); if (c) e.className = c; if (h != null) e.innerHTML = h; return e; };
   let card = null, rowsBox = null, hint = null, openMonId = 0;
   const CHG = fn => { fn(); save(); apply(); render(); };
   function sw(on, label, small, onclick) {
@@ -86,6 +101,7 @@
     /* collapsible settings body */
     const body = el('div', 'mon-body-collapse' + (isOpen ? ' open' : ''));
     body.append(sw(paused, L('Пауза', 'Pause'), L('Шпалери на цьому моніторі завмирають: відео стоїть, анімації спинено, процесор не вантажиться. Інші монітори працюють далі', 'The wallpaper on this monitor freezes: the video stops, animations stop, no CPU is used. The other monitors keep going'), () => CHG(() => { const x = own(id); x.p = x.p ? 0 : 1; tidy(id); })));
+    if (!isP) body.append(sw(o && o.own, L('Незалежні налаштування на цьому екрані', 'Own settings on this screen'), L('Увімкнено: свої шпалери, віджети, розкладка й стиль (налаштовуються на тому екрані). Вимкнено: усе як тут.', 'On: its own wallpaper, widgets, layout and style (set on that screen). Off: the same as here.'), () => CHG(() => { const x = own(id); x.own = x.own ? 0 : 1; tidy(id); })));
     const sd = el('div', 'ex-field mon-snd'); sd.append(el('span', '', L('Звук шпалер', 'Wallpaper sound')));
     const sb = el('button', 'mini-btn' + (snd ? ' active' : ''), snd ? L('ГРАЄ ТУТ', 'PLAYS HERE') : L('ГРАТИ ТУТ', 'PLAY HERE')); sb.type = 'button';
     sb.onclick = () => { if (snd) return; CHG(() => { if (!state.mons) state.mons = {snd: 0, m: {}}; state.mons.snd = id; }); };
@@ -105,6 +121,10 @@
     box.innerHTML = ''; list.forEach(id => box.append(row(id)));
     state.mons && Object.keys(state.mons.m || {}).forEach(k => { k = +k; if (!list.includes(k) && state.mons.m[k] && state.mons.m[k].p) { /* a paused monitor that is not on the list now (unplugged): still can be resumed */ box.append(row(k)); } });
   }
+  function syncRow() {
+    const r = sw(!(state.mons && state.mons.sync === 0), L('Однакові шпалери рухаються синхронно', 'The same wallpaper moves in step'), L('Відео або жива сцена йде однаково на всіх екранах. Вимкнено: кожен екран сам по собі.', 'A video or a living scene runs in step on all screens. Off: every screen on its own.'), () => CHG(() => { if (!state.mons) state.mons = {snd: 0, m: {}}; state.mons.sync = state.mons.sync === 0 ? 1 : 0; const n = syncRow(); r.replaceWith(n); }));
+    return r;
+  }
   function render() {
     if (!card) return;
     fillRows(rowsBox);
@@ -115,7 +135,7 @@
     card = el('div', 'layout-card mon-card');
     card.append(el('div', 'card-title', L('МОНІТОРИ: ПАУЗА Й НАЛАШТУВАННЯ', 'MONITORS: PAUSE AND SETTINGS')));
     card.append(el('p', 'mb-lead', L('Натисни на монітор, щоб висунути його параметри. Кожен монітор можна налаштувати окремо. Звук шпалер грає лише з одного монітора.', 'Click on a monitor to slide out its settings. Each monitor can be customized individually. Wallpaper sound plays from ONE monitor only.')));
-    rowsBox = el('div', 'mon-rows'); hint = el('div', 'mb-hint');
+    card.append(syncRow()); rowsBox = el('div', 'mon-rows'); hint = el('div', 'mb-hint');
     card.append(rowsBox, hint); sp.append(card); render(); fetchList(render);
   }
 

@@ -37,10 +37,10 @@
   window.wzApply = apply;
   /* 4.2: lock - a locked widget cannot be moved (mouse or arrow keys) and its resize handles are off; sizes can still be typed in */
   const lang = () => state.uiLang === 'EN' ? 1 : 0;
-  const NAMES = {timer: ['Таймер', 'Timer'], daily: ['Задачі', 'Daily'], calc: ['Калькулятор', 'Calculator'], pct: ['Відсотки / заряд', 'Percent / battery'], musicw: ['Музика', 'Music'], aiPanel: ['ШІ-помічник', 'AI assistant'], weather: ['Погода', 'Weather'], notesPanel: ['Нотатки', 'Notes'], progressPanel: ['Прогрес', 'Progress'], sysPanel: ['Система', 'System'], mediaPanel: ['Плеєр (панель)', 'Player (panel)'], chaos: ['Хаос', 'Chaos'], cal: ['Календар', 'Calendar'], rem: ['Нагадування', 'Reminders'], face: ['Циферблат', 'Clock face'], rings: ['Кільця', 'Rings'], nowp: ['Зараз грає', 'Now playing'], wxsq: ['Погода (квадрат)', 'Weather (square)'], batr: ['Батареї', 'Batteries']};
+  const NAMES = {timer: ['Таймер', 'Timer'], daily: ['Задачі', 'Daily'], calc: ['Калькулятор', 'Calculator'], pct: ['Відсотки / заряд', 'Percent / battery'], musicw: ['Музика', 'Music'], aiPanel: ['ШІ-помічник', 'AI assistant'], weather: ['Погода', 'Weather'], notesPanel: ['Нотатки', 'Notes'], progressPanel: ['Прогрес', 'Progress'], sysPanel: ['Система', 'System'], mediaPanel: ['Плеєр (панель)', 'Player (panel)'], chaos: ['Хаос', 'Chaos'], cal: ['Календар', 'Calendar'], rem: ['Нагадування', 'Reminders'], face: ['Циферблат', 'Clock face'], rings: ['Комп’ютер', 'Computer'], nowp: ['Зараз грає', 'Now playing'], wxsq: ['Погода (квадрат)', 'Weather (square)'], batr: ['Батареї', 'Batteries']};
   const T = {lock: ['Заблокувати віджет (не посунеш випадково)', 'Lock widget (cannot be moved by accident)'], unlock: ['Розблокувати віджет', 'Unlock widget'], same: ['= як у…', '= same as…'],
     locked: ['Заблоковано', 'Locked'], lockS: ['Заблокувати', 'Lock'], w: ['Ширина', 'Width'], h: ['Висота', 'Height'], def: ['Розмір за замовчуванням', 'Default size']};
-  const tt = k => T[k][lang()], nm = k => NAMES[k][lang()];
+  const tt = k => T[k][lang()], nm = k => NAMES[k] ? NAMES[k][lang()] : window.t(chipNames[k]);   // the rest (media hub, own widgets) has its name in script.js
   const isLocked = k => !!(state.wz.lk && state.wz.lk[k]);
   window.wzLocked = isLocked;
   function setLock(k, v) { if (!state.wz.lk) state.wz.lk = {}; if (v) state.wz.lk[k] = 1; else delete state.wz.lk[k]; save(); lockClass(); if (hov) place(); }
@@ -115,19 +115,19 @@
   }
   function move(e) {
     const R = RZ, w = el(R.k); if (!w) return;
-    const free = e.altKey, lk = [null, null]; let nw = R.w0, nh = R.h0;
+    const blk = !e.altKey && window.ydGrid && ydGrid.on() && ydGrid.isBlock(R.k), free = e.altKey || blk, lk = [null, null]; let nw = R.w0, nh = R.h0;
     if (R.m !== 'y') { nw = clamp(R.w0 + (e.clientX - R.sx) / R.ux, MIN[0], MAX[0]); R.cur[0] = nw; if (!free) { const s = nearest(R.xs, nw, SNAP_PX / R.ux); if (s != null) { nw = s; lk[0] = s; } } }
     if (R.m !== 'x') { nh = clamp(R.h0 + (e.clientY - R.sy) / R.uy, MIN[1], MAX[1]); R.cur[1] = nh; if (!free) { const s = nearest(R.ys, nh, SNAP_PX / R.uy); if (s != null) { nh = s; lk[1] = s; } } }
-    nw = Math.round(nw); nh = Math.round(nh);
-    state.wz.s[R.k] = [nw, nh]; apply(); keepCorner(R, w); place(); drawGuides(R, w, lk);
-    tip.textContent = nw + ' \u00d7 ' + nh + (lk[0] != null || lk[1] != null ? '  \u25cf' : '');
+    nw = Math.round(nw); nh = Math.round(nh); if (blk) [nw, nh] = ydGrid.fit(nw, nh);   // the block grid: jumps from size to size
+    state.wz.s[R.k] = [nw, nh]; apply(); keepCorner(R, w); place(); if (!blk) drawGuides(R, w, lk);
+    tip.textContent = blk ? ydGrid.name(nw, nh) : nw + ' \u00d7 ' + nh + (lk[0] != null || lk[1] != null ? '  \u25cf' : '');
     tip.style.left = clamp(e.clientX + 18, 4, innerWidth - 130) + 'px'; tip.style.top = clamp(e.clientY + 18, 4, innerHeight - 34) + 'px'; tip.classList.add('show');
   }
   function end(cancel) {
     const R = RZ; if (!R) return; RZ = null;
     R.g.forEach(o => o.g.remove()); tip.classList.remove('show'); document.body.classList.remove('wgrz-busy'); delete document.body.dataset.wgm;
     if (cancel) { if (R.prev) state.wz.s[R.k] = R.prev; else delete state.wz.s[R.k]; apply(); state.offsets[R.k] = R.off0; setOffset(R.k, R.off0[0], R.off0[1]); }
-    save(); place();
+    save(); place(); if (window.sqTick) sqTick(); if (!cancel && window.ydGrid) setTimeout(() => ydGrid.settle(R.k), 60);
   }
   function reset(h) {
     const k = hov, w = k && el(k); if (!k || !w) return; const r = w.getBoundingClientRect(), R = {k, left0: r.left, top0: r.top};
@@ -165,7 +165,7 @@
   function ckStyle(k) {
     const c = CKS[k], e = ckEl(k); if (!e) return; const v = state.clk[c.key];
     e.style.zoom = v ? 1 : state.clk[c.zk] / 100;
-    if (k === 'clk') e.style.fontSize = v ? v + 'px' : ''; else e.style.width = v ? v + 'px' : '';
+    if (k === 'clk') e.style.setProperty('font-size', v ? v + 'px' : '', 'important'); else e.style.width = v ? v + 'px' : '';
   }
   function ckCur(k) {
     const c = CKS[k], v = state.clk[c.key]; if (v) return v; const e = ckEl(k); if (!e) return c.dflt;

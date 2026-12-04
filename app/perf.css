@@ -31,6 +31,7 @@
 
 /* ---- CSS switches ---- */
 /* no backdrop-filter (the glass behind panels): the most expensive thing on big areas over an animated wallpaper */
+html.pf-bdfade *{transition:backdrop-filter .8s ease!important}
 html.pf-nobd *,html.pf-nobd *::before,html.pf-nobd *::after{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 /* endless animations of the interface run once (not the wallpaper, not the colon of the clock, not the Edit window) */
 html.pf-noanim body *:not(.wallpaper):not(.wallpaper *):not(.clock i):not(.editor-overlay *):not(.editor-overlay){animation-iteration-count:1!important}
@@ -71,3 +72,6 @@ html.pf-still .wallpaper,html.pf-still .wallpaper *,html.pf-still .wallpaper::be
 html.pf-stress-blur-active body *{-webkit-backdrop-filter:blur(28px)!important;backdrop-filter:blur(28px)!important;box-shadow:0 0 35px rgba(0,160,255,.5)!important}
 html.pf-stress-dom-active body *{animation:pfStressSpin .35s infinite linear!important}
 @keyframes pfStressSpin{0%{transform:scale(1) rotate(0deg)}50%{transform:scale(1.02) rotate(1deg)}100%{transform:scale(1) rotate(0deg)}}
+
+/* the closed settings window holds 6000 of the page's 7000 elements: the browser skips them (style, layout) until it opens; a short delay lets the closing fade finish */
+.editor-overlay:not(.open)>.editor-shell{content-visibility:hidden;transition:content-visibility .35s allow-discrete}

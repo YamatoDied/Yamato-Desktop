@@ -4,11 +4,11 @@
    The model can only do a short list of cosmetic actions (see ACTIONS); every action is validated here and can be undone. */
 
 const AI_HOST = HOST;                    // needs the standalone host
-const AI_PRIMARY = HOST && !SECONDARY;   // only the primary monitor talks to the model and writes settings
+const AI_PRIMARY = HOST && !EXTRA;   // only the primary monitor talks to the model and writes settings
 const AI_UNDO_MAX = 15;
 const AI_LOG_MAX = 60;    // Release 1.1 part 8: the chat is remembered again (kept in the settings, survives a restart)
 const AI_HIST_MAX = 40;   // messages kept for the model in memory (a plain chat sends up to 20 of them)
-const AI_DEFAULT = {on: false, provider: 'ollama', pm: {}, base: '', model: '', voiceLang: 'auto', greet: true, autoListen: true, greeting: {date: '', text: '', fb: false}, last: {q: '', a: ''}, undo: [], base: null, log: []};
+const AI_DEFAULT = {on: false, provider: 'ollama', pm: {}, base: '', model: '', voiceLang: 'auto', greet: true, autoListen: true, greeting: {date: '', text: '', fb: false}, last: {q: '', a: ''}, undo: [], snap0: null, log: []};
 
 const AI_PROV = {
   ollama: {name: 'Ollama (local)', cloud: false},
@@ -131,7 +131,7 @@ function A() {
   a.last.q = typeof a.last.q === 'string' ? a.last.q.slice(0, 120) : ''; a.last.a = typeof a.last.a === 'string' ? a.last.a.slice(0, 220) : '';
   if (!Array.isArray(a.undo)) a.undo = [];
   a.undo = a.undo.filter(s => s && typeof s === 'object').slice(-AI_UNDO_MAX);
-  if (!a.base || typeof a.base !== 'object') a.base = null;
+  if (!a.snap0 || typeof a.snap0 !== 'object') a.snap0 = null;   // the desktop before the first AI change (it was called 'base' like the server address above, so each wiped the other)
   if (!Array.isArray(a.log)) a.log = [];
   a.log = a.log.filter(x => x && typeof x.t === 'string' && (x.c === 'user' || x.c === 'bot')).slice(-AI_LOG_MAX).map(x => ({c: x.c, t: x.t.slice(0, 700)}));
   return a;
@@ -431,7 +431,7 @@ function aiRenderSwitches() {
   const v = $('aiVoiceLang'); if (v) v.value = a.voiceLang;
   const n = a.undo.length;
   ['aiUndoBtn', 'aiUndoTop'].forEach(id => { const b = $(id); if (b) b.disabled = n === 0; });
-  ['aiRestoreBtn', 'aiRestoreTop'].forEach(id => { const b = $(id); if (b) b.disabled = !a.base; });
+  ['aiRestoreBtn', 'aiRestoreTop'].forEach(id => { const b = $(id); if (b) b.disabled = !a.snap0; });
 }
 function aiRenderAll() { aiRenderPanel(); aiRenderStatus(); aiRenderSwitches(); const i = $('aiInput'); if (i) i.placeholder = t('aiPlaceholder'); }
 
@@ -497,13 +497,13 @@ function applySnap(s) {
 function aiUndo() {
   const a = A();
   if (!a.undo.length) return false;
-  applySnap(a.undo.pop()); if (!a.undo.length) a.base = null;
+  applySnap(a.undo.pop()); if (!a.undo.length) a.snap0 = null;
   save(); aiRenderSwitches(); return true;
 }
 function aiRestore() {
   const a = A();
-  if (!a.base) return false;
-  const b = a.base; a.undo = []; a.base = null; applySnap(b); save(); aiRenderSwitches(); return true;
+  if (!a.snap0) return false;
+  const b = a.snap0; a.undo = []; a.snap0 = null; applySnap(b); save(); aiRenderSwitches(); return true;
 }
 
 /* ---------- actions the model may request ---------- */
@@ -752,7 +752,7 @@ function aiRun(actions) {
       if (msg) done.push(msg); else failed.push(`${act.type} (${tr('aiBad')})`);
     }
     if (done.length) {
-      if (!a.undo.length && !a.base) a.base = before;
+      if (!a.undo.length && !a.snap0) a.snap0 = before;
       a.undo.push(before); a.undo = a.undo.slice(-AI_UNDO_MAX);
       sanitize(state); refreshAfterChange();
     }

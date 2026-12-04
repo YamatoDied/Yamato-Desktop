@@ -18,19 +18,19 @@
     const nextChange = (t, s, e) => { const k = Math.round(parseFloat((((t - s) / (e - s)) * 100).toFixed(2)) * 100); return s + (k + .5) / 10000 * (e - s) - 1; };   // from the SHOWN number
     let b = null, next = 0, last = -1, bars = false;
     function mine(now) {
-      const E = clockEls, t = +now;
+      const E = clockEls, ms = +now;   // not "t": that is the translate function (its shadow broke this whole part)
       setText(E.ch, pad2(clkHour(now.getHours()))); setText(E.cm, pad2(now.getMinutes())); setText(E.cs, pad2(now.getSeconds())); setText(E.date, fmtDate(now));   // the clock itself: unchanged
       if (E.dayPct._v == null) next = 0;   // forceClockUpdate() cleared the texts: draw everything again
-      if (b && t >= last && t < next) return;
-      last = t;
-      if (!b || t < b.dS || t >= b.dE || t >= b.wE || t >= b.mE || t >= b.yE) b = bounds(now);
-      const p = [(t - b.dS) / (b.dE - b.dS) * 100, (t - b.wS) / (b.wE - b.wS) * 100, (t - b.mS) / (b.mE - b.mS) * 100, (t - b.yS) / (b.yE - b.yS) * 100];
+      if (b && ms >= last && ms < next) return;
+      last = ms;
+      if (!b || ms < b.dS || ms >= b.dE || ms >= b.wE || ms >= b.mE || ms >= b.yE) b = bounds(now);
+      const p = [(ms - b.dS) / (b.dE - b.dS) * 100, (ms - b.wS) / (b.wE - b.wS) * 100, (ms - b.mS) / (b.mE - b.mS) * 100, (ms - b.yS) / (b.yE - b.yS) * 100];
       for (let i = 0; i < 4; i++) {
         const v = Math.max(0, Math.min(100, p[i])), n = NM[i];
         if (setTextChanged(E[n + 'Pct'], p[i].toFixed(2) + '%')) E[n + 'Bar'].style[bars ? 'transform' : 'width'] = bars ? 'scaleX(' + v / 100 + ')' : v + '%';
       }
       setText(E.dayCounter, t('dayWord') + ' ' + (Math.round((b.dS - b.yS) / 86400000) + 1) + ' / ' + Math.round((b.yE - b.yS) / 86400000));
-      next = Math.min(nextChange(t, b.dS, b.dE), nextChange(t, b.wS, b.wE), nextChange(t, b.mS, b.mE), nextChange(t, b.yS, b.yE), b.dE, b.wE, b.mE, b.yE);
+      next = Math.min(nextChange(ms, b.dS, b.dE), nextChange(ms, b.wS, b.wE), nextChange(ms, b.mS, b.mE), nextChange(ms, b.yS, b.yE), b.dE, b.wE, b.mE, b.yE);
     }
     const setTextChanged = (el, v) => { if (el._v !== v) { el._v = v; el.textContent = v; return true; } return false; };
     const snap = () => NM.map(n => clockEls[n + 'Pct'].textContent).join('|') + clockEls.dayCounter.textContent + clockEls.ch.textContent + clockEls.cm.textContent;

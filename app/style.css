@@ -26,9 +26,8 @@ body:not(.swin) #bottomGrid.bg-gap>.mw-widget.mw-docked:not(.wg-custom){width:au
 .panel-head{display:flex;justify-content:space-between;align-items:center;font-size:11px;font-weight:600;letter-spacing:.12em;color:var(--accent);padding-bottom:12px;border-bottom:1px solid rgba(var(--t),.08)}.panel-code{color:rgba(var(--t),.45);font-size:10px;font-family:var(--font-mono)}
 .note-display{margin-top:19px;font-size:var(--note-fs,16px);line-height:1.58;color:rgba(var(--t),.92);min-height:66px;white-space:pre-wrap;word-break:break-word}.progress-metrics{display:grid;grid-template-columns:1fr 1fr 1fr;gap:17px;margin-top:19px}.metric{min-width:0}.metric>div:first-child{display:flex;justify-content:space-between;gap:7px;font-size:12px;letter-spacing:.08em;color:rgba(var(--t),.6)}.metric b{font-family:var(--font-mono);font-size:13px;font-weight:500;color:var(--text)}.bar{height:3px;background:rgba(var(--t),.10);margin-top:9px;overflow:hidden}.bar i{display:block;width:0;height:100%;background:var(--accent);transition:width .75s cubic-bezier(.2,.75,.2,1)}.day-counter{margin-top:18px;font-size:11px;font-family:var(--font-mono);letter-spacing:.08em;color:rgba(var(--t),.45)}
 .media-body{display:grid;grid-template-columns:52px minmax(0,1fr);align-items:center;gap:12px;margin-top:18px}.album{width:52px;height:52px;border:1px solid rgba(var(--t),.11);display:grid;place-items:center;color:var(--accent);font-size:21px;background:rgba(var(--p),.18);overflow:hidden;border-radius:2px}.album img{width:100%;height:100%;object-fit:cover}.media-main{min-width:0}.track{font-size:14px;color:rgba(var(--t),.92);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.artist{margin-top:6px;font-size:11px;color:rgba(var(--t),.40);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.media-controls{display:flex;align-items:center;gap:5px}.media-controls button{width:31px;height:30px;border:1px solid rgba(var(--t),.12);background:rgba(var(--t),.025);color:rgba(var(--a),.45);font:14px var(--font);cursor:not-allowed;opacity:.55}.equalizer{display:flex;align-items:end;gap:3px;height:15px;margin-top:13px;opacity:.72}.equalizer i{width:2px;height:25%;background:var(--accent);animation:none}@keyframes beat{0%{height:20%;transform:scaleY(.72)}50%{height:75%;transform:scaleY(1)}100%{height:95%;transform:scaleY(.78)}}.equalizer.playing i{animation:beat .9s ease-in-out infinite}.equalizer.playing i:nth-child(2){animation-delay:-.2s}.equalizer.playing i:nth-child(3){animation-delay:-.5s}.equalizer.playing i:nth-child(4){animation-delay:-.1s}.equalizer.playing i:nth-child(5){animation-delay:-.35s}.equalizer.playing i:nth-child(6){animation-delay:-.6s}.equalizer.playing i:nth-child(7){animation-delay:-.28s}.equalizer.playing i:nth-child(8){animation-delay:-.45s}
-.moveable{transform:translate(var(--move-x,0),var(--move-y,0))}@supports (width:round(1.5px,1px)){.moveable{transform:translate(round(var(--move-x,0px),1px),round(var(--move-y,0px),1px))}}/* Stage 1: whole pixels, a widget moved to 12.3vh no longer sits on a half pixel (blurry text) */.custom-label{position:absolute;z-index:5;font-size:13px;letter-spacing:.12em;color:rgba(var(--t),.65);white-space:nowrap;text-shadow:0 1px 8px rgba(0,0,0,.6);transition:opacity .35s ease}.custom-label[data-key="custom1"]{left:16.5%;top:28%}.custom-label[data-key="custom2"]{right:4.2%;top:28%}.custom-label[data-key="custom3"]{left:50%;top:17%;transform:translate(calc(-50% + var(--move-x,0)),var(--move-y,0))}
+.moveable{transform:translate(var(--move-x,0),var(--move-y,0)) scale(var(--sc))}@supports (width:round(1.5px,1px)){.moveable{transform:translate(round(var(--move-x,0px),1px),round(var(--move-y,0px),1px)) scale(var(--sc))}}/* --sc = the size of a widget under the mouse, while dragged, at its entrance. Not the "scale" property: that one also multiplies the move offset, the widget jumped aside */@property --sc{syntax:"<number>";inherits:false;initial-value:1}/* Stage 1: whole pixels, a widget moved to 12.3vh no longer sits on a half pixel (blurry text) */.custom-label{position:absolute;z-index:5;font-size:13px;letter-spacing:.12em;color:rgba(var(--t),.65);white-space:nowrap;text-shadow:0 1px 8px rgba(0,0,0,.6);transition:opacity .35s ease}.custom-label[data-key="custom1"]{left:16.5%;top:28%}.custom-label[data-key="custom2"]{right:4.2%;top:28%}.custom-label[data-key="custom3"]{left:50%;top:17%;transform:translate(calc(-50% + var(--move-x,0)),var(--move-y,0))}
 
-.open-editor{position:absolute;z-index:30;right:2.4%;top:50%;transform:translateY(-50%);border:1px solid rgba(var(--a),.24);background:rgba(var(--p),.38);color:var(--accent);font:12px var(--font);letter-spacing:.14em;padding:10px 13px;border-radius:4px;cursor:pointer;opacity:.48;backdrop-filter:blur(4px);transition:opacity .3s ease,transform .3s ease,background-color .3s ease}.open-editor:hover{opacity:.85;background:rgba(var(--p),.58)}
 .editor-overlay{position:fixed;inset:0;z-index:100;display:flex;visibility:hidden;opacity:0;transition:opacity .4s ease,visibility 0s .4s;background:rgba(0,0,0,.64);backdrop-filter:blur(8px);align-items:center;justify-content:center}.editor-overlay.open{visibility:visible;opacity:1;transition:opacity .4s ease}.editor-shell{width:min(1000px,94vw);height:min(720px,92vh);transform:translateY(22px) scale(.97);transition:transform .5s cubic-bezier(.2,.8,.2,1);position:relative;background:#10171e;border:1px solid rgba(255,255,255,.13);box-shadow:0 25px 80px rgba(0,0,0,.5);color:#eaf0f4;display:flex;flex-direction:column;overflow:hidden}
 .editor-head{height:70px;display:flex;align-items:center;justify-content:space-between;padding:0 22px;border-bottom:1px solid rgba(255,255,255,.08);flex:none}.editor-kicker{font-size:10px;font-weight:600;letter-spacing:.1em;color:#6e9cc2}.editor-title{font-size:22px;font-weight:600;margin-top:5px}.header-actions{display:flex;align-items:center;gap:12px}.language-switch{display:flex;border:1px solid rgba(255,255,255,.10);overflow:hidden}.lang-btn{width:45px;height:33px;border:0;background:#0c141b;color:rgba(255,255,255,.45);font:11px var(--font);cursor:pointer}.lang-btn.active{color:#a9cde4;background:#15212b}.editor-close{border:1px solid rgba(255,255,255,.13);background:none;color:#dfe7eb;font-size:28px;line-height:1;width:41px;height:41px;cursor:pointer}.editor-tabs{height:54px;display:flex;border-bottom:1px solid rgba(255,255,255,.08);flex:none}.editor-tab{flex:1;border:0;border-right:1px solid rgba(255,255,255,.05);background:#0e151c;color:rgba(231,238,243,.65);font:12px var(--font);font-weight:500;letter-spacing:.08em;cursor:pointer;transition:background .25s ease,color .25s ease}.editor-tab.active,.editor-tab:hover{color:#9ec5df;background:#121c24}.editor-pages{position:relative;flex:1;min-height:0;overflow:hidden}.editor-page{display:none;height:100%;padding:20px 22px;overflow-y:auto}.editor-page.active{display:block;animation:pageIn .5s cubic-bezier(.2,.8,.2,1)}.page-heading{height:49px;margin-bottom:11px}.page-heading h2{margin:0;font-size:22px;font-weight:600}.page-heading p{margin:5px 0 0;font-size:12px;color:rgba(231,238,243,.4)}
 .content-card,.layout-card,.about-card{border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.018);padding:16px;min-height:0;border-radius:6px}.card-title{font-size:11px;font-weight:600;letter-spacing:.09em;color:#709bc0;margin-bottom:11px}.target-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-bottom:8px}.target-btn{border:1px solid rgba(255,255,255,.09);background:rgba(255,255,255,.025);color:rgba(235,241,244,.75);padding:11px;font:12px var(--font);cursor:pointer;text-align:left;transition:border-color .2s ease,background .2s ease}.target-btn.active{border-color:rgba(115,168,212,.42);color:#afd0e3;background:rgba(115,168,212,.06)}.content-editor,.note-editor{width:100%;resize:none;outline:none;border:1px solid rgba(255,255,255,.11);background:#0b1218;color:#edf2f6;padding:12px;font:15px var(--font);line-height:1.45;user-select:text}.editor-tools{display:flex;align-items:center;gap:8px;margin-top:8px}.editor-tools button,.wide-btn,.reset-btn{border:1px solid rgba(255,255,255,.11);background:rgba(255,255,255,.035);color:#c5d7e0;padding:10px 12px;font:12px var(--font);letter-spacing:.08em;cursor:pointer;transition:background .2s ease,border-color .2s ease,transform .2s ease}.editor-tools button:hover,.wide-btn:hover,.reset-btn:hover{background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.18);transform:translateY(-1px)}.editor-tools span{margin-left:auto;color:rgba(230,237,243,.35);font-size:10px}
@@ -46,8 +45,6 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 .hidden-element{visibility:hidden!important;pointer-events:none}
 
 /* --- move mode --- */
-.open-editor{transition:opacity .3s ease,background-color .3s ease}
-.move-mode .open-editor{display:none}
 .move-mode .moveable{touch-action:none}
 .move-mode .editing-target{cursor:grab;outline:1px dashed rgba(115,168,212,.65);outline-offset:8px}
 .move-mode .editing-target:active{cursor:grabbing}
@@ -209,8 +206,6 @@ body[data-tpl="9"] .panel{border-color:rgba(var(--a),.4);box-shadow:0 0 22px rgb
 /* ---- v2.2.1 ---- */
 .tpl-grid{margin-top:12px}
 /* 1.2: Random style button at top of style tab */
-.style-random-btn{margin-bottom:12px;background:linear-gradient(135deg,rgba(79,168,226,.18) 0%,rgba(115,80,200,.15) 100%);border-color:rgba(115,168,212,.35);color:#c0dff5;letter-spacing:.1em;font-size:12px}
-.style-random-btn:hover{background:linear-gradient(135deg,rgba(79,168,226,.32) 0%,rgba(115,80,200,.28) 100%);border-color:rgba(115,168,212,.6)}
 .subtabs{display:flex;gap:8px;margin-bottom:14px}
 .subtab{flex:1;height:38px;border:1px solid rgba(255,255,255,.09);background:rgba(255,255,255,.025);color:rgba(231,238,243,.55);font:11px var(--font);letter-spacing:.14em;cursor:pointer;border-radius:8px;transition:background .25s,color .25s,border-color .25s}
 .subtab.active{color:#b5d6ea;border-color:rgba(115,168,212,.45);background:rgba(115,168,212,.1)}
@@ -280,8 +275,6 @@ body[data-dstyle="11"] .hero-copy{padding:16px 34px 14px}
 /* ===================== YD 2.3.1 (standalone host) ===================== */
 .host-only{display:none}
 body.host .host-only{display:block}
-.host-hint{position:absolute;z-index:30;right:2.4%;top:50%;margin-top:-44px;font-size:11px;letter-spacing:.1em;white-space:nowrap;text-align:right;color:rgba(var(--t),.62);pointer-events:none}
-body.host.move-mode .host-hint{display:none}
 .sys-card{margin-top:12px}
 
 /* ===================== YD 2.4 ===================== */
@@ -293,14 +286,6 @@ body[data-dstyle="12"] .clock{margin-right:0;padding-left:calc(.5em + var(--ls))
 .code-card{text-align:left}
 .hero-copy>*{max-width:100%}
 
-/* --- right-edge cluster: hint, EDIT, EXIT --- */
-.edge-ui{position:absolute;z-index:30;right:2.4%;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;align-items:flex-end;gap:8px}
-.edge-ui .open-editor{position:static;transform:none}
-.move-mode .edge-ui{display:none}
-.host-hint{position:static;margin:0 0 4px;font-size:12px;line-height:1.55;letter-spacing:.08em;white-space:pre-line;text-align:right;color:rgba(var(--t),.74);pointer-events:none}
-body.host.move-mode .host-hint{display:none}
-.lock-btn.on{opacity:.48}
-.quit-btn{color:var(--warm);border-color:rgba(217,144,116,.32)}
 .quit-btn.armed,.quit-sys.armed{opacity:1;color:#f0b8a4;border-color:rgba(217,144,116,.7);background:rgba(217,144,116,.16)}
 
 /* --- player is Wallpaper Engine only: not shown in the standalone version --- */
@@ -320,8 +305,8 @@ body.host #mediaPanel{display:none}
 .quit-sys{color:#e0a28d;border-color:rgba(217,144,116,.28)}
 
 /* 2.5: extra monitors show only the wallpaper - no edit/exit buttons, hints or editor */
-body.secondary #hostHint, body.secondary #openEditor, body.secondary #quitBtn, body.secondary #editorOverlay, body.secondary .edge-ui{display:none!important}   /* part 36: the whole control column (EDIT, HIGHLIGHT / HIDE, RESTART, LOCK, QUIT) is only on the main monitor */
-body.secondary, body.secondary *{cursor:none}
+
+
 
 /* ===================== YD 2.7: AI helper ===================== */
 /* Wallpaper Engine / Lively have no local bridge: no AI panel and no AI tab there (the player stays) */
@@ -377,7 +362,7 @@ body.move-mode .ai-btns{display:none}
 
 
 /* ===================== YD 2.8 ===================== */
-body.secondary #restartBtn{display:none!important}
+
 /* microphone icon (SVG instead of the emoji) */
 .mic-ico{display:block;margin:auto;width:1.15em;height:1.15em}
 .ai-mini .mic-ico{width:15px;height:15px}
@@ -461,7 +446,7 @@ body:has(#aiChat.open) .timer-widget{z-index:150}
 .tw-btn.on{background:rgba(var(--a),.28);border-color:rgba(var(--a),.7)}
 .move-mode .timer-widget button{pointer-events:none}
 .move-mode .timer-widget .tw-ctl{opacity:0}
-body.secondary .tw-ctl{display:none}
+
 .tw-editbox{display:none;margin-top:6px}.tw-editbox.on{display:block}
 .tw-editbox .ex-row{margin-top:2px}
 .tw-sound-row{margin-top:12px}
@@ -535,7 +520,7 @@ body[data-dstyle="13"] .code-card,body[data-dstyle="14"] .code-card,body[data-ds
 .note-edit-btn svg{width:14px;height:14px}
 .note-edit-btn:hover,body:has(#aiChat.open) .note-edit-btn{opacity:1}
 .note-edit-btn:hover{background:rgba(var(--a),.2)}
-body.secondary .note-edit-btn,body.move-mode .note-edit-btn{display:none}
+body.move-mode .note-edit-btn{display:none}
 
 .daily-widget{position:absolute;z-index:6;left:4.2%;top:13%;width:calc(clamp(230px,17vw,340px)*var(--dws,1));padding:calc(15px*var(--dws,1)) calc(18px*var(--dws,1)) calc(14px*var(--dws,1));border:1px solid rgba(var(--t),.10);background:rgba(var(--p),.22);box-shadow:inset 0 0 40px rgba(var(--t),.012),0 14px 36px rgba(0,0,0,.08);animation:fade 1s ease both;transition:background-color .48s ease,border-color .4s ease,box-shadow .4s ease,opacity .35s ease}
 body[data-tpl="8"] .daily-widget{border-radius:22px;background:rgba(var(--t),.06);backdrop-filter:blur(12px)}
@@ -558,7 +543,7 @@ body:has(#aiChat.open) .daily-widget{z-index:150}
 .dw-foot{margin-top:calc(10px*var(--dws,1));font-size:calc(10px*var(--dws,1));letter-spacing:.12em;color:rgba(var(--t),.34)}
 .move-mode .daily-widget .dw-mark{pointer-events:none}
 .move-mode .daily-widget .dw-row{cursor:inherit}
-body.secondary .dw-row,body.secondary .dw-mark{pointer-events:none;cursor:default}
+
 
 /* settings card */
 .dy-editbox{display:none;margin-top:6px}.dy-editbox.on{display:block}
@@ -2178,11 +2163,12 @@ body:not(.swin) .chaos-widget{left:calc(var(--wg-cell)*36);top:calc(110px + var(
 body:not(.swin) :is(.chaos-widget,.media-hub-widget,.wk-widget){box-sizing:border-box;width:calc(var(--wg-w)*var(--wgs,1))!important;height:calc(var(--wg-h)*var(--wgs,1))!important;min-width:0;max-width:none;overflow-x:hidden;overflow-y:auto;scrollbar-width:thin;scrollbar-color:rgba(var(--t),.2) transparent}
 /* timer: big time in the middle, buttons always visible */
 body:not(.swin) .timer-widget{justify-content:flex-start}
-body:not(.swin) .tw-time{margin:auto 0 0!important;font-size:56px!important;text-align:center;padding-top:6px}
-body:not(.swin) .tw-bar{margin:14px 0 0!important;height:3px!important}
-body:not(.swin) .tw-ctl{margin:auto 0 0!important;padding-top:14px;opacity:1!important;pointer-events:auto!important;gap:6px!important}
+body:not(.swin) .tw-time{margin:-14px 0 auto!important;font-size:56px!important;text-align:center}
+body:not(.swin) .tw-bar{margin:9px 0 0!important;height:3px!important}
+body:not(.swin) .timer-widget{min-height:max-content}body:not(.swin) #twPresets .tw-btn{white-space:nowrap;padding-inline:0;min-width:0;letter-spacing:0}   /* the buttons are never cut off */
+body:not(.swin) .tw-ctl{margin:auto 0 0!important;padding-top:9px;opacity:1!important;pointer-events:auto!important;gap:6px!important}
 body:not(.swin) .tw-row{gap:6px!important;flex-wrap:wrap}
-body:not(.swin) .tw-btn{font-size:12px!important;padding:8px 4px!important}
+body:not(.swin) .tw-btn{font-size:12px!important;padding:7px 4px!important}
 /* daily: list scrolls inside the tile */
 body:not(.swin) .dw-list{flex:1 1 0!important;min-height:0;margin:13px 0 0!important;overflow-y:auto;overflow-x:hidden;gap:8px!important;scrollbar-width:thin;scrollbar-color:rgba(var(--t),.2) transparent}
 body:not(.swin) .dw-name{font-size:14px!important}body:not(.swin) .dw-mark{width:22px!important;height:22px!important}
@@ -2228,11 +2214,6 @@ body[data-tpl="8"]:not(.swin) :is(.timer-widget,.daily-widget,.calculator-widget
 body[data-tpl="9"]:not(.swin) :is(.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.weather-widget,.chaos-widget,.media-hub-widget,.wk-widget){border-color:rgba(var(--a),.4);box-shadow:0 0 22px rgba(var(--a),.14)}
 body[data-tpl="8"]:not(.swin) :is(.cl-screen,.tw-btn,.cl-btn){border-radius:12px!important}
 body[data-tpl="8"]:not(.swin) .cl-screen{background:rgba(var(--t),.05)!important}
-/* ===== 4.0: the EDIT button + its hint can be dragged anywhere (hold and move; a short click still opens the editor) ===== */
-.edge-ui{cursor:grab;touch-action:none}.edge-ui.eu-drag{cursor:grabbing;opacity:.9}
-.edge-ui.eu-moved{right:auto;transform:none;align-items:flex-start}
-.edge-ui .host-hint{pointer-events:auto;white-space:nowrap;text-align:center;font-size:11px}
-.edge-ui.eu-moved .host-hint{text-align:left}
 
 /* ===== YD 4.1: own size of every widget - drag handles with snap guide lines (wresize.js) ===== */
 #wgRz{position:fixed;left:0;top:0;width:0;height:0;z-index:9;pointer-events:none}
@@ -2717,10 +2698,6 @@ body:not(.swin) .daily-widget .dw-row{padding-top:calc(5px*var(--dts,.85));paddi
 .dw-list::-webkit-scrollbar-thumb{background:rgba(var(--a),.45);border-radius:99px}
 .dw-list::-webkit-scrollbar-thumb:hover{background:rgba(var(--a),.8)}
 
-/* ===== 1.3.49: EDIT / EXIT panel that hides itself (state.eu.a): invisible until the mouse comes to its place ===== */
-.edge-ui.eu-auto{opacity:0;padding:14px;margin:-14px;transition:opacity .22s ease}
-.edge-ui.eu-auto.eu-show,.edge-ui.eu-auto.eu-drag,.edge-ui.eu-auto:focus-within{opacity:1}
-.edge-ui.eu-auto:not(.eu-show):not(.eu-drag):not(:focus-within) *{pointer-events:none}
 
 /* ===== 1.4 Part 14: Widgets Edit Modal, Timeline Skip Buttons, and Music Tab ===== */
 .btn-edit-wg {

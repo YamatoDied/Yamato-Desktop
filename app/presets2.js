@@ -4,7 +4,7 @@
    A full preset = the look (clock style, colours) + the visual parts of the desktop: scene, theme, widget switches, positions, sizes,
    wallpaper effects, cursor effects, clock details, music reaction. It NEVER contains notes, timer, tasks, AI keys or settings of the program itself. */
 
-const YD_DESK_KEYS = ['tpl', 'palette', 'custom', 'show', 'dtheme', 'scene', 'scrot', 'wfx', 'offsets', 'panelSizes', 'hidden', 'wz', 'wl', 'fm', 'eu', 'mw', 'pct', 'cx', 'clk', 'music', 'snap'];
+const YD_DESK_KEYS = ['tpl', 'palette', 'custom', 'show', 'dtheme', 'scene', 'scrot', 'wfx', 'offsets', 'panelSizes', 'hidden', 'wz', 'wl', 'fm', 'mw', 'pct', 'cx', 'clk', 'music', 'snap'];
 
 Object.assign(i18n.EN, {
   slotsT: 'QUICK SLOTS', slotsSub: 'Six cells for your favourite desktops: save the current desktop into a slot and bring it back with one click. Slots are normal presets with a number.',

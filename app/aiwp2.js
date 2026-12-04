@@ -14,42 +14,42 @@
 
   /* ---------- the dictionary ---------- */
   const SCENES = {
-    g2ocean: ['океан', 'мор', 'пляж', 'берег', 'ocean', 'sea', 'beach', 'shore'],
+    g2ocean: ['океан', ' море', ' моря', ' морі', ' морськ', 'пляж', 'берег', 'ocean', ' sea ', 'beach', 'shore'],
     g2waves: ['хвил', 'плавн', 'потік', 'wave', 'flow', 'smooth'],
-    g2aurora: ['сяйв', 'північ', 'аврор', 'фіорд', 'гори', 'aurora', 'northern', 'fjord', 'mountain'],
+    g2aurora: ['сяйв', 'північ', 'аврор', 'фіорд', ' гори ', ' гір', 'aurora', 'northern', 'fjord', 'mountain'],
     g2liquid: ['хром', 'рідк', 'метал', 'ртут', 'срібл', 'chrome', 'liquid', 'metal', 'mercury', 'silver'],
-    g2synth: ['синтвейв', 'траса', 'дорог', 'ретро', 'вісімдес', '80', 'кібер', 'неон', 'synthwave', 'drive', 'road', 'retro', 'cyber', 'neon', 'outrun'],
+    g2synth: ['синтвейв', 'траса', 'дорог', 'ретро', 'вісімдес', '80', 'кібер', 'неон', 'synthwave', 'drive', 'road', 'retro', 'cyber', 'neon', 'neon city', 'outrun'],
     g2nebula: ['космос', 'туманн', 'зор', 'галакт', 'всесвіт', 'space', 'nebula', 'star', 'galaxy', 'cosmos', 'universe'],
     g2dots: ['крапк', 'точк', 'пікс', 'мінімал', 'dots', 'dot', 'pixel', 'minimal', 'nothing'],
     g2bh: ['чорна діра', 'чорної діри', 'діра', 'гравітац', 'горизонт', 'black hole', 'hole', 'gravity', 'horizon', 'interstellar'],
     g2silk: ['шовк', 'тканин', 'атлас', 'ніжн', 'м’як', "м'як", 'розкіш', 'silk', 'fabric', 'satin', 'soft', 'luxury'],
     g2lava: ['лава', 'лампа', 'вулкан', 'бульбаш', 'lava', 'lamp', 'volcano', 'blob', 'bubble'],
     g2rain: ['дощ', 'крапл', 'злива', 'осін', 'місто', 'rain', 'drop', 'storm', 'autumn', 'city'],
-    g2glass: ['скло', 'градієнт', 'переливи', 'веселк', 'glass', 'gradient', 'rainbow', 'iridescent'],
+    g2glass: ['скло', ' склі ', 'градієнт', 'переливи', 'веселк', 'glass', 'gradient', 'rainbow', 'iridescent'],
     g2dune: ['дюн', 'пустел', 'пісок', 'сахар', 'desert', 'dune', 'sand'],
     g2bokeh: ['боке', 'вогн', 'вогник', 'гірлянд', 'свят', 'різдв', 'новий рік', 'bokeh', 'lights', 'garland', 'christmas', 'festive', 'party']
   };
   const MOOD = [
     [['швидк', 'енергійн', 'динамічн', 'бадьор', 'шален', 'fast', 'energetic', 'dynamic', 'wild', 'crazy'], {sp: 175}],
-    [['повільн', 'спокійн', 'тих', 'релакс', 'медитат', 'сонн', 'лагідн', 'slow', 'calm', 'quiet', 'relax', 'chill', 'sleepy', 'gentle'], {sp: 55}],
+    [['повільн', 'спокійн', ' тих', 'релакс', 'медитат', 'сонн', 'лагідн', 'slow', 'calm', 'quiet', 'relax', 'chill', 'sleepy', 'gentle'], {sp: 55}],
     [['густ', 'багато', 'насичено', 'щільн', 'dense', 'many', 'busy', 'lots'], {dn: 150}],
-    [['рідкіс', 'мало', 'просто', 'чисто', 'sparse', 'few', 'clean', 'simple'], {dn: 72}],
+    [['рідкіс', ' мало ', 'просто', 'чисто', 'sparse', 'few', 'clean', 'simple'], {dn: 72}],
     [['яскрав', 'світл', 'сонячн', 'день', 'bright', 'light', 'sunny', 'day'], {br: 125}],
-    [['темн', 'нічн', 'похмур', 'глибок', 'dark', 'night', 'moody', 'deep', 'gloomy'], {br: 76}],
+    [['темн', 'нічн', 'вночі', ' ночі', 'похмур', 'глибок', 'dark', 'night', 'moody', 'deep', 'gloomy'], {br: 76}],
     [['соковит', 'насичен', 'кислотн', 'vivid', 'saturated', 'juicy', 'acid'], {sat: 150}],
     [['пастел', 'блід', 'приглуш', 'спокійних кольор', 'pastel', 'pale', 'muted', 'faded'], {sat: 55}],
     [['чорно-біл', 'чорно біл', 'монохром', 'сір', 'black and white', 'monochrome', 'grey', 'gray', 'b&w'], {sat: 0}]
   ];
   const COLORS = [
-    [['червон', 'red', 'scarlet'], '#ff3b4a'], [['бордов', 'вишнев', 'crimson', 'wine'], '#b3123c'], [['помаранч', 'оранж', 'orange'], '#ff8a2b'],
+    [['червон', ' red', 'scarlet'], '#ff3b4a'], [['бордов', 'вишнев', 'crimson', 'wine'], '#b3123c'], [['помаранч', 'оранж', 'orange'], '#ff8a2b'],
     [['жовт', 'золот', 'yellow', 'gold'], '#ffcc33'], [['зелен', 'смарагд', 'green', 'emerald'], '#2fd17a'], [['м’ят', "м'ят", 'mint'], '#7dffc8'],
-    [['бірюз', 'cyan', 'teal', 'turquoise'], '#1fd1e6'], [['блакит', 'голуб', 'небесн', 'sky', 'light blue'], '#5ab0ff'], [['синій', 'синя', 'синь', 'blue', 'navy'], '#3557ff'],
-    [['фіолет', 'бузков', 'лаванд', 'purple', 'violet', 'lavender'], '#8b5cf6'], [['рожев', 'pink', 'magenta'], '#ff5fa8'], [['білий', 'біла', 'сніг', 'white', 'snow'], '#eef2ff'],
-    [['коричн', 'кав', 'шоколад', 'brown', 'coffee', 'chocolate'], '#8a5a3c'], [['персик', 'peach', 'coral', 'корал'], '#ff9a76']
+    [['бірюз', 'cyan', 'teal', 'turquoise'], '#1fd1e6'], [['блакит', 'голуб', 'небесн', 'sky', 'light blue'], '#5ab0ff'], [[' синій', ' синя', ' синь', ' сині', ' синє', ' синю', ' синьо', 'blue', 'navy'], '#3557ff'],
+    [['фіолет', 'бузков', 'лаванд', 'purple', 'violet', 'lavender'], '#8b5cf6'], [['рожев', 'pink', 'magenta'], '#ff5fa8'], [[' біл', 'сніг', 'white', 'snow'], '#eef2ff'],
+    [['коричн', ' кав', 'шоколад', 'brown', 'coffee', 'chocolate'], '#8a5a3c'], [['персик', 'peach', 'coral', 'корал'], '#ff9a76']
   ];
   const THEMES = [   // phrases that bring two colours at once
     [['захід сонця', 'заході сонця', 'захід', 'sunset'], ['#ff7a45', '#ff3d81']], [['світанок', 'схід сонця', 'ранок', 'sunrise', 'dawn', 'morning'], ['#ffb37a', '#a78bfa']],
-    [['ніч', 'nocturn', 'midnight', 'опівн'], ['#3b5bff', '#7c3aed']], [['кібер', 'неон', 'cyber', 'neon'], ['#22e4ff', '#ff2bd6']], [['ліс', 'природ', 'forest', 'nature'], ['#2fd17a', '#0f766e']],
+    [[' ніч', 'вночі', ' ночі', 'nocturn', 'midnight', 'опівн'], ['#3b5bff', '#7c3aed']], [['кібер', 'неон', 'cyber', 'neon'], ['#22e4ff', '#ff2bd6']], [['ліс', 'природ', 'forest', 'nature'], ['#2fd17a', '#0f766e']],
     [['вогонь', 'полум', 'fire', 'flame'], ['#ff5a1f', '#ffcc33']], [['лід', 'зим', 'мороз', 'ice', 'winter', 'frost'], ['#a5f3fc', '#60a5fa']], [['осін', 'autumn', 'fall'], ['#ff8a2b', '#b3123c']]
   ];
   const has = (txt, words) => words.some(w => txt.indexOf(w) >= 0);
@@ -61,10 +61,9 @@
     const sc = {}; live.forEach(([id]) => { sc[id] = 0; SCENES[id].forEach(w => { if (t.indexOf(w) >= 0) sc[id] += w.length > 5 ? 3 : 2; }); });
     const o = {};
     MOOD.forEach(([w, v]) => { if (has(t, w)) Object.assign(o, v); });
-    let cols = [];
-    THEMES.forEach(([w, c]) => { if (!cols.length && has(t, w)) cols = c.slice(); });
-    COLORS.forEach(([w, c]) => { if (has(t, w) && cols.length < 2 && !cols.includes(c)) cols.unshift(c); });
-    cols = cols.slice(0, 2);
+    const cols = [];   // the colours the user named come first, in their order; a theme (sunset, night...) only when none was named
+    COLORS.map(([w, c]) => [Math.min(...w.map(x => t.indexOf(x)).filter(k => k >= 0)), c]).filter(x => x[0] < 1e9).sort((a, b) => a[0] - b[0]).slice(0, 2).forEach(x => cols.push(x[1]));
+    if (!cols.length) { const th = THEMES.find(([w]) => has(t, w)); if (th) cols.push(...th[1]); }
     // nothing about the scene itself: the mood decides
     if (!Object.values(sc).some(v => v > 0)) {
       if (o.sp > 100) { sc.g2synth = (sc.g2synth || 0) + 2; sc.g2bokeh = (sc.g2bokeh || 0) + 1.5; }
@@ -73,7 +72,8 @@
       if (o.br > 100) { sc.g2glass = (sc.g2glass || 0) + 1.5; sc.g2ocean = (sc.g2ocean || 0) + 1; }
       if (cols.length) { sc.g2glass = (sc.g2glass || 0) + 1; sc.g2silk = (sc.g2silk || 0) + 1; }
     }
-    const rank = live.map(([id, i]) => [id, i, (sc[id] || 0) + Math.random() * .4]).sort((a, b) => b[2] - a[2]);
+    const vis = window.ydScOrder ? new Set(ydScOrder()) : null;   // a scene hidden in the picker only when it was asked for by name
+    const rank = live.filter(([id, i]) => !vis || vis.has(i) || sc[id] > 0).map(([id, i]) => [id, i, (sc[id] || 0) + Math.random() * .4]).sort((a, b) => b[2] - a[2]);
     const pick = rank[(skip || 0) % Math.max(1, rank.length)];
     if (!pick) return null;
     const tune = {};
@@ -152,11 +152,9 @@
   function ensure() {
     const sp = document.querySelector('[data-subpage="scenes"]');
     if (sp && !sp.querySelector('.aw-card')) { const w = sp.querySelector('.wp2-card'); const c = card('sc'); if (w) w.before(c); else sp.prepend(c); }
-    const home = document.querySelector('.editor-page[data-page="home"]');
-    if (home && home.childElementCount > 1 && !home.querySelector('.aw-card')) { const lk = home.querySelector('.lk-card'); const c = card('home'); if (lk) lk.after(c); else { const h = home.querySelector('.page-heading'); if (h) h.after(c); else home.prepend(c); } }
   }
   const pt = window.aiOnTranslate; window.aiOnTranslate = function () { const r = pt && pt.apply(this, arguments); document.querySelectorAll('.aw-card').forEach(x => x.remove()); ensure(); return r; };
-  setInterval(ensure, 1500); ensure();
+  if (window.ydPages) ydPages(ensure); else ensure();
   window.ydDescribeWallpaper = (text, n) => apply(build(text, n || 0));   // for tests and for the AI chat later
   window.ydDescribeBuild = build;
 })();

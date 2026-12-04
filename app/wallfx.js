@@ -12,7 +12,7 @@ if (typeof state === 'undefined') return;
 const R = document.documentElement, rs = (a, b) => a + Math.random() * (b - a);
 const UA = () => state.uiLang !== 'EN';
 const W = k => !!(state.wfx && state.wfx[k]);
-const primary = () => !(typeof SECONDARY !== 'undefined' && SECONDARY);
+const primary = () => !MIRROR;
 const editorIsOpen = () => { const e = document.getElementById('editorOverlay'); return !!(e && e.classList.contains('open')); };
 
 /* ---------- css ---------- */

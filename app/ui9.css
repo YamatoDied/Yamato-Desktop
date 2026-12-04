@@ -15,17 +15,6 @@ html:not(.yd-wemph) body.mybg-on :is(.panel,.timer-widget,.daily-widget,.calcula
   backdrop-filter:blur(8px) brightness(.7) saturate(1.05)!important;
 }
 
-/* ---------- 2) side buttons ---------- */
-.edge-ui .open-editor{
-  opacity:1;background:rgba(var(--p),.86);border-color:rgba(var(--a),.55);
-  -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);box-shadow:0 2px 12px rgba(0,0,0,.35);
-}
-.edge-ui .open-editor:hover,.edge-ui .open-editor:focus-visible{background:rgba(var(--p),.96);border-color:rgba(var(--a),.9);outline:none}
-.edge-ui .open-editor:focus-visible{box-shadow:0 0 0 2px rgba(var(--a),.7),0 2px 12px rgba(0,0,0,.35)}
-.edge-ui .lock-btn.on{opacity:1;background:rgba(var(--a),.3);border-color:rgba(var(--a),.85)}   /* LOCK on used to dim the button to 48% */
-.edge-ui .quit-btn{border-color:rgba(217,144,116,.6)}
-.edge-ui .host-hint{color:rgba(var(--t),.92);text-shadow:0 1px 6px rgba(0,0,0,.7)}
-
 /* ---------- 3) MY WALLPAPERS card ---------- */
 .mb-card .mb-tabs{position:sticky;top:0;z-index:5;display:flex;gap:6px;flex-wrap:wrap;margin:14px -4px 12px;padding:8px 4px;background:var(--ed-bg,rgba(var(--p),.92));border-bottom:1px solid rgba(var(--t),.12)}
 .mb-card .mb-tab{flex:1 1 auto;padding:9px 12px;border-radius:9px;border:1px solid rgba(var(--t),.18);background:rgba(var(--t),.05);color:inherit;font:inherit;font-size:11.5px;letter-spacing:.1em;cursor:pointer;white-space:nowrap}

@@ -5,7 +5,7 @@
    - A running timer saves only the moment it ends (state.timer.endAt), so every monitor counts down by itself and nothing is written each second.
    - Only the primary monitor changes the state and plays the alarm; extra monitors just mirror it. */
 
-const TW_PRIMARY = !SECONDARY;
+const TW_PRIMARY = !MIRROR;
 const TW_SIZES = [.72, .86, 1, 1.28, 1.65], TW_SIZE_NAMES = ['XS', 'S', 'M', 'L', 'XL'];   // 3.1: widget scale
 const TW_BEEPS = [1, 2, 4];                      // signal length = number of beep rounds (short / medium / long)
 const twQuickList = () => state.timer.quick;     // minutes, one click on the widget = set and start

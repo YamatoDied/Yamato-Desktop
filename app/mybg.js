@@ -101,6 +101,13 @@
     f.style.width = vw + 'px'; f.style.height = vh + 'px'; f.style.transformOrigin = '0 0';
     f.style.transform = 'translate(' + Math.round((W - vw * kx) / 2) + 'px,' + Math.round((H - vh * ky) / 2) + 'px) scale(' + kx.toFixed(5) + ',' + ky.toFixed(5) + ')';
   }
+  /* the same video on several monitors runs in step: the place in the video comes from the clock; small differences are closed by a slightly other speed, so nothing jumps */
+  function vsync(v) {
+    const m = state.mybg, d = v.duration, rt = (m && m.rate) || 1; if (!m || m.pl || m.once || !(d > 2) || !isFinite(d) || v.readyState < 2 || v.seeking || !window.ydSyncOn || !ydSyncOn()) return;
+    let e = Date.now() / 1000 * rt % d - v.currentTime; if (e > d / 2) e -= d; else if (e < -d / 2) e += d;
+    if (Math.abs(e) > 1) v.currentTime = Math.min(d - .05, Math.max(0, v.currentTime + e + .1));
+    v.playbackRate = Math.abs(e) > .04 && Math.abs(e) <= 1 ? rt * (1 + Math.max(-.08, Math.min(.08, e * .3))) : rt;
+  }
   window.ydMyBgApply = function () {
     try {
       const m = state.mybg, host = document.querySelector('.wallpaper'); if (!host) return;
@@ -119,7 +126,7 @@
         media.src = url; layer._img = (!vid && !web) ? url : ''; layer.append(media); host.prepend(layer); curF = key; document.body.classList.add('mybg-on');
         if (web && window.ydWeAttach) window.ydWeAttach(media, m.w);
         if (web) watch = setInterval(() => { const f = media; if (!f || f.tagName !== 'IFRAME') return; const stop = document.hidden || document.documentElement.classList.contains('yd-paused'); if (stop !== !!f._st) { f._st = stop; f.style.display = stop ? 'none' : ''; if (window.ydWePause) window.ydWePause(stop); } }, 1000);   // a frame that is not shown draws nothing
-        else if (vid) watch = setInterval(() => { const v = media; if (!v || v.tagName !== 'VIDEO') return; const stop = document.hidden || document.documentElement.classList.contains('yd-paused') || !!(state.mybg && state.mybg.hp); if (stop && !v.paused) v.pause(); else if (!stop && v.paused && !v.ended) { const p = v.play(); if (p && p.catch) p.catch(() => {}); } }, 1000);
+        else if (vid) watch = setInterval(() => { const v = media; if (!v || v.tagName !== 'VIDEO') return; const stop = document.hidden || document.documentElement.classList.contains('yd-paused') || !!(state.mybg && state.mybg.hp); if (stop && !v.paused) v.pause(); else if (!stop && v.paused && !v.ended) { const p = v.play(); if (p && p.catch) p.catch(() => {}); } if (!stop) vsync(v); }, 1000);
         if (typeof ydScSync === 'function') ydScSync();
       }
       applySound();

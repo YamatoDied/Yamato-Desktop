@@ -5,7 +5,8 @@
    Loaded after the other scripts; it listens to save() so no other file had to change. */
 (function () {
   if (typeof state === 'undefined' || typeof SECONDARY === 'undefined' || SECONDARY) return;
-  const KEYS = ['tpl', 'palette', 'custom', 'show', 'dtheme', 'scene', 'scrot', 'wfx', 'offsets', 'panelSizes', 'hidden', 'wz', 'wl', 'fm', 'eu', 'mw', 'pct', 'cx', 'clk', 'music', 'snap', 'texts', 'uiScale', 'presets', 'scfav', 'auto'];
+  const KEYS = ['tpl', 'palette', 'custom', 'show', 'dtheme', 'scene', 'scrot', 'wfx', 'offsets', 'panelSizes', 'hidden', 'wz', 'wl', 'fm', 'mw', 'pct', 'cx', 'clk', 'music', 'snap', 'texts', 'uiScale', 'presets', 'scfav', 'auto',
+    'ys', 'wg', 'gt', 'pn', 'lite', 'dn', 'wzLayout', 'wzPack'];   // 2.0: widget style and colours, wallpaper tuning, control panel, glass, day / night, ready desktops
   const RELOAD_KEYS = ['music', 'wfx'];   // these two are redrawn by their own scripts: for them the page reloads once (the undo list survives the reload)
   const MAX = 60, SS = 'ydUndoStack1', SSF = 'ydUndoReload';
   const U = {undo: [], redo: [], base: null, ready: false, tm: 0, busy: false};
@@ -54,7 +55,8 @@
     try { sanitize(state); } catch (_) {}
     call('applyVisual'); call('renderPalettes'); call('renderTemplates'); call('renderPickers'); call('renderAll'); call('renderDeskThemes');
     call('w2Apply'); call('wzApply'); call('cfxApply'); call('ydMyBgSync'); call('ydScSync'); call('ydScUi');
-    if (changed.some(k => ['wl', 'clk', 'pct', 'mw', 'eu', 'fm', 'wz', 'cx', 'hidden', 'panelSizes'].includes(k))) call('w2Build');
+    call('ydYsApply'); call('ydWgApply'); call('ydLiteApply'); if (window.ydPanel) ydPanel.apply(); call('ckApply'); call('sqTick');
+    if (changed.some(k => ['wl', 'clk', 'pct', 'mw', 'fm', 'wz', 'cx', 'hidden', 'panelSizes'].includes(k))) call('w2Build');
     if (typeof moveMode !== 'undefined' && moveMode) call('buildChips');
     if (typeof lockLayout === 'function') try { lockLayout(); } catch (_) {}
     const sw = document.body; sw.classList.toggle('grid-mode', state.snap === 'grid');

@@ -16,11 +16,11 @@ body:not(.swin) #nowpWidget{left:var(--sq-c1);top:var(--sq-r1)}
 body:not(.swin) #remWidget{left:var(--sq-c2);top:var(--sq-r1)}
 body:not(.swin) #batrWidget{left:var(--sq-c0);top:calc(110px + 428px*var(--wgs,1))}
 /* life: a soft entrance when switched on, a small lift under the mouse (the "scale" property, so the move offset in "transform" stays untouched) */
-.sq-widget{transition:scale .35s cubic-bezier(.2,.8,.2,1),box-shadow .35s ease,background-color .35s ease}
-.sq-widget:hover{scale:1.025}
-body.move-mode .sq-widget:hover{scale:1}
+.sq-widget{transition:--sc .16s cubic-bezier(.2,.8,.2,1),box-shadow .16s ease,background-color .35s ease}
+.sq-widget:hover{--sc:1.025}
+body.move-mode .sq-widget:hover{--sc:1}
 .sq-widget.sq-pop{animation:sqPop .8s cubic-bezier(.16,1.1,.3,1) backwards}
-@keyframes sqPop{0%{opacity:0;scale:.82;filter:blur(6px)}60%{opacity:1;filter:blur(0)}100%{opacity:1;scale:1}}
+@keyframes sqPop{0%{opacity:0;--sc:.82;filter:blur(6px)}60%{opacity:1;filter:blur(0)}100%{opacity:1;--sc:1}}
 @media (prefers-reduced-motion:reduce){.sq-widget,.sq-widget *{transition:none!important;animation:none!important}}
 html.yd-paused .sq-widget *{animation-play-state:paused!important}
 .sq-widget.wg-custom{width:calc(var(--wg-w)*var(--wgs,1))!important;height:calc(var(--wg-h)*var(--wgs,1))!important}
@@ -131,8 +131,6 @@ html[data-ys="3"] .sq-rv{filter:none}
 body:not(.swin) .sq-nowp{padding:0!important;isolation:isolate}
 .sq-np-bg{position:absolute;inset:-18%;background:center/cover no-repeat;filter:blur(22px) saturate(1.5) brightness(.62);opacity:0;transition:opacity .8s ease;z-index:-1;scale:1.05}
 .sq-nowp.sq-np-has .sq-np-bg{opacity:1}
-.sq-nowp.sq-np-play .sq-np-bg{animation:sqDrift 18s ease-in-out infinite alternate}
-@keyframes sqDrift{from{transform:translate(-3%,-2%) rotate(-2deg)}to{transform:translate(3%,2%) rotate(2deg)}}
 .sq-np-in{padding:calc(14px) calc(15px);gap:6px}
 .sq-np-top{display:flex;justify-content:space-between;align-items:flex-start;flex:1 1 auto;min-height:0}
 .sq-np-art{width:58px;height:58px;border-radius:12px;background:rgba(var(--t),.1) center/cover no-repeat;display:flex;align-items:center;justify-content:center;box-shadow:0 8px 22px rgba(0,0,0,.4);flex:none;transition:transform .5s cubic-bezier(.2,.8,.2,1)}
@@ -141,15 +139,16 @@ body:not(.swin) .sq-nowp{padding:0!important;isolation:isolate}
 .sq-nowp:not(.sq-np-play) .sq-np-art{transform:scale(.9)}
 .sq-np-eq{display:flex;align-items:flex-end;gap:2px;height:14px;opacity:0;transition:opacity .4s}
 .sq-np-play .sq-np-eq{opacity:1}
-.sq-np-eq i{width:3px;border-radius:2px;background:var(--accent);height:30%;animation:sqEq 1s ease-in-out infinite}
+.sq-np-eq i{width:3px;border-radius:2px;background:var(--accent);height:100%;transform:scaleY(.3);transform-origin:50% 100%}
+.sq-np-play .sq-np-eq i{animation:sqEq 1s steps(6) infinite alternate}
 .sq-np-eq i:nth-child(2){animation-delay:-.35s}.sq-np-eq i:nth-child(3){animation-delay:-.7s}
-@keyframes sqEq{0%,100%{height:25%}50%{height:100%}}
+@keyframes sqEq{from{transform:scaleY(.25)}to{transform:scaleY(1)}}
 .sq-np-meta{display:flex;flex-direction:column;min-width:0;flex:none;text-shadow:0 1px 6px rgba(0,0,0,.4)}
 .sq-np-t{font-size:13px;font-weight:650;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sq-np-a{font-size:11px;color:rgba(255,255,255,.66);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sq-np-idle .sq-np-t{color:rgba(var(--t),.8)}.sq-np-idle .sq-np-a{color:rgba(var(--t),.45)}
 .sq-np-bar{height:3px;border-radius:99px;background:rgba(255,255,255,.18);overflow:hidden;flex:none}
-.sq-np-bar i{display:block;height:100%;width:0;background:#fff;border-radius:99px;transition:width 1s linear}
+.sq-np-bar i{display:block;height:100%;width:0;background:#fff;border-radius:99px}
 .sq-np-ctl{display:flex;justify-content:space-between;align-items:center;flex:none;padding:0 4px}
 .sq-np-ctl button{all:unset;cursor:pointer;width:26px;height:26px;display:flex;align-items:center;justify-content:center;border-radius:50%;color:#fff;transition:background .2s,transform .2s}
 .sq-np-ctl button:hover{background:rgba(255,255,255,.14)}
@@ -181,7 +180,7 @@ body:not(.swin) .sq-wxsq{isolation:isolate}
 .sq-wx-bot{display:flex;flex-direction:column;gap:1px;flex:none;margin-top:4px}
 .sq-wx-d{font-size:12px;font-weight:600}
 .sq-wx-hl{font-size:11px;opacity:.8}
-.sq-wxsq .sq-empty{color:rgba(255,255,255,.8)}
+.sq-wxsq .sq-empty{color:rgba(255,255,255,.85);text-align:left}
 html[data-ys="3"] .sq-wxsq::before{background:#0a0a0a!important}
 
 /* ---------- batteries ---------- */
@@ -199,6 +198,10 @@ html[data-ys="3"] .sq-wxsq::before{background:#0a0a0a!important}
 .sq-btr i{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:20px}
 .sq-bn1 .sq-btr i{font-size:38px}
 .sq-btr em{position:absolute;right:-2px;top:-2px;font-style:normal;font-size:12px;filter:drop-shadow(0 0 4px #ffd60a)}
+.sq-pc .sq-btv{stroke:var(--accent);filter:none;transition:none}.sq-pc .sq-hot .sq-btv{stroke:#ff6259}
+.sq-pc .sq-btr i{font-size:17px;font-weight:600;color:var(--text);font-variant-numeric:tabular-nums}
+.sq-pc .sq-bt b{font-size:11.5px;font-weight:500;color:rgba(var(--t),.65)}
+.sq-wxgo{all:unset;cursor:pointer;flex:none;align-self:flex-start;padding:8px 14px;border-radius:99px;background:rgba(255,255,255,.92);color:#16161b;font-size:12px;font-weight:600;text-shadow:none}
 .sq-bt b{font-size:12.5px;font-weight:650;color:var(--text);font-variant-numeric:tabular-nums}
 .sq-bn1 .sq-bt b{font-size:18px}
 html[data-ys="3"] .sq-btv{stroke:#fff;filter:none}html[data-ys="3"] .sq-low .sq-btv{stroke:var(--ys-red,#ff2b2b)}

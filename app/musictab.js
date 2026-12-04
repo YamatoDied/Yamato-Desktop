@@ -7,7 +7,7 @@
   'use strict';
   if (typeof window === 'undefined') return;
 
-  const L = (u, e) => (window.state && state.uiLang === 'EN') ? e : u;
+  const L = (u, e) => (typeof state !== 'undefined' && state.uiLang === 'EN') ? e : u;
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));   // part 27: names / titles / artists come from outside (a video title, a playing track) and must never become HTML
   const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
@@ -277,6 +277,7 @@
   }
 
   window.ydRenderMusicTab = renderMusicTab;
+  { const pt = window.aiOnTranslate; window.aiOnTranslate = function () { const r = pt && pt.apply(this, arguments); renderMusicTab(); return r; }; }   // the language changed
 
   /* Global click to close playlist menus */
   document.addEventListener('click', () => {

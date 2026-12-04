@@ -141,3 +141,25 @@ html .editor-shell[data-edlay="9"]>.editor-tabs{display:flex!important;flex-dire
 
 /* the layout chooser: a tiny preview of the new layout */
 .ed-ly[data-i="9"] .ly-pv{background:linear-gradient(180deg,#1b1b21,#111115)}
+
+/* ---------- HOME: the order of the cards (several files add them) ---------- */
+.editor-page[data-page=home].active{display:flex;flex-direction:column;gap:12px}
+.editor-page[data-page=home]>*{flex:none;margin:0}
+.editor-page[data-page=home] .wz-tile{width:calc((100% - 60px)/6);min-width:0}
+.editor-page[data-page=home] .wz-tile small{display:none}
+.editor-page[data-page=home]>.page-heading{order:0}
+.editor-page[data-page=home]>.wz-packs{order:1}
+.editor-page[data-page=home]>.mb2-home{order:2}
+.editor-page[data-page=home]>.s2-style{order:3}
+.editor-page[data-page=home]>.pn-card{order:4}
+.editor-page[data-page=home]>.s2-quick{order:5}
+.editor-page[data-page=home]>.s2-links{order:6}
+.wz-home .wz-undo:disabled{display:none}
+/* WIDGETS is a two-column grid of tiles: these two are always open and need the whole width (the colour card was squeezed into half) */
+.editor-page[data-page=widgets]{grid-auto-flow:dense}
+.editor-page[data-page=widgets]>:is(.ydg-card,.stk-home){grid-column:1/-1}
+/* looks: one row until 'Show all' */
+.lk-card:not(.lk-all) .lk-tile:nth-child(n+6){display:none}
+.lk-more{margin-left:auto}
+#pnSet,.editor-page>.eq-card{grid-column:1/-1}
+#pnSet>.layout-card{margin:0}

@@ -1,4 +1,4 @@
-﻿; Yamato Desktop Release 1.4 - installer (Inno Setup 6). Build it with Build.bat setup (it also rebuilds YamatoDesktop.exe).
+﻿; Yamato Desktop - installer (Inno Setup 6). Build it with Build.bat setup (it also rebuilds YamatoDesktop.exe).
 #define AppName "Yamato Desktop"
 #define AppVersion "Release 1.5"
 #define AppVersionNum "1.5"   ; only the number N of "YD Release N" (used in the file name)
@@ -64,7 +64,7 @@ Source: "{#Src}\{#AppExe}"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#Src}\YamatoHost.cs"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#Src}\Build.bat"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#Src}\README.txt"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#Src}\app\*"; DestDir: "{app}\app"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#Src}\app\*"; DestDir: "{app}\app"; Excludes: "\data\*"; Flags: ignoreversion recursesubdirs createallsubdirs
 ; the logo: the update button runs Build.bat inside the installed folder, and Build.bat takes the exe icon from here
 #ifexist "..\extras\icon.ico"
 Source: "{#Src}\extras\icon.ico"; DestDir: "{app}\extras"; Flags: ignoreversion

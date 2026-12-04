@@ -42,7 +42,7 @@ document.title = "Yamato Desktop YD Release [YD" + YD_MON + "]";</script>
   <link rel="stylesheet" href="sq2.css">   <!-- 2.0: small square widgets -->
   <link rel="stylesheet" href="editor2.css">   <!-- 2.0: the settings in the new look -->
   <link rel="stylesheet" href="yd15.css">
-  <link rel="stylesheet" href="yd2x.css"><link rel="stylesheet" href="dock2.css"><link rel="stylesheet" href="move2.css"><link rel="stylesheet" href="s4.css"><link rel="stylesheet" href="sq5.css"><link rel="stylesheet" href="wiz2.css">   <!-- 2.0 AURORA: glass widgets with two-colour glows, pill buttons, the new settings window; loads last -->   <!-- Release 1.5: the new design layer (readability, widget families), loads last -->   <!-- Release 1.4 part 28: the WORKSHOP -->   <!-- Release 1.4 part 25: snow -->   <!-- Release 1.4 part 21: HIGHLIGHT / HIDE the widgets (one split button by EDIT) -->
+  <link rel="stylesheet" href="yd2x.css"><link rel="stylesheet" href="panel.css"><link rel="stylesheet" href="move2.css"><link rel="stylesheet" href="s4.css"><link rel="stylesheet" href="sq5.css"><link rel="stylesheet" href="wiz2.css"><link rel="stylesheet" href="clk3.css"><link rel="stylesheet" href="grid3.css">   <!-- 2.0 AURORA: glass widgets with two-colour glows, pill buttons, the new settings window; loads last -->   <!-- Release 1.5: the new design layer (readability, widget families), loads last -->   <!-- Release 1.4 part 28: the WORKSHOP -->   <!-- Release 1.4 part 25: snow -->   <!-- Release 1.4 part 21: HIGHLIGHT / HIDE the widgets (one split button by EDIT) -->
 </head>
 <body>
 <div id="wallpaper" class="wallpaper">
@@ -163,13 +163,10 @@ document.title = "Yamato Desktop YD Release [YD" + YD_MON + "]";</script>
   </article>
   
 
-  <div id="edgeUi" class="edge-ui">
-    <div id="hostHint" class="host-hint host-only" data-i18n="hostHint"></div>
-    <button id="openEditor" class="open-editor" type="button">⚙ EDIT</button>
-    <div id="wxSplit" class="wx-split" role="group"><button id="wxEmph" class="open-editor wx-half" type="button" aria-pressed="false"></button><button id="wxHide" class="open-editor wx-half" type="button" aria-pressed="false"></button></div>
-    <button id="restartBtn" class="open-editor restart-btn host-only" type="button" data-i18n="restart">↻ RESTART</button>
-    <button id="lockBtn" class="open-editor lock-btn host-only" type="button" aria-pressed="false">🔓 LOCK</button>
-    <button id="quitBtn" class="open-editor quit-btn host-only" type="button">⏻ EXIT</button>
+  <!-- 2.0: the commands of the control panel (panel.js clicks them); never shown -->
+  <div id="ydCmds" hidden>
+    <button id="openEditor" type="button"></button><button id="wxEmph" type="button"></button><button id="wxHide" type="button"></button>
+    <button id="restartBtn" type="button"></button><button id="lockBtn" type="button"></button><button id="quitBtn" type="button"></button>
   </div>
 
   <div id="gridOverlay" class="grid-overlay" aria-hidden="true"></div>
@@ -400,6 +397,7 @@ document.title = "Yamato Desktop YD Release [YD" + YD_MON + "]";</script>
 <div id="pfRoot"></div>
 </section>
 <section class="editor-page" data-page="system"><div class="page-heading"><div><h2 data-i18n="tabSystem"></h2><p data-i18n="systemSub"></p></div></div>
+          <div id="pnSet"></div>
 <div class="layout-card move-card host-only sys-card">
             <div class="card-title" data-i18n="sysTitle">СИСТЕМА</div>
             <p data-i18n="sysText"></p>
@@ -444,10 +442,6 @@ document.title = "Yamato Desktop YD Release [YD" + YD_MON + "]";</script>
               <div class="seg"><button id="dskT0" class="mini-btn" type="button" data-i18n="dskT0"></button><button id="dskT1" class="mini-btn" type="button" data-i18n="dskT1"></button><button id="dskT2" class="mini-btn" type="button" data-i18n="dskT2"></button></div>
             </div>
             </div>
-            <div class="switch-row eu-row">
-              <div class="switch-text"><b data-i18n="euAutoL"></b><small data-i18n="euAutoS"></small></div>
-              <button id="euAuto" class="switch" type="button" role="switch" aria-checked="false"><i></i></button>
-            </div>
             <button id="hkOpen" class="wide-btn primary" type="button" data-i18n="hkOpenBtn"></button>
             <button id="deskBtn" class="wide-btn" type="button" data-i18n="toDesktop"></button>
             <button id="restartSys" class="wide-btn" type="button" data-i18n="restartFull"></button>
@@ -456,7 +450,7 @@ document.title = "Yamato Desktop YD Release [YD" + YD_MON + "]";</script>
 <div class="layout-card move-card host-only upd-card">
             <div class="card-title" data-i18n="updTitle"></div>
             <p data-i18n="updText"></p>
-            <div class="upd-ver"><span data-i18n="updCurrent"></span><b id="updCur">1.11</b><span id="updBadge" class="upd-badge"></span></div>
+            <div class="upd-ver"><span data-i18n="updCurrent"></span><b id="updCur"></b><span id="updBadge" class="upd-badge"></span></div>
             <div id="updStatus" class="ex-status"></div>
             <div id="updNotes" class="upd-notes"></div>
             <div id="updBar" class="upd-bar"><i id="updBarFill"></i></div>
@@ -475,14 +469,13 @@ document.title = "Yamato Desktop YD Release [YD" + YD_MON + "]";</script>
 </section>
 
         <section class="editor-page" data-page="style">
-          <button id="styleRandomBtn" class="wide-btn style-random-btn" type="button" data-i18n="btnRandomLook">🎲 ВИПАДКОВИЙ ВИГЛЯД</button>
           <div class="subtabs">
-            <button class="subtab active" data-sub="tpl" type="button" data-i18n="subTpl">ШАБЛОНИ</button>
-            <button class="subtab" data-sub="col" type="button" data-i18n="subCol">ПАЛІТРИ</button>
-            <button class="subtab" data-sub="scenes" type="button" data-i18n="subScenes">ЖИВІ ШПАЛЕРИ</button>
+            <button class="subtab active" data-sub="scenes" type="button" data-i18n="subScenes">ЖИВІ ШПАЛЕРИ</button>
             <button class="subtab" data-sub="mybg" type="button" data-i18n="subMyBg">ВЛАСНІ ШПАЛЕРИ</button>
+            <button class="subtab" data-sub="col" type="button" data-i18n="subCol">ПАЛІТРИ</button>
+            <button class="subtab" data-sub="tpl" type="button" data-i18n="subTpl">ШАБЛОНИ</button>
                       </div>
-          <div class="subpage active" data-subpage="tpl">
+          <div class="subpage" data-subpage="tpl">
             <div id="tplGrid" class="tpl-grid"></div>
           </div>
           <div class="subpage" data-subpage="col">
@@ -493,7 +486,7 @@ document.title = "Yamato Desktop YD Release [YD" + YD_MON + "]";</script>
             <div class="card-title sp" id="swHead" style="display:none"></div>
             <p class="dt-sub" id="swSub" style="display:none"></p>
           </div>
-          <div class="subpage" data-subpage="scenes">
+          <div class="subpage active" data-subpage="scenes">
             <div class="card-title sp" id="scHead">ЖИВІ ШПАЛЕРИ ТА СЦЕНИ</div>
             <p class="dt-sub" id="scSub">Живі шпалери, найкрутіші першими</p>
             <div id="sceneGrid" class="palette-grid dt-grid sc-grid4"></div>
@@ -573,7 +566,7 @@ document.title = "Yamato Desktop YD Release [YD" + YD_MON + "]";</script>
             <label class="ai-field"><span data-i18n="aiVoiceLang"></span><select id="aiVoiceLang"><option value="auto" data-i18n="aiVoiceAuto"></option><option value="uk-UA">Українська (uk-UA)</option><option value="en-US">English (en-US)</option></select></label>
             <p id="aiHelp" class="ai-help"></p>
           </div>
-          <div class="layout-card move-card host-only sys-card">
+<div class="layout-card move-card host-only sys-card">
             <div class="card-title" data-i18n="aiBehave">ПОВЕДІНКА</div>
             <div class="switch-row">
               <div class="switch-text"><b data-i18n="aiGreetLabel"></b><small data-i18n="aiGreetSub"></small></div>
@@ -675,7 +668,6 @@ document.title = "Yamato Desktop YD Release [YD" + YD_MON + "]";</script>
 <script src="ai.js"></script>
 <script src="extras.js"></script>
 <script src="presets2.js"></script>
-<script src="qs.js"></script>
 <script src="timer.js"></script>
 <script src="calc.js"></script>
 <script src="chaos.js"></script>
@@ -709,6 +701,7 @@ document.title = "Yamato Desktop YD Release [YD" + YD_MON + "]";</script>
 <script src="musictab.js"></script>
 <script src="mediahub.js"></script>
 <script src="wx.js"></script>
+<script src="panel.js"></script>   <!-- 2.0: the control panel + control centre -->
 <script src="snow.js"></script>
 <script src="wk.js"></script>   <!-- Release 1.4 part 28 -->
 <script src="ui10.js"></script>   <!-- Release 1.4 part 34: settings window layouts -->
@@ -718,10 +711,11 @@ document.title = "Yamato Desktop YD Release [YD" + YD_MON + "]";</script>
 <script src="mirror.js"></script>   <!-- Release 1.4 part 36: live sync of the extra monitors -->   <!-- Release 1.4 part 25 -->   <!-- Release 1.4 part 21 -->
 <script src="yd15.js"></script>   <!-- Release 1.5: widget families (iOS / Pixel / Nothing) -->
 <script src="eq15.js"></script>   <!-- Release 1.5: system-wide equalizer (Equalizer APO) -->
+<script src="clk3.js"></script>   <!-- 2.0: Liquid Glass + dot-matrix clocks -->
 <script src="looks2.js"></script>
 <script src="polish2.js"></script>
 <script src="wg2.js"></script>   <!-- 2.0 stage 2: widget colours made easy -->
 <script src="mb2.js"></script>   <!-- 2.0 stage 3: own picture / video wallpapers with a library -->
-<script src="wp2.js"></script><script src="dock2.js"></script><script src="move2.js"></script><script src="s4.js"></script><script src="sq5.js"></script><script src="aiwp2.js"></script><script src="wiz2.js"></script>   <!-- 2.0 stage 3: wallpapers follow the style, tuning, day / night, accent from own picture -->   <!-- 2.0: new move mode + sentence case in the chrome -->   <!-- 2.0: looks in one click (wallpaper + widget style) -->
+<script src="wp2.js"></script><script src="move2.js"></script><script src="s4.js"></script><script src="sq5.js"></script><script src="grid3.js"></script><script src="aiwp2.js"></script><script src="wiz2.js"></script>   <!-- 2.0 stage 3: wallpapers follow the style, tuning, day / night, accent from own picture -->   <!-- 2.0: new move mode + sentence case in the chrome -->   <!-- 2.0: looks in one click (wallpaper + widget style) -->
 </body>
 </html>

@@ -162,7 +162,7 @@
       const cs = getComputedStyle(o); if (cs.display === 'none' || cs.visibility === 'hidden') return;
       busy.push(q);
     });
-    const eu = $('edgeUi'); if (eu) busy.push(eu.getBoundingClientRect());
+    const pr = window.ydPanel && ydPanel.rect(); if (pr) busy.push(pr);
     const hit = (x, y) => busy.some(q => x < q.right + GAP && x + w + GAP > q.left && y < q.bottom + GAP && y + h + GAP > q.top);
     const st = 16;
     for (let x = M; x + w <= W - M; x += st) for (let y = TOP; y + h <= H - M; y += st) if (!hit(x, y)) return [x, y];
@@ -174,8 +174,10 @@
     const el = $(elementIds[k]);
     requestAnimationFrame(() => requestAnimationFrame(() => {
       if (el) {
+        if (window.ydGrid) ydGrid.birth(k);
         const p = freeSpot(el);
         if (p) { const r = el.getBoundingClientRect(), o = state.offsets[k] || [0, 0]; try { setOffset(k, o[0] + (p[0] - r.left) / innerWidth * 100, o[1] + (p[1] - r.top) / innerHeight * 100); save(); } catch (_) {} }
+        if (window.ydGrid) ydGrid.settle(k);
         try { el.animate([{opacity: 0, filter: 'blur(6px)'}, {opacity: 1, filter: 'blur(0)'}], {duration: 320, easing: 'ease-out'}); } catch (_) {}
       }
       try { if (typeof refreshChip === 'function') refreshChip(k); if (typeof positionChips === 'function') positionChips(); if (typeof selectMove === 'function') selectMove(k); } catch (_) {}

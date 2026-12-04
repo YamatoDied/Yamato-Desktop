@@ -14,9 +14,9 @@
 
   /* ---------- settings ---------- */
   const OLD = {fpsD: 0, edgeRes: 100, dpr: 1.25, fps: 30, fps2: 30, fx: 70, sceneQ: 1.4, sceneFps: 30, noBd: 0, noAnim: 0, still: 0, lite2: 0, poll2: 0, audio: 60, dirty: 0, mdIdle: 0, adapt: 0, chaos: 1, hud: 0, under: 0};   // what the code did before this tab existed
-  const BAL = {fpsD: 0, edgeRes: 50, dpr: 1, fps: 30, fps2: 20, fx: 110, sceneQ: 1, sceneFps: 30, noBd: 0, noAnim: 0, still: 0, lite2: 1, poll2: 1, audio: 80, dirty: 1, mdIdle: 1, adapt: 1, chaos: .8, hud: 0, under: 1};   // default
+  const BAL = {fpsD: 0, edgeRes: 50, dpr: 1, fps: 30, fps2: 30, fx: 110, sceneQ: 1, sceneFps: 60, noBd: 0, noAnim: 0, still: 0, lite2: 1, poll2: 1, audio: 80, dirty: 1, mdIdle: 1, adapt: 1, chaos: .8, hud: 0, under: 1};   // default
   const MAX = {fpsD: 0, edgeRes: 25, dpr: 1, fps: 20, fps2: 15, fx: 200, sceneQ: .7, sceneFps: 20, noBd: 1, noAnim: 1, still: 0, lite2: 1, poll2: 1, audio: 100, dirty: 1, mdIdle: 1, adapt: 1, chaos: .6, hud: 0};
-  const LIGHT = {fpsD: 0, edgeRes: 50, dpr: 1, fps: 30, fps2: 20, fx: 70, sceneQ: 1.2, sceneFps: 25, noBd: 0, noAnim: 0, still: 0, lite2: 1, poll2: 1, audio: 60, dirty: 1, mdIdle: 1, adapt: 1, chaos: .9, hud: 0};   // LIGHT: changes you cannot see, scenes only a little slower
+  const LIGHT = {fpsD: 0, edgeRes: 50, dpr: 1, fps: 30, fps2: 20, fx: 70, sceneQ: 1.2, sceneFps: 60, noBd: 0, noAnim: 0, still: 0, lite2: 1, poll2: 1, audio: 60, dirty: 1, mdIdle: 1, adapt: 1, chaos: .9, hud: 0};   // LIGHT: changes you cannot see, scenes only a little slower
   const P = () => (typeof state !== 'undefined' && state && state.perf && typeof state.perf === 'object') ? state.perf : null;
   const isOn = () => { const p = P(); return !p || p.on !== 0; };
   function v(k) { const p = P(); if (p && p.on === 0) return OLD[k]; return (p && p[k] !== undefined && p[k] !== null) ? p[k] : BAL[k]; }
@@ -57,6 +57,13 @@
     a[0] = function () { return meas(lab, fn, this, arguments); };
     return oST.apply(window, a);
   };
+  /* ONE BEAT for all slow timers. ~45 modules have their own setInterval of 0.5 - 60 s; each woke the page at its own moment. Now they are all called from one 250 ms beat
+     (a timer of 700 ms comes at 750: nobody sees it). Faster timers stay exact. */
+  const BEAT = new Map(); let beatId = 1e9, beatOn = 0;
+  function beat() {
+    const now = performance.now();
+    BEAT.forEach(s => { if (now - s.at < s.ms - 20) return; s.at = now - s.at > s.ms * 2 ? now : s.at + s.ms; try { s.fn.apply(window, s.a); } catch (e) { oST(() => { throw e; }); } });
+  }
   window.setInterval = function (fn, ms) {   // the registry of intervals is always kept (rare calls); the timing only while profiling
     const a = Array.prototype.slice.call(arguments);
     let src = '?';
@@ -64,9 +71,12 @@
       src = srcOf() + (fn.name && fn.name !== 'anonymous' ? ' ' + fn.name : '');
       a[0] = function () { if (!PRF.on) return fn.apply(this, arguments); return meas(src + ' (' + (ms | 0) + ' ms)', fn, this, arguments); };
     }
-    const id = oSI.apply(window, a); IV.set(id, {ms: ms | 0, src: src}); return id;
+    let id;
+    if (typeof fn === 'function' && ms >= 500) { id = ++beatId; const n = performance.now(); BEAT.set(id, {fn: a[0], a: a.slice(2), ms: +ms, at: n - n % 250}); if (!beatOn) beatOn = oSI(beat, 250); }
+    else id = oSI.apply(window, a);
+    IV.set(id, {ms: ms | 0, src: src}); return id;
   };
-  window.clearInterval = function (id) { IV.delete(id); return oCI(id); };
+  window.clearInterval = function (id) { IV.delete(id); if (!BEAT.delete(id)) oCI(id); };
   if (typeof window.ydEvery === 'function') {   // the worker ticker of mega.js
     const oE = window.ydEvery;
     window.ydEvery = function (ms, fn) {
@@ -140,15 +150,16 @@
   /* Release 1.2 part 8.3: ADAPTIVE QUALITY. When the wallpaper itself is slow (windowed desktop mode, weak GPU) the real frame time is measured:
      over ~30 ms -> level 1 (scenes <= 20 FPS, no backdrop-filter), still slow -> level 2 (scenes <= 15 FPS); fast again for ~8 s -> one level back. */
   const AD = {lv: 0, ema: 16, last: 0, slowN: 0, fastN: 0, run: false};
-  const UNDER_FPS = 20;   // Stage 1 (F): the animation speed while windows cover the desktop
+  const underFps = () => performance.now() - PF._uAt < 15000 ? 30 : 20;   // Stage 1 (F): the animation speed while windows cover the desktop: first a small step, then the full saving
   function adTick(ts) {
     if (!(isOn() && v('adapt'))) { AD.run = false; if (AD.lv) { AD.lv = 0; classes(); } return; }
-    oRAF(adTick);
-    const d = ts - AD.last; AD.last = ts; if (d <= 0 || d > 250 || document.hidden) return;
-    AD.ema += (d - AD.ema) * .06;
-    if (++AD.n % 60) return;
+    const d = ts - AD.last; AD.last = ts;
+    if (document.hidden) { AD.last = 0; oST(() => oRAF(adTick), 4000); return; }
+    if (d > 0 && d <= 250) AD.ema += (d - AD.ema) * .12;
+    if (++AD.n % 30) { oRAF(adTick); return; }
+    AD.last = 0; oST(() => oRAF(adTick), 3500);   // a short look every few seconds: measuring all the time kept the page awake 60 times a second
     if (AD.ema > 31 && AD.lv < 2) { if (++AD.slowN >= 2) { AD.lv++; AD.slowN = 0; AD.fastN = 0; classes(); } }
-    else if (AD.ema < 21 && AD.lv > 0) { if (++AD.fastN >= 8) { AD.lv--; AD.fastN = 0; classes(); } }
+    else if (AD.ema < 21 && AD.lv > 0) { if (++AD.fastN >= 3) { AD.lv--; AD.fastN = 0; classes(); } }
     else { AD.slowN = 0; if (AD.ema >= 21) AD.fastN = 0; }
   }
   AD.n = 0;
@@ -159,19 +170,28 @@
     on: isOn, v: v, snap: avg,
     afk: false,   // set by mega.js: nobody at the PC -> the wallpaper is NOT frozen, it just redraws once per second
     /* Stage 1 (F): UNDER WINDOWS. mega.js sets it when other windows cover a good part of this monitor or a program on it has the focus (you work, the desktop
-       is only seen in the gaps). Then the animations run at UNDER_FPS and the glass loses its blur (backdrop-filter re-blurs the moving picture every frame):
-       the programs in front get the GPU. Back to full quality as soon as the desktop is free. Switch: OPTIMIZATION -> "Lighter under windows" (state.perf.under). */
+       is only seen in the gaps). Then the animations run at 30, later 20 FPS: the programs in front get the GPU. The glass keeps its blur: taking it away made every widget
+       blink at each change of the window. Back to full quality as soon as the desktop is free. Switch: OPTIMIZATION -> "Lighter under windows" (state.perf.under). */
     under: false,
-    setUnder: on => { on = !!on && !!v('under'); if (on === PF.under) return; PF.under = on; classes(); },
-    fpsMs: def => { if (PF.afk) return 1000; const u = PF.under ? Math.max(8, 1000 / UNDER_FPS - 3) : 0; if (!isOn()) return Math.max(def, u); let f = lite() ? v('fps2') : v('fps'); const d = deskF(); if (d) f = lite() ? Math.min(d, f) : d; return Math.max(u, f >= 60 ? 1 : Math.max(8, 1000 / f - 3)); },
+    _under: false, _held: false,   // what mega.js says / the first-run wizard is open. (The flag used to share the name of the function below, so it was always "true": 20 FPS and no glass blur for ever)
+    setUnder: on => { PF._under = !!on; const u = (PF._under || PF._held) && !!v('under'); if (u === PF.under) return; PF.under = u; PF._uAt = performance.now(); classes(); }, _uAt: 0,
+    hold: on => { PF._held = !!on; PF.setUnder(PF._under); },   // the first-run wizard: the wallpaper goes lighter while the sheet is open
+    fpsMs: def => { if (PF.afk) return 1000; const u = PF.under ? Math.max(8, 1000 / underFps() - 3) : 0; if (!isOn()) return Math.max(def, u); let f = lite() ? v('fps2') : v('fps'); const d = deskF(); if (d) f = lite() ? Math.min(d, f) : d; return Math.max(u, f >= 60 ? 1 : Math.max(8, 1000 / f - 3)); },
     edgeScale: () => (v('edgeRes') || 100) / 100,
     dprCap: def => isOn() ? v('dpr') : def,
     fxMs: def => isOn() ? v('fx') : def,
     audioMs: def => !isOn() ? def : (lite() ? Math.max(v('audio'), 120) : v('audio')),
     sceneQ: def => isOn() ? v('sceneQ') : def,
-    sceneFps: def => { if (PF.afk) return 1; if (PF.under) return Math.min(UNDER_FPS, PF._sceneFps(def)); return PF._sceneFps(def); },
-    _sceneFps: def => { if (!isOn()) return def; const cap = AD.lv >= 2 ? 15 : AD.lv >= 1 ? 20 : 99, d = deskF(); if (d) return Math.min(lite() ? Math.min(d, v('fps2')) : d, cap); return Math.min(def, lite() ? Math.min(v('sceneFps'), v('fps2')) : v('sceneFps'), cap); },
+    sceneFps: def => { if (PF.afk) return 1; if (PF.under) return Math.min(underFps(), PF._sceneFps(def)); return PF._sceneFps(def); },
+    _sceneFps: def => { if (!isOn()) return def; const cap = AD.lv >= 2 ? 20 : AD.lv >= 1 ? 30 : 99, d = deskF(); if (d) return Math.min(lite() ? Math.min(d, v('fps2')) : d, cap); return Math.min(def, lite() ? Math.min(v('sceneFps'), v('fps2')) : v('sceneFps'), cap); },
     still: () => isOn() && !!v('still'),
+    /* the next frame of a loop that draws `fps` times a second. A plain requestAnimationFrame loop wakes the whole page 60 times a second to draw 30 pictures;
+       this sleeps in between, and all loops wake on the same beat (one page update for all of them). */
+    next: (cb, fps) => {
+      if (!(fps < 50)) return requestAnimationFrame(cb);
+      const T = 1000 / fps; let w = T - performance.now() % T; if (w < T * .4) w += T;
+      setTimeout(() => requestAnimationFrame(cb), Math.max(0, w - 8));
+    },
     statePollMs: def => (isOn() && v('poll2')) ? Math.max(def, 2500) : def,
     sysSkip: () => { if (!(isOn() && lite())) return false; PF._sy = (PF._sy || 0) + 1; return PF._sy % 3 !== 0; },
     dirtyOk: () => {   // the 0.7 s safety net of script.js serialises the whole state: only while you are working, otherwise about every 6 s
@@ -188,9 +208,13 @@
   };
   ['pointerdown', 'keydown', 'input', 'change', 'wheel', 'touchstart'].forEach(e => window.addEventListener(e, () => { PF._act = performance.now(); }, {capture: true, passive: true}));
 
+  let bdT = 0; const oCT = window.clearTimeout.bind(window);
   function classes() {
     const h = document.documentElement, on = isOn();
-    h.classList.toggle('pf-nobd', (on && (!!v('noBd') || (!!v('adapt') && AD.lv >= 1))) || PF.under); adStart(); h.classList.toggle('yd-under', PF.under); h.classList.toggle('pf-noanim', on && !!v('noAnim'));
+    /* the glass goes / comes back with a short fade (perf.css), not with a jump; the automatic quality takes it only at its second step */
+    const nb = on && (!!v('noBd') || (!!v('adapt') && AD.lv >= 2));
+    if (nb !== h.classList.contains('pf-nobd')) { h.classList.add('pf-bdfade'); oCT(bdT); bdT = oST(() => h.classList.remove('pf-bdfade'), 900); h.classList.toggle('pf-nobd', nb); }
+    adStart(); h.classList.toggle('yd-under', PF.under); h.classList.toggle('pf-noanim', on && !!v('noAnim'));
     h.classList.toggle('pf-still', on && !!v('still')); h.classList.toggle('pf-lite2', on && lite());
   }
 
@@ -205,7 +229,7 @@
     fx: [[70, '14 Гц (було)', '14 Hz (old)'], [110, '9 Гц', '9 Hz'], [200, '5 Гц', '5 Hz']],
     sceneQ: [[1.4, 'висока (було)', 'high (old)'], [1.2, 'трохи нижча', 'slightly lower'], [1, 'звичайна', 'normal'], [.7, 'низька', 'low']],
     fpsD: [[0, 'як вище', 'as above'], [15, '15', '15'], [20, '20', '20'], [30, '30', '30'], [60, '60', '60'], [120, '120', '120'], [999, 'без ліміту', 'no limit']],
-    sceneFps: [[15, '15', '15'], [20, '20', '20'], [25, '25', '25'], [30, '30', '30']],
+    sceneFps: [[15, '15', '15'], [20, '20', '20'], [30, '30', '30'], [60, '60', '60']],
     audio: [[60, '60 мс (було)', '60 ms (old)'], [80, '80 мс', '80 ms'], [100, '100 мс', '100 ms'], [120, '120 мс', '120 ms']]
   };
   const CARDS = [
@@ -218,8 +242,8 @@
       {k: 'sceneQ', seg: 1, t: ['Якість анімованих шпалер (канваси сцен)', 'Quality of animated wallpapers (scene canvases)'], d: ['Розмір внутрішнього полотна сцен. Низька = у ~2 рази менше пікселів.', 'Size of the inner canvas of the scenes. Low = about 2 times fewer pixels.']},
       {k: 'sceneFps', seg: 1, t: ['FPS анімованих шпалер', 'FPS of animated wallpapers'], d: ['Верхня межа для канвас-сцен (CSS-сцени керуються браузером).', 'Upper limit for canvas scenes (CSS scenes are driven by the browser).']},
       {k: 'fpsD', seg: 1, t: ['FPS на робочому столі (не повний екран)', 'FPS on the desktop (not fullscreen)'], d: ['Для звичайного режиму, коли шпалери стоять за іконками (смуги, краї й анімовані сцени). «як вище» = беруться загальні значення. У повному екрані редагування працюють загальні значення. Авто-якість усе одно може знизити FPS, якщо шпалери гальмують.', 'For the normal mode, when the wallpaper sits behind the icons (bars, edges and animated scenes). "as above" = the general values are used. In the fullscreen Edit the general values work. Auto quality can still lower the FPS if the wallpaper is slow.']},
-      {k: 'adapt', sw: 1, t: ['Авто-якість (знижувати, коли шпалери гальмують)', 'Auto quality (lower it when the wallpaper is slow)'], d: ['Міряє справжній час кадру. Якщо шпалери гальмують (особливо у віконному режимі), сцени йдуть на 20, потім на 15 FPS і вимикається розмиття скла; коли стає легко, якість повертається сама.', 'Measures the real frame time. If the wallpaper is slow (especially in windowed mode), scenes drop to 20, then 15 FPS and the glass blur is turned off; when it is smooth again the quality comes back by itself.']},
-      {k: 'under', sw: 1, t: ['Легше під вікнами', 'Lighter under windows'], d: ['Коли вікна програм закривають більшу частину столу або ти працюєш в іншій програмі, анімації йдуть на 20 FPS, а скло без розмиття. Щойно стіл вільний, повна якість повертається.', 'When program windows cover most of the desktop or you work in another program, animations run at 20 FPS and the glass is not blurred. As soon as the desktop is free, full quality comes back.']},
+      {k: 'adapt', sw: 1, t: ['Авто-якість (знижувати, коли шпалери гальмують)', 'Auto quality (lower it when the wallpaper is slow)'], d: ['Міряє справжній час кадру. Якщо шпалери гальмують (особливо у віконному режимі), сцени йдуть на 30, потім на 20 FPS і плавно зникає розмиття скла; коли стає легко, якість повертається сама.', 'Measures the real frame time. If the wallpaper is slow (especially in windowed mode), scenes drop to 30, then 20 FPS and the glass blur fades out; when it is smooth again the quality comes back by itself.']},
+      {k: 'under', sw: 1, t: ['Легше під вікнами', 'Lighter under windows'], d: ['Коли вікна програм закривають більшу частину столу або ти працюєш в іншій програмі, анімації йдуть на 20-30 FPS, а відеокарта лишається програмам. Щойно стіл вільний, повна якість повертається.', 'When program windows cover most of the desktop or you work in another program, animations run at 20-30 FPS and the graphics card is left to the programs. As soon as the desktop is free, full quality comes back.']},
       {k: 'noBd', sw: 1, t: ['Вимкнути backdrop-filter (скло за панелями)', 'Turn off backdrop-filter (glass behind panels)'], d: ['Розмиття того, що за панеллю, дуже дороге на великих площах, особливо над анімованими шпалерами. Панелі лишаються напівпрозорими, без розмиття.', 'Blurring what is behind a panel is very expensive on big areas, especially over animated wallpapers. Panels stay translucent, just not blurred.']},
       {k: 'noAnim', sw: 1, t: ['Зупиняти нескінченні CSS-анімації інтерфейсу', 'Stop endless CSS animations of the interface'], d: ['Пульсації кнопок, дзвінок таймера тощо програються один раз. Анімації шпалер і курсора лишаються.', 'Button pulses, the timer ring etc. play once. Wallpaper and cursor animations stay.']},
       {k: 'still', sw: 1, t: ['Заморозити анімацію шпалер', 'Freeze the wallpaper animation'], d: ['Шпалери стають статичною картинкою: канвас-сцени не малюються, CSS-анімації на паузі. Найбільша економія, але шпалери «мертві».', 'The wallpaper becomes a still picture: canvas scenes are not drawn, CSS animations are paused. The biggest saving, but the wallpaper is "dead".']}

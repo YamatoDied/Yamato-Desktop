@@ -91,21 +91,11 @@ static class Native
     [DllImport("user32.dll")] public static extern bool RegisterHotKey(IntPtr h, int id, uint mods, uint vk);
     [DllImport("user32.dll")] public static extern bool UnregisterHotKey(IntPtr h, int id);
     [DllImport("ntdll.dll")] public static extern int RtlGetVersion(ref OSVERSIONINFOEX v);
+    [DllImport("user32.dll")] public static extern IntPtr LoadCursor(IntPtr inst, IntPtr id);
+    [DllImport("user32.dll")] public static extern IntPtr SetCursor(IntPtr c);
+    [DllImport("user32.dll")] public static extern bool SetLayeredWindowAttributes(IntPtr h, uint key, byte alpha, uint flags);
     [DllImport("user32.dll")] public static extern bool DestroyIcon(IntPtr h);
-    // 2.0: the Island (a shaped always-on-top window) and the icons of the programs it starts
-    [DllImport("user32.dll")] public static extern int GetDpiForWindow(IntPtr h);
-    [DllImport("user32.dll")] public static extern bool GetCursorPos(out POINT p);   // Stage 1 (G): the Island steps aside while the cursor is at the top of a fullscreen program
-    [DllImport("shell32.dll")] public static extern int SHQueryUserNotificationState(out int state);   // 2 = busy (a fullscreen app), 3 = D3D fullscreen, 4 = presentation
-    [DllImport("user32.dll")] public static extern bool AllowSetForegroundWindow(uint pid);
-    public delegate void WinEventProc(IntPtr hook, uint ev, IntPtr hwnd, int idObject, int idChild, uint thread, uint time);
-    [DllImport("user32.dll")] public static extern IntPtr SetWinEventHook(uint evMin, uint evMax, IntPtr mod, WinEventProc proc, uint pid, uint tid, uint flags);
-    [DllImport("user32.dll")] public static extern bool UnhookWinEvent(IntPtr hook);
-    [DllImport("dwmapi.dll")] public static extern int DwmSetWindowAttribute(IntPtr h, int attr, ref int val, int size);
-    [DllImport("gdi32.dll")] public static extern IntPtr CreateRoundRectRgn(int x1, int y1, int x2, int y2, int w, int h);
     [DllImport("gdi32.dll")] public static extern bool DeleteObject(IntPtr h);
-    [DllImport("gdi32.dll")] public static extern IntPtr GetStockObject(int i);
-    [DllImport("user32.dll", EntryPoint = "SetClassLongPtrW")] public static extern IntPtr SetClassLongPtr(IntPtr h, int index, IntPtr value);
-    [DllImport("user32.dll")] public static extern int SetWindowRgn(IntPtr h, IntPtr rgn, bool redraw);
     [DllImport("user32.dll")] public static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);   // YD Release: media keys (volume, previous, next, play/pause)
     // 2.9: system info (CPU load from the system times, installed / free memory)
     [StructLayout(LayoutKind.Sequential)]
@@ -130,6 +120,69 @@ class MsgWindow : NativeWindow
 }
 
 
+// The system cursor over the wallpaper. The wallpaper lies behind the desktop icons, so Windows asks the DESKTOP for the cursor and always shows the arrow.
+// While the pointer is over something clickable of the page, this small window (64 x 64, alpha 1 of 255 = not visible) travels under the pointer and gives Windows the right cursor.
+// Clicks never reach it: the mouse hook takes them first. It lives on the thread of the mouse hook. It does not change the cursors of the system, so a crash leaves nothing behind.
+class CursorPad : NativeWindow
+{
+    const int R = 32;
+    public const int WM_MOVED = 0x8011, WM_KIND = 0x8012;
+    public Action Moved, KindChanged;
+    public volatile int Kind = 0;   // IDC_* number, 0 = the normal arrow
+    bool shown = false;
+    public CursorPad()
+    {
+        CreateParams p = new CreateParams();
+        p.Caption = ""; p.Style = unchecked((int)0x80000000); p.ExStyle = 0x80000 | 0x8000000 | 0x80 | 0x8;   // popup; layered, never active, not in Alt+Tab, topmost
+        p.X = -500; p.Y = -500; p.Width = R * 2; p.Height = R * 2;
+        CreateHandle(p);
+        Native.SetLayeredWindowAttributes(Handle, 0, 1, 2);
+    }
+    public static int FromCss(string css)
+    {
+        switch (css)
+        {
+            case "pointer": case "grab": return 32649;
+            case "text": case "vertical-text": return 32513;
+            case "ew-resize": case "e-resize": case "w-resize": case "col-resize": return 32644;
+            case "ns-resize": case "n-resize": case "s-resize": case "row-resize": return 32645;
+            case "nwse-resize": case "nw-resize": case "se-resize": return 32642;
+            case "nesw-resize": case "ne-resize": case "sw-resize": return 32643;
+            case "move": case "all-scroll": case "grabbing": return 32646;
+            case "not-allowed": case "no-drop": return 32648;
+            case "crosshair": case "cell": return 32515;
+            case "wait": return 32514;
+            case "progress": return 32650;
+            case "help": return 32651;
+        }
+        return 0;
+    }
+    void Apply() { Native.SetCursor(Native.LoadCursor(IntPtr.Zero, new IntPtr(Kind == 0 ? 32512 : Kind))); }
+    public void Place(int x, int y, bool on)
+    {
+        if (!on || Kind == 0) { if (shown) { shown = false; Native.ShowWindow(Handle, 0); } return; }
+        Native.SetWindowPos(Handle, new IntPtr(-1), x - R, y - R, 0, 0, 0x1 | 0x10 | (shown ? 0u : 0x40u));   // no size, no activate, show
+        if (!shown) shown = true; else Apply();
+    }
+    // what lies under the pad at this point
+    public IntPtr Under(Native.POINT pt)
+    {
+        int ex = Native.GetWindowLong(Handle, -20);
+        Native.SetWindowLong(Handle, -20, ex | 0x20);
+        IntPtr w = Native.WindowFromPoint(pt);
+        Native.SetWindowLong(Handle, -20, ex);
+        return w;
+    }
+    protected override void WndProc(ref Message m)
+    {
+        if (m.Msg == 0x20) { Apply(); m.Result = new IntPtr(1); return; }   // WM_SETCURSOR
+        if (m.Msg == 0x21) { m.Result = new IntPtr(3); return; }            // WM_MOUSEACTIVATE: never take the focus
+        if (m.Msg == WM_MOVED) { if (Moved != null) Moved(); return; }
+        if (m.Msg == WM_KIND) { if (KindChanged != null) KindChanged(); return; }
+        base.WndProc(ref m);
+    }
+}
+
 // one wallpaper window = one monitor
 class Slot
 {
@@ -141,7 +194,14 @@ class Slot
     public bool Finding;           // waiting for the browser window to appear
     public int FindAttempts, Miss;
     public bool Gone; public DateTime GoneAt = DateTime.UtcNow;   // 3.84: the monitor is not in the list right now (display asleep / switched off / cable): the window is KEPT, not closed and started again
+    public DateTime DockedAt = DateTime.MaxValue;   // when the window was put behind the icons the last time
     public DateTime Born = DateTime.UtcNow, LastHb = DateTime.UtcNow;   // 3.73: when the browser was started / the last heartbeat of its page (a frozen or crashed page = a blank desktop)
+    // 2.1: the mouse of this monitor: every page has its own hot zones and its own queues (see OverWidget, QueueMouse, QueueWheel)
+    public int[] HitRects = new int[0]; public double HitDpr = 1.0;
+    public IntPtr Render = IntPtr.Zero, RenderOwner = IntPtr.Zero, BoundsOwner = IntPtr.Zero, RrOwner = IntPtr.Zero;
+    public Rectangle Bounds = Rectangle.Empty; public int BoundsAt = 0, RrAt = 0; public Native.RECT Rr;
+    public readonly List<string> MouseQ = new List<string>(); public long MouseSeq = 0, WheelSeq = 0;
+    public int MousePollAt = 0, WheelPollAt = 0, WheelAcc = 0, WheelX = 0, WheelY = 0, WheelKeys = 0;
 }
 class MonInfo { public string Device; public Rectangle Bounds; public bool Primary; }
 
@@ -232,7 +292,6 @@ class HostContext : ApplicationContext
         CleanOldData();                          // Release 1.3: leftovers in %LocalAppData%\YamatoDesktop (old browser components, crash dumps, metrics) are removed
         Reconcile();                             // opens one wallpaper window per monitor
         AppList.CustomFile = Path.Combine(dataDir, "apps-custom.txt");
-        StartIsland();                           // 2.0: the Island at the top of the screen
         started = true;
         if (first) tray.ShowBalloonTip(7000, "Yamato Desktop", "\u0410\u0432\u0442\u043e\u0437\u0430\u043f\u0443\u0441\u043a \u0437 Windows \u0443\u0432\u0456\u043c\u043a\u043d\u0435\u043d\u043e. \u0420\u0435\u0436\u0438\u043c \u0440\u0435\u0434\u0430\u0433\u0443\u0432\u0430\u043d\u043d\u044f (Edit): Ctrl+Alt+E. \u0412\u0438\u043c\u043a\u043d\u0443\u0442\u0438 \u0430\u0432\u0442\u043e\u0437\u0430\u043f\u0443\u0441\u043a: Edit \u2192 \u0420\u043e\u0437\u043a\u043b\u0430\u0434\u043a\u0430 \u2192 \u0421\u0438\u0441\u0442\u0435\u043c\u0430.", ToolTipIcon.Info);
         watchTimer.Start();
@@ -256,11 +315,8 @@ class HostContext : ApplicationContext
         ToolStripMenuItem quit = new ToolStripMenuItem("\u0412\u0438\u0439\u0442\u0438"); quit.Click += delegate { Quit(); };
         aiItem = new ToolStripMenuItem(AiText(false)); aiItem.Click += delegate { SetAssist(!assistMode); };
         menu.Items.Add(editItem); menu.Items.Add(aiItem); menu.Items.Add(restart); menu.Items.Add(new ToolStripSeparator());
-        ToolStripMenuItem islItem = new ToolStripMenuItem("Острів угорі екрана");   // 2.0: "Острів угорі екрана" - ticked = shown; untick = hidden
-        islItem.Click += delegate { if (!IsIslandOn()) { SetIslandOn(true); IslSetFlag("IslandHide", false); } else IslSetFlag("IslandHide", !IslRegFlag("IslandHide")); IslFullscreenCheck(); };
-        menu.Items.Add(islItem);
         menu.Items.Add(monItem); menu.Items.Add(autoItem); menu.Items.Add(gpuItem); menu.Items.Add(megaItem); menu.Items.Add(folder); menu.Items.Add(new ToolStripSeparator()); menu.Items.Add(quit);
-        menu.Opening += delegate { megaItem.Checked = IsMegaOn(); gpuItem.Checked = IsGpuOn(); autoItem.Checked = IsAutostart(); monItem.Checked = allMonitors; islItem.Checked = IsIslandOn() && !IslRegFlag("IslandHide"); };
+        menu.Opening += delegate { megaItem.Checked = IsMegaOn(); gpuItem.Checked = IsGpuOn(); autoItem.Checked = IsAutostart(); monItem.Checked = allMonitors; };
 
         tray = new NotifyIcon();
         tray.Icon = MakeIcon();
@@ -875,10 +931,23 @@ class HostContext : ApplicationContext
             if (cls.ToString() != "Chrome_WidgetWin_1") return true;
             StringBuilder t = new StringBuilder(256); Native.GetWindowText(h, t, 256);
             string title = t.ToString();
-            if (title.IndexOf(TITLE_PART, StringComparison.OrdinalIgnoreCase) >= 0 && title.IndexOf(tag, StringComparison.Ordinal) >= 0) { found = h; return false; }
+            if (title.IndexOf(TITLE_PART, StringComparison.OrdinalIgnoreCase) >= 0 && title.IndexOf(tag, StringComparison.Ordinal) >= 0 && OwnWindow(h, s)) { found = h; return false; }
             return true;
         }, IntPtr.Zero);
         return found;
+    }
+    // the title alone is not enough: the same page opened in the user's own browser has it too, and that window must never be put behind the icons
+    bool OwnWindow(IntPtr h, Slot s)
+    {
+        uint pid; Native.GetWindowThreadProcessId(h, out pid);
+        try { if (s.Proc != null && s.Proc.Id == (int)pid) return true; } catch (Exception) { }
+        try   // the browser started itself again (an update): then its command line has our profile folder
+        {
+            using (ManagementObjectSearcher q = new ManagementObjectSearcher("SELECT CommandLine FROM Win32_Process WHERE ProcessId=" + pid))
+                foreach (ManagementObject o in q.Get()) { string cl = o["CommandLine"] as string; return cl != null && CmdUsesProfile(cl, s.ProfileDir, true); }
+        }
+        catch (Exception) { }
+        return false;
     }
     // runs every 500 ms while some window is still being waited for; a found window is docked on the NEXT tick (the page paints once first)
     void OnFindTick(object sender, EventArgs e)
@@ -1014,6 +1083,7 @@ class HostContext : ApplicationContext
         Native.POINT pt = new Native.POINT(); pt.X = b.Left; pt.Y = b.Top;
         Native.ScreenToClient(worker, ref pt);
         Native.SetWindowPos(s.Hwnd, IntPtr.Zero, pt.X, pt.Y, b.Width, b.Height, SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED | SWP_SHOWWINDOW);
+        s.DockedAt = DateTime.UtcNow;
         return true;
     }
     void Detach()
@@ -1052,11 +1122,12 @@ class HostContext : ApplicationContext
     const int WM_MOUSEMOVE_ = 0x200, WM_LBUTTONDOWN_ = 0x201, WM_LBUTTONUP_ = 0x202, WM_RBUTTONDOWN_ = 0x204, WM_RBUTTONUP_ = 0x205, WM_MBUTTONDOWN_ = 0x207, WM_MBUTTONUP_ = 0x208, WM_MOUSEWHEEL_ = 0x20A;
     const int WM_KEYDOWN_ = 0x100, WM_KEYUP_ = 0x101, WM_CHAR_ = 0x102;
     readonly object hitLock = new object();
-    int[] hitRects = new int[0]; double hitDpr = 1.0;
     Native.LowLevelMouseProc mouseProc, keyProc; IntPtr mouseHook = IntPtr.Zero, keyHook = IntPtr.Zero;
     Thread inputThread; System.Windows.Forms.Timer moveTimer;
     // part 21: an icon / folder that lies on a widget wins: the click opens / selects the icon, the widget does not take it.
-    // A background thread reads the icon rectangles of Explorer's desktop list ~every 0.7 s (screen pixels); the hook only looks at the cached numbers.
+    // A background thread reads the icon rectangles of Explorer's desktop list (screen pixels); the hook only looks at the cached numbers.
+    // All of them are read only after something could have changed (a click on the desktop, another number of icons, the first / last icon moved); a still mouse = no reads at all.
+    volatile bool iconDirty = true; int iconMoves = 0, iconMovesSeen = -1, iconFullAt = 0; string iconSig = "";
     volatile bool iconPri = true; readonly object iconLock = new object();
     volatile bool mouseLock = false;   // part 22: "lock" - the page gets no mouse at all (widgets do not react), the desktop works as usual
     bool FxLive() { return !mouseLock && IsFxOn(); }   // locked: the wallpaper does not see the mouse over the desktop either
@@ -1104,6 +1175,15 @@ class HostContext : ApplicationContext
             Native.ClientToScreen(lv, ref org);
             List<int> list = new List<int>();
             byte[] zero = new byte[16], buf = new byte[16];
+            string sig = n + "|" + org.X + "," + org.Y;
+            for (int k = 0; k < 2; k++)
+            {
+                UIntPtr wr, rd;
+                Native.WriteProcessMemory(ph, mem, zero, new UIntPtr(16), out wr);
+                if (Native.SendMessageTimeout(lv, 0x100E, new UIntPtr((uint)(k == 0 ? 0 : n - 1)), mem, 2, 120, out res) != IntPtr.Zero && Native.ReadProcessMemory(ph, mem, buf, new UIntPtr(16), out rd)) sig += "|" + BitConverter.ToString(buf);
+            }
+            if (!iconDirty && sig == iconSig && unchecked(Environment.TickCount - iconFullAt) < 20000) return;
+            iconDirty = false; iconSig = sig; iconFullAt = Environment.TickCount;
             for (int i = 0; i < n; i++)
             {
                 UIntPtr wr, rd;
@@ -1126,8 +1206,9 @@ class HostContext : ApplicationContext
     {
         while (!exiting)
         {
-            try { if (iconPri) ScanIcons(); else SetIcons(new int[0], 0); } catch (Exception) { }
-            if (iconWake.WaitOne(iconPri ? 300 : 1000)) Thread.Sleep(40);   // responsive icon rescanning when dropped or moved
+            int mv = iconMoves;
+            try { if (!iconPri) SetIcons(new int[0], 0); else if (iconDirty || mv != iconMovesSeen) { iconMovesSeen = mv; ScanIcons(); } } catch (Exception) { }
+            if (iconWake.WaitOne(iconPri ? 400 : 1000)) Thread.Sleep(40);   // at once when an icon was dropped somewhere else
         }
     }
     void StartIconScan()
@@ -1144,10 +1225,22 @@ class HostContext : ApplicationContext
         return false;
     }
     volatile bool fwdCap = false, fwdInside = false, fxDown = false, moveDirty = false;
-    int fwdBtn = 0, fxBtn = 0, curX = 0, curY = 0, idleTicks = 0, outTicks = 0;
-    IntPtr renderHwnd = IntPtr.Zero, renderOwner = IntPtr.Zero, boundsOwner = IntPtr.Zero;
-    Rectangle boundsCache = Rectangle.Empty; int boundsAt = 0;
-    Native.RECT rrCache; int rrAt = 0; IntPtr rrOwner = IntPtr.Zero;
+    int fwdBtn = 0, fxBtn = 0, curX = 0, curY = 0, idleTicks = 0;
+    CursorPad pad = null; volatile bool movePosted = false; long moveAt = 0;
+    Slot fwdSlot = null, typeSlot = null;   // 2.1: the page that has the mouse (hover / a press that started there) and the page that gets the keys
+    Slot SlotById(string id)
+    {
+        int n; if (!int.TryParse(id, out n)) n = 0;
+        try { foreach (Slot s in slots.ToArray()) if (s.Id == n) return s; } catch (Exception) { }
+        return null;
+    }
+    static bool Alive(Slot s) { return s != null && !s.Gone && s.Hwnd != IntPtr.Zero && Native.IsWindow(s.Hwnd); }
+    // the page on the monitor under the point
+    Slot SlotAt(int px, int py)
+    {
+        try { for (int i = 0; i < slots.Count; i++) { Slot s = slots[i]; if (Alive(s) && RefreshBounds(s) && s.Bounds.Contains(px, py)) return s; } } catch (Exception) { }
+        return null;
+    }
     // part 20: the mouse wheel over a widget / the editor. Chromium takes the wheel either on its render window or on the top window - which one works depends on the build,
     // so the host tries both: wheelMode 0 = auto (starts with the render window, switches when the page reports that nothing arrived), 1 = render window, 2 = top window.
     volatile int wheelMode = 0, wheelAuto = 0; int wheelFwd = 0, wheelSeen = 0, wheelFwdBase = 0, wheelSeenBase = 0, wheelBatchAt = 0;
@@ -1155,14 +1248,14 @@ class HostContext : ApplicationContext
     // Release 1.1 part 23: the third wheel way. Posting WM_MOUSEWHEEL to Chromium does not work on every build (the test field showed "host sent 168, page got 0"),
     // so the host can keep the turns itself and the page asks for them (/__wheel, a long request that returns when the wheel turns) and scrolls the element under the cursor.
     // wheelMode 3 = this way always; auto goes render window -> top window -> this way when nothing arrives.
-    readonly object wheelLock = new object(); long wheelSeq = 0; int wheelAcc = 0, wheelX = 0, wheelY = 0, wheelKeysQ = 0, wheelPollAt = 0;
-    bool WheelInject() { return wheelMode == 3 || (wheelMode == 0 && wheelAuto >= 2); }
-    void QueueWheel(int delta, int x, int y, int keys)
+    readonly object wheelLock = new object();
+    bool WheelInject() { return wheelMode == 3 || (wheelMode == 0 && (wheelAuto >= 2 || MouseInject())); }
+    void QueueWheel(Slot s, int delta, int x, int y, int keys)
     {
         lock (wheelLock)
         {
-            if (Environment.TickCount - wheelPollAt > 20000) wheelAcc = 0;   // nobody listened for a long time: old turns are dropped
-            wheelAcc += delta; wheelX = x; wheelY = y; wheelKeysQ = keys; wheelSeq++;
+            if (Environment.TickCount - s.WheelPollAt > 20000) s.WheelAcc = 0;   // nobody listened for a long time: old turns are dropped
+            s.WheelAcc += delta; s.WheelX = x; s.WheelY = y; s.WheelKeys = keys; s.WheelSeq++;
             Monitor.PulseAll(wheelLock);
         }
     }
@@ -1180,25 +1273,27 @@ class HostContext : ApplicationContext
     }
     // Release 1.3 part 55: the MOUSE through the host. Posting WM_MOUSEMOVE / WM_LBUTTON* to Chromium does not reach the page on every browser build (the same thing the wheel had:
     // "host sent 168, page got 0"), and then the wallpaper ignores the mouse whenever it sits behind the icons (not fullscreen). Like the wheel, the host can keep the events itself:
-    // the page asks for them (/__mouse, a long request) and plays them to the element under the cursor. mouseMode 0 = auto (posted messages first; when 30 went out and the page saw
-    // none, the host switches to this way), 1 = posted messages only, 2 = this way always.
-    readonly object mouseQLock = new object(); readonly List<string> mouseQ = new List<string>(); long mouseSeq = 0; int mousePollAt = 0;
-    volatile int mouseMode = 0, mouseAuto = 0; int mouseFwd = 0, mouseSeen = 0, mouseFwdBase = 0, mouseSeenBase = 0, mouseBatchAt = 0;
+    // the page asks for them (/__mouse, a long request) and plays them to the element under the cursor. mouseMode 1 = posted messages only, 2 = this way always,
+    // 0 = auto: this way from the first moment (it works on every build; waiting to find out that the posted messages are lost left the desktop dead for 3 s after every start),
+    // a few moves are ALSO posted: if the page really sees them, the posted messages take over (then the browser does hover, lists and the text caret itself).
+    readonly object mouseQLock = new object();
+    int probeLeft = 48, probeSeen = -1; DateTime probeAt = DateTime.MinValue;
+    volatile int mouseMode = 0, mouseAuto = 1; int mouseFwd = 0, mouseSeen = 0, mouseFwdBase = 0, mouseSeenBase = 0, mouseBatchAt = 0;
     bool MouseInject() { return mouseMode == 2 || (mouseMode == 0 && mouseAuto == 1); }
-    void QueueMouse(uint msgId, int x, int y, int keys)
+    void QueueMouse(Slot s, uint msgId, int x, int y, int keys)
     {
         string t;
         if (msgId == (uint)WM_MOUSEMOVE_) t = "m,0";
         else if (msgId == (uint)WM_LBUTTONDOWN_) t = "d,1"; else if (msgId == (uint)WM_RBUTTONDOWN_) t = "d,2"; else if (msgId == (uint)WM_MBUTTONDOWN_) t = "d,3";
         else if (msgId == (uint)WM_LBUTTONUP_) t = "u,1"; else if (msgId == (uint)WM_RBUTTONUP_) t = "u,2"; else if (msgId == (uint)WM_MBUTTONUP_) t = "u,3";
         else return;
-        string item = t + "," + x + "," + y + "," + keys;
+        string item = t + "," + x + "," + y + "," + keys; List<string> mouseQ = s.MouseQ;
         lock (mouseQLock)
         {
-            if (unchecked(Environment.TickCount - mousePollAt) > 20000) mouseQ.Clear();   // nobody listened for a long time: old events are dropped
+            if (unchecked(Environment.TickCount - s.MousePollAt) > 20000) mouseQ.Clear();   // nobody listened for a long time: old events are dropped
             if (t[0] == 'm' && mouseQ.Count > 0 && mouseQ[mouseQ.Count - 1].StartsWith("m,")) mouseQ[mouseQ.Count - 1] = item;   // moves are merged: only the last position matters
             else { if (mouseQ.Count >= 200) mouseQ.RemoveAt(0); mouseQ.Add(item); }
-            mouseSeq++;
+            s.MouseSeq++;
             Monitor.PulseAll(mouseQLock);
         }
     }
@@ -1206,7 +1301,7 @@ class HostContext : ApplicationContext
     {
         int n = m == "inject" ? 2 : m == "page" ? 1 : 0;
         if (n == mouseMode) return;
-        mouseMode = n; mouseAuto = 0; mouseFwdBase = mouseFwd; mouseSeenBase = mouseSeen;
+        mouseMode = n; mouseAuto = 1; probeLeft = 48; probeSeen = -1; mouseFwdBase = mouseFwd; mouseSeenBase = mouseSeen;
         Diag("mouse path set to " + m);
     }
     void SetMouseSeen(int seen)
@@ -1214,6 +1309,8 @@ class HostContext : ApplicationContext
         if (seen < mouseSeen) { mouseSeenBase = 0; mouseFwdBase = mouseFwd; }   // the page was reloaded: its counter started again
         if (seen > mouseSeen) { mouseFwdBase = mouseFwd; mouseSeenBase = seen; }   // the mouse reached the page: this way works
         mouseSeen = seen;
+        if (mouseMode == 0 && mouseAuto == 1 && probeSeen >= 0 && seen - probeSeen >= 8 && !EditLoose && !assistMode && !looseMode && (DateTime.UtcNow - probeAt).TotalSeconds < 4)
+        { mouseAuto = 0; probeSeen = -1; Diag("mouse: the page sees the posted messages -> the direct way"); }
     }
     // typing without leaving the icon layer: while the page has a text field in focus (/__typing) the keys are caught here and posted to the page
     volatile bool typingOn = false; IntPtr typingFg = IntPtr.Zero; int keysFwd = 0, typingKilled = 0;
@@ -1231,11 +1328,13 @@ class HostContext : ApplicationContext
         fxOn = on ? 1 : 0;
         try { using (RegistryKey k = Registry.CurrentUser.CreateSubKey(@"Software\YamatoDesktop")) k.SetValue("Fx", on ? 1 : 0); } catch (Exception) { }
     }
-    void SetTyping(bool on)
+    void SetTyping(bool on, Slot page)
     {
-        if (on == typingOn) return;
+        if (page == null || (!on && typeSlot != page && typeSlot != null)) return;   // a page that lost the keys earlier says "off" later
+        if (on == typingOn && typeSlot == page) return;
+        typeSlot = page;
         bool foreignOk = false;
-        if (on && slots.Count > 0 && ForeignFgOnPageScreen(slots[0]))
+        if (on && ForeignFgOnPageScreen(page))
         {
             // part 52: a click on the note / chat field a moment ago = the user MEANS the wallpaper (the program window only stays in front, the click went through the host to the page). No click = a stale field, the browser keeps its keys (part 48)
             if (unchecked(Environment.TickCount - pageClickAt) > 4000) { typingKilled++; Diag("typing refused: a program window is in front on this screen, no click on the page"); return; }
@@ -1279,7 +1378,7 @@ class HostContext : ApplicationContext
         if (EditLoose || assistMode) return;   // already loose for another reason
         DockSlot(slots[0]);
     }
-    void SetHitRects(string body)
+    void SetHitRects(Slot s, string body)
     {
         try
         {
@@ -1297,7 +1396,7 @@ class HostContext : ApplicationContext
                 if (ok && v[2] > 0 && v[3] > 0) list.AddRange(v);   // v[4] = 1: a solid rectangle (the Edit window): an icon under it does NOT win
                 if (list.Count >= 5 * 64) break;
             }
-            lock (hitLock) { hitRects = list.ToArray(); hitDpr = dpr; }
+            lock (hitLock) { s.HitRects = list.ToArray(); s.HitDpr = dpr; }
         }
         catch (Exception) { }
     }
@@ -1322,6 +1421,7 @@ class HostContext : ApplicationContext
             IntPtr hm = Native.GetModuleHandle(null);
             mouseHook = Native.SetWindowsHookEx(WH_MOUSE_LL, mouseProc, hm, 0);
             keyHook = Native.SetWindowsHookEx(WH_KEYBOARD_LL, keyProc, hm, 0);
+            try { pad = new CursorPad(); pad.Moved = delegate { movePosted = false; MoveTick(); }; pad.KindChanged = delegate { PlacePad(curX, curY); }; } catch (Exception) { pad = null; }
             moveTimer = new System.Windows.Forms.Timer(); moveTimer.Interval = 10;
             moveTimer.Tick += delegate { MoveTick(); };
             Application.Run();
@@ -1372,7 +1472,7 @@ class HostContext : ApplicationContext
     }
     bool RefreshBounds(Slot s)
     {
-        if (Environment.TickCount - boundsAt > 1500 || boundsOwner != s.Hwnd) { try { boundsCache = BoundsOf(s); boundsAt = Environment.TickCount; boundsOwner = s.Hwnd; } catch (Exception) { return false; } }   // not on every mouse move
+        if (Environment.TickCount - s.BoundsAt > 1500 || s.BoundsOwner != s.Hwnd) { try { s.Bounds = BoundsOf(s); s.BoundsAt = Environment.TickCount; s.BoundsOwner = s.Hwnd; } catch (Exception) { return false; } }   // not on every mouse move
         return true;
     }
     // is the desktop itself (not another program's window, not the taskbar) under the point?
@@ -1380,6 +1480,7 @@ class HostContext : ApplicationContext
     {
         Native.POINT pt = new Native.POINT(); pt.X = px; pt.Y = py;
         IntPtr w = Native.WindowFromPoint(pt);
+        if (pad != null && w == pad.Handle) w = pad.Under(pt);
         if (w == IntPtr.Zero) return false;
         if (w == s.Hwnd || Native.IsChild(s.Hwnd, w)) return true;
         StringBuilder sb = new StringBuilder(64);
@@ -1391,10 +1492,10 @@ class HostContext : ApplicationContext
     {
         solid = false;
         int[] rc; double dpr;
-        lock (hitLock) { rc = hitRects; dpr = hitDpr; }
+        lock (hitLock) { rc = s.HitRects; dpr = s.HitDpr; }
         if (rc.Length == 0) return false;
         if (!RefreshBounds(s)) return false;
-        Rectangle b = boundsCache;
+        Rectangle b = s.Bounds;
         double cx = (px - b.Left) / dpr, cy = (py - b.Top) / dpr;
         bool inside = false;
         for (int i = 0; i + 4 < rc.Length; i += 5)
@@ -1408,11 +1509,11 @@ class HostContext : ApplicationContext
     bool OverDesktop(int px, int py, Slot s)
     {
         if (!RefreshBounds(s)) return false;
-        return boundsCache.Contains(px, py) && DesktopHit(px, py, s);
+        return s.Bounds.Contains(px, py) && DesktopHit(px, py, s);
     }
     IntPtr RenderWindowOf(Slot s)
     {
-        if (renderHwnd != IntPtr.Zero && renderOwner == s.Hwnd && Native.IsWindow(renderHwnd)) return renderHwnd;
+        if (s.Render != IntPtr.Zero && s.RenderOwner == s.Hwnd && Native.IsWindow(s.Render)) return s.Render;
         IntPtr found = IntPtr.Zero;
         try
         {
@@ -1426,7 +1527,7 @@ class HostContext : ApplicationContext
         }
         catch (Exception) { }
         if (found == IntPtr.Zero) found = s.Hwnd;
-        renderHwnd = found; renderOwner = s.Hwnd; rrOwner = IntPtr.Zero;
+        s.Render = found; s.RenderOwner = s.Hwnd; s.RrOwner = IntPtr.Zero;
         return found;
     }
     static IntPtr MakeLParam(int x, int y) { return new IntPtr(((y & 0xFFFF) << 16) | (x & 0xFFFF)); }
@@ -1434,8 +1535,8 @@ class HostContext : ApplicationContext
     {
         IntPtr rw = RenderWindowOf(s);
         int nowT = Environment.TickCount;
-        if (rrOwner != rw || nowT - rrAt > 400) { if (!Native.GetWindowRect(rw, out rrCache)) return; rrAt = nowT; rrOwner = rw; }   // the window rectangle is not asked on every move
-        Native.RECT rr = rrCache;
+        if (s.RrOwner != rw || nowT - s.RrAt > 400) { if (!Native.GetWindowRect(rw, out s.Rr)) return; s.RrAt = nowT; s.RrOwner = rw; }   // the window rectangle is not asked on every move
+        Native.RECT rr = s.Rr;
         int x = px - rr.Left, y = py - rr.Top;
         if (outside) { x = -1; y = -1; }
         int keys = 0;
@@ -1447,7 +1548,7 @@ class HostContext : ApplicationContext
         if (msgId == WM_MOUSEWHEEL_)
         {
             int delta = (short)((wheelData >> 16) & 0xFFFF);
-            if (WheelInject()) { QueueWheel(delta, x, y, keys); wheelFwd++; return; }
+            if (s.Id != 0 || WheelInject()) { QueueWheel(s, delta, x, y, keys); wheelFwd++; return; }
             IntPtr tw = (WheelTargetIsTop() == 1 && s.Hwnd != IntPtr.Zero) ? s.Hwnd : rw;
             Native.PostMessage(tw, msgId, new IntPtr((delta << 16) | (keys & 0xFFFF)), MakeLParam(px, py));   // the wheel uses screen coordinates
             wheelFwd++; if (wheelFwd - wheelFwdBase == 1) wheelBatchAt = Environment.TickCount;
@@ -1457,34 +1558,51 @@ class HostContext : ApplicationContext
         else
         {
             mouseFwd++;
-            if (MouseInject()) { QueueMouse(msgId, x, y, keys); return; }
+            if (s.Id != 0 || MouseInject())   // the extra monitors always take the sure way
+            {
+                QueueMouse(s, msgId, x, y, keys);
+                if (s.Id == 0 && mouseMode == 0 && probeLeft > 0 && msgId == WM_MOUSEMOVE_ && !outside && !fwdCap && DateTime.UtcNow > s.DockedAt && (DateTime.UtcNow - s.DockedAt).TotalSeconds > 6)
+                {
+                    if (probeSeen < 0) probeSeen = mouseSeen;
+                    probeLeft--; probeAt = DateTime.UtcNow; Native.PostMessage(rw, msgId, IntPtr.Zero, MakeLParam(x, y));
+                }
+                return;
+            }
             Native.PostMessage(rw, msgId, new IntPtr(keys), MakeLParam(x, y));
             if (mouseFwd - mouseFwdBase == 1) mouseBatchAt = Environment.TickCount;
-            // auto: 30 mouse messages went out, 2.5 s passed and the page saw none -> from now on the page gets the mouse through /__mouse
-            if (mouseMode == 0 && mouseAuto == 0 && mouseFwd - mouseFwdBase >= 30 && unchecked(Environment.TickCount - mouseBatchAt) > 2500 && mouseSeen - mouseSeenBase <= 0)
+            // auto: the posted messages stopped to arrive (the page reports every 0.5 s) -> the page gets the mouse through /__mouse again
+            if (mouseMode == 0 && mouseAuto == 0 && mouseFwd - mouseFwdBase >= 12 && unchecked(Environment.TickCount - mouseBatchAt) > 900 && mouseSeen - mouseSeenBase <= 0)
             {
                 mouseAuto = 1; Diag("mouse: " + (mouseFwd - mouseFwdBase) + " posted messages, the page saw none -> the mouse goes through /__mouse now");
             }
         }
     }
-    // every 16 ms while the mouse moves: the page gets the position (over a widget / panel, and - with the "whole desktop" switch - over the whole desktop for the cursor effect)
+    // the right cursor while the pointer is over something clickable of the page (never while a file is being dragged over it)
+    void PlacePad(int x, int y)
+    {
+        if (pad == null) return;
+        bool on = false;
+        if (pad.Kind != 0 && !(EditLoose || assistMode || looseMode) && !mouseLock && slots.Count > 0 && (fwdCap || !KeyDown(1)))
+            try { Slot ps = SlotAt(x, y); on = fwdCap || (ps != null && OverPage(x, y, ps)); } catch (Exception) { }
+        pad.Place(x, y, on);
+    }
+    // while the mouse moves: the page gets the position (over a widget / panel, and - with the "whole desktop" switch - over the whole desktop for the cursor effect)
     void MoveTick()
     {
         try
         {
             if (!moveDirty) { if (++idleTicks > 10) { idleTicks = 0; moveTimer.Stop(); } return; }
             moveDirty = false; idleTicks = 0;
+            PlacePad(curX, curY);
             if (EditLoose || assistMode || looseMode || slots.Count == 0) { fwdInside = false; return; }
-            Slot s = slots[0];
-            if (s.Hwnd == IntPtr.Zero || !Native.IsWindow(s.Hwnd)) return;
             int x = curX, y = curY;
+            Slot s = fwdCap && fwdSlot != null ? fwdSlot : SlotAt(x, y);
+            if (fwdInside && fwdSlot != null && fwdSlot != s) { fwdInside = false; if (Alive(fwdSlot)) PostMouse(fwdSlot, (uint)WM_MOUSEMOVE_, x, y, 0, true); }   // the pointer went to another monitor
+            if (!Alive(s)) return;
             if (fwdCap) { PostMouse(s, (uint)WM_MOUSEMOVE_, x, y, 0, false); return; }
             bool over = OverPage(x, y, s) || (FxLive() && OverDesktop(x, y, s));
-            if (over) { outTicks = 0; PostMouse(s, (uint)WM_MOUSEMOVE_, x, y, 0, false); fwdInside = true; }
-            else if (fwdInside)
-            {
-                if (++outTicks >= 4) { fwdInside = false; outTicks = 0; PostMouse(s, (uint)WM_MOUSEMOVE_, x, y, 0, true); }
-            }
+            if (over) { PostMouse(s, (uint)WM_MOUSEMOVE_, x, y, 0, false); fwdInside = true; fwdSlot = s; }
+            else if (fwdInside) { fwdInside = false; PostMouse(s, (uint)WM_MOUSEMOVE_, x, y, 0, true); }   // out at once: the old 4 ticks left a widget lit when the mouse stopped right after it
         }
         catch (Exception) { }
     }
@@ -1500,12 +1618,14 @@ class HostContext : ApplicationContext
         if (EditLoose || assistMode || looseMode || slots.Count == 0) { fwdCap = false; fwdInside = false; fxDown = false; iconPress = false; return false; }
         if (isMove)
         {
-            curX = mx; curY = my; moveDirty = true;
+            curX = mx; curY = my; moveDirty = true; iconMoves++;
+            long mt = Stopwatch.GetTimestamp();   // the first move goes out right after this hook returns, the next ones at most every 4 ms; the timer only catches the last one
+            if (pad != null && !movePosted && (mt - moveAt) * 1000 > 4 * Stopwatch.Frequency) { movePosted = true; moveAt = mt; Native.PostMessage(pad.Handle, CursorPad.WM_MOVED, IntPtr.Zero, IntPtr.Zero); }
             if (moveTimer != null && !moveTimer.Enabled) moveTimer.Start();
             return false;
         }
-        Slot s = slots[0];
-        if (s.Hwnd == IntPtr.Zero || !Native.IsWindow(s.Hwnd)) return false;
+        Slot s = (fwdCap || fxDown) && fwdSlot != null ? fwdSlot : SlotAt(mx, my);
+        if (!Alive(s)) { fwdCap = false; return false; }
         int btn = (m == WM_LBUTTONDOWN_ || m == WM_LBUTTONUP_) ? 1 : (m == WM_RBUTTONDOWN_ || m == WM_RBUTTONUP_) ? 2 : 3;
         uint dn = btn == 1 ? (uint)WM_LBUTTONDOWN_ : btn == 2 ? (uint)WM_RBUTTONDOWN_ : (uint)WM_MBUTTONDOWN_;
         uint upMsg = btn == 1 ? (uint)WM_LBUTTONUP_ : btn == 2 ? (uint)WM_RBUTTONUP_ : (uint)WM_MBUTTONUP_;
@@ -1528,11 +1648,13 @@ class HostContext : ApplicationContext
             PostMouse(s, (uint)WM_MOUSEWHEEL_, mx, my, unchecked((uint)Marshal.ReadInt32(lParam, 8)), false);
             return true;
         }
+        if (!over && pad != null) pad.Place(0, 0, false);   // this click belongs to somebody else: the pad must not lie under it
+        if (isUp && !over && OverDesktop(mx, my, s)) { iconDirty = true; iconWake.Set(); }   // an icon may have been moved, sorted, deleted ...
         if (isDown)
         {
             if (over)
             {
-                fwdCap = true; fwdBtn = btn; if (btn == 1) pageClickAt = Environment.TickCount;   // part 52
+                fwdSlot = s; fwdCap = true; fwdBtn = btn; if (btn == 1) pageClickAt = Environment.TickCount;   // part 52
                 PostMouse(s, (uint)WM_MOUSEMOVE_, mx, my, 0, false);
                 PostMouse(s, dn, mx, my, 0, false);
                 return true;
@@ -1544,13 +1666,13 @@ class HostContext : ApplicationContext
             }
             if (FxLive() && OverDesktop(mx, my, s))   // the desktop keeps the click, the page only SEES it (click effect)
             {
-                fxDown = true; fxBtn = btn;
+                fwdSlot = s; fxDown = true; fxBtn = btn;
                 PostMouse(s, (uint)WM_MOUSEMOVE_, mx, my, 0, false);
                 PostMouse(s, dn, mx, my, 0, false);
             }
             return false;
         }
-        if (iconPress && isUp) { iconPress = false; iconWake.Set(); return false; }   // the icon may have been dragged somewhere else: rescan soon
+        if (iconPress && isUp) { iconPress = false; iconDirty = true; iconWake.Set(); return false; }   // the icon may have been dragged somewhere else: rescan soon
         if (fxDown && btn == fxBtn) { fxDown = false; PostMouse(s, upMsg, mx, my, 0, false); }
         return false;   // a release without our press (it started on the desktop): not ours
     }
@@ -1564,7 +1686,7 @@ class HostContext : ApplicationContext
         if ((flags & 0x10) != 0) return false;   // injected
         if (EditLoose || assistMode || looseMode || slots.Count == 0) return false;
         if (Native.GetForegroundWindow() != typingFg) { typingOn = false; typingKilled++; Diag("typing OFF: the foreground window changed"); return false; }
-        if (!typingForeignOk && ForeignFgOnPageScreen(slots[0])) { typingOn = false; typingKilled++; Diag("typing OFF: a program window is in front on this screen"); return false; }   // part 48 (part 52: not when the user clicked the page on purpose; a different foreground window still ends typing above)   // the user went to another window
+        if (!typingForeignOk && ForeignFgOnPageScreen(typeSlot)) { typingOn = false; typingKilled++; Diag("typing OFF: a program window is in front on this screen"); return false; }   // part 48 (part 52: not when the user clicked the page on purpose; a different foreground window still ends typing above)   // the user went to another window
         /* Release 1.2 part 3 (Shift / Ctrl / CapsLock did nothing): before, these keys were swallowed here, so Windows never saw them as held and every letter came out small.
            Now the modifier keys go on to Windows (their state is then real: GetAsyncKeyState), and the letters are made with that state. */
         bool ctrl = KeyDown(0x11), shift = KeyDown(0x10);
@@ -1572,8 +1694,8 @@ class HostContext : ApplicationContext
         if (vk == 0x5B || vk == 0x5C || vk == 0x12 || vk == 0xA4 || vk == 0xA5) return false;
         uint mods = (ctrl ? 2u : 0u) | (shift ? 4u : 0u);
         if (mods != 0 && ((mods == hkEditMods && (uint)vk == hkEditVk) || (mods == hkAssistMods && (uint)vk == hkAssistVk))) return false;   // the program's own hotkeys
-        Slot s = slots[0];
-        if (s.Hwnd == IntPtr.Zero || !Native.IsWindow(s.Hwnd)) return false;
+        Slot s = typeSlot;
+        if (!Alive(s)) return false;
         IntPtr rw = RenderWindowOf(s);
         int lp = 1 | ((scan & 0xFF) << 16) | ((flags & 1) != 0 ? (1 << 24) : 0);
         if (vk == 0x10 || vk == 0x11 || vk == 0x14 || (vk >= 0xA0 && vk <= 0xA3))   // Shift, Ctrl, CapsLock: the page may see them, Windows must see them too
@@ -1642,6 +1764,7 @@ class HostContext : ApplicationContext
             catch (Exception) { }
         }
         if (listener == null) return;   // fallback: file:// + browser localStorage
+        ThreadPool.SetMinThreads(48, 16);   // every monitor keeps three long requests open (mouse, wheel, settings)
         srvThread = new Thread(ServeLoop); srvThread.IsBackground = true; srvThread.Start();
     }
     // Release 1.3: housekeeping of %LocalAppData%\YamatoDesktop. Runs at start, when no browser uses the profiles (KillStaleBrowser just ended them).
@@ -1657,11 +1780,13 @@ class HostContext : ApplicationContext
         try
         {
             if (!Directory.Exists(dataDir)) return;
-            long freed = 0;
+            string oi = Path.Combine(dataDir, "island.json"), nd = Path.Combine(dataDir, "dock.json");   // the pinned programs had the name of the removed Island
+            if (File.Exists(oi)) { if (File.Exists(nd)) File.Delete(oi); else File.Move(oi, nd); }
+            long freed = DeletePath(Path.Combine(dataDir, "island-hk.txt"));
             foreach (string p in Directory.GetDirectories(dataDir, "profile*"))
             {
                 string name = Path.GetFileName(p);
-                if (name == "profile_sp") { freed += DeletePath(p); continue; }   // the old spinner window profile: no longer used by any code
+                if (name == "profile_sp" || name == "profile_island") { freed += DeletePath(p); continue; }   // the profiles of the old spinner and Island windows: no longer used by any code
                 if (name != "profile" && !Regex.IsMatch(name, @"^profile_m\d+$")) continue;   // only our own profile folders
                 foreach (string j in JunkInProfile) freed += DeletePath(Path.Combine(p, j));
                 string def = Path.Combine(p, "Default");
@@ -1763,6 +1888,17 @@ class HostContext : ApplicationContext
         catch (Exception) { }
     }
     // writes state.json: a temporary file first (flushed to the disk), then it replaces the real one. Another program (antivirus, a backup tool) may hold the file for a moment, so it is retried.
+    int stateVer = 1, stateBy = 0;   // 2.1: the number of the newest settings and the monitor that wrote them (/__statewait)
+    bool WriteOwnState(string file, byte[] data)   // the own settings of an extra monitor
+    {
+        try
+        {
+            File.WriteAllBytes(file + ".tmp", data);
+            if (File.Exists(file)) File.Replace(file + ".tmp", file, file + ".bak"); else File.Move(file + ".tmp", file);
+            return true;
+        }
+        catch (Exception ex) { LogSave("SAVE FAILED: " + ex.Message); return false; }
+    }
     bool WriteStateFile(byte[] data)
     {
         string tmp = stateFile + ".tmp";
@@ -1884,10 +2020,24 @@ class HostContext : ApplicationContext
             string ydHostHdr = c.Request.Headers["Host"] ?? "";   // Release 1.3: ALL /__ calls need X-YD, and Host must be the local address (blocks web pages / DNS rebinding)
             if (!(ydHostHdr.StartsWith("127.0.0.1:") || ydHostHdr.StartsWith("localhost:")) || c.Request.Headers["X-YD"] != "1") { SendText(r, 403, "forbidden"); return; }
             bool post = c.Request.HttpMethod == "POST";
+            if (path == "/__statewait")   // a long request: answers when the shared settings were written
+            {
+                int sv; if (!int.TryParse(c.Request.QueryString["v"], out sv)) sv = -1;
+                string sj;
+                lock (stateLock)
+                {
+                    if (sv >= 0 && sv == stateVer) Monitor.Wait(stateLock, 20000);
+                    sj = "{\"v\":" + stateVer + ",\"by\":" + stateBy + ",\"n\":" + slots.Count + "}";
+                }
+                Send(r, 200, "application/json", Encoding.ASCII.GetBytes(sj));
+                return;
+            }
             if (path == "/__state")
             {
+                int ownM; string ownF = int.TryParse(c.Request.QueryString["own"], out ownM) && ownM > 0 && ownM <= MAX_MONITORS ? Path.Combine(dataDir, "state_m" + ownM + ".json") : null;
                 if (!post)
                 {
+                    if (ownF != null) { lock (stateLock) { if (File.Exists(ownF)) Send(r, 200, "application/json; charset=utf-8", File.ReadAllBytes(ownF)); else SendText(r, 404, "none"); } return; }
                     string bq = c.Request.QueryString["bak"];   // 1 = the previous copy, 2 = the newest rolling backup (the page asks if state.json is unreadable)
                     lock (stateLock)
                     {
@@ -1906,8 +2056,9 @@ class HostContext : ApplicationContext
                 bool wrote = false, stale = false;
                 lock (stateLock)
                 {
-                    if (tt > 0 && tt < lastStateT) stale = true;
-                    else { wrote = WriteStateFile(data); if (wrote && tt > 0) lastStateT = tt; }
+                    if (ownF != null) wrote = WriteOwnState(ownF, data);
+                    else if (tt > 0 && tt < lastStateT) stale = true;
+                    else { wrote = WriteStateFile(data); if (wrote) { if (tt > 0) lastStateT = tt; stateVer++; int.TryParse(c.Request.QueryString["by"], out stateBy); Monitor.PulseAll(stateLock); } }
                 }
                 if (stale) SendText(r, 200, "stale");
                 else if (wrote) SendText(r, 200, "ok");
@@ -2126,13 +2277,13 @@ class HostContext : ApplicationContext
             if (path == "/__wheel")   // part 23: the wheel turns kept by the host (see QueueWheel); a long request: it returns as soon as the wheel turns (or after 12 s with nothing)
             {
                 long since; if (!long.TryParse(c.Request.QueryString["since"], out since)) since = -1;
-                long sq; int wd, wx, wy, wk;
+                long sq; int wd, wx, wy, wk; Slot ws = SlotById(c.Request.QueryString["mon"]); if (ws == null) { SendText(r, 404, "no monitor"); return; }
                 lock (wheelLock)
                 {
-                    wheelPollAt = Environment.TickCount;
-                    if (since >= 0 && wheelSeq == since && wheelAcc == 0) Monitor.Wait(wheelLock, 12000);
-                    wheelPollAt = Environment.TickCount;
-                    sq = wheelSeq; wd = wheelAcc; wx = wheelX; wy = wheelY; wk = wheelKeysQ; wheelAcc = 0;
+                    ws.WheelPollAt = Environment.TickCount; int wEnd = Environment.TickCount + 12000, wl;
+                    while (since >= 0 && ws.WheelSeq == since && ws.WheelAcc == 0 && (wl = unchecked(wEnd - Environment.TickCount)) > 0) Monitor.Wait(wheelLock, wl);   // the lock also wakes for the other monitors
+                    ws.WheelPollAt = Environment.TickCount;
+                    sq = ws.WheelSeq; wd = ws.WheelAcc; wx = ws.WheelX; wy = ws.WheelY; wk = ws.WheelKeys; ws.WheelAcc = 0;
                 }
                 Send(r, 200, "application/json", Encoding.ASCII.GetBytes("{\"s\":" + sq + ",\"d\":" + wd + ",\"x\":" + wx + ",\"y\":" + wy + ",\"k\":" + wk + "}"));
                 return;
@@ -2140,20 +2291,21 @@ class HostContext : ApplicationContext
             if (path == "/__mouse")   // part 55: the mouse events kept by the host (see QueueMouse); a long request: it returns as soon as something happens (or after 12 s with nothing)
             {
                 long msince; if (!long.TryParse(c.Request.QueryString["since"], out msince)) msince = -1;
-                long msq; string mbatch;
+                long msq; string mbatch; Slot ms = SlotById(c.Request.QueryString["mon"]); if (ms == null) { SendText(r, 404, "no monitor"); return; }
                 lock (mouseQLock)
                 {
-                    mousePollAt = Environment.TickCount;
-                    if (msince >= 0 && mouseSeq == msince && mouseQ.Count == 0) Monitor.Wait(mouseQLock, 12000);
-                    mousePollAt = Environment.TickCount;
-                    msq = mouseSeq; mbatch = string.Join(";", mouseQ.ToArray()); mouseQ.Clear();
+                    ms.MousePollAt = Environment.TickCount; int mEnd = Environment.TickCount + 12000, ml;
+                    while (msince >= 0 && ms.MouseSeq == msince && ms.MouseQ.Count == 0 && (ml = unchecked(mEnd - Environment.TickCount)) > 0) Monitor.Wait(mouseQLock, ml);
+                    ms.MousePollAt = Environment.TickCount;
+                    msq = ms.MouseSeq; mbatch = string.Join(";", ms.MouseQ.ToArray()); ms.MouseQ.Clear();
                 }
                 Send(r, 200, "application/json", Encoding.ASCII.GetBytes("{\"s\":" + msq + ",\"q\":\"" + mbatch + "\"}"));
                 return;
             }
             if (path == "/__hostinfo")
             {
-                Send(r, 200, "application/json", Encoding.UTF8.GetBytes((assistMode ? "{\"assist\":true" : "{\"assist\":false") + (WheelInject() ? ",\"wi\":true" : ",\"wi\":false") + (MouseInject() ? ",\"mi\":true" : ",\"mi\":false") + (editMode ? ",\"edit\":true" : ",\"edit\":false") + ",\"full\":" + (editFull ? "true" : "false") + ",\"kf\":" + keysFwd + ",\"tk\":" + typingKilled + ",\"flush\":" + Thread.VolatileRead(ref flushSeq) + ",\"rnd\":" + Thread.VolatileRead(ref rndSeq) + "}"));
+                string hm = c.Request.QueryString["mon"]; bool hx = !string.IsNullOrEmpty(hm) && hm != "0";   // an extra monitor always gets the mouse and the wheel through the host
+                Send(r, 200, "application/json", Encoding.UTF8.GetBytes((assistMode ? "{\"assist\":true" : "{\"assist\":false") + (hx || WheelInject() ? ",\"wi\":true" : ",\"wi\":false") + (hx || MouseInject() ? ",\"mi\":true" : ",\"mi\":false") + (editMode ? ",\"edit\":true" : ",\"edit\":false") + ",\"full\":" + (editFull ? "true" : "false") + ",\"kf\":" + keysFwd + ",\"tk\":" + typingKilled + ",\"flush\":" + Thread.VolatileRead(ref flushSeq) + ",\"rnd\":" + Thread.VolatileRead(ref rndSeq) + "}"));
                 return;
             }
             if (path == "/__flushed")
@@ -2189,7 +2341,16 @@ class HostContext : ApplicationContext
             {
                 if (!post) { SendText(r, 405, "post only"); return; }
                 byte[] td = ReadBody(c.Request, 256);
-                SetTyping((td == null ? "" : Encoding.UTF8.GetString(td)).IndexOf("true", StringComparison.OrdinalIgnoreCase) >= 0);
+                SetTyping((td == null ? "" : Encoding.UTF8.GetString(td)).IndexOf("true", StringComparison.OrdinalIgnoreCase) >= 0, SlotById(c.Request.QueryString["mon"]));
+                SendText(r, 200, "ok");
+                return;
+            }
+            if (path == "/__cursor")   // the CSS cursor of the element under the mouse
+            {
+                if (!post) { SendText(r, 405, "post only"); return; }
+                byte[] kd = ReadBody(c.Request, 64); CursorPad cp = pad;
+                int kn = CursorPad.FromCss(kd == null ? "" : Encoding.ASCII.GetString(kd));
+                if (cp != null && cp.Kind != kn) { cp.Kind = kn; Native.PostMessage(cp.Handle, CursorPad.WM_KIND, IntPtr.Zero, IntPtr.Zero); }
                 SendText(r, 200, "ok");
                 return;
             }
@@ -2197,7 +2358,7 @@ class HostContext : ApplicationContext
             {
                 if (!post) { SendText(r, 405, "post only"); return; }
                 byte[] rd = ReadBody(c.Request, 16384);
-                SetHitRects(rd == null ? "" : Encoding.UTF8.GetString(rd));
+                Slot rs = SlotById(c.Request.QueryString["mon"]); if (rs != null) SetHitRects(rs, rd == null ? "" : Encoding.UTF8.GetString(rd));
                 SendText(r, 200, "ok");
                 return;
             }
@@ -2232,77 +2393,11 @@ class HostContext : ApplicationContext
                 SendText(r, 200, "ok");
                 return;
             }
-            if (path.StartsWith("/__island/") || path.StartsWith("/__apps/"))   // 2.0: the Island (see THE ISLAND) and the programs it can start (class AppList)
+            if (path.StartsWith("/__apps/"))   // 2.0: the programs of the dock (class AppList)
             {
-                System.Globalization.CultureInfo ic = System.Globalization.CultureInfo.InvariantCulture;
-                if (path == "/__island/shape")
+                if (path == "/__apps/cfg")   // the pinned programs
                 {
-                    if (!post) { SendText(r, 405, "post only"); return; }
-                    double w, h, rr;
-                    if (!double.TryParse(c.Request.QueryString["w"], System.Globalization.NumberStyles.Float, ic, out w) || !double.TryParse(c.Request.QueryString["h"], System.Globalization.NumberStyles.Float, ic, out h)
-                        || !double.TryParse(c.Request.QueryString["r"], System.Globalization.NumberStyles.Float, ic, out rr)) { SendText(r, 400, "bad"); return; }
-                    w = Math.Max(40, Math.Min(ISL_W, w)); h = Math.Max(20, Math.Min(ISL_H - ISL_TOP, h)); rr = Math.Max(0, Math.Min(Math.Min(w, h) / 2, rr));
-                    double oy, cx;   // the page inside the browser window: the height of the browser's own top strip, the middle of the page
-                    if (double.TryParse(c.Request.QueryString["oy"], System.Globalization.NumberStyles.Float, ic, out oy) && oy >= 0 && oy < 120
-                        && double.TryParse(c.Request.QueryString["cx"], System.Globalization.NumberStyles.Float, ic, out cx) && cx > 0 && cx < ISL_W * 2)
-                        lock (islLock) { islOy = oy; islCx = cx; }
-                    IslShape(w, h, rr);
-                    SendText(r, 200, "ok");
-                    return;
-                }
-                if (path == "/__island/poll") { Send(r, 200, "application/json", Encoding.UTF8.GetBytes("{\"open\":" + islOpenSeq + ",\"on\":" + (IsIslandOn() ? "true" : "false") + "}")); return; }
-                if (path == "/__island/mode")   // top=1: stays even over fullscreen games; hide=1: hidden (a hotkey, the tray or the settings card bring it back)
-                {
-                    if (post)
-                    {
-                        string tq = c.Request.QueryString["top"], hq = c.Request.QueryString["hide"];
-                        if (tq == "0" || tq == "1") IslSetFlag("IslandTop", tq == "1");
-                        if (hq == "0" || hq == "1") IslSetFlag("IslandHide", hq == "1");
-                        string dq = c.Request.QueryString["desk"]; if (dq == "0" || dq == "1") IslSetFlag("IslandDesk", dq == "1");
-                        Native.PostMessage(msg.Handle, WM_APP_ISLHK + 1, IntPtr.Zero, IntPtr.Zero);   // the show / hide itself happens on the tray thread
-                    }
-                    Send(r, 200, "application/json", Encoding.UTF8.GetBytes(IslModeJson()));
-                    return;
-                }
-                if (path == "/__island/theme")   // POST from the wallpaper page: {"a":"#rrggbb", ...} (only small, colour-like JSON is kept); GET from the Island
-                {
-                    if (post)
-                    {
-                        string tb = Encoding.UTF8.GetString(ReadBody(c.Request, 1024) ?? new byte[0]).Trim();
-                        if (Regex.IsMatch(tb, "^\\{(\"[a-z]{1,8}\":\"[#0-9a-zA-Z(),. %]{1,40}\",?){0,8}\\}$")) islTheme = tb;
-                    }
-                    Send(r, 200, "application/json", Encoding.UTF8.GetBytes(islTheme));
-                    return;
-                }
-                if (path == "/__island/typing")   // on=1: the user types in the Island (it may take the keyboard); on=0: give the keyboard back
-                {
-                    if (!post) { SendText(r, 405, "post only"); return; }
-                    Native.PostMessage(msg.Handle, WM_APP_ISLHK + 2, new IntPtr(c.Request.QueryString["on"] == "1" ? 1 : 0), IntPtr.Zero);
-                    SendText(r, 200, "ok");
-                    return;
-                }
-                if (path == "/__island/hk")   // GET: which hotkeys work; POST: "mods vk action" lines (checked here and again when registered)
-                {
-                    if (post)
-                    {
-                        string body = Encoding.UTF8.GetString(ReadBody(c.Request, 8192) ?? new byte[0]);
-                        List<string> good = new List<string>();
-                        foreach (string ln in body.Split('\n')) { string s = ln.Trim(); if (IslHkLine.IsMatch(s) && good.Count < HK_ISLN) good.Add(s); }
-                        try { File.WriteAllLines(Path.Combine(dataDir, "island-hk.txt"), good.ToArray()); } catch (Exception) { }
-                        islHkDone.Reset(); Native.PostMessage(msg.Handle, WM_APP_ISLHK, IntPtr.Zero, IntPtr.Zero); islHkDone.WaitOne(2000);
-                    }
-                    Send(r, 200, "application/json", Encoding.UTF8.GetBytes(islHkResult));
-                    return;
-                }
-                if (path == "/__island/on")
-                {
-                    if (post) SetIslandOn(c.Request.QueryString["v"] == "1");
-                    Send(r, 200, "application/json", Encoding.UTF8.GetBytes("{\"on\":" + (IsIslandOn() ? "true" : "false") + "}"));
-                    return;
-                }
-                if (path == "/__island/cfg")   // pinned programs, how often each one was started (island.json next to state.json)
-                {
-                    string cf = Path.Combine(dataDir, "island.json");
+                    string cf = Path.Combine(dataDir, "dock.json");
                     if (!post) { if (File.Exists(cf)) Send(r, 200, "application/json; charset=utf-8", File.ReadAllBytes(cf)); else SendText(r, 404, "none"); return; }
                     byte[] cb = ReadBody(c.Request, 65536);
                     if (cb == null || cb.Length < 2 || cb[0] != (byte)'{' || cb[cb.Length - 1] != (byte)'}') { SendText(r, 400, "bad"); return; }
@@ -2311,10 +2406,10 @@ class HostContext : ApplicationContext
                 }
                 if (path == "/__apps/list") { Send(r, 200, "application/json; charset=utf-8", Encoding.UTF8.GetBytes(AppList.Json(c.Request.QueryString["force"] == "1"))); return; }
                 if (path == "/__apps/icon") { SendText(r, 200, AppList.Icon(c.Request.QueryString["id"] ?? "", Path.Combine(dataDir, "icons"))); return; }
-                if (path == "/__apps/add")   // the Island's editor: a Windows file dialog (the page never sends a path itself)
+                if (path == "/__apps/add")   // a Windows file dialog (the page never sends a path itself)
                 {
                     if (!post) { SendText(r, 405, "post only"); return; }
-                    Send(r, 200, "application/json; charset=utf-8", Encoding.UTF8.GetBytes(AppList.PickAndAdd(islHwnd)));
+                    Send(r, 200, "application/json; charset=utf-8", Encoding.UTF8.GetBytes(AppList.PickAndAdd()));
                     return;
                 }
                 if (path == "/__apps/remove")
@@ -4202,367 +4297,8 @@ while($true){
     void ResetBeats() { foreach (Slot s in slots.ToArray()) s.LastHb = DateTime.UtcNow; }
     void OnPowerChanged(object sender, PowerModeChangedEventArgs e) { if (e.Mode == PowerModes.Resume) { ResetBeats(); reEmbedTimer.Stop(); reEmbedTimer.Start(); } }
     void OnSessionChanged(object sender, SessionSwitchEventArgs e) { if (e.Reason == SessionSwitchReason.SessionUnlock || e.Reason == SessionSwitchReason.SessionLogon || e.Reason == SessionSwitchReason.ConsoleConnect || e.Reason == SessionSwitchReason.RemoteDisconnect) { ResetBeats(); reEmbedTimer.Stop(); reEmbedTimer.Start(); } }
-    // ---------------- 2.0: THE ISLAND ----------------
-    // A small always-on-top window at the top of the primary screen (app\island.html in its own browser profile). The window itself has a fixed size;
-    // only its REGION (the visible, clickable shape) changes, so it opens and closes without the page being laid out again, and every click outside
-    // the shape goes to the window underneath. It hides itself while a fullscreen program (a game, a video) is in front.
-    Process islProc; IntPtr islHwnd = IntPtr.Zero; int islLaunches = 0; bool islHidden = false;
-    System.Windows.Forms.Timer islTimer, islCurTimer;
-    readonly object islLock = new object();
-    double islCw = 210, islCh = 38, islCr = 19;   // the target shape (CSS px of the page)
-    double islDw = 210, islDh = 38, islDr = 19;   // the shape on screen right now (during a move)
-    double islOy = 0, islCx = ISL_W / 2.0;        // where the page sits in the window (sent by the page; only a fallback now)
-    int islPx = 0, islPy = 0, islPw = 0;          // the page area inside the browser window in physical pixels, measured from the browser's own page child window
-    // the browser keeps a strip of its own above the page: the exact place of the page is read from its child window (the page's own guess was a few px off)
-    bool IslMeasure()
-    {
-        IntPtr page = IntPtr.Zero;
-        Native.EnumChildWindows(islHwnd, delegate(IntPtr h, IntPtr l)
-        {
-            StringBuilder cn = new StringBuilder(64); Native.GetClassName(h, cn, 64);
-            if (cn.ToString() == "Chrome_RenderWidgetHostHWND") { page = h; return false; }
-            return true;
-        }, IntPtr.Zero);
-        Native.RECT wr, pr;
-        if (page == IntPtr.Zero || !Native.GetWindowRect(islHwnd, out wr) || !Native.GetWindowRect(page, out pr) || pr.Right - pr.Left < 50) return false;
-        int px = pr.Left - wr.Left, py = pr.Top - wr.Top, pw = pr.Right - pr.Left; bool changed;
-        lock (islLock) { changed = px != islPx || py != islPy || pw != islPw; islPx = px; islPy = py; islPw = pw; }
-        return changed;
-    }
-    int islAnim = 0;                              // a newer animation cancels the older one
-    volatile int islOpenSeq = 0;                  // Ctrl+Alt+Space: the page opens with the search
-    const int HK_ISLAND = 9;
-    const int ISL_W = 760, ISL_H = 680, ISL_TOP = 8;   // CSS px: window size and the gap above the shape (island.js uses the same numbers)
-    static int islandOn = -1;
-    static bool IsIslandOn()
-    {
-        if (islandOn >= 0) return islandOn == 1;
-        try { using (RegistryKey k = Registry.CurrentUser.OpenSubKey(@"Software\YamatoDesktop")) { object v = k == null ? null : k.GetValue("Island"); islandOn = (v == null || Convert.ToInt32(v) != 0) ? 1 : 0; } }
-        catch (Exception) { islandOn = 1; }
-        return islandOn == 1;
-    }
-    static void SetIslandOn(bool on)
-    {
-        islandOn = on ? 1 : 0;
-        try { using (RegistryKey k = Registry.CurrentUser.CreateSubKey(@"Software\YamatoDesktop")) k.SetValue("Island", on ? 1 : 0); } catch (Exception) { }
-    }
-    Native.WinEventProc islFgProc; IntPtr islFgHook = IntPtr.Zero, islLocHook = IntPtr.Zero;
-    void StartIsland()
-    {
-        islTimer = new System.Windows.Forms.Timer(); islTimer.Interval = 400; islTimer.Tick += delegate { try { IslTick(); } catch (Exception) { } };
-        islTimer.Start();
-        // Stage 1 (G): while a fullscreen program is in front and the Island stays over it, the cursor is checked often (it is only GetCursorPos)
-        islCurTimer = new System.Windows.Forms.Timer(); islCurTimer.Interval = 90; islCurTimer.Tick += delegate { try { if (islFsTop) IslFullscreenCheck(); } catch (Exception) { } };
-        islCurTimer.Start();
-        // 2.0: a game that takes the screen must not see the Island even for a moment (a topmost window over a fullscreen game breaks its fullscreen mode):
-        // Windows tells us right away when another window comes to the front or the front window changes its size, the timer is only the safety net
-        islFgProc = delegate(IntPtr hook, uint ev, IntPtr hwnd, int idObject, int idChild, uint thread, uint time)
-        {
-            try
-            {
-                if (ev == 0x800B && (idObject != 0 || hwnd != Native.GetForegroundWindow())) return;   // EVENT_OBJECT_LOCATIONCHANGE: only the front window itself
-                IslFullscreenCheck();
-            }
-            catch (Exception) { }
-        };
-        try
-        {
-            islFgHook = Native.SetWinEventHook(0x0003, 0x0003, IntPtr.Zero, islFgProc, 0, 0, 0x0002);    // EVENT_SYSTEM_FOREGROUND, out of context, skip our own process
-            islLocHook = Native.SetWinEventHook(0x800B, 0x800B, IntPtr.Zero, islFgProc, 0, 0, 0x0002);   // EVENT_OBJECT_LOCATIONCHANGE
-        }
-        catch (Exception) { }
-        // 2.0: no fixed hotkey for the Island (Ctrl+Alt+Space did not work for the user); the user picks his own in the Island's editor
-        try { IslHkRegister(); } catch (Exception) { }
-    }
-    void LaunchIsland()
-    {
-        string exe = FindBrowser(); if (exe == null || port == 0) return;
-        string dir = profileDir + "_island";
-        try { Directory.CreateDirectory(dir); } catch (Exception) { }
-        string url = "http://127.0.0.1:" + port + "/island.html";
-        string args = "--app=\"" + url + "\" --user-data-dir=\"" + dir + "\" --window-position=-20000,-20000 --window-size=" + ISL_W + "," + ISL_H   // starts outside the screen; IslPlace brings it in once it has its shape
-            + " --no-first-run --no-default-browser-check --disable-session-crashed-bubble --noerrdialogs --disable-infobars"
-            + " --disable-features=Translate,TranslateUI,CalculateNativeWinOcclusion,OptimizationHints,MediaRouter,AutofillServerCommunication --overscroll-history-navigation=0"
-            + " --disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows"
-            + " --disable-extensions --disable-sync --disable-component-update --disable-default-apps --disable-breakpad --disable-domain-reliability --no-pings --disable-background-mode"
-            + " --disable-direct-composition";   // with DirectComposition the browser draws past the window region (the whole 760x540 window showed as a grey square)
-        try { ProcessStartInfo psi = new ProcessStartInfo(exe, args); psi.UseShellExecute = false; psi.CreateNoWindow = true; islProc = Process.Start(psi); islLaunches++; }
-        catch (Exception) { }
-    }
-    static IntPtr FindIslandWindow()
-    {
-        IntPtr found = IntPtr.Zero;
-        Native.EnumWindows(delegate(IntPtr h, IntPtr l)
-        {
-            StringBuilder cls = new StringBuilder(64); Native.GetClassName(h, cls, 64);
-            if (cls.ToString() != "Chrome_WidgetWin_1") return true;
-            StringBuilder t = new StringBuilder(256); Native.GetWindowText(h, t, 256);
-            if (t.ToString().IndexOf("[YDI]", StringComparison.Ordinal) >= 0) { found = h; return false; }
-            return true;
-        }, IntPtr.Zero);
-        return found;
-    }
-    void CloseIsland()
-    {
-        if (islHwnd != IntPtr.Zero && Native.IsWindow(islHwnd)) Native.PostMessage(islHwnd, 0x0010, IntPtr.Zero, IntPtr.Zero);
-        islHwnd = IntPtr.Zero;
-        try { if (islProc != null && !islProc.HasExited && !islProc.WaitForExit(1500)) islProc.Kill(); } catch (Exception) { }
-        islProc = null;
-    }
-    void IslTick()
-    {
-        if (exiting) return;
-        if (!IsIslandOn()) { if (islProc != null || islHwnd != IntPtr.Zero) CloseIsland(); islLaunches = 0; return; }
-        if (islHwnd == IntPtr.Zero || !Native.IsWindow(islHwnd))
-        {
-            islHwnd = FindIslandWindow();
-            if (islHwnd != IntPtr.Zero) { IslStyle(); IslPlace(); return; }
-            bool dead = islProc == null; try { if (islProc != null && islProc.HasExited) dead = true; } catch (Exception) { dead = true; }
-            if (dead && islLaunches < 6) LaunchIsland();   // a browser that keeps dying is not started forever
-            return;
-        }
-        // Win+D / "show desktop" / a game can minimize or move the window (a minimized one sits at the bottom of the screen as a dark bar): it is put back
-        if (Native.IsIconic(islHwnd)) { Native.ShowWindow(islHwnd, 4); IslPlace(); return; }   // SW_SHOWNOACTIVATE
-        Native.RECT wr; Rectangle pb = GetMonitors()[0].Bounds; int want = (int)Math.Round(ISL_W * IslDpr());
-        if (IslMeasure()) { IslPlace(); return; }   // the browser's strip changed height
-        int pyNow; lock (islLock) pyNow = islPy;
-        if (Native.GetWindowRect(islHwnd, out wr) && (wr.Top != pb.Top - pyNow || wr.Right - wr.Left != want || Math.Abs(wr.Left - (pb.Left + (pb.Width - want) / 2)) > 1)) { IslPlace(); return; }
-        int exNow = Native.GetWindowLong(islHwnd, GWL_EXSTYLE);
-        if ((exNow & WS_EX_TOOLWINDOW) == 0 || (exNow & WS_EX_APPWINDOW) != 0 || ((exNow & WS_EX_NOACTIVATE) != 0) == islTyping || Native.GetWindowLong(islHwnd, -8) == 0) IslStyle();   // the browser put its own style back
-        if (!IslFullscreenCheck()) Native.SetWindowPos(islHwnd, HWND_TOPMOST, 0, 0, 0, 0, 0x1 | 0x2 | SWP_NOACTIVATE);   // stays above windows that were made topmost later
-    }
-    ITaskbarList taskbarList;
-    [ComImport, Guid("56FDF342-FD6D-11d0-958A-006097C9A090"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-    interface ITaskbarList { void HrInit(); void AddTab(IntPtr h); void DeleteTab(IntPtr h); void ActivateTab(IntPtr h); void SetActiveAlt(IntPtr h); }
-    // hides / shows the Island; true = something fullscreen is in front
-    bool IslFullscreenCheck()
-    {
-        if (islHwnd == IntPtr.Zero || !Native.IsWindow(islHwnd)) return false;
-        bool hide = IslShouldHide();
-        if (hide != islHidden) { islHidden = hide; Native.ShowWindow(islHwnd, hide ? 0 : 8); }   // SW_HIDE / SW_SHOWNA
-        return hide;
-    }
-    // hidden by the user, or a game / video in front (unless "keep over games" is on), or "only on the desktop" and a program is in front.
-    // Stage 1 (G): even with "keep over games" the Island steps aside while the cursor is at the TOP of a fullscreen program: that is where the browser /
-    // the player / Windows show their "exit fullscreen" button, and the Island sat right on it. It comes back once the cursor goes down again.
-    volatile bool islFsTop = false;   // a fullscreen program is in front and the Island stays over it: the cursor is watched (islCurTimer)
-    bool islCurAway = false;
-    bool IslShouldHide()
-    {
-        if (IslRegFlag("IslandHide")) { islFsTop = false; return true; }
-        bool fs = FullscreenInFront();
-        if (fs && !IslRegFlag("IslandTop")) { islFsTop = false; return true; }
-        if (IslRegFlag("IslandDesk") && !DesktopInFront()) { islFsTop = false; return true; }
-        islFsTop = fs;
-        if (!fs) { islCurAway = false; return false; }
-        double ch; lock (islLock) ch = islCh;
-        if (ch > 60 && !islCurAway) return false;   // the Island is OPEN (opened with its hotkey): it is being used, it does not run away
-        return IslCursorAtTop();
-    }
-    // the cursor in the top band of the primary monitor (with a wider band to come back, so it does not blink at the border)
-    bool IslCursorAtTop()
-    {
-        Native.POINT p; if (!Native.GetCursorPos(out p)) return islCurAway;
-        Rectangle b = GetMonitors()[0].Bounds; double d = IslDpr();
-        if (p.X < b.Left || p.X >= b.Right || p.Y < b.Top || p.Y >= b.Bottom) { islCurAway = false; return false; }   // the cursor is on another monitor
-        int band = (int)Math.Round((islCurAway ? 150 : 64) * d);
-        islCurAway = p.Y - b.Top < band;
-        return islCurAway;
-    }
-    // 2.0: two switches of the Island kept in the registry: IslandTop = stays even over fullscreen games, IslandHide = hidden by the user (hotkey / tray / settings bring it back)
-    readonly Dictionary<string, int> islFlags = new Dictionary<string, int>();
-    bool IslRegFlag(string name)
-    {
-        lock (islFlags)
-        {
-            int v; if (islFlags.TryGetValue(name, out v)) return v == 1;
-            try { using (RegistryKey k = Registry.CurrentUser.OpenSubKey(@"Software\YamatoDesktop")) { object o = k == null ? null : k.GetValue(name); v = (o != null && Convert.ToInt32(o) != 0) ? 1 : 0; } } catch (Exception) { v = 0; }
-            islFlags[name] = v; return v == 1;
-        }
-    }
-    void IslSetFlag(string name, bool on)
-    {
-        lock (islFlags) islFlags[name] = on ? 1 : 0;
-        try { using (RegistryKey k = Registry.CurrentUser.CreateSubKey(@"Software\YamatoDesktop")) k.SetValue(name, on ? 1 : 0); } catch (Exception) { }
-    }
-    // 2.0: typing mode. Normally the Island is a "no-activate" window: clicks work but the keyboard stays with the game. When the user clicks into its search /
-    // a name field / a hotkey field, the page asks for the keyboard (on=1); when it is done (or the Island closes) it gives it back (on=0).
-    volatile bool islTyping = false;
-    void IslTyping(bool on)
-    {
-        islTyping = on;
-        if (islHwnd == IntPtr.Zero || !Native.IsWindow(islHwnd)) return;
-        IslStyle();
-        if (on)
-        {
-            try { uint pid; Native.GetWindowThreadProcessId(islHwnd, out pid); Native.AllowSetForegroundWindow(pid); } catch (Exception) { }
-            Native.keybd_event(0x12, 0, 0, UIntPtr.Zero); Native.keybd_event(0x12, 0, 2, UIntPtr.Zero);   // a tap of Alt lets Windows hand the keyboard over
-            Native.SetForegroundWindow(islHwnd);
-        }
-    }
-    string IslModeJson() { return "{\"top\":" + (IslRegFlag("IslandTop") ? "true" : "false") + ",\"hide\":" + (IslRegFlag("IslandHide") ? "true" : "false") + ",\"desk\":" + (IslRegFlag("IslandDesk") ? "true" : "false") + "}"; }
-    volatile string islTheme = "{}";   // 2.0: the desktop's colours, sent by the wallpaper page, read by the Island (so it matches the desktop)
-
-    // 2.0: the user's own hotkeys for the Island (set in its editor): "mods vk action" per line in island-hk.txt; action = toggle (open / close the Island),
-    // hide (hide / show it), run:<id> (start that program). Ids 200.. on the tray's message window, registered on its thread.
-    const int HK_ISL0 = 200, HK_ISLN = 32, WM_APP_ISLHK = 0x8011;
-    readonly List<string> islHkAct = new List<string>();
-    string islHkResult = "[]"; readonly ManualResetEvent islHkDone = new ManualResetEvent(false);
-    static readonly Regex IslHkLine = new Regex(@"^(\d{1,2}) (\d{1,3}) (toggle|hide|run:[0-9a-f]{12})$");
-    void IslHkRegister()
-    {
-        for (int i = 0; i < HK_ISLN; i++) try { Native.UnregisterHotKey(msg.Handle, HK_ISL0 + i); } catch (Exception) { }
-        islHkAct.Clear();
-        StringBuilder res = new StringBuilder("[");
-        string f = Path.Combine(dataDir, "island-hk.txt");
-        string[] lines = new string[0]; try { if (File.Exists(f)) lines = File.ReadAllLines(f); } catch (Exception) { }
-        foreach (string ln in lines)
-        {
-            Match m = IslHkLine.Match(ln.Trim()); if (!m.Success || islHkAct.Count >= HK_ISLN) continue;
-            uint mods = uint.Parse(m.Groups[1].Value) & 0xF, vk = uint.Parse(m.Groups[2].Value);
-            bool ok = mods != 0 && vk > 0 && vk < 255 && Native.RegisterHotKey(msg.Handle, HK_ISL0 + islHkAct.Count, mods | 0x4000, vk);
-            islHkAct.Add(ok ? m.Groups[3].Value : "");
-            if (res.Length > 1) res.Append(',');
-            res.Append("{\"a\":\"").Append(m.Groups[3].Value).Append("\",\"ok\":").Append(ok ? "true" : "false").Append('}');
-        }
-        islHkResult = res.Append(']').ToString();
-    }
-    void IslHkFire(int i)
-    {
-        if (i < 0 || i >= islHkAct.Count) return;
-        string a = islHkAct[i];
-        if (a == "hide") { IslSetFlag("IslandHide", !IslRegFlag("IslandHide")); IslFullscreenCheck(); return; }
-        if (a.StartsWith("run:")) { AppList.Run(a.Substring(4)); return; }
-        if (a == "toggle")
-        {
-            if (IslRegFlag("IslandHide")) IslSetFlag("IslandHide", false);
-            if (islHwnd == IntPtr.Zero) return;
-            if (islHidden) { islHidden = false; Native.ShowWindow(islHwnd, 8); }
-            islOpenSeq++;   // the page opens (or closes) itself on its next poll; it asks for the keyboard itself when it opens with the search
-        }
-    }
-    // 2.0: the desktop itself is in front (no program window is active): the desktop, the taskbar, our wallpaper or the Island
-    bool DesktopInFront()
-    {
-        IntPtr fg = Native.GetForegroundWindow();
-        if (fg == IntPtr.Zero || fg == islHwnd) return true;
-        StringBuilder cn = new StringBuilder(64); Native.GetClassName(fg, cn, 64);
-        string c = cn.ToString(); if (c == "Progman" || c == "WorkerW" || c == "Shell_TrayWnd" || c == "Shell_SecondaryTrayWnd") return true;
-        uint pid; Native.GetWindowThreadProcessId(fg, out pid);
-        if (pid == (uint)Process.GetCurrentProcess().Id) return true;
-        foreach (Slot s in slots.ToArray()) { try { if (s.Proc != null && s.Proc.Id == pid) return true; } catch (Exception) { } }
-        try { uint ip; Native.GetWindowThreadProcessId(islHwnd, out ip); if (ip == pid) return true; } catch (Exception) { }
-        return false;
-    }
-    // a game / video player covers the WHOLE primary monitor (a maximized window leaves the taskbar, so it does not count)
-    bool FullscreenInFront()
-    {
-        IntPtr fg = Native.GetForegroundWindow();
-        if (fg == IntPtr.Zero || fg == islHwnd) return false;
-        StringBuilder cn = new StringBuilder(64); Native.GetClassName(fg, cn, 64);
-        string c = cn.ToString(); if (c == "Progman" || c == "WorkerW" || c == "Shell_TrayWnd") return false;
-        uint pid; Native.GetWindowThreadProcessId(fg, out pid);
-        foreach (Slot s in slots.ToArray()) { try { if (s.Proc != null && s.Proc.Id == pid) return false; } catch (Exception) { } }   // our own wallpaper in Edit mode
-        Native.RECT rc; if (!Native.GetWindowRect(fg, out rc)) return false;
-        Rectangle b = GetMonitors()[0].Bounds;
-        if (rc.Left <= b.Left && rc.Top <= b.Top && rc.Right >= b.Right && rc.Bottom >= b.Bottom) return true;
-        // Stage 1 (G): Windows itself knows about fullscreen programs (a video in the browser, an exclusive-fullscreen game whose window rect is odd);
-        // it counts only when that program is on the Island's monitor
-        try
-        {
-            int q; if (Native.SHQueryUserNotificationState(out q) == 0 && (q == 2 || q == 3 || q == 4) && islHwnd != IntPtr.Zero && Native.MonitorFromWindow(fg, 2) == Native.MonitorFromWindow(islHwnd, 2))
-                return rc.Top <= b.Top + 2 && rc.Bottom - rc.Top >= b.Height - 2;   // and it is really as tall as the screen (QUNS_BUSY also means "presentation settings")
-        }
-        catch (Exception) { }
-        return false;
-    }
-    double IslDpr() { try { int d = Native.GetDpiForWindow(islHwnd); if (d > 0) return d / 96.0; } catch (Exception) { } return 1.0; }
-    void IslStyle()
-    {
-        int style = Native.GetWindowLong(islHwnd, GWL_STYLE);
-        style &= ~(WS_CAPTION | WS_THICKFRAME | WS_SYSMENU | WS_MINIMIZEBOX | WS_MAXIMIZEBOX); style |= WS_POPUP;
-        Native.SetWindowLong(islHwnd, GWL_STYLE, style);
-        int ex = Native.GetWindowLong(islHwnd, GWL_EXSTYLE);
-        ex |= WS_EX_TOOLWINDOW; ex &= ~WS_EX_APPWINDOW;   // not in the taskbar / Alt+Tab
-        if (islTyping) ex &= ~WS_EX_NOACTIVATE; else ex |= WS_EX_NOACTIVATE;   // a click never takes the keyboard from the game / program in front, unless the user types in the Island
-        Native.SetWindowLong(islHwnd, GWL_EXSTYLE, ex);
-        try { Native.SetWindowLong(islHwnd, -8, msg.Handle.ToInt32()); } catch (Exception) { }   // GWL_HWNDPARENT: an OWNED window never gets a taskbar button (the browser gives its window one when it is clicked)
-        try { if (taskbarList == null) { taskbarList = (ITaskbarList)Activator.CreateInstance(Type.GetTypeFromCLSID(new Guid("56FDF344-FD6D-11d0-958A-006097C9A090"))); taskbarList.HrInit(); } taskbarList.DeleteTab(islHwnd); } catch (Exception) { }
-        try { int pref = 1; Native.DwmSetWindowAttribute(islHwnd, 33, ref pref, 4); } catch (Exception) { }
-        try { Native.SetClassLongPtr(islHwnd, -10, Native.GetStockObject(4)); } catch (Exception) { }   // GCLP_HBRBACKGROUND = black: anything Windows paints before the page is black, never a white flash
-        try { int dark = 1; Native.DwmSetWindowAttribute(islHwnd, 20, ref dark, 4); } catch (Exception) { }   // dark mode for the window itself   // no Windows 11 corner rounding of the window itself (the region is the shape)
-    }
-    void IslPlace()
-    {
-        double d = IslDpr();
-        Rectangle b = GetMonitors()[0].Bounds;
-        int ww = (int)Math.Round(ISL_W * d), wh = (int)Math.Round(ISL_H * d);
-        IslMeasure();
-        double w, h, r; int py; lock (islLock) { w = islDw; h = islDh; r = islDr; py = islPy; }   // the shape as it is NOW (a move in progress is not cut short)
-        int top = b.Top - py;   // the browser's own top strip goes above the screen edge, so the pill sits 8 px from the top
-        IslRegion(w, h, r);   // the shape first, then the window comes on screen (it was started far outside it), so the full grey window is never seen
-        islHidden = IslShouldHide();   // Stage 1: was FullscreenInFront() only, so moving the window showed an Island the user had hidden
-        Native.SetWindowPos(islHwnd, HWND_TOPMOST, b.Left + (b.Width - ww) / 2, top, ww, wh, SWP_FRAMECHANGED | SWP_NOACTIVATE | (islHidden ? 0 : SWP_SHOWWINDOW));
-        if (islHidden) Native.ShowWindow(islHwnd, 0);
-        IslRegion(w, h, r);
-    }
-    void IslRegion(double w, double h, double r)
-    {
-        IntPtr hw = islHwnd; if (hw == IntPtr.Zero) return;
-        double d = IslDpr(); int ox, oy, cw; lock (islLock) { ox = islPx; oy = islPy; cw = islPw; }
-        if (cw <= 0) { cw = (int)Math.Round(ISL_W * d); }
-        int pw = (int)Math.Round(w * d), ph = (int)Math.Round(h * d), pr = (int)Math.Round(r * d * 2);
-        int x0 = (int)Math.Round(ox + cw / 2.0 - pw / 2.0), y0 = oy + (int)Math.Round(ISL_TOP * d);
-        IntPtr rgn = Native.CreateRoundRectRgn(x0, y0, x0 + pw + 1, y0 + ph + 1, pr, pr);
-        if (Native.SetWindowRgn(hw, rgn, true) == 0) Native.DeleteObject(rgn);   // on success the system owns the region
-    }
-    // the page asks for a new shape: the region follows in ~240 ms with the same ease the page uses for its own box (cubic-bezier(.2,.9,.25,1.05) ~ a soft spring)
-    void IslShape(double w, double h, double r)
-    {
-        double w0, h0, r0; int me;
-        lock (islLock) { w0 = islDw; h0 = islDh; r0 = islDr; islCw = w; islCh = h; islCr = r; me = ++islAnim; }   // starts from where the shape IS (a new target in the middle of a move does not jump)
-        Thread t = new Thread(delegate()
-        {
-            // driven by the clock, not by a number of steps; the page has already drawn its new layout, the shape only reveals / hides it
-            // opening: 220 ms with a small spring overshoot; closing: 150 ms, quick and clean (island.js CLOSE_MS uses the same number)
-            Stopwatch sw = Stopwatch.StartNew();
-            bool grow = w * h > w0 * h0;
-            double DUR = grow ? 220 : 150;
-            while (true)
-            {
-                lock (islLock) { if (me != islAnim) return; }
-                double p = Math.Min(1, sw.Elapsed.TotalMilliseconds / DUR);
-                double e = grow ? Bezier(.3, 1.25, .45, 1, p) : Bezier(.4, 0, .2, 1, p), er = Bezier(.3, .7, .2, 1, p);
-                double cw = w0 + (w - w0) * e, ch = h0 + (h - h0) * e, cr = Math.Max(0, r0 + (r - r0) * er);
-                lock (islLock) { if (me != islAnim) return; islDw = cw; islDh = ch; islDr = cr; }
-                IslRegion(cw, ch, cr);
-                if (p >= 1) break;
-                Thread.Sleep(7);
-            }
-        });
-        t.IsBackground = true; t.Priority = ThreadPriority.AboveNormal; t.Start();
-    }
-    // CSS cubic-bezier(x1,y1,x2,y2) at time x (0..1): the same curve the browser uses for the page
-    static double Bezier(double x1, double y1, double x2, double y2, double x)
-    {
-        if (x <= 0) return 0; if (x >= 1) return 1;
-        double t = x;
-        for (int i = 0; i < 8; i++)   // Newton: find t where bx(t) = x
-        {
-            double bx = 3 * (1 - t) * (1 - t) * t * x1 + 3 * (1 - t) * t * t * x2 + t * t * t - x;
-            double d = 3 * (1 - t) * (1 - t) * x1 + 6 * (1 - t) * t * (x2 - x1) + 3 * t * t * (1 - x2);
-            if (Math.Abs(bx) < 1e-5 || Math.Abs(d) < 1e-6) break;
-            t -= bx / d; if (t < 0) t = 0; if (t > 1) t = 1;
-        }
-        return 3 * (1 - t) * (1 - t) * t * y1 + 3 * (1 - t) * t * t * y2 + t * t * t;
-    }
-
     void OnMessage(Message m)
     {
-        if (m.Msg == 0x0312 && m.WParam.ToInt32() >= HK_ISL0 && m.WParam.ToInt32() < HK_ISL0 + HK_ISLN) { try { IslHkFire(m.WParam.ToInt32() - HK_ISL0); } catch (Exception) { } return; }   // 2.0: the user's own Island hotkeys
-        if (m.Msg == WM_APP_ISLHK) { try { IslHkRegister(); } catch (Exception) { } islHkDone.Set(); return; }
-        if (m.Msg == WM_APP_ISLHK + 1) { try { IslFullscreenCheck(); } catch (Exception) { } return; }
-        if (m.Msg == WM_APP_ISLHK + 2) { try { IslTyping(m.WParam.ToInt32() == 1); } catch (Exception) { } return; }
         if (m.Msg == 0x0312 && m.WParam.ToInt32() == HK_EDIT) ToggleEdit(true);                 // WM_HOTKEY: Edit (default Ctrl+Alt+E)
         else if (m.Msg == 0x0312 && m.WParam.ToInt32() == HK_ASSIST) SetAssist(!assistMode);   // WM_HOTKEY: AI chat (default Ctrl+Alt+A)
         else if (m.Msg == 0x0312 && m.WParam.ToInt32() == HK_MEDIA)  { Native.keybd_event(0xB3, 0, 0, UIntPtr.Zero); Native.keybd_event(0xB3, 0, 2, UIntPtr.Zero); }  // 1.2: Play/Pause media key (VK_MEDIA_PLAY_PAUSE)
@@ -4635,8 +4371,7 @@ while($true){
             exiting = true;
             try { watchTimer.Stop(); findTimer.Stop(); reEmbedTimer.Stop(); } catch (Exception) { }
             try { Native.UnregisterHotKey(msg.Handle, HK_EDIT); Native.UnregisterHotKey(msg.Handle, HK_ASSIST);
-                  Native.UnregisterHotKey(msg.Handle, HK_MEDIA); Native.UnregisterHotKey(msg.Handle, HK_DESK); Native.UnregisterHotKey(msg.Handle, HK_RANDOM); Native.UnregisterHotKey(msg.Handle, HK_ISLAND); } catch (Exception) { }
-            try { if (islTimer != null) islTimer.Stop(); if (islFgHook != IntPtr.Zero) Native.UnhookWinEvent(islFgHook); if (islLocHook != IntPtr.Zero) Native.UnhookWinEvent(islLocHook); CloseIsland(); } catch (Exception) { }
+                  Native.UnregisterHotKey(msg.Handle, HK_MEDIA); Native.UnregisterHotKey(msg.Handle, HK_DESK); Native.UnregisterHotKey(msg.Handle, HK_RANDOM); } catch (Exception) { }
             RemoveMouseHook();
             try { SystemEvents.DisplaySettingsChanged -= OnDisplayChanged; SystemEvents.PowerModeChanged -= OnPowerChanged; SystemEvents.SessionSwitch -= OnSessionChanged; } catch (Exception) { }
             try { tray.Visible = false; tray.Dispose(); } catch (Exception) { }
@@ -5137,7 +4872,7 @@ static class VidCrop
 // Release 1.5: a SYSTEM-WIDE equalizer through Equalizer APO (free, open source: it is the audio driver part a normal program cannot be).
 // We never touch the user's own EQ lines: our 10 bands live in config\yamato-eq.txt, and config.txt gets ONE line "Include: yamato-eq.txt" (added once).
 // GET /__eq -> {"installed":b,"writable":b,"included":b,"on":b,"g":[10 numbers]}   POST /__eq {"on":b,"g":[...]} -> writes the file, answers the same.
-// 2.0: the programs the Island can start: shortcuts of the Start menu (all users + this user) and of the desktop, plus a few parts of Windows.
+// 2.0: the programs the dock can start: shortcuts of the Start menu (all users + this user) and of the desktop, plus a few parts of Windows.
 // The page only ever sends an id from this list, so nothing else can be started through the local server.
 static class AppList
 {
@@ -5197,7 +4932,7 @@ static class AppList
             Sys(seen, "Settings", "ms-settings:", Path.Combine(win, @"ImmersiveControlPanel\SystemSettings.exe"));
             Sys(seen, "Task Manager", Path.Combine(sys32, "taskmgr.exe"), Path.Combine(sys32, "taskmgr.exe"));
             Sys(seen, "Calculator", Path.Combine(sys32, "calc.exe"), Path.Combine(sys32, "calc.exe"));
-            // programs the user added himself in the Island's editor (a file chosen in a normal Windows file dialog): "path<TAB>name" per line
+            // programs the user added himself (a file chosen in a normal Windows file dialog): "path<TAB>name" per line
             try
             {
                 if (CustomFile != null && File.Exists(CustomFile))
@@ -5238,20 +4973,23 @@ static class AppList
     }
     public static string CustomFile;   // %LocalAppData%\YamatoDesktop\apps-custom.txt (set by the host at start)
     // the user picks a program / shortcut / any file in a Windows file dialog; it joins the list as a "custom" item. Answer: {"id":..,"n":..} or {"cancel":true}
-    public static string PickAndAdd(IntPtr owner)
+    public static string PickAndAdd()
     {
         string picked = null;
         Thread t = new Thread(delegate()
         {
             try
             {
+                using (Form top = new Form())   // an invisible topmost owner: without one the dialog opened behind the other windows
                 using (OpenFileDialog d = new OpenFileDialog())
                 {
-                    d.Title = "Yamato Island";
+                    top.TopMost = true; top.ShowInTaskbar = false; top.FormBorderStyle = FormBorderStyle.None; top.Opacity = 0; top.Size = new Size(1, 1); top.StartPosition = FormStartPosition.CenterScreen;
+                    top.Show(); top.Activate();
+                    d.Title = "Yamato Desktop";
                     d.Filter = "Programs and shortcuts|*.exe;*.lnk;*.url;*.appref-ms;*.bat;*.cmd|All files|*.*";
                     d.InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
                     d.DereferenceLinks = false;   // a chosen shortcut stays a shortcut (it keeps its own icon and arguments)
-                    if (d.ShowDialog(new Owner(owner)) == DialogResult.OK) picked = d.FileName;
+                    if (d.ShowDialog(top) == DialogResult.OK) picked = d.FileName;
                 }
             }
             catch (Exception) { }
@@ -5293,7 +5031,6 @@ static class AppList
         }
         return true;
     }
-    class Owner : IWin32Window { readonly IntPtr h; public Owner(IntPtr x) { h = x; } public IntPtr Handle { get { return h; } } }
     public static bool Run(string id)
     {
         Item it = Find(id); if (it == null) return false;

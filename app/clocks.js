@@ -43,15 +43,16 @@
     ['Windows XP', 'Windows XP', 'font:400 18px Tahoma,"Segoe UI",sans-serif;color:#fff;text-shadow:1px 1px 0 rgba(0,0,0,.45);background:linear-gradient(180deg,#3d95ff,#0a58d2 60%,#0848b6);padding:3px 10px;border-radius:3px'],
     ['Windows 98', 'Windows 98', 'font:400 17px Tahoma,"MS Sans Serif",sans-serif;color:#000;background:#c0c0c0;padding:3px 8px;box-shadow:inset -1px -1px #fff,inset 1px 1px #808080'],
     ['Mac OS 9', 'Mac OS 9', 'font:700 18px Charcoal,Chicago,Geneva,"Segoe UI",sans-serif;color:#000;background:#dedede;padding:3px 9px;box-shadow:0 0 0 1px #000,inset 1px 1px #fff'],
-    ['Термінал', 'Terminal', 'font:400 17px "Cascadia Mono",Consolas,monospace;color:#5af78e;background:#0c0c0e;padding:3px 8px;border-radius:5px', '$ 12:34▌']
+    ['Термінал', 'Terminal', 'font:400 17px "Cascadia Mono",Consolas,monospace;color:#5af78e;background:#0c0c0e;padding:3px 8px;border-radius:5px', '$ 12:34▌'],
+    ['iPhone Liquid Glass', 'iPhone Liquid Glass', 'font:600 30px "SF Pro Rounded","Segoe UI Variable Display","Segoe UI",sans-serif;letter-spacing:-.04em;color:rgba(255,255,255,.12);-webkit-text-stroke:.8px rgba(255,255,255,.75)']   // 40: clk3.js
   ];
   // the order in the CLOCK tab: system looks first (the best looking first), then the other designs, the old templates last
-  const DS_SYS = [28, 30, 29, 27, 31, 32, 33, 34, 35, 39, 36, 37, 38];
+  const DS_SYS = [40, 28, 30, 29, 27, 31, 32, 33, 34, 35, 39, 36, 37, 38];
   const DS_MORE = [16, 18, 25, 19, 20, 21, 24, 17, 22, 23, 26];
   const dsName = i => i < 16 ? (typeof tpls !== 'undefined' && tpls[i] ? tpls[i][0] : 'Style ' + (i + 1)) : L(DS_NEW[i - 16][0], DS_NEW[i - 16][1]);
   const dsPrev = i => { const d = document.createElement('span'); d.textContent = (i >= 16 && DS_NEW[i - 16][3]) || '12:34'; d.style.cssText = i < 16 ? 'font:' + tpls[i][1] : DS_NEW[i - 16][2]; if (i === 29) d.style.whiteSpace = 'pre'; return d; };
   /* the date in the words of each system (only with the default LONG date format; the user's own choice still wins) */
-  const DF = {27: 'wdm', 28: 'wdm', 29: 'wdm', 30: 'mac', 31: 'wdm', 32: 'wdm', 33: 'wdm', 34: 'wdm', 35: 'lcd', 36: 'num', 37: 'num', 38: 'mac', 39: 'term'};
+  const DF = {27: 'wdm', 28: 'wdm', 29: 'wdm', 30: 'mac', 31: 'wdm', 32: 'wdm', 33: 'wdm', 34: 'wdm', 35: 'lcd', 36: 'num', 37: 'num', 38: 'mac', 39: 'term', 40: 'wdm'};
   const DF_YS = {1: 'wdm', 2: 'wdm', 4: 'wdm'};   // "like the style": the lock-screen clocks of iOS / Pixel / Yamato 2.0
   function sysDate(f, now) {
     const ua = state.uiLang === 'UA', d = now.getDate(), m = now.getMonth(), w = now.getDay(), p2 = n => String(n).padStart(2, '0');
@@ -154,6 +155,17 @@
     const old = []; for (let i = 0; i < 16; i++) old.push(it(i));
     grid(c, L('Класичні шаблони', 'Classic templates'), old, () => K.ds, v => K.ds = v);
     root.append(c);
+    c = w2Card('LIQUID GLASS', L('Працює з дизайном «iPhone Liquid Glass».', 'Works with the design "iPhone Liquid Glass".'));
+    w2Range(c, L('Прозорість скла', 'Transparency'), 30, 100, 5, () => 100 - K.lgo, v => K.lgo = 100 - v, v => v + '%');
+    w2Range(c, L('Товщина цифр', 'Weight of the digits'), 200, 800, 50, () => K.lgw, v => K.lgw = v, v => String(v));
+    w2Sw(c, L('Автоконтраст', 'Contrast by itself'), L('На світлих шпалерах скло стає темним', 'Dark glass over a bright wallpaper'), () => K.lga, v => K.lga = v);
+    root.append(c);
+    c = w2Card(L('КРАПКОВИЙ ГОДИННИК', 'DOT-MATRIX CLOCK'), L('Годинник стилю Nothing (коли обрано «Як у стилі»).', 'The clock of the Nothing style (with "Like the style").'));
+    seg(c, L('Крапки', 'Dots'), [[0, L('КРУГЛІ', 'ROUND')], [1, L('КВАДРАТНІ', 'SQUARE')]], () => K.ndq, v => K.ndq = v);
+    w2Sw(c, L('Секунди крапками', 'Seconds as dots'), '', () => K.nds, v => K.nds = v);
+    w2Sw(c, L('Дата крапками', 'Date as dots'), '', () => K.ndd, v => K.ndd = v);
+    w2Sw(c, L('М’яке світіння', 'Soft glow'), '', () => K.ndg, v => K.ndg = v);
+    root.append(c);
     c = w2Card(L('ЦИФРОВИЙ: ЩО ПОКАЗУВАТИ', 'DIGITAL: WHAT TO SHOW'));
     w2Sw(c, L('Секунди', 'Seconds'), '', () => K.sec, v => K.sec = v);
     w2Sw(c, L('12-годинний формат (AM/PM)', '12-hour format (AM/PM)'), '', () => K.h12, v => K.h12 = v);
@@ -222,7 +234,7 @@
       B.classList.toggle('ck-own', K.ds >= 0);
       B.classList.toggle('ck-sd', (K.dfmt | 0) === 0 && !!(K.ds >= 0 ? DF[K.ds] : DF_YS[state.ys | 0]));
       const hc = document.getElementById('heroCopy'); if (hc) hc.dataset.ckt = K.ds === 39 ? 'yamato@desktop: ~' : L('Годинник', 'Clock');
-      flipWatch();
+      flipWatch(); if (window.ydClk3) ydClk3();
       B.classList.toggle('clk-blink', !!K.blink); B.classList.toggle('clk-t3', K.ticks === 3);
       B.classList.toggle('dc-a', K.dcol === 1); B.classList.toggle('dc-w', K.dcol === 2); B.classList.toggle('dc-c', K.dcol === 3);
       B.classList.toggle('ac-a', K.acol === 1); B.classList.toggle('ac-w', K.acol === 2);

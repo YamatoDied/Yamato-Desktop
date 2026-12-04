@@ -3,25 +3,25 @@
    on the headings): no loop, and a language switch is covered too. A new tab = a row in N (key = data-tab). Keep the names up to ~15 letters: the side bar is narrow (tabnames.css cuts longer ones with an ellipsis). */
 (function () {
   'use strict';
-  const N = {   // data-tab: [UA, EN]
-    layout:  ['РОЗТАШУВАННЯ', 'POSITIONS'],
-    desk:    ['МИША НА СТОЛІ', 'DESKTOP MOUSE'],
-    widgets: ['ВІДЖЕТИ', 'WIDGETS'],
-    music:   ['МУЗИКА', 'MUSIC'],
-    snow:    ['СНІГ', 'SNOW'],
-    workshop: ['МАЙСТЕРНЯ', 'WORKSHOP'],
-    clock:   ['ГОДИННИК І ДАТА', 'CLOCK & DATE'],
-    style:   ['ШПАЛЕРИ', 'WALLPAPERS'],
-    effects: ['ЕФЕКТИ ШПАЛЕР', 'EFFECTS'],
-    sound:   ['ЗВУК І СПЕКТР', 'SOUND & SPECTRUM'],
-    edges:   ['СВІТІННЯ КРАЇВ', 'EDGE GLOW'],
-    presets: ['МОЇ ПРЕСЕТИ', 'MY PRESETS'],
-    auto:    ['АВТОЗМІНА ТЕМИ', 'AUTO THEME'],
-    chat:    ['ЧАТ З ШІ', 'AI CHAT'],
-    ai:      ['НАЛАШТУВАННЯ ШІ', 'AI SETTINGS'],
-    edwin:   ['ВІКНО РЕДАКТОРА', 'EDITOR WINDOW']
+  const N = {   // data-tab: [UA, EN]. Sentence case, never CAPS: polish2.js and editor2.js soften CAPS, and the two files would rewrite each other for ever
+    layout:  ['Розташування', 'Positions'],
+    desk:    ['Миша на столі', 'Desktop mouse'],
+    widgets: ['Віджети', 'Widgets'],
+    music:   ['Музика', 'Music'],
+    snow:    ['Сніг', 'Snow'],
+    workshop: ['Майстерня', 'Workshop'],
+    clock:   ['Годинник і дата', 'Clock & date'],
+    style:   ['Шпалери', 'Wallpapers'],
+    effects: ['Ефекти шпалер', 'Effects'],
+    sound:   ['Звук і спектр', 'Sound & spectrum'],
+    edges:   ['Світіння країв', 'Edge glow'],
+    presets: ['Мої пресети', 'My presets'],
+    auto:    ['Автозміна теми', 'Auto theme'],
+    chat:    ['Чат з ШІ', 'AI chat'],
+    ai:      ['Налаштування ШІ', 'AI settings'],
+    edwin:   ['Вікно редактора', 'Editor window']
   };
-  const lang = () => (window.state && state.uiLang === 'EN') ? 1 : 0;
+  const lang = () => (typeof state !== 'undefined' && state.uiLang === 'EN') ? 1 : 0;
   let busy = false;
   function apply() {
     if (busy) return; busy = true;

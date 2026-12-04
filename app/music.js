@@ -390,8 +390,8 @@ function mxFx(glow, rgb, now) {
   if (ck) { if (M.clock !== false && q > 0) mxSet('ck', key, () => { ck.style.textShadow = `0 0 ${Math.round(q * 1.3)}px rgba(${rgb},${(q / 24 * .9).toFixed(2)})`; }); else mxSet('ck', 'off', () => { ck.style.textShadow = ''; }); }
 }
 function mxFrame(ts) {
-  if (MX.rest) setTimeout(() => requestAnimationFrame(mxFrame), 200); else requestAnimationFrame(mxFrame);   // part 39: resting = 5 wake-ups a second, not 60
-  if (ts - MX.last < (window.ydPf ? ydPf.fpsMs(MX_FPS_MS) : MX_FPS_MS)) return;   // Release 1.2: FPS cap from the OPTIMIZATION tab (lower on the extra monitor)
+  if (MX.rest || MX.blank) setTimeout(() => requestAnimationFrame(mxFrame), MX.rest ? 200 : 100); else if (window.ydPf && ydPf.next) ydPf.next(mxFrame, Math.min(60, 1000 / (ydPf.fpsMs(MX_FPS_MS) + 3))); else requestAnimationFrame(mxFrame);   // part 39: resting = 5 wake-ups a second, not 60
+  if (ts - MX.last < (window.ydPf ? ydPf.fpsMs(MX_FPS_MS) : MX_FPS_MS) * .6) return;   // Release 1.2: FPS cap from the OPTIMIZATION tab (lower on the extra monitor)
   const dt = Math.min(100, MX.last ? ts - MX.last : 32); MX.last = ts;
   const M = mxCfg(), listen = mxActive(), active = listen && !!M.on;   // Release 1.2 part 3: the master switch really turns every effect off (the player still listens for its own little bars: that is `listen`, not `active`)
   if (!active && MX.rest) return;
@@ -409,10 +409,10 @@ function mxFrame(ts) {
   MX.glowS += (glow - MX.glowS) * (shp ? 0.5 : 0.18);   // Part 6: smoothed glow for panels — pleasanter, less twitchy
   const edgeOn = active && M.edge !== false, anyEdge = mxEdgeUpdate(edgeOn && live, g, dt), anyBar = anyBar0 || anyEdge;
   const rgb = mxMainRgb(now), quiet = !anyBar && glow < .004 && !MX.sparks.length;
-  if (!(quiet && MX.blank)) { mxDraw(now, active && M.bars !== false, dt); mxEdgeDraw(now, edgeOn); if (now - MX.fxAt > (window.ydPf ? ydPf.fxMs(70) : 70) || quiet) { MX.fxAt = now; mxFx(active ? MX.glowS : 0, rgb, now); } }   // 3.71: the glow of panels / clocks / edges is updated ~14 times a second
+  if (!(quiet && MX.blank)) { mxDraw(now, active && M.bars !== false && !quiet, dt); mxEdgeDraw(now, edgeOn && !quiet);   /* silence = an empty canvas: before, the last frame (a dashed line of 2 px bars) stayed at the bottom for ever */ if (now - MX.fxAt > (window.ydPf ? ydPf.fxMs(70) : 70) || quiet) { MX.fxAt = now; mxFx(active ? MX.glowS : 0, rgb, now); } }   // 3.71: the glow of panels / clocks / edges is updated ~14 times a second
   MX.blank = quiet;
   if (!active && quiet) { MX.rest = true; mxFx(0, rgb, now); mxDraw(now, false, dt); mxEdgeDraw(now, false); MX.ecv.style.display = 'none'; MX.sig = {}; MX.glowS = 0; MX.cvs.style.display = 'none'; return; }
-  MX.rest = false; MX.cvs.style.display = ''; MX.ecv.style.display = '';
+  MX.rest = false; const dsp = quiet ? 'none' : ''; if (MX.cvs.style.display !== dsp) MX.cvs.style.display = MX.ecv.style.display = dsp;   // two empty full-screen layers still cost the graphics card every frame
 }
 
 /* ---------- the editor card (Edit -> LAYOUT -> MUSIC) ---------- */

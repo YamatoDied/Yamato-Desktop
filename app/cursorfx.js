@@ -20,7 +20,8 @@
     }
     return acc[2] || acc[0];
   }
-  const kick = () => { if (!raf && !document.hidden) { last = performance.now(); raf = requestAnimationFrame(loop); } };
+  cv.style.display = 'none';
+  const kick = () => { if (!raf && !document.hidden) { cv.style.display = ''; last = performance.now(); raf = requestAnimationFrame(loop); } };
   function add(p) { if (P.length >= 1200) P.shift(); P.push(p); }
   function star(x, y, r, rot) { g.beginPath(); for (let i = 0; i < 8; i++) { const a = rot + i * Math.PI / 4, rr = i % 2 ? r * .32 : r; g.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } g.closePath(); }
 
@@ -97,7 +98,7 @@
       else { g.strokeStyle = 'rgba(' + q.c + ',' + (a * .9).toFixed(3) + ')'; g.lineWidth = Math.max(.4, q.w * a); g.beginPath(); g.arc(q.x, q.y, r, 0, 6.283); g.stroke(); }
     }
     g.globalCompositeOperation = 'source-over';
-    if (P.length || R.length || busy) { raf = requestAnimationFrame(loop); } else g.clearRect(0, 0, W, H);
+    if (P.length || R.length || busy) { raf = requestAnimationFrame(loop); } else { g.clearRect(0, 0, W, H); cv.style.display = 'none'; }
   }
   document.addEventListener('pointermove', onMove, {capture: true, passive: true});
   document.addEventListener('pointerdown', onClick, {capture: true, passive: true});

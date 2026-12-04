@@ -11,12 +11,13 @@
 'use strict';
 
 const HEAD = `precision highp float;
-uniform vec2 R; uniform float T; uniform vec2 M; uniform float D; uniform vec4 A; uniform sampler2D S;
+uniform vec2 R; uniform float T; uniform vec2 M; uniform float D; uniform vec4 A; uniform sampler2D S; uniform sampler2D N;
 float h11(float p){ return fract(sin(p*127.1)*43758.5453); }
 float h21(vec2 p){ p = fract(p*vec2(123.34, 456.21)); p += dot(p, p+45.32); return fract(p.x*p.y); }
-float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
-  return mix(mix(h21(i), h21(i+vec2(1,0)), f.x), mix(h21(i+vec2(0,1)), h21(i+vec2(1,1)), f.x), f.y); }
+float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);   // the four corners come from ONE read of a ready texture (four hashes per call were most of the cost of a scene)
+  vec4 c = texture2D(N, (i + .5)/256.0); return mix(mix(c.x, c.y, f.x), mix(c.z, c.w, f.x), f.y); }
 float fbm(vec2 p){ float v = 0.0, a = .5; mat2 r = mat2(.8,.6,-.6,.8); for(int i=0;i<5;i++){ v += a*vn(p); p = r*p*2.03+3.1; a *= .5; } return v; }
+float fbm3(vec2 p){ float v = 0.0, a = .5; mat2 r = mat2(.8,.6,-.6,.8); for(int i=0;i<3;i++){ v += a*vn(p); p = r*p*2.03+3.1; a *= .5; } return v*1.107; }   // for slow, soft shapes: the fine octaves are not seen there
 float spec(float x){ return texture2D(S, vec2(clamp(x,0.0,1.0)*.9375+.03125, .5)).r; }
 float sunH(){ return -cos(D*6.28318); }   // -1 midnight, 0 sunrise / sunset, 1 noon
 `;
@@ -34,13 +35,15 @@ vec3 skyCol(float y){
   bot = mix(bot, vec3(1.0,.48,.32), dusk*.85); top = mix(top, vec3(.22,.16,.42), dusk*.6);
   return mix(bot, top, pow(clamp(y,0.0,1.0), .7));
 }
-float ridge(float x, float s, float h, float r){ return h + (fbm(vec2(x*s + r, r)) - .5)*.32 + (vn(vec2(x*s*4.0, r))-.5)*.05; }
+float ridge(float x, float s, float h, float r){ return h + (fbm3(vec2(x*s + r, r)) - .5)*.32 + (vn(vec2(x*s*4.0, r))-.5)*.05; }
 vec3 aur(vec2 uv, float t, float boost){
   vec3 c = vec3(0);
   for(int i=0;i<4;i++){
-    float fi = float(i), y0 = .58 + fi*.075 + (fbm(vec2(uv.x*1.3 + fi*7.0, t*.05 + fi)) - .5)*.22;
-    float d = uv.y - y0, band = exp(-d*d/(.0018 + fi*.0012)) * (d > 0.0 ? 1.0 : 1.6);
-    float rays = .45 + .55*fbm(vec2(uv.x*26.0 + fi*3.0, t*.25 + fi));
+    float fi = float(i); if (uv.y < .35 + fi*.075) continue;   // below the lowest place of this curtain: no noise is read at all
+    float y0 = .58 + fi*.075 + (fbm3(vec2(uv.x*1.3 + fi*7.0, t*.05 + fi)) - .5)*.22;
+    float d = uv.y - y0; if (d < -.12 || d > .42) continue;   // nothing of this curtain here
+    float band = exp(-d*d/(.0018 + fi*.0012)) * (d > 0.0 ? 1.0 : 1.6);
+    float rays = .45 + .55*fbm3(vec2(uv.x*26.0 + fi*3.0, t*.25 + fi));
     float hang = smoothstep(0.0, .22, d + .12) * exp(-max(d,0.0)*9.0);
     vec3 col = mix(vec3(.15,1.0,.55), vec3(.55,.25,1.0), clamp(d*6.0 + .4 + fi*.18, 0.0, 1.0));
     c += col * (band*.9 + hang*.6) * rays * (.55 - fi*.08);
@@ -57,11 +60,13 @@ void main(){
   vec2 st = q * vec2(asp, 1.0) * 220.0 + m*8.0; float s = h21(floor(st)); float tw = .6 + .4*sin(t*2.0 + s*40.0);
   c += vec3(.9,.95,1.0) * step(.9975, s) * tw * night * smoothstep(horizon, 1.0, q.y);
   c += aur(vec2(q.x*asp*.5 + m.x*.04, q.y + m.y*.02), t, A.y*.8 + A.x*.4) * mix(.25, 1.0, night);
+  if (q.y < horizon + .36) {
   float r1 = ridge(q.x*asp + m.x*.05, 1.1, horizon + .17, 1.0), r2 = ridge(q.x*asp + m.x*.12, 1.7, horizon + .09, 7.0), r3 = ridge(q.x*asp + m.x*.22, 2.6, horizon + .035, 13.0);
   vec3 mtn = mix(vec3(.10,.14,.24), vec3(.012,.018,.035), night);
   if (q.y < r1) c = mix(c, mtn*1.15 + c*.25, .92);
   if (q.y < r2) c = mix(c, mtn*.8, .95);
   if (q.y < r3) c = mtn*.45;
+  }
   if (water) { c *= vec3(.55,.62,.75); c += vec3(.8,.9,1.0)*pow(vn(vec2(uv.x*90.0, uv.y*900.0 - t*3.0)), 18.0)*.25*(1.0 - night*.4); }
   c = pow(c, vec3(.92));
   gl_FragColor = vec4(c, 1.0);
@@ -70,10 +75,9 @@ void main(){
 /* LIQUID CHROME: a slow iridescent liquid. The cursor stirs it, the bass makes it breathe. */
 SH.liquid = `
 vec3 pal(float t){ return .5 + .5*cos(6.28318*(vec3(.95,1.0,1.05)*t + vec3(.0,.18,.36))); }
-float field(vec2 p, float t){
-  vec2 q = vec2(fbm(p + vec2(0, t*.07)), fbm(p + vec2(5.2, 1.3) - t*.05));
-  vec2 r = vec2(fbm(p + 3.2*q + vec2(1.7, 9.2) + t*.04), fbm(p + 3.2*q + vec2(8.3, 2.8)));
-  return fbm(p + 3.6*r);
+float field(vec2 p, vec2 q, float t){   // q (the slow outer warp) is the same for the three close points of the normal: half of the noise reads are gone
+  vec2 r = vec2(fbm3(p + 3.2*q + vec2(1.7, 9.2) + t*.04), fbm3(p + 3.2*q + vec2(8.3, 2.8)));
+  return fbm3(p + 3.6*r);
 }
 void main(){
   vec2 uv = (gl_FragCoord.xy - .5*R) / R.y, mm = (M - .5) * vec2(R.x/R.y, 1.0);
@@ -81,12 +85,13 @@ void main(){
   vec2 d = uv - mm; float k = exp(-dot(d,d)*7.0);
   float a = k * 1.6; uv = mm + mat2(cos(a), -sin(a), sin(a), cos(a)) * d;   // the cursor swirls the liquid around itself
   vec2 p = uv * (1.25 - A.y*.12);
-  float f = field(p, t), e = .0035;
-  float fx = field(p + vec2(e,0), t) - f, fy = field(p + vec2(0,e), t) - f;
+  vec2 q = vec2(fbm3(p + vec2(0, t*.07)), fbm3(p + vec2(5.2, 1.3) - t*.05));
+  float f = field(p, q, t), e = .0035;
+  float fx = field(p + vec2(e,0), q, t) - f, fy = field(p + vec2(0,e), q, t) - f;
   vec3 n = normalize(vec3(-fx/e*.06, -fy/e*.06, 1.0)), L = normalize(vec3(-.4, .6, .7));
   // three inks only: deep violet, ice blue and hot pink (the old cosine palette drifted into brown)
   vec3 base = mix(vec3(.16,.07,.40), vec3(.35,.78,1.0), smoothstep(.3, .65, f));
-  base = mix(base, vec3(1.0,.38,.88), smoothstep(.45, .8, fbm(p*1.7 + f*2.0 + t*.03)) * .85);
+  base = mix(base, vec3(1.0,.38,.88), smoothstep(.45, .8, fbm3(p*1.7 + f*2.0 + t*.03)) * .85);
   float dif = clamp(dot(n, L), 0.0, 1.0), sp = pow(clamp(dot(reflect(-L, n), vec3(0,0,1)), 0.0, 1.0), 40.0);
   float rim = clamp((1.0 - n.z)*6.0, 0.0, 1.0);
   vec3 c = base*(.3 + .7*dif) + vec3(1.0,.97,1.0)*sp*(.8 + A.z*.8) + mix(vec3(.4,.8,1.0), vec3(1.0,.5,.9), f)*rim*.35;
@@ -292,12 +297,14 @@ void main(){
 SH.rain = `
 vec3 bokeh(vec2 uv){
   vec3 c = mix(vec3(.02,.03,.07), vec3(.07,.05,.12), uv.y + .5);
-  for (int i = 0; i < 26; i++) {
+  for (int i = 0; i < 22; i++) {
     float fi = float(i);
-    vec2 pos = vec2((h11(fi*1.31) - .5)*2.0, (h11(fi*2.17) - .5)*1.1 - .1);
-    float rad = .04 + h11(fi*3.7)*.09;
-    vec3 col = h11(fi*5.3) < .45 ? vec3(1.0,.55,.2) : h11(fi*5.3) < .7 ? vec3(1.0,.25,.3) : h11(fi*5.3) < .9 ? vec3(.3,.55,1.0) : vec3(.95,.95,1.0);
-    float d = length(uv - pos), flick = .8 + .2*sin(T*(1.0 + h11(fi)*3.0) + fi);
+    vec4 h = fract(fi*vec4(.6180, .7549, .5698, .4142) + vec4(.13, .37, .71, .05));   // even spread without a hash
+    vec2 pos = vec2((h.x - .5)*2.0, (h.y - .5)*1.1 - .1);
+    float rad = .04 + h.z*.09, d = length(uv - pos);
+    if (d > rad*2.5) continue;   // too far from this light to see it
+    vec3 col = h.w < .45 ? vec3(1.0,.55,.2) : h.w < .7 ? vec3(1.0,.25,.3) : h.w < .9 ? vec3(.3,.55,1.0) : vec3(.95,.95,1.0);
+    float flick = .8 + .2*sin(T*(1.0 + h.x*3.0) + fi);
     c += col*smoothstep(rad, rad*.75, d)*.35*flick + col*exp(-d/rad*2.5)*.08;
   }
   return c;
@@ -358,7 +365,8 @@ void main(){
   c += mix(vec3(.85,.88,1.0), vec3(1.0,.86,.62), day) * (smoothstep(.034, .03, d) + .22*exp(-d*7.0));
   float st = h21(floor(uv * vec2(asp, 1.0) * 320.0)); c += step(.9975, st) * (1.0 - day) * (.6 + .4*sin(T*2.0 + st*50.0));
   for (int i = 0; i < 4; i++) {
-    float fi = float(i), f = 1.4 + fi*.75, ph = fi*2.1 + m.x*(.15 + fi*.22) + T*.006*(fi + 1.0);
+    float fi = float(i); if (uv.y > .52 - fi*.1) continue;   // above every crest of this dune
+    float f = 1.4 + fi*.75, ph = fi*2.1 + m.x*(.15 + fi*.22) + T*.006*(fi + 1.0);
     float h = .44 - fi*.1 + .055*sin(uv.x*asp*f + ph) + .035*(fbm(vec2(uv.x*asp*(1.1 + fi*.6), fi*3.0)) - .5);
     if (uv.y < h) {
       float sh = .5 + .5*sin(uv.x*asp*f + ph + 1.25 + (h - uv.y)*6.0);
@@ -375,15 +383,17 @@ SH.bokeh = `
 void main(){
   vec2 uv = (gl_FragCoord.xy - .5*R) / R.y; float asp = R.x / R.y;
   vec3 c = mix(vec3(.015,.012,.04), vec3(.07,.035,.11), gl_FragCoord.y / R.y);
-  for (int i = 0; i < 34; i++) {
+  for (int i = 0; i < 30; i++) {
     float fi = float(i);
-    vec2 p = vec2((h11(fi) - .5) * asp, h11(fi + 7.3) - .5);
-    p += vec2(sin(T*.045*(.5 + h11(fi + 2.0)) + fi), cos(T*.04*(.5 + h11(fi + 3.0)) + fi*1.3)) * .14 + (M - .5) * (.04 + h11(fi + 5.0)*.12);
-    float r = .03 + h11(fi + 1.1)*.085, d = length(uv - p);
-    vec3 col = .55 + .45*cos(6.28318*(h11(fi + 4.0)*.4 + vec3(0.0, .33, .67)));
+    vec4 h = fract(fi*vec4(.6180, .7549, .5698, .4142) + vec4(.21, .53, .11, .67));   // even spread without a hash
+    vec2 p = vec2((h.x - .5) * asp, h.y - .5);
+    p += vec2(sin(T*.045*(.5 + h.z) + fi), cos(T*.04*(.5 + h.w) + fi*1.3)) * .14 + (M - .5) * (.04 + h.w*.12);
+    float r = .03 + h.z*.085, d = length(uv - p);
+    if (d > r*1.03) continue;   // outside this light
+    vec3 col = .55 + .45*cos(6.28318*(h.w*.4 + vec3(0.0, .33, .67)));
     col = mix(col, vec3(1.0,.74,.46), .35);
     float disc = smoothstep(r, r*.9, d), rim = smoothstep(r*.82, r, d) * smoothstep(r*1.03, r*.97, d);
-    c += col * (disc*.2 + rim*.12) * (1.0 + spec(h11(fi + 9.0))*1.4);
+    c += col * (disc*.2 + rim*.12) * (1.0 + spec(h.y)*1.4);
   }
   c *= 1.0 - .3*length(uv*.8);
   gl_FragColor = vec4(c, 1.0);
@@ -423,6 +433,15 @@ void main(){
   gl_FragColor = vec4(c, 1.0);
 }`;
 const wrap = src => GRADE + src.replace(/gl_FragCoord/g, 'ydFC').replace(/void\s+main\s*\(\s*\)/, 'void sceneMain()') + GRADE_MAIN;
+/* the noise texture: every texel holds the random values of its own corner and of the three next to it */
+let NOISE = null;
+function noise() {
+  if (NOISE) return NOISE;
+  const n = 256, v = new Uint8Array(n * n), o = new Uint8Array(n * n * 4); let s = 20260;
+  for (let i = 0; i < v.length; i++) { s = (s * 1664525 + 1013904223) >>> 0; v[i] = s >>> 24; }
+  for (let y = 0, k = 0; y < n; y++) for (let x = 0; x < n; x++) { const x1 = (x + 1) % n, y1 = (y + 1) % n; o[k++] = v[y * n + x]; o[k++] = v[y * n + x1]; o[k++] = v[y1 * n + x]; o[k++] = v[y1 * n + x1]; }
+  return NOISE = o;
+}
 const VERT = 'attribute vec2 p; void main(){ gl_Position = vec4(p, 0.0, 1.0); }';
 
 /* ---------------------------------------------------------------- the music (only while a scene needs it) ---------------------------------------------------------------- */
@@ -458,7 +477,7 @@ function ydGL(box, key, o) {
   const src = SH[key]; if (!src) return false;
   const cn = document.createElement('canvas'); cn.className = 'sc-webgl'; cn.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block';   // not "sc-gl": that is the round, breathing glow layer of scenes.js
   box.appendChild(cn);
-  const gl = cn.getContext('webgl', {antialias: false, depth: false, stencil: false, alpha: false, premultipliedAlpha: false, preserveDrawingBuffer: false, powerPreference: 'low-power'});
+  const gl = cn.getContext('webgl', {antialias: false, depth: false, stencil: false, alpha: false, premultipliedAlpha: false, preserveDrawingBuffer: false, powerPreference: 'high-performance', desynchronized: true});
   if (!gl) { cn.remove(); return false; }
   let prog;
   try {
@@ -478,14 +497,19 @@ function ydGL(box, key, o) {
   const specBytes = new Uint8Array(16);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.LUMINANCE, 16, 1, 0, gl.LUMINANCE, gl.UNSIGNED_BYTE, specBytes);
   gl.uniform1i(U.S, 0);
+  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 256, 256, 0, gl.RGBA, gl.UNSIGNED_BYTE, noise()); gl.uniform1i(gl.getUniformLocation(prog, 'N'), 1);
+  gl.activeTexture(gl.TEXTURE0);
 
   const audio = o.audio !== false; if (audio) { AU.users++; if (!AU.timer) auPoll(); }
-  // 2.0 stage 3 (sharper): the size is counted in DEVICE pixels (a 150 % / 4K screen was drawn at a third of its pixels and looked blurry),
-  // ~1.5x the old quality, at most ~3.7 MP (2560 x 1440). A slow PC still lowers it by itself, and now it climbs back when there is room again.
-  const qTop = Math.min(1, (o.q ? o.q * 1.5 : .9) * (window.ydPf && ydPf.sceneQ ? ydPf.sceneQ(1) : 1));
-  let q = qTop, W = 0, H = 0, last = 0, t0 = performance.now(), ema = 0, dead = false;
+  // the size is counted in DEVICE pixels, at most 2.07 MP (1920 x 1080). The real GPU time decides the rest (see "quality" below).
+  // an extra monitor draws a lighter picture (two big shaders at once were the lag): ~1.6 MP at most and 0.75 of the quality
+  const SEC2 = typeof EXTRA !== 'undefined' && EXTRA, MPX = SEC2 ? 1600000 : 2073600;
+  const qTop = Math.min(1, (o.q ? o.q * 1.5 : .9) * (window.ydPf && ydPf.sceneQ ? ydPf.sceneQ(1) : 1) * (SEC2 ? .75 : 1));
+  let q = qTop, W = 0, H = 0, last = 0, ema = 0, dead = false;
   const fit = () => {
-    const dpr = Math.min(2, window.devicePixelRatio || 1), w = (box.clientWidth || innerWidth || 1280) * dpr, h = (box.clientHeight || innerHeight || 720) * dpr, cap = Math.min(1, Math.sqrt(3686400 / (w * h)));
+    const dpr = Math.min(2, window.devicePixelRatio || 1) * (box._k || 1), w   /* _k: a small live preview (scenes.js) */ = (box.clientWidth || innerWidth || 1280) * dpr, h = (box.clientHeight || innerHeight || 720) * dpr, cap = Math.min(1, Math.sqrt(MPX / (w * h)));
     const nw = Math.max(64, Math.round(w * q * cap)), nh = Math.max(36, Math.round(h * q * cap));
     if (nw !== W || nh !== H) { W = cn.width = nw; H = cn.height = nh; gl.viewport(0, 0, W, H); }
   };
@@ -494,28 +518,54 @@ function ydGL(box, key, o) {
     try { const lc = gl.getExtension('WEBGL_lose_context'); if (lc) lc.loseContext(); } catch (_) {}
   };
   cn.addEventListener('webglcontextlost', e => { e.preventDefault(); stop(); });
+  /* QUALITY: the graphics card itself says how long a frame took (a timer query, read later: nothing waits for it; the old gl.finish() stopped the page for a frame every 2 s).
+     Without the extension the time between the frames is used. The size moves in small steps, at most once in 2 s, to keep a frame under a quarter of its time. */
+  const tq = gl.getExtension('EXT_disjoint_timer_query'); let qo = null, qWait = false, ms = 0, qAt = 0, n = 0;
+  const quality = (now, gap, fps) => {
+    n++;
+    if (tq) {
+      if (qWait) {
+        if (tq.getQueryObjectEXT(qo, tq.QUERY_RESULT_AVAILABLE_EXT)) { qWait = false; if (!gl.getParameter(tq.GPU_DISJOINT_EXT)) ms = tq.getQueryObjectEXT(qo, tq.QUERY_RESULT_EXT) / 1e6; else ms = 0; }
+        else return;
+      } else return;
+    } else ms = gap > 1600 / fps ? gap / 3 : 1;   // frames come late = too slow
+    if (ms <= 0) return;
+    ema = ema ? ema * .75 + ms * .25 : ms; ms = 0;
+    if (now - qAt < 2000 || n < 30) return;
+    const want = 250 / fps, k = Math.sqrt(want / ema);
+    const nq = k < .95 ? Math.max(.35, q * Math.max(.85, k)) : k > 1.2 ? Math.min(qTop, q * 1.05) : q;
+    if (Math.abs(nq - q) > .01) { q = nq; ema = 0; qAt = now; }
+  };
+  let spOld = -1, spAt = -1e4;
   const frame = now => {
     if (dead) return;
     if (!cn.isConnected) { stop(); return; }
-    requestAnimationFrame(frame);
-    if (document.hidden || document.documentElement.classList.contains('yd-paused') || box.classList.contains('still') || (window.ydPf && ydPf.still && ydPf.still())) { last = 0; return; }
+    const idle = document.hidden || document.documentElement.classList.contains('yd-paused') || box.classList.contains('still') || (window.ydPf && ydPf.still && ydPf.still());
     const fps = window.ydPf && ydPf.sceneFps ? ydPf.sceneFps(o.fps || 60) : (o.fps || 60);
-    if (last && now - last < 1000 / fps - 2) return;
-    const dt = last ? Math.min(.1, (now - last) / 1000) : 1 / 60; last = now;
+    if (window.ydPf && ydPf.next) ydPf.next(frame, idle ? 4 : fps); else requestAnimationFrame(frame);
+    if (idle) { last = 0; return; }
+    if (last && now - last < 600 / fps) return;
+    const gap = last ? now - last : 0, dt = last ? Math.min(.1, gap / 1000) : 1 / 60; last = now;
     // the mouse: follows softly; after 6 s without a move it drifts by itself so the picture never freezes
-    if (now - MS.at > 6000) { const k = now / 1000; MS.tx = .5 + Math.sin(k * .13) * .18; MS.ty = .5 + Math.sin(k * .09 + 1) * .1; }
+    if (now - MS.at > 6000) { const k = Date.now() / 1000 % 14400;   // the clock, not the page's own time: the same on every monitor
+      MS.tx = .5 + Math.sin(k * .13) * .18; MS.ty = .5 + Math.sin(k * .09 + 1) * .1; }
     MS.x += (MS.tx - MS.x) * Math.min(1, dt * 2.5); MS.y += (MS.ty - MS.y) * Math.min(1, dt * 2.5);
     if (audio) { auStep(dt); for (let i = 0; i < 16; i++) specBytes[i] = Math.round(AU.s[i] * 255); gl.bindTexture(gl.TEXTURE_2D, tex); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 16, 1, gl.LUMINANCE, gl.UNSIGNED_BYTE, specBytes); }
     fit();
     const d = new Date(), day = (o.hour !== undefined ? o.hour : d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600) / 24;
-    const tw = window.ydGlTweak ? ydGlTweak(sid, key) : null; tt += dt * (tw ? tw.sp : 1);
+    const tw = window.ydGlTweak ? ydGlTweak(sid, key) : null, sp = tw ? tw.sp : 1; tt += dt * sp;
+    if (sp !== spOld) { spOld = sp; spAt = now; }
+    if (now - spAt > 1500 && window.ydSyncOn && ydSyncOn()) { const e = Date.now() / 1000 % 14400 * sp - tt; tt += Math.abs(e) > 2 ? e : e * Math.min(1, dt); }   // in step with the other monitors
     gl.uniform3f(U.G1, tw ? tw.g1[0] : 1, tw ? tw.g1[1] : 1, tw ? tw.g1[2] : 1); gl.uniform3f(U.G2, tw ? tw.g2[0] : 1, tw ? tw.g2[1] : 1, tw ? tw.g2[2] : 1);
     gl.uniform4f(U.GQ, tw ? tw.ta : 0, tw ? tw.sat : 1, tw ? tw.br : 1, tw ? tw.zm : 1);
     gl.uniform2f(U.R, W, H); gl.uniform1f(U.T, tt); gl.uniform2f(U.M, MS.x, MS.y); gl.uniform1f(U.D, day);
     gl.uniform4f(U.A, AU.lv, AU.b, AU.m, AU.h);
-    const a = performance.now(); gl.drawArrays(gl.TRIANGLES, 0, 3);
-    // a slow PC: the picture gets a little smaller by itself (measured with a finish, ~every 2 s)
-    if ((frame.n = (frame.n || 0) + 1) % 120 === 0) { gl.finish(); const ms = performance.now() - a; ema = ema ? ema * .7 + ms * .3 : ms; if (ema > 9 && q > .35) { q = Math.max(.35, q - .08); ema = 0; } else if (ema && ema < 3.5 && q < qTop && frame.n % 600 === 0) { q = Math.min(qTop, q + .05); ema = 0; } }
+    const probe = tq && !qWait && n % 8 === 0;
+    if (probe) { if (!qo) qo = tq.createQueryEXT(); tq.beginQueryEXT(tq.TIME_ELAPSED_EXT, qo); }
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    if (window.ydGlTap && !box._k) { const f = window.ydGlTap; window.ydGlTap = null; f(cn); }   // clk3.js reads the brightness under the clock
+    if (probe) { tq.endQueryEXT(tq.TIME_ELAPSED_EXT); qWait = true; }
+    quality(now, gap, fps);
   };
   requestAnimationFrame(frame);
   return true;

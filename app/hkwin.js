@@ -14,15 +14,13 @@
     tabHotkeys: 'HOTKEYS', hotkeysSub: 'Global keys that work from any program, mouse and Shift while dragging, and the list of every other key.',
     hkOpenBtn: '⌨ OPEN THE HOTKEYS TAB →',
     hkFmTitle: 'MOUSE AND SHIFT', hkFmText: 'Dragging widgets without Edit mode, and what Shift does while you drag.',
-    hkRefTitle: 'ALL OTHER KEYS', hkRefText: 'These keys are fixed. They work while the wallpaper has the keyboard (in Edit, in the note, in the chat).',
-    euAutoL: 'Hide the side panel', euAutoS: 'The panel with Settings, Edit, Restart, Lock and Exit is invisible and appears when you point at its place. Off = always visible.'
+    hkRefTitle: 'ALL OTHER KEYS', hkRefText: 'These keys are fixed. They work while the wallpaper has the keyboard (in Edit, in the note, in the chat).'
   });
   Object.assign(i18n.UA, {
     tabHotkeys: 'ГАРЯЧІ КЛАВІШІ', hotkeysSub: 'Глобальні клавіші, що працюють з будь-якої програми, миша й Shift під час перетягування та список усіх інших клавіш.',
     hkOpenBtn: '⌨ ВІДКРИТИ ВКЛАДКУ ГАРЯЧИХ КЛАВІШ →',
     hkFmTitle: 'МИША Й SHIFT', hkFmText: 'Перетягування віджетів без режиму редагування і що робить Shift, поки тягнеш.',
-    hkRefTitle: 'ІНШІ КЛАВІШІ', hkRefText: 'Ці клавіші фіксовані. Працюють, коли клавіатура у шпалерів (у редакторі, у нотатці, у чаті).',
-    euAutoL: 'Ховати бокову панель', euAutoS: 'Панель з кнопками Налаштування, Редагування, Перезапуск, Блокувати й Вийти невидима й з’являється, коли наведеш мишу на її місце. Вимк = завжди видно.'
+    hkRefTitle: 'ІНШІ КЛАВІШІ', hkRefText: 'Ці клавіші фіксовані. Працюють, коли клавіатура у шпалерів (у редакторі, у нотатці, у чаті).'
   });
 
   /* [keys, Ukrainian, English] - what each fixed key does (checked against script.js, undo.js, wresize.js, notefmt.js, wallfx.js, ui2.js) */

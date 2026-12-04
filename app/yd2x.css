@@ -30,10 +30,10 @@ html[data-ys="4"] body :is(.panel,.timer-widget,.daily-widget,.calculator-widget
     linear-gradient(165deg,rgba(28,28,38,.58),rgba(9,9,13,.74)) padding-box,
     linear-gradient(var(--yd-ang,140deg),rgba(255,255,255,.42),color-mix(in oklch,var(--yd-g) min(100%,calc(60% * var(--yd-gi,1))),transparent) 28%,rgba(255,255,255,.05) 52%,color-mix(in oklch,var(--yd-g2) min(100%,calc(50% * var(--yd-gi,1))),transparent) 100%) border-box!important;
   box-shadow:inset 0 1px 0 rgba(255,255,255,.10),0 26px 50px -22px rgba(0,0,0,.75),0 0 46px -14px color-mix(in oklch,var(--yd-g) min(100%,calc(45% * var(--yd-gi,1))),transparent)!important;
-  -webkit-backdrop-filter:blur(26px) saturate(1.8)!important;backdrop-filter:blur(26px) saturate(1.8)!important;
-  transition:scale .45s cubic-bezier(.2,.8,.2,1),box-shadow .45s ease!important}
+  -webkit-backdrop-filter:blur(18px) saturate(1.6)!important;backdrop-filter:blur(18px) saturate(1.6)!important;
+  transition:--sc .16s cubic-bezier(.2,.8,.2,1),box-shadow .16s ease!important}
 html[data-ys="4"] body:not(.move-mode) :is(.panel,.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.weather-widget,.chaos-widget,.ai-panel,.media-hub-widget,.wk-widget,.sq-widget):hover{
-  scale:1.015;box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 34px 60px -24px rgba(0,0,0,.8),0 0 60px -10px color-mix(in oklch,var(--yd-g) min(100%,calc(60% * var(--yd-gi,1))),transparent)!important}
+  --sc:1.015;box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 34px 60px -24px rgba(0,0,0,.8),0 0 60px -10px color-mix(in oklch,var(--yd-g) min(100%,calc(60% * var(--yd-gi,1))),transparent)!important}
 /* titles: white, with a little two-colour dot */
 html[data-ys="4"] body :is(.panel-head,.tw-head,.dw-head,.cl-head,.pw-head,.wt-head,.ch-head,.sq-head){color:rgba(255,255,255,.9)!important;font-weight:650!important;font-size:12.5px!important}
 html[data-ys="4"] body :is(.panel-head,.tw-head,.dw-head,.cl-head,.pw-head,.wt-head,.ch-head,.sq-head)>span:first-child::before{
@@ -48,60 +48,33 @@ html[data-ys="4"] .sq-sh line{stroke:var(--yd-g2)}html[data-ys="4"] .sq-sh circl
 /* buttons inside widgets: soft pills */
 html[data-ys="4"] body :is(.panel,.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.weather-widget,.ai-panel,.media-hub-widget) button:not(.switch){border-radius:99px!important}
 
-/* ---------- 2. the desktop edge buttons: glass pills (every style) ---------- */
-.edge-ui{gap:10px}
-.edge-ui .open-editor{border-radius:99px!important;padding:10px 17px!important;font:600 11.5px/1 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif!important;letter-spacing:.07em!important;color:rgba(255,255,255,.92)!important;
-  border:1px solid transparent!important;
-  background:linear-gradient(165deg,rgba(30,30,40,.62),rgba(12,12,16,.74)) padding-box,linear-gradient(140deg,rgba(255,255,255,.4),color-mix(in oklch,var(--accent) 55%,transparent) 40%,rgba(255,255,255,.06)) border-box!important;
-  -webkit-backdrop-filter:blur(18px) saturate(1.6)!important;backdrop-filter:blur(18px) saturate(1.6)!important;
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.1),0 10px 26px -10px rgba(0,0,0,.6)!important;
-  transition:transform .25s cubic-bezier(.2,.8,.2,1),box-shadow .25s ease,opacity .3s ease!important}
-.edge-ui .open-editor:hover,.edge-ui .open-editor:focus-visible{transform:translateY(-1px)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 14px 30px -10px rgba(0,0,0,.65),0 0 26px -6px color-mix(in oklch,var(--accent) 60%,transparent)!important}
-.edge-ui #openEditor{color:#0b0b0e!important;background:linear-gradient(135deg,var(--accent),var(--yd-g2)) padding-box,linear-gradient(135deg,rgba(255,255,255,.6),rgba(255,255,255,.1)) border-box!important;box-shadow:0 10px 30px -8px color-mix(in oklch,var(--accent) 70%,transparent)!important}
-.edge-ui .wx-split{gap:4px}
-.edge-ui .wx-split .wx-half,.edge-ui .wx-split .wx-half:first-child,.edge-ui .wx-split .wx-half:last-child{border-radius:99px!important;margin-left:0!important;padding:10px 12px!important}
-.edge-ui .wx-split .wx-half.on,.edge-ui .lock-btn.on{background:linear-gradient(135deg,color-mix(in oklch,var(--accent) 55%,#111),color-mix(in oklch,var(--yd-g2) 45%,#111)) padding-box,linear-gradient(140deg,rgba(255,255,255,.5),rgba(255,255,255,.08)) border-box!important}
-.edge-ui .quit-btn{background:linear-gradient(165deg,rgba(60,22,22,.62),rgba(20,10,10,.74)) padding-box,linear-gradient(140deg,rgba(255,160,140,.55),rgba(255,90,70,.25) 40%,rgba(255,255,255,.05)) border-box!important}
-
 /* ---------- 3. the settings window (layout 9) ---------- */
 html .editor-shell[data-edlay="9"]{
   --e2-r:30px;--e2-fill:rgba(255,255,255,.055);--e2-fill2:rgba(255,255,255,.1);
-  border-radius:var(--e2-r)!important;border:1px solid transparent!important;
-  background:
-    radial-gradient(60% 50% at 0% 0%,color-mix(in oklch,var(--accent) 26%,transparent),transparent 70%) padding-box,
-    radial-gradient(55% 55% at 100% 100%,color-mix(in oklch,var(--yd-g2) 20%,transparent),transparent 70%) padding-box,
-    linear-gradient(180deg,rgba(20,20,27,.94),rgba(12,12,16,.96)) padding-box,
-    linear-gradient(140deg,rgba(255,255,255,.3),color-mix(in oklch,var(--accent) 45%,transparent) 30%,rgba(255,255,255,.04) 60%,color-mix(in oklch,var(--yd-g2) 35%,transparent)) border-box!important;
-  box-shadow:0 50px 120px -30px rgba(0,0,0,.8),0 0 80px -30px color-mix(in oklch,var(--accent) 50%,transparent)!important}
+  border-radius:var(--e2-r)!important;border:1px solid rgba(255,255,255,.12)!important;
+  background:radial-gradient(70% 45% at 0% 0%,color-mix(in oklch,var(--accent) 9%,transparent),transparent 70%),linear-gradient(180deg,rgba(22,22,28,.97),rgba(15,15,20,.98))!important;
+  box-shadow:0 50px 120px -30px rgba(0,0,0,.8)!important}
 html .editor-shell[data-edlay="9"]>.editor-tabs{background:rgba(255,255,255,.02)!important;border-right:1px solid rgba(255,255,255,.06)!important}
-/* side tabs: pills, the open one glows */
+/* side tabs: calm pills, the open one has an accent icon (2.0: a rule that hid the icon of the open tab is gone) */
 html .editor-shell[data-edlay="9"] .editor-tabs .editor-tab{border-radius:99px!important;height:38px!important;padding:0 14px!important}
-html .editor-shell[data-edlay="9"] .editor-tabs .editor-tab.active{background:linear-gradient(90deg,color-mix(in oklch,var(--accent) 30%,transparent),color-mix(in oklch,var(--yd-g2) 14%,transparent))!important;
-  box-shadow:inset 0 0 0 1px color-mix(in oklch,var(--accent) 40%,transparent),0 6px 20px -10px color-mix(in oklch,var(--accent) 70%,transparent)!important}
-html .editor-shell[data-edlay="9"] .editor-tabs .editor-tab.active::before{display:none!important}
-/* cards: round glass with a gradient edge */
-html .editor-shell[data-edlay="9"] .layout-card{border-radius:24px!important;border:1px solid transparent!important;padding:20px 22px!important;
-  background:linear-gradient(165deg,rgba(255,255,255,.05),rgba(255,255,255,.02)) padding-box,
-    linear-gradient(140deg,rgba(255,255,255,.16),rgba(255,255,255,.03) 45%,color-mix(in oklch,var(--accent) 22%,transparent)) border-box!important;
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.05)!important}
-html .editor-shell[data-edlay="9"] .layout-card.w2-on,html .editor-shell[data-edlay="9"] .layout-card.acc.open{
-  background:linear-gradient(165deg,color-mix(in oklch,var(--accent) 9%,transparent),rgba(255,255,255,.02)) padding-box,
-    linear-gradient(140deg,rgba(255,255,255,.2),color-mix(in oklch,var(--accent) 40%,transparent) 50%,rgba(255,255,255,.04)) border-box!important}
-/* buttons: pills; the main one is a gradient that glows */
+html .editor-shell[data-edlay="9"] .editor-tabs .editor-tab.active{background:rgba(255,255,255,.1)!important;box-shadow:none!important}
+/* cards: plain quiet glass. Before, a see-through fill lay over a coloured "border" gradient, so the gradient showed through the WHOLE card (pink / green cards) */
+html .editor-shell[data-edlay="9"] .layout-card{border-radius:22px!important;border:1px solid rgba(255,255,255,.07)!important;padding:20px 22px!important;background:rgba(255,255,255,.04)!important;box-shadow:none!important}
+html .editor-shell[data-edlay="9"] :is(.layout-card.w2-on,.layout-card.acc.open){background:rgba(255,255,255,.055)!important;border-color:rgba(255,255,255,.12)!important}
+/* buttons: pills; the main one wears the accent */
 html .editor-shell[data-edlay="9"] .wide-btn{border-radius:99px!important;height:42px!important}
-html .editor-shell[data-edlay="9"] .wide-btn.primary{border:0!important;color:#0b0b0e!important;background:linear-gradient(135deg,var(--accent),var(--yd-g2))!important;
-  box-shadow:0 10px 28px -10px color-mix(in oklch,var(--accent) 75%,transparent),inset 0 1px 0 rgba(255,255,255,.35)!important;transition:transform .2s ease,box-shadow .2s ease!important}
-html .editor-shell[data-edlay="9"] .wide-btn.primary:hover{transform:translateY(-1px);filter:none;box-shadow:0 14px 34px -10px color-mix(in oklch,var(--accent) 85%,transparent),inset 0 1px 0 rgba(255,255,255,.4)!important}
+html .editor-shell[data-edlay="9"] .wide-btn.primary{border:0!important;color:#0b0b0e!important;background:var(--accent)!important;box-shadow:none!important;transition:filter .15s ease!important}
+html .editor-shell[data-edlay="9"] .wide-btn.primary:hover{filter:brightness(1.1)!important}
 html .editor-shell[data-edlay="9"] :is(.mini-btn,.header-actions button,.header-actions .ui-scale,.w2-devref,.copy-btn,.mb-tab){border-radius:99px!important}
 html .editor-shell[data-edlay="9"] :is(.seg,.tw-seg,.mx-seg,.pf-segrow,.subtabs){border-radius:99px!important}
 html .editor-shell[data-edlay="9"] :is(.seg,.tw-seg,.mx-seg,.pf-segrow) :is(button,.mini-btn),html .editor-shell[data-edlay="9"] .subtab{border-radius:99px!important}
 html .editor-shell[data-edlay="9"] :is(.seg,.tw-seg,.mx-seg,.pf-segrow) :is(button.active,button.on,.mini-btn.active),html .editor-shell[data-edlay="9"] .subtab.active{
-  background:linear-gradient(135deg,color-mix(in oklch,var(--accent) 45%,#222),color-mix(in oklch,var(--yd-g2) 30%,#222))!important;color:#fff!important}
-html .editor-shell[data-edlay="9"] .switch.on{background:linear-gradient(135deg,var(--accent),var(--yd-g2))!important;box-shadow:0 0 14px -2px color-mix(in oklch,var(--accent) 70%,transparent)!important}
+  background:rgba(255,255,255,.16)!important;color:#fff!important}
+html .editor-shell[data-edlay="9"] .switch.on{background:var(--accent)!important;box-shadow:none!important}
 html .editor-shell[data-edlay="9"] :is(input[type=text],input[type=number],input[type=url],input[type=time],input[type=date],input[type=password],select,textarea){border-radius:14px!important}
 html .editor-shell[data-edlay="9"] :is(.w2-card,.tpl-card,.palette-card,.dt-card,.sc-card,.wd-card,.pf-card,.lk-tile,.ys-opt){border-radius:20px!important}
 html .editor-shell[data-edlay="9"] input[type=range]:not(.mw-range)::-webkit-slider-runnable-track{border-radius:99px!important;
-  background:linear-gradient(90deg,var(--accent) 0,var(--yd-g2) calc(9px + (100% - 18px) * var(--pn,.5)),rgba(255,255,255,.12) calc(9px + (100% - 18px) * var(--pn,.5)),rgba(255,255,255,.12) 100%)!important}
+  background:linear-gradient(90deg,var(--accent) 0,var(--accent) calc(9px + (100% - 18px) * var(--pn,.5)),rgba(255,255,255,.12) calc(9px + (100% - 18px) * var(--pn,.5)),rgba(255,255,255,.12) 100%)!important}
 /* ---------- 4. MOVE MODE (polish2.js) ---------- */
 :root{--yd-ui:"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif}
 .move-bar{border-radius:99px!important;padding:7px 8px 7px 18px!important;gap:6px!important;font:600 12.5px/1 var(--yd-ui)!important;letter-spacing:.01em!important;color:#fff!important;border:1px solid transparent!important;
@@ -168,7 +141,6 @@ html body #aiShell .ai-line{letter-spacing:0!important}
 html[data-ys="4"] #brandText{font-family:var(--yd-ui)!important;font-weight:600!important;letter-spacing:.04em!important}
 html[data-ys="4"] :is(#dayCounter,#sysNet,.day-counter){font-family:var(--yd-ui)!important;letter-spacing:.01em!important;text-transform:lowercase!important;color:rgba(255,255,255,.55)!important;font-variant-numeric:tabular-nums}
 html[data-ys="4"] #dayCounter::first-letter{text-transform:uppercase}
-.edge-ui .host-hint{font:500 11.5px/1.3 var(--yd-ui)!important;letter-spacing:.01em!important}
 
 /* ---------- 6. AURORA for the other styles: every style keeps its own character, but no widget is a flat one-colour box any more ----------
    They all use the same two colours per widget (--yd-g / --yd-g2 above). */
@@ -190,8 +162,8 @@ html[data-ys="1"] body :is(.panel,.timer-widget,.daily-widget,.calculator-widget
     linear-gradient(rgba(30,30,36,.5),rgba(30,30,36,.5)) padding-box,
     linear-gradient(160deg,rgba(255,255,255,.36),rgba(255,255,255,.08) 40%,rgba(255,255,255,.04) 70%,color-mix(in oklch,var(--yd-g2) min(100%,calc(30% * var(--yd-gi,1))),transparent)) border-box!important;
   box-shadow:0 12px 32px -14px rgba(0,0,0,.6),0 0 36px -18px color-mix(in oklch,var(--yd-g) min(100%,calc(50% * var(--yd-gi,1))),transparent)!important;
-  transition:scale .45s cubic-bezier(.2,.8,.2,1),box-shadow .45s ease!important}
-html[data-ys="1"] body:not(.move-mode) :is(.panel,.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.weather-widget,.chaos-widget,.ai-panel,.media-hub-widget,.wk-widget,.sq-widget):hover{scale:1.012}
+  transition:--sc .16s cubic-bezier(.2,.8,.2,1),box-shadow .16s ease!important}
+html[data-ys="1"] body:not(.move-mode) :is(.panel,.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.weather-widget,.chaos-widget,.ai-panel,.media-hub-widget,.wk-widget,.sq-widget):hover{--sc:1.012}
 html[data-ys="1"] body :is(.panel-head,.tw-head,.dw-head,.cl-head,.pw-head,.wt-head,.ch-head,.sq-head){color:color-mix(in oklch,var(--yd-g) 70%,#fff)!important}
 html[data-ys="1"] body .bar i{background:linear-gradient(90deg,var(--yd-g),var(--yd-g2))!important}
 html[data-ys="1"] .sq-day.sq-today,html[data-ys="1"] .sq-ric{background:var(--yd-g)!important}
@@ -202,8 +174,8 @@ html[data-ys="1"] body :is(.panel,.timer-widget,.daily-widget,.calculator-widget
 html[data-ys="2"] body :is(.panel,.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.weather-widget,.chaos-widget,.ai-panel,.media-hub-widget,.wk-widget,.sq-widget){
   --ys-surf:color-mix(in srgb,var(--yd-g) 17%,#141218);--ys-surf2:color-mix(in srgb,var(--yd-g) 30%,#1d1b20);--ys-on:color-mix(in srgb,var(--yd-g) 38%,#ffffff);
   background:radial-gradient(85% 75% at var(--yd-p2,100% 100%),color-mix(in srgb,var(--yd-g2) min(100%,calc(22% * var(--yd-gi,1))),transparent),transparent 70%),var(--ys-surf)!important;
-  transition:scale .35s cubic-bezier(.2,.8,.2,1)!important}
-html[data-ys="2"] body:not(.move-mode) :is(.panel,.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.weather-widget,.chaos-widget,.ai-panel,.media-hub-widget,.wk-widget,.sq-widget):hover{scale:1.012}
+  transition:--sc .16s cubic-bezier(.2,.8,.2,1)!important}
+html[data-ys="2"] body:not(.move-mode) :is(.panel,.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.weather-widget,.chaos-widget,.ai-panel,.media-hub-widget,.wk-widget,.sq-widget):hover{--sc:1.012}
 html[data-ys="2"] body .bar i{background:var(--yd-g)!important}
 html[data-ys="2"] .sq-day.sq-today,html[data-ys="2"] .sq-ric{background:var(--ys-on)!important;color:#141218!important}
 html[data-ys="2"] body :is(.panel,.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.weather-widget,.ai-panel,.media-hub-widget) button:not(.switch){border-radius:99px!important}
@@ -216,8 +188,8 @@ html[data-ys="3"] body :is(.panel,.timer-widget,.daily-widget,.calculator-widget
     radial-gradient(circle,rgba(255,255,255,.07) 0 1px,transparent 1.4px) 0 0/9px 9px padding-box,
     linear-gradient(rgba(8,8,8,.88),rgba(8,8,8,.88)) padding-box,
     linear-gradient(150deg,rgba(255,255,255,.42),rgba(255,255,255,.1) 35%,rgba(255,255,255,.05) 70%,rgba(255,255,255,.22)) border-box!important;
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.06)!important;transition:scale .35s cubic-bezier(.2,.8,.2,1)!important}
-html[data-ys="3"] body:not(.move-mode) :is(.panel,.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.weather-widget,.chaos-widget,.ai-panel,.media-hub-widget,.wk-widget,.sq-widget):hover{scale:1.012}
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.06)!important;transition:--sc .16s cubic-bezier(.2,.8,.2,1)!important}
+html[data-ys="3"] body:not(.move-mode) :is(.panel,.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.weather-widget,.chaos-widget,.ai-panel,.media-hub-widget,.wk-widget,.sq-widget):hover{--sc:1.012}
 html[data-ys="3"] body :is(.panel,.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.weather-widget,.ai-panel,.media-hub-widget) button:not(.switch){border-radius:99px!important}
 
 /* HOME page tiles in the same language */
@@ -296,7 +268,10 @@ html[data-ys="3"] body :is(.panel,.timer-widget,.daily-widget,.calculator-widget
 .mb2-zt small{font-size:11.5px;opacity:.6}
 .mb2-zbar{position:absolute;left:0;right:0;bottom:0;height:3px;opacity:0;transition:opacity .2s}
 .mb2-zbar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--accent),var(--yd-g2));transition:width .2s}
-.mb2-zone.busy .mb2-zbar{opacity:1}
+.mb2-zone.busy .mb2-zbar,.mb2-home.busy .mb2-zbar{opacity:1}
+.mb2-home .mb2-pick{margin:0}
+.mb2-home>.mb2-zbar{position:static;border-radius:3px;overflow:hidden;background:rgba(255,255,255,.08)}
+.mb2-home:not(.busy)>.mb2-zbar{display:none}
 .mb2-st{font-size:12px;opacity:.75;min-height:0}
 .mb2-st:empty{display:none}
 .mb2-st.err{color:#ff8a80;opacity:1}
@@ -352,3 +327,17 @@ html[data-ys="3"] body :is(.panel,.timer-widget,.daily-widget,.calculator-widget
 .wp2-hrs{display:flex;gap:18px;flex-wrap:wrap}
 .wp2-h{max-width:110px}/* the classic (non-GPU) wallpapers follow the Nothing style too: almost black and white (the GPU ones are graded inside the shader, wp2.js) */
 html[data-ys="3"][data-gtf="1"] .wallpaper>.yd-sc:not(:has(.sc-webgl)){filter:saturate(.15)}
+/* HOME: own wallpaper card (mb2.js) */
+.mb2-home.mb2-on .mb2-off{display:inline-block}
+.mb2-home .mb2-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.mb2-hrow{display:flex;gap:10px;margin:10px 0 12px}
+.mb2-home.over{outline:2px dashed color-mix(in oklch,var(--accent) 70%,transparent);outline-offset:-4px}
+.mb2-hlib{grid-template-columns:repeat(auto-fill,minmax(110px,1fr));max-height:none;overflow:visible}
+.mb2-hlib:empty{display:none}
+
+/* own wallpapers: Switch off + Delete sit together; Delete asks twice (the label turns red: Delete?) */
+.mb2-head>.mb2-btns{flex:none;display:flex;gap:8px;align-items:center}
+.mb2-btns .mb2-off{display:none}
+.mb2-card.mb2-on .mb2-btns .mb2-off,.mb2-home.mb2-on .mb2-btns .mb2-off{display:inline-block}
+.mb2-btns .mb2-off[hidden]{display:none!important}
+.mb2-del:hover,.mb2-del.sure{background:rgba(255,69,58,.85);border-color:transparent;color:#fff}

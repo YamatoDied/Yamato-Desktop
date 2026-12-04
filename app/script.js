@@ -10,12 +10,17 @@ const STATE_VER = 4;                       // 2.4: layout is exactly centred, ol
 /* Standalone host (YamatoDesktop.exe) serves this page from http://127.0.0.1 and keeps the settings in a real file,
    so nothing is lost when the browser is killed, Windows restarts or the folder moves. */
 const HOST = location.protocol === 'http:' && location.hostname === '127.0.0.1';
-/* multi-monitor (2.5): the host opens one copy of this page per monitor. ?mon=0 = primary screen (the only one that can edit and save),
-   ?mon=1,2.. = extra monitors: read-only mirrors that never write the settings and follow the primary one. */
+/* multi-monitor: the host opens one copy of this page per monitor (?mon=0 = the main screen). Upgrade stage 2.1: EVERY page works fully (mouse, widgets, settings).
+   EXTRA  = not the main screen: no update check, no AI, no first-run wizard here
+   OWN    = this screen has its own settings (state.mons.m[N].own of the main file), kept in a file of its own
+   MIRROR = an extra screen that shares the settings with the main one; things that must happen once (alarm, auto theme) are left to the main page
+   SECONDARY (old name: a read-only page) is always false now. */
 const MON = (typeof YD_MON === 'number') ? YD_MON : 0;
-const SECONDARY = HOST && MON > 0;
-if (SECONDARY) document.body.classList.add('secondary');
-const YD_DS_N = 40, YD_AS_N = 16;   // 1.4: number of digital clock designs / analog clock designs (clocks.js)
+const EXTRA = HOST && MON > 0, SECONDARY = false;
+const OWN = EXTRA && (() => { try { const m = JSON.parse(hostLoad('/__state').text).mons.m[MON]; return !!(m && m.own); } catch (_) { return false; } })();
+const MIRROR = EXTRA && !OWN, STATE_URL = '/__state' + (OWN ? '?own=' + MON : '');
+if (EXTRA) document.body.classList.add('secondary');
+const YD_DS_N = 41, YD_AS_N = 16;   // 1.4: number of digital clock designs / analog clock designs (clocks.js)
 const TPL_COUNT = 16;   // 3.01: +3 clock styles (Gradient, Flip, Frame)
 const SCALES = [.7, .85, 1, 1.15, 1.3, 1.5];          // editor menu zoom steps
 /* default visibility per template: [analog clock, code text] */
@@ -115,7 +120,7 @@ const i18n = {
     moveHint:'Drag an element or its tag · double-click resets it · arrows nudge · Esc finishes',
     notePlaceholder:'Write your note in the editor.', noteField:'Write a note...',
     elBrand:'Top-left text', elHero:'Clock & date', elAnalog:'Analog clock', elGrid:'All panels', elNotes:'Notes', elProgress:'Progress', elPlayer:'Player',
-    elCustom1:'Custom 01', elCustom2:'Custom 02', elCustom3:'Custom 03', elSys:'System', elMediaHub:'Media Hub', elWk1:'My widget 1', elWk2:'My widget 2', elWk3:'My widget 3', elWk4:'My widget 4', elCal:'Calendar', elRem:'Reminders', elFace:'Clock face', elRings:'Rings', elNowp:'Now playing', elWxsq:'Weather (square)', elBatr:'Batteries',
+    elCustom1:'Custom 01', elCustom2:'Custom 02', elCustom3:'Custom 03', elSys:'System', elMediaHub:'Media Hub', elWk1:'My widget 1', elWk2:'My widget 2', elWk3:'My widget 3', elWk4:'My widget 4', elCal:'Calendar', elRem:'Reminders', elFace:'Clock face', elRings:'Computer', elNowp:'Now playing', elWxsq:'Weather (square)', elBatr:'Batteries',
     hNotes:'// NOTES', hProgress:'// PROGRESS', hSystem:'// SYSTEM', hPlayer:'// PLAYER', mDay:'DAY', mWeek:'WEEK', mMonth:'MONTH', mYear:'YEAR', dayWord:'DAY'
   },
   UA: {
@@ -136,7 +141,7 @@ const i18n = {
     moveHint:'Тягни елемент або його мітку · подвійний клік скидає · стрілки зсувають · Esc завершує',
     notePlaceholder:'Напиши нотатку в редакторі.', noteField:'Напиши нотатку...',
     elBrand:'Верхній напис', elHero:'Годинник і дата', elAnalog:'Стрілковий годинник', elGrid:'Усі панелі', elNotes:'Нотатки', elProgress:'Прогрес', elPlayer:'Плеєр',
-    elCustom1:'Власний напис 01', elCustom2:'Власний напис 02', elCustom3:'Власний напис 03', elSys:'Система', elMediaHub:'Медіа-хаб', elWk1:'Мій віджет 1', elWk2:'Мій віджет 2', elWk3:'Мій віджет 3', elWk4:'Мій віджет 4', elCal:'Календар', elRem:'Нагадування', elFace:'Циферблат', elRings:'Кільця', elNowp:'Зараз грає', elWxsq:'Погода (квадрат)', elBatr:'Батареї',
+    elCustom1:'Власний напис 01', elCustom2:'Власний напис 02', elCustom3:'Власний напис 03', elSys:'Система', elMediaHub:'Медіа-хаб', elWk1:'Мій віджет 1', elWk2:'Мій віджет 2', elWk3:'Мій віджет 3', elWk4:'Мій віджет 4', elCal:'Календар', elRem:'Нагадування', elFace:'Циферблат', elRings:'Комп’ютер', elNowp:'Зараз грає', elWxsq:'Погода (квадрат)', elBatr:'Батареї',
     hNotes:'// НОТАТКИ', hProgress:'// ПРОГРЕС', hSystem:'// СИСТЕМА', hPlayer:'// ПЛЕЄР', mDay:'ДЕНЬ', mWeek:'ТИЖДЕНЬ', mMonth:'МІСЯЦЬ', mYear:'РІК', dayWord:'ДЕНЬ'
   }
 };
@@ -185,7 +190,7 @@ const W2_DEF = {
   eu:  {x:-1, y:-1, a:0, m:1, s:'r', d:26, z:14},   // 4.0: place of the EDIT button + hint (% of the screen), -1 = default (right edge, middle); a = 1: the panel (EDIT / EXIT ...) is hidden until the mouse comes to its place (1.3.49)
   mons: {snd:0, m:{}, w:0, x:-1, y:-1},   // Release 1.4 part 11: settings PER MONITOR (mons.js): snd = the ONLY monitor that plays the wallpaper sound; m = {id: {p: paused, dim, bl, fit (-1 = as in MY WALLPAPERS)}}
   mybg: {on:0, pl:0, f:'', u:'', w:'', wt:'', wf:'', wp:{}, fit:0, dim:0, bl:0, snd:0, vol:50, hp:0, yt:'', fn:''},   // Release 1.3 part 3: the user's own picture / GIF / video as the wallpaper background (mybg.js; the file lives in the host's media folder)
-  clk: {h12:0, sec:1, cs:100, font:0, dfmt:0, as:100, hand:1, smooth:1, ticks:0, cpx:0, apx:0, aon:-1, don:-1, dateon:-1, ds:-1, ast:-1, lz:1, blink:0, dcol:0, dhex:'#73a8d4', anum:0, adate:0, acol:0}   // Release 1: cpx / apx = own size in px of the digital (font) / analog (diameter) clock, 0 = automatic
+  clk: {h12:0, sec:1, cs:100, font:0, dfmt:0, as:100, hand:1, smooth:1, ticks:0, cpx:0, apx:0, aon:-1, don:-1, dateon:-1, ds:-1, ast:-1, lz:1, blink:0, dcol:0, dhex:'#73a8d4', anum:0, adate:0, acol:0, lgo:10, lgw:500, lga:1, ndq:0, nds:1, ndd:1, ndg:1}   // Release 1: cpx / apx = own size in px of the digital (font) / analog (diameter) clock, 0 = automatic
 };
 /* Release 1.4 part 5: checks for state.mybg of an imported Wallpaper Engine wallpaper. A path inside the wallpaper folder: "/" only, no "..", no drive, no odd characters.
    Property overrides: {name: number | boolean | text}, plain names, at most 60, text up to 200 characters (only the wallpaper's own script reads them, inside its sandboxed frame). */
@@ -218,8 +223,8 @@ function sanitizeWk(w) {
 function sanitizeMons(s) {
   const nm = (v, lo, hi, d) => Number.isFinite(v) ? Math.min(hi, Math.max(lo, Math.round(v))) : d;
   const o = (s.mons && typeof s.mons === 'object') ? s.mons : {}, mm = (o.m && typeof o.m === 'object') ? o.m : {}, r = {};
-  for (let i = 0; i < 8; i++) { const x = mm[i]; if (x && typeof x === 'object') { const e = {p: x.p ? 1 : 0, dim: nm(x.dim, -1, 90, -1), bl: nm(x.bl, -1, 30, -1), fit: nm(x.fit, -1, 2, -1)}; if (e.p || e.dim >= 0 || e.bl >= 0 || e.fit >= 0) r[i] = e; } }
-  s.mons = {snd: nm(o.snd, 0, 7, 0), m: r, w: o.w ? 1 : 0, x: nm(o.x, -1, 98, -1), y: nm(o.y, -1, 98, -1)};   // w = the mini player on the wallpaper (mons.js), x / y = its place in % of the screen (-1 = default)
+  for (let i = 0; i < 8; i++) { const x = mm[i]; if (x && typeof x === 'object') { const e = {p: x.p ? 1 : 0, dim: nm(x.dim, -1, 90, -1), bl: nm(x.bl, -1, 30, -1), fit: nm(x.fit, -1, 2, -1), own: i && x.own ? 1 : 0}; if (e.p || e.own || e.dim >= 0 || e.bl >= 0 || e.fit >= 0) r[i] = e; } }
+  s.mons = {snd: nm(o.snd, 0, 7, 0), sync: o.sync === 0 ? 0 : 1, m: r, w: o.w ? 1 : 0, x: nm(o.x, -1, 98, -1), y: nm(o.y, -1, 98, -1)};   // w = the mini player on the wallpaper (mons.js), x / y = its place in % of the screen (-1 = default)
 }
 function sanitizeW2(s) {
   const nm = (v, lo, hi, d) => Number.isFinite(v) ? Math.min(hi, Math.max(lo, Math.round(v))) : d, bo = (v, d) => v === undefined ? d : (v ? 1 : 0);
@@ -237,7 +242,9 @@ function sanitizeW2(s) {
   if (!s.yd13o) { s.yd13o = 1; const z = k => Array.isArray(s.offsets && s.offsets[k]) && s.offsets[k][0] === 0 && s.offsets[k][1] === 0; if (s.offsets && z('heroGroup') && z('analog') && z('bottomGrid')) { s.offsets.heroGroup = [0, -2]; s.offsets.analog = [0, -2]; s.offsets.bottomGrid = [0, 2]; } }   // 1.3, one time: only if all three still stand on the old default place (nobody moved them)
   if (!s.yd41m) { s.yd41m = 1; if (s.music && Number.isFinite(s.music.gain) && s.music.gain >= 100) s.music.gain = 60; }   // 4.1, one time: the sound visualisation was too sensitive and jerky -> lower sensitivity (can be raised again in the music settings)
   s.mw = {size: nm(m.size, 0, 4, 2), eq: bo(m.eq, 1), art: bo(m.art, 1), lvl: bo(m.lvl, 1), st: nm(m.st, 0, 2, 0), ctl: bo(m.ctl, 1), web: bo(m.web, 1), lay: null, skin: 'classic'};   // 1.4 part 16: the old look (prev / play / next) is the default, 'modern' = stop + heart
-  const eu = (s.eu && typeof s.eu === 'object') ? s.eu : {}; s.eu = {x: Number.isFinite(eu.x) ? Math.min(98, Math.max(-1, eu.x)) : -1, y: Number.isFinite(eu.y) ? Math.min(98, Math.max(-1, eu.y)) : -1, a: eu.a ? 1 : 0, m: eu.m === 0 ? 0 : 1, s: ['r', 'l', 't', 'b'].includes(eu.s) ? eu.s : 'r', d: nm(eu.d, 5, 100, 26), z: nm(eu.z, 4, 60, 14)};   // 1.4 part 29: m = 1 slides out from the screen edge (0 = fades), s = which edge, d = seconds x10 before it hides, z = width of the wake-up strip (px)
+  { const o = (s.pn && typeof s.pn === 'object') ? s.pn : {f: s.dk === 4 || s.dk === 7 ? 'bar' : 'dock', a: s.eu && s.eu.a};   // 2.0 (panel.js): the control panel; the old looks (dk, dkc, eu) become one of the three forms
+if (!o.v && o.f === 'edge') o.f = 'dock';   // v: the dock became the default, once for everybody; picked again after that, the edge stays
+    s.pn = {v: 1, f: ['edge', 'bar', 'dock'].includes(o.f) ? o.f : 'dock', s: ['r', 'l', 't', 'b'].includes(o.s) ? o.s : 'r', p: Number.isFinite(o.p) ? Math.min(100, Math.max(0, o.p)) : 50, a: o.a ? 1 : 0}; delete s.eu; delete s.dk; delete s.dkc; }
   s.fm = {on: bo(f.on, 1), shift: bo(f.shift, 1), cell: [24, 32, 48, 64].includes(f.cell) ? f.cell : 48};
   const ed = (s.ed && typeof s.ed === 'object') ? s.ed : {}; s.ed = {a: nm(ed.a, 30, 100, 100), dim: nm(ed.dim, 0, 90, 64), bl: nm(ed.bl, 0, 40, 8), w: nm(ed.w, 70, 150, 100), h: nm(ed.h, 70, 130, 100), r: nm(ed.r, 0, 32, 18), th: nm(ed.th, 0, 12, 0), ly: nm(ed.ly, 0, 9, 9), v2: ed.v2 ? 1 : 0, adv: ed.adv ? 1 : 0};   // adv: all tabs (else the simple set + HOME, simple2.js). 2.0: layout 9 = Yamato 2.0 (the default), v2 = moved to it once   // editor window look (ui2.js)
   const WD_N = 33, WD_KEYS = ['notesPanel', 'progressPanel', 'sysPanel', 'mediaPanel', 'timer', 'daily', 'calc', 'pct', 'musicw', 'aiPanel', 'weather', 'chaos', 'mediaHub'], wpd = {};
@@ -256,6 +263,7 @@ function sanitizeW2(s) {
   const shd = (s.show && s.show[s.tpl]) || tplDef(s.tpl), tri = (v, d) => (v === 0 || v === 1) ? v : (d ? 1 : 0);   // 1.4: the clock switches are no longer stored per template (-1 = not decided yet: take the old value of the current template once)
   s.clk = {h12: bo(c.h12, 0), sec: bo(c.sec, 1), cs: nm(c.cs, 60, 160, 100), font: nm(c.font, 0, 4, 0), dfmt: nm(c.dfmt, 0, 6, 0), as: nm(c.as, 60, 150, 100), hand: bo(c.hand, 1), smooth: bo(c.smooth, 1), ticks: nm(c.ticks, 0, 3, 0),
     aon: tri(c.aon, shd.analog), don: tri(c.don, shd.clock), dateon: tri(c.dateon, shd.date), ds: nm(c.ds, -1, YD_DS_N - 1, -1), ast: nm(c.ast, -1, YD_AS_N - 1, -1), lz: bo(c.lz, 1), blink: bo(c.blink, 0), dcol: nm(c.dcol, 0, 4, 0), dhex: /^#[0-9a-f]{6}$/i.test(c.dhex) ? c.dhex : '#73a8d4', anum: nm(c.anum, 0, 3, 0), adate: bo(c.adate, 0), acol: nm(c.acol, 0, 3, 0),
+    lgo: nm(c.lgo, 0, 70, 10), lgw: nm(c.lgw, 200, 800, 500), lga: bo(c.lga, 1), ndq: bo(c.ndq, 0), nds: bo(c.nds, 1), ndd: bo(c.ndd, 1), ndg: bo(c.ndg, 1),   // clk3.js
     cpx: (Number.isFinite(c.cpx) && c.cpx >= 40) ? Math.min(320, Math.round(c.cpx)) : 0, apx: (Number.isFinite(c.apx) && c.apx >= 120) ? Math.min(800, Math.round(c.apx)) : 0};
   { const m = (s.mybg && typeof s.mybg === 'object') ? s.mybg : {}, ok = typeof m.f === 'string' && /^bg_\d+\.[a-z0-9]{2,5}$/.test(m.f);
     const okU = typeof m.u === 'string' && m.u.length <= 2000 && /^https:\/\/[^\s\/@?#]+\/[^\s?#]*\.(mp4|m4v|webm|ogv)(\?[^\s#]*)?$/i.test(m.u);   // Release 1.4 part 19: a direct https link to a video file (Media Hub / playlist), played from the link, nothing is stored
@@ -338,6 +346,7 @@ function merge(a, b) {
   return o;
 }
 function sanitize(s) {
+  const nm = (v, lo, hi, d) => Number.isFinite(v) ? Math.min(hi, Math.max(lo, Math.round(v))) : d;   // it was missing here since 2.0 stage 2: every load of real settings threw and the page fell back to the defaults
   for (const k of editKeyList) {
     const o = s.offsets[k];
     if (!Array.isArray(o) || o.length !== 2 || !o.every(Number.isFinite)) s.offsets[k] = defaultOffsets[k].slice();
@@ -364,11 +373,11 @@ function sanitize(s) {
   { const d = (s.dn && typeof s.dn === 'object') ? s.dn : {}, id = v => typeof v === 'string' && /^[a-z0-9]{1,24}$/.test(v) ? v : '';
     s.dn = {on: d.on ? 1 : 0, d: id(d.d), n: id(d.n), h1: nm(d.h1, 0, 23, 7), h2: nm(d.h2, 0, 23, 20)}; }
   s.mbacc = s.mbacc ? 1 : 0;
-  if (![0, 1, 2, 3].includes(s.dk)) s.dk = 0;   // 2.0 stage 4 (dock2.js): look of the right edge panel: 0 pills, 1 dock, 2 card, 3 one button + control centre
-  s.lite = s.lite ? 1 : 0;
-  s.wzLayout = typeof s.wzLayout === 'string' && /^[a-z]{1,12}$/.test(s.wzLayout) ? s.wzLayout : '';   // 2.0 (wiz2.js): the last ready layout picked   // 2.0 stage 4: Lite glass (no backdrop blur anywhere, cheaper for the GPU)
+  s.lite = s.lite ? 1 : 0;   // 2.0 stage 4: Lite glass (no backdrop blur anywhere, cheaper for the GPU)
+  s.wzLayout = typeof s.wzLayout === 'string' && /^[a-z0-9]{1,12}$/.test(s.wzLayout) ? s.wzLayout : '';   // 2.0 (wiz2.js): the last ready layout picked
+  s.wzPack = typeof s.wzPack === 'string' && /^[a-z0-9]{1,12}$/.test(s.wzPack) ? s.wzPack : '';   // the last ready desktop (wiz2.js)
   if (![0, 1, 2].includes(s.mvg)) s.mvg = 1;   // 2.0 stage 4 (move2.js): size of the snapping grid 0 small, 1 medium, 2 large (Free = magnets)
-  if (![0, 1, 2, 3, 4].includes(s.ys)) s.ys = 0;   // 1.5: widget family (yd15.js / yd15.css): 0 classic, 1 iOS, 2 Material You, 3 Nothing; 2.0: 4 Yamato 2.0 (the Island's look)
+  if (![0, 1, 2, 3, 4].includes(s.ys)) s.ys = 0;   // 1.5: widget family (yd15.js / yd15.css): 0 classic, 1 iOS, 2 Material You, 3 Nothing; 2.0: 4 Yamato 2.0
   if (!(Number.isInteger(s.uiScale) && s.uiScale >= 0 && s.uiScale < SCALES.length)) s.uiScale = 2;
   const sh = {};
   for (const k in (s.show || {})) {
@@ -381,7 +390,8 @@ function sanitize(s) {
   for (const c of ['bg','text','accent','warm']) if (!/^#[0-9a-f]{6}$/i.test(s.custom[c])) s.custom[c] = defaults.custom[c];
   if (!['EN','UA'].includes(s.uiLang)) s.uiLang = 'EN';
   if (!['EN','UA'].includes(s.keyLang)) s.keyLang = 'EN';
-  if (!['free','grid'].includes(s.snap)) s.snap = 'free';
+  if (!s.blk3) { s.blk3 = 1; s.snap = 'block'; }   // 2.0, one time: the block grid (grid3.js) is the way to place widgets
+  if (!['free','grid','block'].includes(s.snap)) s.snap = 'block';
   sanitizeExtra(s); sanitizeTimer(s); sanitizeDaily(s); sanitizeUpdate(s); sanitizeMusic(s); sanitizeW2(s); sanitizeSq(s);
   if (typeof sanitizeWeather === 'function') sanitizeWeather(s);   // 1.3 part 16: weather.js is loaded AFTER this file, so at start it does not exist yet (the ReferenceError threw away ALL settings, see load()); weather.js cleans state.weather itself once it is loaded
   return s;
@@ -463,10 +473,13 @@ function sanitizeSq(s) {
   });
   const f = (q.face && typeof q.face === 'object') ? q.face : {};
   s.sq = {cal: {mon: c.mon === 0 ? 0 : 1, dot: c.dot === 0 ? 0 : 1}, rem: {items, hd: r.hd ? 1 : 0},
-    face: {num: f.num === 0 ? 0 : 1, sec: f.sec === 0 ? 0 : 1, date: f.date === 0 ? 0 : 1},   // clock face: numerals, second hand, date window
+    face: {num: f.num === 0 ? 0 : 1, sec: f.sec === 0 ? 0 : 1, date: f.date === 0 ? 0 : 1,   // clock face: numerals, second hand, date window
+      tz: (Array.isArray(f.tz) ? f.tz : []).slice(0, 4).map(x => typeof x === 'string' && /^[A-Za-z]+\/[A-Za-z_]+$/.test(x) ? x : '')},   // the cities of the big tile (sq2.js TZ)
+    rings: {m: q.rings && q.rings.m === 1 ? 1 : 0},   // 'Computer' tile: 0 = processor / memory / graphics / disk, 1 = how much of the day / week / month / year has gone
     v2: q.v2 ? 1 : 0,   // 2.0: the square set was shown once (sq2.js)
-    stk: (() => { const t = (q.stk && typeof q.stk === 'object') ? q.stk : {}, ok = ['face', 'cal', 'rings', 'wxsq', 'nowp', 'batr', 'rem'];   // 2.0 stage 5 (sq5.js): the smart stack
-      return {on: t.on ? 1 : 0, k: Array.isArray(t.k) ? [...new Set(t.k.filter(x => ok.includes(x)))] : ['face', 'wxsq', 'nowp', 'cal'], auto: t.auto === 0 ? 0 : 1}; })()};
+    stk: (() => { const t = (q.stk && typeof q.stk === 'object') ? q.stk : {}, was = {};   // sq5.js: smart stacks, every widget in one group at most
+      const g = (Array.isArray(t.g) ? t.g : t.on && Array.isArray(t.k) ? [t.k] : []).map(a => (Array.isArray(a) ? a : []).filter(x => editKeyList.includes(x) && !was[x] && (was[x] = 1))).filter(a => a.length > 1);
+      return {g, auto: t.auto === 0 ? 0 : 1}; })()};
   if (s.hidden) for (const k of ['cal', 'rem', 'face', 'rings', 'nowp', 'wxsq', 'batr']) if (typeof s.hidden[k] !== 'boolean') s.hidden[k] = true;
 }
 /* 3.47: look of the music visualiser (all numbers are clamped here; music.js draws them) */
@@ -496,7 +509,8 @@ let stateRaw = null;      // text of the settings file as it was read at start (
 let hostKnown = true;      // false = the settings file could not be read right now; then it must not be overwritten at start
 function fromSaved(o) {    // settings written by 2.4 keep their positions, older ones get the new centred layout
   const old = !(o && o.ver >= STATE_VER);
-  const s = sanitize(merge(defaults, ydArenaMig(o)));
+  const m = merge(defaults, ydArenaMig(o)); let s = m;
+  try { s = sanitize(m); } catch (e) { ydNote('settings check failed, kept as they are: ' + (e && e.message)); }   // a bug in a check must never throw away the user's settings (it did: the defaults were saved over them)
   if (old) s.offsets = clone(defaultOffsets);
   s.ver = STATE_VER;
   return s;
@@ -509,7 +523,7 @@ function load() {
          see hostRecover) instead of falling back to an old browser copy and later overwriting the good file with it. */
       hostKnown = false; let garbage = false;
       for (let round = 0; round < 4 && !hostKnown; round++) {
-        for (const p of ['/__state', '/__state?bak=1', '/__state?bak=2']) {   // the file, the previous copy, the newest rolling backup
+        for (const p of OWN ? [STATE_URL, '/__state'] : ['/__state', '/__state?bak=1', '/__state?bak=2']) {   // the file, the previous copy, the newest rolling backup
           let r = hostLoad(p);
           if (r.status === 0) r = hostLoad(p);                       // one retry on a network hiccup
           if (r.status === 200 && r.text) { try { const s = fromSaved(JSON.parse(r.text)); hostKnown = true; stateRaw = r.text; return s; } catch (e) { garbage = true; ydNote('settings load failed (' + p + '): ' + (e && e.message)); } }
@@ -563,7 +577,7 @@ const nextT = () => (tLast = Math.max(Date.now() * 1000, tLast + 1));
 function stateStr() { return JSON.stringify(state); }
 const hostDirty = () => stateStr() !== savedStr;
 function hostPost(body, keep) {
-  return fetch('/__state', {method: 'POST', headers: {'X-YD': '1', 'X-YD-T': String(nextT()), 'Content-Type': 'application/json'}, body, keepalive: !!keep, cache: 'no-store'});
+  return fetch(STATE_URL + (STATE_URL.includes('?') ? '&' : '?') + 'by=' + MON, {method: 'POST', headers: {'X-YD': '1', 'X-YD-T': String(nextT()), 'Content-Type': 'application/json'}, body, keepalive: !!keep, cache: 'no-store'});
 }
 function hostSave() {
   if (!HOST || SECONDARY || !hostKnown) return Promise.resolve(false);
@@ -596,8 +610,10 @@ function hostSaveNow() {   // the page is closing: send the last state in a requ
   if (body === savedStr) return;
   try { hostPost(body, body.length < 60000).catch(() => {}); } catch (_) {}
 }
+let lastTouch = -1e9;   // a page that shares the settings writes them only after somebody used THIS page: its own rounding or timers must never overwrite the others
+['pointerdown', 'keydown', 'wheel', 'input', 'change'].forEach(n => document.addEventListener(n, () => { lastTouch = performance.now(); }, {capture: true, passive: true}));
 function save() {
-  if (SECONDARY) return;
+  if (MIRROR && performance.now() - lastTouch > 15000) return;
   try { localStorage.setItem(STORAGE_KEY, stateStr()); } catch (_) {}
   if (HOST) { clearTimeout(hostTimer); hostTimer = setTimeout(hostSave, 200); }
 }
@@ -800,7 +816,7 @@ let lastFrame = 0;
 const analogShown = () => !document.body.classList.contains('no-analog') && !state.hidden.analog;
 function tick(ts) {
   const now = new Date(), an = analogShown() && !document.hidden, smooth = !(state.clk && !state.clk.smooth);   // part 39: no per-frame wake-ups when the second hand ticks once a second
-  if (an && !(ts - lastFrame < 33)) {
+  if (an && !(ts - lastFrame < 20)) {
     lastFrame = ts;
     const sec = now.getSeconds() + (state.clk && !state.clk.smooth ? 0 : now.getMilliseconds() / 1000), mi = now.getMinutes(), h = now.getHours();
     clockEls.secondHand.style.transform = `translateX(-50%) rotate(${sec * 6}deg)`;
@@ -809,7 +825,7 @@ function tick(ts) {
   }
   const stamp = Math.floor(now.getTime() / 1000);
   if (stamp !== lastStamp) { lastStamp = stamp; renderTime(now); }
-  if (an && smooth) requestAnimationFrame(tick); else setTimeout(tick, 1005 - now.getMilliseconds());
+  if (an && smooth) { if (window.ydPf && ydPf.next) ydPf.next(tick, 30); else requestAnimationFrame(tick); } else setTimeout(tick, 1005 - now.getMilliseconds());
 }
 
 /* ---------- toast & clipboard ---------- */
@@ -1318,8 +1334,6 @@ hkExtra.forEach(([id, w]) => {
   b.onblur  = () => { if (hkCapturing === w) hkStop(); };
 });
 $('hkReset').onclick = () => hostHk({action: 'reset'}).then(j => { if (!j) hkMsg(t('hkErr'), true); else if (j.status === 'ok') hkMsg(t('hkResetDone')); else hkMsg(t('hkBusy'), true); });
-/* 1.2: Random style button */
-{ const rb = $('styleRandomBtn'); if (rb) rb.onclick = () => { if (typeof ydRandomLook === 'function') ydRandomLook(); }; }
 $('quitBtn').onclick = onQuit;
 /* restart the wallpaper windows (host only): save first, the host closes and reopens the browser windows */
 function restartWallpaper() { hostFlush().then(() => hostCall('/__restart')); }
@@ -1419,39 +1433,35 @@ $('editorOverlay').addEventListener('pointerdown', e => {
 window.addEventListener('pointermove', e => { if (pageDrag) pageDrag.p.scrollTop = pageDrag.top - (e.clientY - pageDrag.y); });
 ['pointerup', 'pointercancel'].forEach(ev => window.addEventListener(ev, () => pageDrag = null));
 
-/* ---------- extra monitors: follow the settings saved by the primary one ---------- */
-if (SECONDARY) {
-  /* 3.32: a request that hangs (the host was busy, the browser slept the window) is abandoned after 5 s, so the mirror can never get stuck "waiting" for ever */
-  let pending = null, seq = 0, doneSeq = 0, startedAt = 0;
-  const noTimer = s => { try { const o = JSON.parse(s); delete o.timer; delete o.daily; delete o.calc; delete o.chaos; delete o.mons; delete o.wx; delete o.snow; if (o.mybg) { delete o.mybg.hp; delete o.mybg.snd; delete o.mybg.vol; } if (o.hidden) { delete o.hidden.timer; delete o.hidden.daily; delete o.hidden.calc; delete o.hidden.chaos; } return JSON.stringify(o); } catch (_) { return s; } };   // 3.02: daily tasks, calc live
-  const handle = txt => {
-    if (!txt || txt === stateRaw) { pending = null; return; }
-    // 3.1: only timer/calc/tasks changed -> apply live, no reload
-    if (typeof window.twLive === 'function' && noTimer(txt) === noTimer(stateRaw) && window.twLive(txt) && (typeof window.dyLive !== 'function' || window.dyLive(txt)) && (typeof window.calcLive !== 'function' || window.calcLive(txt)) && (typeof window.monLive !== 'function' || window.monLive(txt)) && (typeof window.wxLive !== 'function' || window.wxLive(txt)) && (typeof window.snowLive !== 'function' || window.snowLive(txt))) { stateRaw = txt; pending = null; return; }
-    if (typeof window.mirrorLive === 'function' && window.mirrorLive(txt)) { stateRaw = txt; pending = null; return; }   // part 36: look / layout changes are drawn live, no reload
-    if (txt === pending) { ydNote('settings changed by the main monitor (not timer / tasks / calc) -> mirror page reload'); location.reload(); }      // changed and stable for one more poll -> reload with the new settings
-    else pending = txt;
+/* ---------- the monitors share the settings: a change made on one page comes to the others at once (mirror.js draws it, no reload) ---------- */
+window.ydSyncOn = () => (EXTRA || window.ydMonN > 1) && !(state.mons && state.mons.sync === 0);   // the same wallpaper moves in step on all monitors (gl2.js, mybg.js)
+if (HOST) {
+  let ver = -1, shown = stateRaw;
+  const take = txt => {
+    if (!txt || txt === shown) return;
+    if (typeof dragging !== 'undefined' && dragging) { setTimeout(() => take(txt), 300); return; }
+    if (OWN) { shown = txt; try { const m = JSON.parse(txt).mons; if (!(m && m.m && m.m[MON] && m.m[MON].own)) return hostFlush().then(() => location.reload()); if (window.monLive) monLive(txt); } catch (_) {} return; }   // own settings: only the monitor card of the main page counts here
+    if (MIRROR) { try { const m = JSON.parse(txt).mons; if (m && m.m && m.m[MON] && m.m[MON].own) return location.reload(); } catch (_) {} }
+    if (window.mirrorLive && mirrorLive(txt)) { shown = stateRaw = txt; savedStr = stateStr(); }
+    else if (MIRROR) { ydNote('settings changed on another monitor -> page reload'); location.reload(); }
   };
-  const poll = () => {
-    if (doneSeq < seq && Date.now() - startedAt < 6000) return;   // the previous request is still on its way
-    const my = ++seq; startedAt = Date.now();
-    const ac = typeof AbortController === 'function' ? new AbortController() : null, to = setTimeout(() => { if (ac) ac.abort(); }, 5000);
-    fetch('/__state', {headers: {'X-YD': '1'}, cache: 'no-store', signal: ac ? ac.signal : undefined}).then(r => r.ok ? r.text() : null).then(txt => {
-      clearTimeout(to); if (my !== seq) return; doneSeq = my; handle(txt);
-    }).catch(() => { clearTimeout(to); if (my === seq) doneSeq = my; });
-  };
-  setInterval(poll, window.ydPf ? ydPf.statePollMs(1000) : 1000);   // Release 1.2: the OPTIMIZATION tab can make it 2.5 s
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
-  window.addEventListener('focus', poll); window.addEventListener('online', poll);
+  const get = () => fetch('/__state', {headers: {'X-YD': '1'}, cache: 'no-store'}).then(r => r.ok ? r.text() : null).then(take).catch(() => {});
+  (function wait() {   // a long request: the host answers when the settings file was written (v = its number, by = the monitor that wrote it)
+    fetch('/__statewait?v=' + ver, {headers: {'X-YD': '1'}, cache: 'no-store'}).then(r => r.ok ? r.json() : Promise.reject(r.status)).then(j => {
+      const first = ver < 0; ver = j.v; window.ydMonN = j.n | 0;
+      if (!first && j.by !== MON) return get().then(wait);
+      wait();
+    }).catch(st => { if (st === 404) { if (MIRROR) setInterval(get, 1500); } else setTimeout(wait, 2000); });   // 404: an older host
+  })();
 }
 
 /* ---------- init ---------- */
 if (HOST) document.body.classList.add('host');
 applyVisual(); watchBottomRow(); applyTranslations(); renderTemplates(); renderPickers();
-if (HOST) { if (hostKnown) hostSave(); hostAuto('GET'); hostGpu('GET'); hostMega('GET'); hkLoad(); }
-if (HOST && !SECONDARY) {
+if (HOST) { if (hostKnown && !MIRROR) hostSave(); hostAuto('GET'); hostGpu('GET'); hostMega('GET'); hkLoad(); }
+if (HOST) {
   if (!hostKnown) hostRecover();
-  setInterval(() => { if (hostKnown && !hostBusy && !hostTimer && !dragging && (!window.ydPf || ydPf.dirtyOk()) && hostDirty()) hostSave(); }, 700);   // 3.32 safety net (see "reliable saving")
+  setInterval(() => { if (!MIRROR && hostKnown && !hostBusy && !hostTimer && !dragging && (!window.ydPf || ydPf.dirtyOk()) && hostDirty()) hostSave(); }, 700);   // 3.32 safety net (see "reliable saving")
 }
 setDragMode(state.snap); setMediaState('stopped');
 requestAnimationFrame(tick);

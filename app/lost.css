@@ -1,7 +1,7 @@
 /* lost.css - Release 1.3 part 51: the "LOST?" button and its panel (lost.js). Colours come from the editor variables (--ed-acc, --ed-line), so every editor design fits. */
 .ed-lost{flex:none;height:34px;padding:0 14px;border-radius:9px;border:1px solid color-mix(in srgb,var(--ed-acc,#7fb3d8) 55%,transparent);background:color-mix(in srgb,var(--ed-acc,#7fb3d8) 14%,transparent);color:var(--ed-acc,#7fb3d8);font:700 11px var(--font);letter-spacing:.12em;cursor:pointer;white-space:nowrap;transition:background .15s,transform .15s}
 .ed-lost:hover{background:color-mix(in srgb,var(--ed-acc,#7fb3d8) 26%,transparent);transform:translateY(-1px)}
-.ed-lost.pulse{animation:edLostPulse 2.2s ease-in-out infinite}
+.editor-overlay.open .ed-lost.pulse{animation:edLostPulse 2.2s ease-in-out infinite}
 @keyframes edLostPulse{0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--ed-acc,#7fb3d8) 55%,transparent)}50%{box-shadow:0 0 0 7px transparent}}
 @media(max-width:860px){.ed-lost{padding:0 9px;letter-spacing:.04em}}
 

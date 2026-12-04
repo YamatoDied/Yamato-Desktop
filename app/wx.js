@@ -1,5 +1,5 @@
 /* ===========================================================================================================================================
-   wx.js - Release 1.4 part 21: ONE split button by EDIT: [ HIGHLIGHT | HIDE ]. HIDE = the clock, the texts and all widgets go away, only the side panel (#edgeUi) stays; HIGHLIGHT also changes the side buttons.
+   wx.js - Release 1.4 part 21: ONE split button by EDIT: [ HIGHLIGHT | HIDE ]. HIDE = the clock, the texts and all widgets go away, only the control panel (panel.js) stays; HIGHLIGHT also changes the side buttons.
    state.wx = {e: widgets stand out from the background (class yd-wemph on <html>), h: all widgets hidden (class yd-whide)}, wx.css does the looks.
    The extra monitors get the change LIVE (script.js calls window.wxLive), the same way as the monitor settings: no page reload, the video does not restart.
    =========================================================================================================================================== */

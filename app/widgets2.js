@@ -482,7 +482,7 @@ function mwLoop() {
   const on = !state.hidden.musicw && !document.hidden;
   if (on) { mwBuild(); const n = performance.now(); if (n - (mwLoop._d || 0) > 33) { mwLoop._d = n; mwDraw(); } mwTimeline(); }   // the bars ~30 fps, the time and the slider every frame
   const nw = performance.now(); if (on && (MD.st === 4 || (typeof MX !== 'undefined' && MX.got))) mwLoop._hot = nw + 2000;   // part 39: 60 Hz only while playing / heard (+2 s tail)
-  if (on) { if (nw < (mwLoop._hot || 0)) requestAnimationFrame(mwLoop); else setTimeout(mwLoop, 250); } else setTimeout(mwLoop, 600);
+  if (on) { if (nw < (mwLoop._hot || 0)) { if (window.ydPf && ydPf.next) ydPf.next(mwLoop, 30); else requestAnimationFrame(mwLoop); } else setTimeout(mwLoop, 250); } else setTimeout(mwLoop, 600);
 }
 
 /* ---------- apply everything ---------- */
@@ -505,7 +505,7 @@ function w2Apply() {
   B.classList.toggle('clk-t1', C.ticks === 1); B.classList.toggle('clk-t2', C.ticks === 2);
   for (let i = 1; i <= 4; i++) B.classList.toggle('clk-f' + i, C.font === i);
   if (window.ckApply) ckApply();
-  const ck = $('clock'); if (ck) { ck.style.zoom = C.cpx ? 1 : C.cs / 100; ck.style.fontSize = C.cpx ? C.cpx + 'px' : ''; }
+  const ck = $('clock'); if (ck) { ck.style.zoom = C.cpx ? 1 : C.cs / 100; ck.style.setProperty('font-size', C.cpx ? C.cpx + 'px' : '', 'important'); }
   const an = document.querySelector('.analog-clock'); if (an) { an.style.zoom = C.apx ? 1 : C.as / 100; an.style.width = C.apx ? C.apx + 'px' : ''; }
   const cksig = C.cpx + '|' + C.apx + '|' + C.cs + '|' + C.as; if (w2CkSig && cksig !== w2CkSig && typeof lockLayout === 'function') lockLayout(); w2CkSig = cksig;   // Release 1: the clocks changed size -> re-measure the reserved hero block
   let ap = $('clkAp'); if (!ap && $('cs')) { ap = w2El('span', 'clk-ap'); ap.id = 'clkAp'; $('cs').after(ap); }
@@ -817,112 +817,4 @@ window.ydMods = {shift: false, ctrl: false, alt: false};
   mwBuild(); pctBuild(); w2Build(); w2Apply(); mwLoop(); applyTranslations(); mdPoll(); pbPoll();
   setInterval(() => { if (document.hidden || document.documentElement.classList.contains('yd-paused')) return; pctTick(); mdPoll(); mwText(); const ap = $('clkAp'); if (ap && state.clk.h12) ap.textContent = new Date().getHours() < 12 ? 'AM' : 'PM'; }, 1000);
   window.w2Apply = w2Apply; addEventListener('resize', w2Apply);
-})();
-
-/* ---------- 4.0: drag the EDIT button with its hint ---------- */
-(function euInit() {
-  const box = $('edgeUi'); if (!box || SECONDARY) return;
-  const place = () => {
-    const E = state.eu, moved = E && E.x >= 0 && E.y >= 0, slide = box.classList.contains('eu-slide');
-    box.classList.toggle('eu-moved', !!moved && !slide);
-    if (slide) {   // 1.4 part 29: pinned to one edge (CSS), only the free axis follows the saved place (or the middle)
-      const sd = E && E.s, w = box.offsetWidth, h = box.offsetHeight, cl = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
-      box.style.left = box.style.top = '';
-      if (sd === 'l' || sd === 'r' || !sd) box.style.top = Math.round(moved ? cl(E.y / 100 * innerHeight, 0, Math.max(0, innerHeight - h)) : Math.max(0, (innerHeight - h) / 2)) + 'px';
-      else box.style.left = Math.round(moved ? cl(E.x / 100 * innerWidth, 0, Math.max(0, innerWidth - w)) : Math.max(0, (innerWidth - w) / 2)) + 'px';
-      return;
-    }
-    if (!moved) { box.style.left = box.style.top = ''; return; }
-    const r = box.getBoundingClientRect(), x = Math.min(Math.max(0, E.x / 100 * innerWidth), Math.max(0, innerWidth - r.width)), y = Math.min(Math.max(0, E.y / 100 * innerHeight), Math.max(0, innerHeight - r.height));
-    box.style.left = x + 'px'; box.style.top = y + 'px';
-  };
-  let d = null, swallow = false;
-  box.addEventListener('pointerdown', e => {
-    if (e.button !== 0 || moveMode) return; const r = box.getBoundingClientRect();
-    d = {id: e.pointerId, sx: e.clientX, sy: e.clientY, l: r.left, t: r.top, on: false};
-  });
-  document.addEventListener('pointermove', e => {
-    if (!d || e.pointerId !== d.id) return;
-    if (!d.on) { if (Math.hypot(e.clientX - d.sx, e.clientY - d.sy) < 6) return; d.on = true; box.classList.add('eu-drag'); }
-    const r = box.getBoundingClientRect();
-    state.eu = Object.assign({}, state.eu, {x: Math.min(98, Math.max(0, (d.l + e.clientX - d.sx) / innerWidth * 100)), y: Math.min(98, Math.max(0, (d.t + e.clientY - d.sy) / innerHeight * 100))});
-    box.classList.add('eu-moved'); place(); e.preventDefault();
-  });
-  const end = e => {
-    if (!d || e.pointerId !== d.id) return; const was = d.on; d = null; box.classList.remove('eu-drag');
-    if (was) { save(); swallow = true; setTimeout(() => { swallow = false; }, 80); }
-  };
-  document.addEventListener('pointerup', end); document.addEventListener('pointercancel', end);
-  box.addEventListener('click', e => { if (swallow) { e.stopPropagation(); e.preventDefault(); } }, true);
-  box.addEventListener('dblclick', e => { if (e.target === box || e.target.closest('.host-hint')) { state.eu = Object.assign({}, state.eu, {x: -1, y: -1}); save(); place(); } });   // double-click on the hint = back to the default place
-  addEventListener('resize', place); place();
-  window.euPlace = place;
-  /* 1.3.49: the panel can hide itself (state.eu.a, switch Edit -> System). Hidden = invisible and not clickable until the mouse moves onto its place
-     (deskclick.js keeps that place as a hot zone, so the mouse reaches the page there even behind the icons). It hides again when the mouse leaves or rests 2.6 s. */
-  let hideT = 0;
-  const EU = () => state.eu || {};
-  const isAuto = () => !!EU().a;
-  const isSlide = () => isAuto() && EU().m !== 0;
-  const sideOf = () => ['r', 'l', 't', 'b'].includes(EU().s) ? EU().s : 'r';
-  const hide = () => { clearTimeout(hideT); box.classList.remove('eu-show'); };
-  const L = (u, e) => (state.uiLang === 'EN' ? e : u);
-  /* where the panel stands when it is OUT (final place, not the one in the middle of the slide) and the strip at the screen edge that wakes it */
-  const outRect = () => {
-    const w = box.offsetWidth, h = box.offsetHeight, s = sideOf(), tp = parseFloat(box.style.top) || 0, lf = parseFloat(box.style.left) || 0;
-    return s === 'r' ? {l: innerWidth - w, t: tp, w, h} : s === 'l' ? {l: 0, t: tp, w, h} : s === 't' ? {l: lf, t: 0, w, h} : {l: lf, t: innerHeight - h, w, h};
-  };
-  const zoneRect = () => {
-    const o = outRect(), z = Math.max(4, Math.min(60, +EU().z || 14)), s = sideOf(), m = 10;
-    return s === 'r' ? {l: innerWidth - z, t: o.t - m, w: z, h: o.h + 2 * m} : s === 'l' ? {l: 0, t: o.t - m, w: z, h: o.h + 2 * m} : s === 't' ? {l: o.l - m, t: 0, w: o.w + 2 * m, h: z} : {l: o.l - m, t: innerHeight - z, w: o.w + 2 * m, h: z};
-  };
-  window.euZoneRect = () => (isSlide() && !box.classList.contains('eu-show')) ? zoneRect() : null;   // deskclick.js: the strip stays a hot zone while the panel is hidden
-  const hit = (r, e, m) => e.clientX >= r.l - m && e.clientX <= r.l + r.w + m && e.clientY >= r.t - m && e.clientY <= r.t + r.h + m;
-  let optsLang = '', lastSig = '';
-  const setE = o => { state.eu = Object.assign({}, state.eu, o); save(); paint(); };
-  function buildOpts() {   // the settings of the sliding panel, under the switch (System tab)
-    const row = document.querySelector('.eu-row'); if (!row) return;
-    let o = $('euOpts'); if (!o) { o = document.createElement('div'); o.id = 'euOpts'; o.className = 'eu-opts'; row.after(o); }
-    if (optsLang === state.uiLang && o.firstChild) return; optsLang = state.uiLang; o.innerHTML = '';
-    const mkEl = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
-    const seg = (id, label, items, cur) => { const f = mkEl('div', 'ex-field'); f.append(mkEl('span', '', label)); const g = mkEl('div', 'seg eu-seg'); items.forEach(it => { const b = mkEl('button', 'mini-btn', it[1]); b.type = 'button'; b.dataset.k = it[0]; b.onclick = () => setE({[id]: it[2]}); g.append(b); }); f.append(g); f._g = g; return f; };
-    const sl = (id, label, lo, hi, step, fmt) => { const f = mkEl('label', 'ex-field'), t = mkEl('span'), v = mkEl('span', 'eu-v'), r = mkEl('input', 'tw-range'); r.type = 'range'; r.min = lo; r.max = hi; r.step = step; t.append(label + ' · ', v); const show = x => { v.textContent = fmt(x); }; r.oninput = () => { state.eu = Object.assign({}, state.eu, {[id]: +r.value}); show(+r.value); }; r.onchange = () => { save(); paint(); }; f.append(t, r); f._r = r; f._show = show; return f; };
-    const f1 = seg('m', L('Як з’являється', 'How it appears'), [['0', L('Тихо проявляється', 'Fades in'), 0], ['1', L('Висувається з краю', 'Slides out'), 1]]);
-    const f2 = seg('s', L('З якого краю екрана', 'From which screen edge'), [['r', L('Праворуч', 'Right'), 'r'], ['l', L('Ліворуч', 'Left'), 'l'], ['t', L('Згори', 'Top'), 't'], ['b', L('Знизу', 'Bottom'), 'b']]);
-    const f3 = sl('d', L('Ховається через', 'Hides after'), 5, 100, 1, x => (x / 10).toFixed(1) + ' ' + L('с', 's'));
-    const f4 = sl('z', L('Ширина смужки біля краю', 'Width of the strip at the edge'), 4, 60, 1, x => x + ' px');
-    const hint = mkEl('p', 'ex-hint', L('Підведи курсор до краю екрана (як до верху в повноекранному режимі браузера): панель висунеться. Вона ховається, коли курсор іде геть або стоїть на місці. Перетягни панель мишею, щоб змінити її місце вздовж краю.', 'Move the cursor to the screen edge (like to the top in a fullscreen browser): the panel slides out. It hides when the cursor leaves or rests. Drag the panel to change its place along the edge.'));
-    o.append(f1, f2, f3, f4, hint); o._f = [f1, f2, f3, f4];
-  }
-  function syncOpts() {
-    const o = $('euOpts'); if (!o || !o._f) return; const E = EU();
-    o.classList.toggle('off', !isAuto());
-    o._f[0]._g.querySelectorAll('button').forEach(b => b.classList.toggle('active', (E.m === 0 ? '0' : '1') === b.dataset.k));
-    o._f[1]._g.querySelectorAll('button').forEach(b => b.classList.toggle('active', sideOf() === b.dataset.k));
-    o._f[1].style.display = E.m === 0 ? 'none' : '';
-    o._f[3].style.display = E.m === 0 ? 'none' : '';
-    [[2, 'd', 26], [3, 'z', 14]].forEach(x => { const f = o._f[x[0]], v = E[x[1]] == null ? x[2] : E[x[1]]; if (document.activeElement !== f._r) f._r.value = v; f._show(+f._r.value); });
-  }
-  const paint = () => {
-    const sl = isSlide(), sd = sideOf(), sig = [isAuto(), sl, sd].join();
-    box.classList.toggle('eu-auto', isAuto()); box.classList.toggle('eu-slide', sl);
-    ['r', 'l', 't', 'b'].forEach(k => box.classList.toggle('eu-s-' + k, sl && sd === k));
-    if (!isAuto()) hide();
-    const sw = $('euAuto'); if (sw) { sw.classList.toggle('on', isAuto()); sw.setAttribute('aria-checked', String(isAuto())); }
-    buildOpts(); syncOpts();
-    if (sig !== lastSig || sl) { lastSig = sig; place(); }
-    if (window.ydDesk && ydDesk.refresh) ydDesk.refresh();
-  };
-  const awake = e => {
-    if (!isAuto() || moveMode) return;
-    let inside;
-    if (isSlide()) inside = hit(zoneRect(), e, 0) || (box.classList.contains('eu-show') && hit(outRect(), e, 10));   // the strip at the edge, and (once it is out) the panel itself
-    else { const r = box.getBoundingClientRect(), m = 6; inside = e.clientX >= r.left - m && e.clientX <= r.right + m && e.clientY >= r.top - m && e.clientY <= r.bottom + m; }
-    if (inside) { box.classList.add('eu-show'); clearTimeout(hideT); hideT = setTimeout(hide, Math.max(500, Math.min(10000, (EU().d || 26) * 100))); if (window.ydDesk && ydDesk.refresh) ydDesk.refresh(); }
-    else if (box.classList.contains('eu-show') && !box.classList.contains('eu-drag')) hide();
-  };
-  document.addEventListener('pointermove', awake, true); document.addEventListener('pointerdown', awake, true);
-  { const sw = $('euAuto'); if (sw) sw.onclick = () => { state.eu = Object.assign({}, state.eu, {a: isAuto() ? 0 : 1}); save(); paint(); }; }
-  addEventListener('resize', () => { if (isSlide()) place(); });
-  window.euPaint = paint; setInterval(paint, 3000);   // the state can be replaced from outside (restore, undo)
-  paint();
 })();

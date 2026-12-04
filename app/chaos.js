@@ -32,7 +32,7 @@ Object.assign(i18n.UA, {
 (function () {
   const $ = id => document.getElementById(id);
   const W = $('chaosWidget');
-  const SEC = typeof SECONDARY !== 'undefined' && SECONDARY;
+  const SEC = EXTRA;
   /* ---------- saved state: only the points (what is broken is never saved) ---------- */
   (function sanitize() {
     const c = (state.chaos && typeof state.chaos === 'object') ? state.chaos : {};
@@ -211,7 +211,7 @@ Object.assign(i18n.UA, {
   function commit(x, y) { if (acc > 0) { addPts(acc); fxText(x, y - 24, '+' + acc); } acc = 0; }
 
   /* ---------- effects: one transparent canvas (sparks, dust, rings, flashes, +points) ---------- */
-  const fc = document.createElement('canvas'); fc.id = 'chaosFx'; document.body.append(fc);
+  const fc = document.createElement('canvas'); fc.id = 'chaosFx'; fc.style.display = 'none'; document.body.append(fc);   // on only while something is drawn: an empty full-screen layer still costs the graphics card
   const g = fc.getContext('2d', {desynchronized: true}); let FW = 0, FH = 0, fxDirty = false;
   const fit = () => { FW = fc.width = innerWidth; FH = fc.height = innerHeight; heap = new Float32Array(0); heapOn = false; };
   fit(); addEventListener('resize', fit);
@@ -222,8 +222,8 @@ Object.assign(i18n.UA, {
   const ring = (x, y, R, col) => addFx({k: 'r', x, y, R, col: col || '255,220,150', life: .35, max: .35});
   const fxText = (x, y, s) => addFx({k: 't', x, y, s, life: .9, max: .9});
   function stepFx(dt) {
-    if (!FX.length && !CH.length && !SD.length && !heapOn) { if (fxDirty) { g.clearRect(0, 0, FW, FH); fxDirty = false; } return false; }
-    fxDirty = true; g.clearRect(0, 0, FW, FH);
+    if (!FX.length && !CH.length && !SD.length && !heapOn) { if (fxDirty) { g.clearRect(0, 0, FW, FH); fxDirty = false; fc.style.display = 'none'; } return false; }
+    if (!fxDirty) fc.style.display = ''; fxDirty = true; g.clearRect(0, 0, FW, FH);
     for (let i = FX.length - 1; i >= 0; i--) {
       const p = FX[i]; p.life -= dt; if (p.life <= 0) { FX.splice(i, 1); continue; }
       const k = p.life / p.max;
@@ -582,7 +582,7 @@ Object.assign(i18n.UA, {
     for (const p of all.slice()) p.el.remove();
     all.length = 0; flying.clear();
     for (const root of roots.values()) root.el.classList.remove('chaos-gone');
-    roots.clear(); bombs.forEach(b => { clearTimeout(b.t); b.el.remove(); }); bombs.clear(); FX.length = 0; CH.length = 0; SD.length = 0; heapOn = false; clearTimeout(heapTm); g.clearRect(0, 0, FW, FH); fxDirty = false; acc = 0; ect = 0;
+    roots.clear(); bombs.forEach(b => { clearTimeout(b.t); b.el.remove(); }); bombs.clear(); FX.length = 0; CH.length = 0; SD.length = 0; heapOn = false; clearTimeout(heapTm); g.clearRect(0, 0, FW, FH); fxDirty = false; fc.style.display = 'none'; acc = 0; ect = 0;
     if (!silent) toast(t('chRestored'));
   }
 

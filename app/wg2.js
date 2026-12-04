@@ -58,7 +58,7 @@
     cx.clearRect(0, 0, 1, 1); cx.fillStyle = '#7c5cff'; cx.fillStyle = v; cx.fillRect(0, 0, 1, 1); const p = cx.getImageData(0, 0, 1, 1).data;
     return '#' + [p[0], p[1], p[2]].map(x => x.toString(16).padStart(2, '0')).join('');
   };
-  window.ydHex = c => { try { return toHex(String(c || '#000')); } catch (_) { return '#000000'; } };   // yd15.js sends the Island the colours as #rrggbb
+  window.ydHex = c => { try { return toHex(String(c || '#000')); } catch (_) { return '#000000'; } };   // any CSS colour as #rrggbb
 
   function build(pageName, after) {
     const page = document.querySelector('.editor-page[data-page="' + pageName + '"]'); if (!page || page.querySelector('.ydg-card')) return;
@@ -135,9 +135,14 @@
   function sync() { cards.forEach(f => { try { f(); } catch (_) {} }); }
   function start() {
     apply(true);
-    const ys = document.querySelector('.editor-page[data-page="home"] .s2-card');
-    build('home', ys); build('widgets', document.querySelector('.editor-page[data-page="widgets"] .ys-card'));
+    build('widgets', document.querySelector('.editor-page[data-page="widgets"] .ys-card'));
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
-  setInterval(() => { apply(); if (document.querySelectorAll('.ydg-card').length < 2) start(); const ov = document.getElementById('editorOverlay'); if (ov && ov.classList.contains('open')) sync(); }, 1500);
+  /* no timer on the idle desktop: undo, looks and the other monitor call ydWgApply themselves; the card only has to follow while the settings are open */
+  const ov = document.getElementById('editorOverlay'); let tm = 0;
+  if (ov) new MutationObserver(() => {
+    const on = ov.classList.contains('open'); if (on === !!tm) return;
+    if (!on) { clearInterval(tm); tm = 0; return; }
+    apply(); if (!document.querySelector('.ydg-card')) start(); sync(); tm = setInterval(() => { apply(); sync(); }, 1500);
+  }).observe(ov, {attributes: true, attributeFilter: ['class']});
 })();

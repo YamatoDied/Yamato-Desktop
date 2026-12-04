@@ -7,7 +7,7 @@
    - state.daily.day is the "task day" the ticks belong to. When it is older than the current task day, ticks are shown as not done at once
      (so every monitor is right even before the primary monitor saves the clear). Only the primary monitor writes the settings. */
 
-const DY_PRIMARY = !SECONDARY;
+const DY_PRIMARY = !MIRROR;
 const DY_SIZES = [.72, .86, 1, 1.28, 1.65], DY_SIZE_NAMES = ['XS', 'S', 'M', 'L', 'XL'];
 
 Object.assign(i18n.EN, {

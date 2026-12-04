@@ -2,7 +2,7 @@
 /* lost.js - Release 1.3 part 51: the "LOST?" button in the editor head.
    Opens a panel inside the editor window with:
    1. "You are here": group > tab + one line about what lives on the tab,
-   2. a search in plain words ("change clock colour", "it lags", "hide the EDIT button"): curated tasks with synonyms (UA / EN / RU slang)
+   2. a search in plain words ("change clock colour", "it lags", "hide the control panel"): curated tasks with synonyms (UA / EN / RU slang)
       + an automatic index of EVERY card title and setting label of the editor (built when the panel opens, so new settings are found without any edit here),
    3. without a query: the most common questions and the MAP of all tabs (what is where).
    A click jumps to the tab, unfolds the card, scrolls to the row and flashes it. Nothing is saved except "the button was used once" (it stops pulsing). */
@@ -16,18 +16,22 @@
 
   /* ---------- texts [UA, EN] ---------- */
   const T = {
-    btn: ['ЗАГУБИВСЯ?', 'LOST?'], btnTip: ['Не знаєш, де що лежить? Натисни: підкажу й проведу до потрібного налаштування.', 'Cannot find a setting? Click: I will show where it is and take you there.'],
-    title: ['ЗАГУБИВСЯ?', 'LOST?'], sub: ['Напиши своїми словами, що хочеш зробити. Натисни на відповідь, і я відкрию потрібне місце.', 'Write in your own words what you want to do. Click an answer and I will open the right place.'],
-    here: ['ТИ ЗАРАЗ ТУТ', 'YOU ARE HERE'], ph: ['Що хочеш зробити? Наприклад: змінити колір годинника, лагає, сховати бокову панель…', 'What do you want to do? For example: change clock colour, it lags, hide the EDIT button…'],
-    common: ['ЧАСТІ ПИТАННЯ', 'COMMON QUESTIONS'], map: ['КАРТА: ЩО ДЕ ЛЕЖИТЬ', 'MAP: WHAT IS WHERE'], res: ['ЗНАЙДЕНО', 'FOUND'],
+    btn: ['Загубився?', 'Lost?'], btnTip: ['Не знаєш, де що лежить? Натисни: підкажу й проведу до потрібного налаштування.', 'Cannot find a setting? Click: I will show where it is and take you there.'],
+    title: ['Загубився?', 'Lost?'], sub: ['Напиши своїми словами, що хочеш зробити. Натисни на відповідь, і я відкрию потрібне місце.', 'Write in your own words what you want to do. Click an answer and I will open the right place.'],
+    here: ['Ти зараз тут', 'You are here'], ph: ['Що хочеш зробити? Наприклад: змінити колір годинника, лагає, сховати бокову панель…', 'What do you want to do? For example: change clock colour, it lags, hide the control panel…'],
+    common: ['Часті питання', 'Common questions'], map: ['Карта: що де лежить', 'Map: what is where'], res: ['Знайдено', 'Found'],
     none: ['Нічого не знайшов. Спробуй інше слово: колір, розмір, звук, шрифт, клавіша, лагає… Або глянь карту нижче.', 'Nothing found. Try another word: colour, size, sound, font, key, lag… Or look at the map below.'],
     go: ['Відкрити', 'Open'], close: ['Закрити', 'Close'], hint: ['↑ ↓ вибір · Enter відкрити · Esc закрити', '↑ ↓ choose · Enter open · Esc close'],
-    here2: ['Ти на вкладці', 'You are on the tab'], ctx: ['Підказка: кнопка «ЗАГУБИВСЯ?» завжди зверху. Пошук по налаштуваннях (лупа) шукає лише на відкритій вкладці.', 'Tip: the "LOST?" button is always at the top. The search (magnifier) only filters the open tab.']
+    here2: ['Ти на вкладці', 'You are on the tab'], ctx: ['Підказка: кнопка «Загубився?» завжди зверху. Пошук по налаштуваннях (лупа) шукає лише на відкритій вкладці.', 'Tip: the "Lost?" button is always at the top. The search (magnifier) only filters the open tab.']
   };
   const t = k => T[k][li()];
 
   /* what each tab is for [UA, EN] */
   const DESC = {
+    home: ['Найголовніше: готові столи, свої шпалери, стиль віджетів, панель керування, швидкі перемикачі.', 'The essentials: ready desktops, own wallpapers, widget style, control panel, quick switches.'],
+    music: ['Плеєр, медіа-хаб і плейлисти.', 'The player, the media hub and playlists.'],
+    workshop: ['Створити свій віджет або взяти готовий шаблон.', 'Make your own widget or take a ready template.'],
+    snow: ['Сніг, дощ та інша погода поверх шпалер.', 'Snow, rain and other weather over the wallpaper.'],
     layout: ['Куди поставити віджети й як їх пересувати та змінювати розмір.', 'Where the widgets sit and how to move and resize them.'],
     desk: ['Як шпалери поводяться з мишею, іконками й кліками, колесо миші, вікно редагування.', 'How the wallpaper behaves with the mouse, icons and clicks, the mouse wheel, the Edit window.'],
     hotkeys: ['Глобальні гарячі клавіші, миша й Shift під час перетягування, список усіх клавіш.', 'Global hotkeys, mouse and Shift while dragging, the list of every key.'],
@@ -42,7 +46,7 @@
     ai: ['ШІ: провайдер, ключ, модель, голос, поведінка.', 'AI: provider, key, model, voice, behaviour.'],
     chat: ['Чат із ШІ-помічником.', 'Chat with the AI assistant.'],
     perf: ['Лагає? Тут усе про швидкість: графіка, процесор, пам’ять, другий монітор.', 'Lags? Everything about speed: graphics, CPU, memory, the second monitor.'],
-    system: ['Автозапуск з Windows, GPU, оновлення, бокова панель, вихід.', 'Start with Windows, GPU, updates, the EDIT / EXIT panel, quit.'],
+    system: ['Панель керування, автозапуск з Windows, GPU, майстер, оновлення, вихід.', 'Control panel, start with Windows, GPU, setup wizard, updates, quit.'],
     edwin: ['Вигляд самого вікна редагування: розмір, прозорість, тема.', 'Look of the Edit window itself: size, opacity, theme.'],
     about: ['Версія, автор, інформація про шпалери.', 'Version, author, info about the wallpaper.']
   };
@@ -52,8 +56,8 @@
     ['Змінити колір / палітру шпалер', 'Change the colour / palette', 'колір кольору цвет палітра палитра тема акцент фон color colour palette theme accent', 'style', null],
     ['Змінити шпалери, фон, картинку або відео', 'Change the wallpaper, background, picture or video', 'шпалери обои фон картинка відео видео сцена анімація wallpaper background image video scene animation', 'style', null],
     ['Колір годинника й віджетів (береться з палітри)', 'Colour of the clock and widgets (comes from the palette)', 'колір годинника кольору цвет часов віджетів палітра акцент clock colour color widgets palette accent', 'style', null],
-    ['Змінити вигляд годинника (секунди, 12 годин, шрифт)', 'Change the clock look (seconds, 12 hours, font)', 'годинник часы час секунди секунды цифри шрифт формат 12 clock time seconds font', 'clock', ['ГОДИННИКИ Й ДАТА', 'CLOCKS']],
-    ['Змінити розмір годинника', 'Change the clock size', 'годинник часы розмір размер більше менше clock size bigger smaller', 'clock', ['РОЗМІР ГОДИННИКІВ', 'CLOCK SIZE']],
+    ['Змінити вигляд годинника (секунди, 12 годин, шрифт)', 'Change the clock look (seconds, 12 hours, font)', 'годинник часы час секунди секунды цифри шрифт формат 12 clock time seconds font', 'clock', ['Цифровий: що показувати', 'Digital: what to show']],
+    ['Змінити розмір годинника', 'Change the clock size', 'годинник часы розмір размер більше менше clock size bigger smaller', 'clock', ['Цифровий: розмір', 'Digital: size']],
     ['Увімкнути або вимкнути віджет', 'Turn a widget on or off', 'віджет виджет показати сховати увімкнути вимкнути widget show hide enable disable', 'widgets', null],
     ['Оформлення віджетів: скло, заокруглення, рамка', 'Widget look: glass, corners, border', 'скло розмиття заокруглення рамка прозорість размытие blur glass corners border opacity', 'widgets', ['Кути, скло й фон', 'Corners, glass']],
     ['Стиль віджетів як в iOS, Pixel або Nothing', 'Widget style like iOS, Pixel or Nothing', 'стиль айфон iphone ios піксель pixel material андроїд android nothing ніфінг крапки dot style', 'widgets', ['Стиль віджетів', 'Widget style']],
@@ -82,7 +86,9 @@
     ['Показати FPS на шпалерах', 'Show FPS on the wallpaper', 'фпс fps профайлер лічильник counter profiler', 'perf', ['Панель FPS', 'FPS panel']],
     ['Запускати разом із Windows (автозапуск)', 'Start with Windows (autostart)', 'автозапуск windows старт запуск разом autostart startup boot', 'system', ['Запускати разом із Windows', 'Start with Windows']],
     ['Оновити програму', 'Update the program', 'оновлення оновити апдейт версія update upgrade version', 'system', ['ОНОВЛЕННЯ', 'UPDATE']],
-    ['Сховати бокову панель на екрані', 'Hide the EDIT / EXIT buttons on screen', 'кнопка edit exit панель сховати прибрати button panel hide remove', 'system', ['Сховати панель', 'Hide the EDIT']],
+    ['Панель керування: док, рядок меню або край екрана', 'Control panel: dock, menu bar or screen edge', 'панель док рядок меню край кнопка edit сховати прибрати автоприховування бокова panel dock menu bar edge hide remove', 'system', null, '#pnSet'],
+    ['Колір віджетів', 'Widget colours', 'колір віджетів градієнт два кольори скло widget colour gradient two glass', 'widgets', null, '.ydg-card'],
+    ['Свої шпалери: фото, GIF, відео, YouTube', 'Own wallpapers: photo, GIF, video, YouTube', 'свої власні фото відео gif youtube файл завантажити own photo video file upload', 'style', ['Мої шпалери', 'My wallpapers']],
     ['Вийти з програми / перезапустити', 'Quit / restart the program', 'вийти вихід закрити перезапуск exit quit close restart', 'system', null],
     ['Зберегти поточний вигляд (пресет)', 'Save the current look (preset)', 'зберегти пресет слот шаблон збереження save preset slot', 'presets', ['ЗБЕРЕГТИ ПОТОЧНИЙ', 'SAVE CURRENT']],
     ['Поділитися налаштуваннями з другом', 'Share settings with a friend', 'поділитися експорт імпорт файл share export import file', 'presets', ['ПОДІЛИТИСЯ', 'SHARE']],
@@ -259,9 +265,9 @@
     return row;
   }
   function texts() {
-    const b = $('edLostBtn'); if (b) { b.textContent = '🧭 ' + t('btn'); b.title = t('btnTip'); }
+    const b = $('edLostBtn'); if (b) { b.textContent = t('btn'); b.title = t('btnTip'); }
     if (!P) return;
-    $('lostTitle').textContent = '🧭 ' + t('title'); $('lostSub').textContent = t('sub'); INP.placeholder = t('ph'); $('lostFoot').textContent = t('hint');
+    $('lostTitle').textContent = t('title'); $('lostSub').textContent = t('sub'); INP.placeholder = t('ph'); $('lostFoot').textContent = t('hint');
     P.setAttribute('aria-label', t('title'));
   }
   function hereBox() {
@@ -283,7 +289,7 @@
     } else {
       BODY.append(el('div', 'lost-h', t('common')));
       const list = el('div', 'lost-list'), tabsNow = new Map(tabInfo().map(x => [x.k, x]));
-      ['Змінити колір / палітру шпалер', 'Змінити вигляд годинника (секунди, 12 годин, шрифт)', 'Гарячі клавіші (змінити комбінацію)', 'Лагає, гальмує, мало FPS', 'Увімкнути або вимкнути віджет', 'Запускати разом із Windows (автозапуск)', 'Сховати бокову панель на екрані', 'Іконки на столі не клікаються / віджети заважають', 'Зберегти поточний вигляд (пресет)', 'ШІ: ключ, провайдер, модель']
+      ['Змінити колір / палітру шпалер', 'Змінити вигляд годинника (секунди, 12 годин, шрифт)', 'Гарячі клавіші (змінити комбінацію)', 'Лагає, гальмує, мало FPS', 'Увімкнути або вимкнути віджет', 'Запускати разом із Windows (автозапуск)', 'Панель керування: док, рядок меню або край екрана', 'Іконки на столі не клікаються / віджети заважають', 'Зберегти поточний вигляд (пресет)', 'ШІ: ключ, провайдер, модель']
         .forEach(u => { const k = TASKS.find(x => x[0] === u), tb = k && tabsNow.get(k[3]); if (!k || !tb) return; const row = resRow({kind: 'task', task: k, tab: k[3], tabName: tb.name, g: tb.g, title: k[li()]}); list.append(row); rows.push(row); });
       BODY.append(list); mapView(); pick(0);
     }

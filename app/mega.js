@@ -34,10 +34,14 @@
   window.YD_AFK = false;   // Release 1.3 part 6: the host says nobody touched the keyboard / mouse for the AFK time -> the wallpaper sleeps exactly like under a fullscreen window
   /* 1.5: the widgets appear with a fade-in from opacity 0 (style.css: .panel / .clock / ... "fade", "rise"). A page that started while its monitor was already covered
      froze those animations at the very start: half-transparent "ghost" widgets (seen on the second monitor). The first ENTER ms after loading the pause waits. */
-  const ENTER = 4000; let want = false, wait = 0;
+  const ENTER = 4000; let want = false, wait = 0, until = Infinity;   // until = no pause before this moment (counted from the first drawn frame, a busy PC draws it late)
+  requestAnimationFrame(function () { until = performance.now() + ENTER; });
+  /* the wallpaper was changed while this monitor sleeps: wake for a moment, else the new one stays frozen at the start of its fade-in (= an empty picture) */
+  document.addEventListener('DOMContentLoaded', function () { const w = document.getElementById('wallpaper');
+    if (w) new MutationObserver(function (r) { if (paused && r.some(function (m) { return [].some.call(m.addedNodes, function (n) { return n.classList && n.classList.contains('yd-sc'); }); })) { until = performance.now() + 2500; const v = want; set(false); set(v); } }).observe(w, {childList: true}); });
   function set(v) {
     want = v;
-    const left = ENTER - performance.now();
+    const left = Math.min(ENTER, until - performance.now());
     if (v && left > 0) { if (!wait) wait = setTimeout(function () { wait = 0; set(want); }, left); return; }
     if (v === paused) return;
     paused = v;

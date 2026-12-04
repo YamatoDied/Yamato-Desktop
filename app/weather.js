@@ -104,6 +104,7 @@ function sanitizeWeather(s) {
     unit: (w.unit === 'F') ? 'F' : 'C',
     /* auto = the place came from the IP guess (it is checked again at every start); a typed / searched place is never replaced.
        Older saves have no flag: a stored city name means it was the IP guess (a hand-typed place had no name). */
+    ok: w.ok ? 1 : 0,   // the user said yes on the weather tile (sq2.js): only then the place may be guessed by IP
     auto: (typeof w.auto === 'boolean') ? w.auto : (city !== '' || w.lat == null),
     /* part 32: look of the tile. cmp = compact, nd = forecast days 1..5, fl / hu / wi = feels like / humidity / wind, o = order of the parts, h = hidden parts */
     cmp: w.cmp === true,
@@ -193,6 +194,9 @@ try { if (typeof state !== 'undefined' && state) sanitizeWeather(state); } catch
   const unitLabel = () => (state.weather.unit === 'F') ? '°F' : '°C';
   const esc = v => String(v).replace(/[&<>"']/g, ch => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[ch]));   // city names come from the internet
   const installed = () => !(state.hidden && state.hidden.weather) || !(state.hidden && state.hidden.wxsq);   // 2.0: the square weather (sq2.js) uses the same data
+
+  /* the square tile is in the ready desktops, so it may stand there without being asked for: online only after a click on it, with the big weather installed, or with a place already chosen */
+  const allowed = () => !!state.weather.ok || !(state.hidden && state.hidden.weather) || state.weather.lat !== null;
 
   /* ---- state cache ---- */
   let _data = null;       // last successful API response {current, daily, city}
@@ -285,12 +289,12 @@ try { if (typeof state !== 'undefined' && state) sanitizeWeather(state); } catch
   /* ---- fetch weather from Open-Meteo ---- */
   function fetchWeather(lat, lon, city) {
     const my = ++_req;
-    const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=5`;
+    const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m&hourly=temperature_2m,weather_code,precipitation_probability&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset&timezone=auto&forecast_days=7`;
     fetch(url, {cache: 'no-store'})
       .then(r => r.ok ? r.json() : Promise.reject(new Error('api')))
       .then(j => {
         if (my !== _req) return;
-        _data = {current: j.current, daily: j.daily, city};
+        _data = {current: j.current, daily: j.daily, hourly: j.hourly, city};
         _fetchT = Date.now();
         render(); if (window.sqTick) sqTick();
       })
@@ -331,7 +335,7 @@ try { if (typeof state !== 'undefined' && state) sanitizeWeather(state); } catch
 
   /* ---- main kick (no network at all while the widget is not installed) ---- */
   function loadWeather(force) {
-    if (!installed()) return;
+    if (!installed() || !allowed()) return;
     const w = state.weather, now = Date.now();
     if (!force && _data && !_data.error && now - _fetchT < FETCH_INTERVAL) return;   // still fresh
     if (SEC) { if (w.lat !== null && w.lon !== null && (!_data || _data.error || now - _fetchT > 60000)) fetchWeather(w.lat, w.lon, w.city); return; }
@@ -374,7 +378,7 @@ try { if (typeof state !== 'undefined' && state) sanitizeWeather(state); } catch
   function applyVisibility() {
     const hidden = state.hidden && state.hidden.weather;
     W.classList.toggle('hidden-element', !!hidden);
-    if (typeof sendRects === 'function') try { sendRects(); } catch (_) {}
+    if (window.ydDesk && ydDesk.refresh) try { ydDesk.refresh(); } catch (_) {}   // new hot zones for the mouse
   }
   applyVisibility();
 
@@ -389,7 +393,8 @@ try { if (typeof state !== 'undefined' && state) sanitizeWeather(state); } catch
   window.wtState = () => state.weather;
   window.wtRender = render;
   /* 2.0: for the square weather (sq2.js) */
-  window.wtData = () => _data; window.wtIcon = wmoIcon; window.wtDesc = wmoDesc; window.wtTemp = toDisp; window.wtLoad = loadWeather;
+  window.wtData = () => _data; window.wtIcon = wmoIcon; window.wtDesc = wmoDesc; window.wtTemp = toDisp; window.wtLoad = loadWeather; window.wtAllowed = allowed;
+  window.wtAllow = () => { state.weather.ok = 1; try { save(); } catch (_) {} loadWeather(true); };
   /* search a city by name: resolves to [{name, region, lat, lon}] */
   window.wtSearch = q => {
     q = String(q || '').trim().slice(0, 60);
@@ -420,7 +425,7 @@ try { if (typeof state !== 'undefined' && state) sanitizeWeather(state); } catch
     }
   };
   window.wtResetAuto = () => {
-    state.weather.lat = null; state.weather.lon = null; state.weather.city = ''; state.weather.auto = true;
+    state.weather.lat = null; state.weather.lon = null; state.weather.city = ''; state.weather.auto = true; state.weather.ok = 1;
     _data = null; _fetchT = 0; _located = false;
     try { save(); } catch (_) {}
     render();

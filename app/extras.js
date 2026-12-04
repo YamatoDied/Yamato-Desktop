@@ -3,7 +3,7 @@
    Loaded after script.js and ai.js, so it can use their globals (state, save, palettes, tpls, ACTIONS, dayKey ...).
    Only the primary monitor changes and saves anything (SECONDARY pages just mirror the settings file). */
 
-const EX_PRIMARY = !SECONDARY;
+const EX_PRIMARY = !MIRROR;
 const PRESET_MAX = 24, PRESET_SLOTS = 6;
 
 Object.assign(i18n.EN, {

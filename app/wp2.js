@@ -106,7 +106,7 @@
   const S = () => { const id = curId(), g = GT(); g.s = g.s || {}; return g.s[id] || (g.s[id] = {}); };
   function build() {
     const sp = document.querySelector('[data-subpage="scenes"]'); if (!sp || sp.querySelector('.wp2-card')) return;
-    const c = card = mk('div', 'layout-card wp2-card');
+    const c = card = mk('div', 'layout-card wp2-card'); c.dataset.accDef = 'closed';   // folded: the grid of wallpapers comes first
     c.append(mk('div', 'card-title', L('Шпалера під твій стиль', 'A wallpaper in your style')));
     R.follow = sw(L('Підлаштовувати під стиль віджетів', 'Follow the widget style'), L('Nothing — майже чорно-біла, Pixel — у тонах акценту, Yamato 2.0 — легка вуаль кольорів віджетів', 'Nothing: almost black and white, Pixel: toned by the accent, Yamato 2.0: a light veil of the widget colours'), () => GT().f, v => { GT().f = v ? 1 : 0; });
     c.append(R.follow);
@@ -150,7 +150,7 @@
     dn.append(R.dnSw, R.dRow, R.nRow, hb);
     c.append(dn);
     // accent from the own picture
-    R.acc = sw(L('Акцент зі своєї картинки', 'The accent from your own picture'), L('Коли стоїть твоє фото чи відео, колір віджетів і острова береться з нього', 'With your own photo or video on, the colour of the widgets and the Island is taken from it'), () => state.mbacc, v => { state.mbacc = v ? 1 : 0; accKey = ''; if (!v) { accPal = null; try { applyPalette(); } catch (_) {} } else sample(); });
+    R.acc = sw(L('Акцент зі своєї картинки', 'The accent from your own picture'), L('Коли стоїть твоє фото чи відео, колір віджетів береться з нього', 'With your own photo or video on, the colour of the widgets is taken from it'), () => state.mbacc, v => { state.mbacc = v ? 1 : 0; accKey = ''; if (!v) { accPal = null; try { applyPalette(); } catch (_) {} } else sample(); });
     c.append(R.acc);
     const ph = sp.querySelector('#scZone') || sp.firstElementChild;
     if (ph && ph.parentNode === sp) sp.insertBefore(c, ph); else sp.prepend(c);

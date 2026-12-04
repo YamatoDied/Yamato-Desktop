@@ -205,7 +205,7 @@ function updInstall() {
 
 (function updInit() {
   if (!HOST) return;
-  if (SECONDARY) return;                  // extra monitors only mirror the wallpaper
+  if (EXTRA) return;                  // extra monitors only mirror the wallpaper
   if (!$('updInstall')) return;
   $('updInstall').onclick = updInstall;
   $('updDownload').onclick = () => { if (updIsNew()) updOpen(UPD.asset && !UPD.asset.source ? UPD.asset.url : (UPD.rel && UPD.rel.html_url) || UPD_RELEASES); };
