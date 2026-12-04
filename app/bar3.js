@@ -120,6 +120,7 @@
       if (heads.length) m.push({t: L('Навушники', 'Headphones')}); heads.forEach(d => m.push({t: d.n, k: 'head', on: d.on, s: d.on ? L('Відключити', 'Disconnect') : L('Підключити', 'Connect'), stay: 1, fn: () => (d.on ? post('/__tb/snd', {off: d.id}) : use(d)).then(() => setTimeout(fill, d.on ? 2500 : 5000))}));
       const ds = j ? (j.lap ? [[L('Ноутбук', 'Laptop'), j.lap.p, j.lap.c]] : []).concat((j.dev || []).map(d => [d.n, d.p, 0])) : [];
       if (ds.length) m.push({t: L('Заряд', 'Battery')}, ...ds.map(d => line(d[0], d[1], d[2]))); else if (!heads.length) m.push({t: L('Пристроїв немає', 'No devices')});
+      if (window.ydEco && j && j.lap) m.push(null, {t: L('Економний режим', 'Eco mode'), k: 'bolt', on: ydEco.on(), s: ydEco.on() ? '' : L('Увімкнути', 'Switch on'), stay: 1, fn: () => { ydEco.flip(); fill(); }});
       m.push(null, {t: L('Налаштування Bluetooth', 'Bluetooth settings'), k: 'bt', fn: win('bt')}); [...menu(m, '').childNodes].forEach(x => e.append(x)); K.again();
     }); fill();
   }

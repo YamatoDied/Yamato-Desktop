@@ -27,6 +27,7 @@
     wid: '<rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="17" height="7" rx="2"/>',
     emph: '<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/>',
     mouse: '<rect x="6.5" y="3" width="11" height="18" rx="5.5"/><path d="M12 7v3.4"/>',
+    bolt: '<path d="M13 3 5.5 13.5H11L10 21l8-11h-5.5z"/>',
     glass: '<path d="M12 3.2c3.6 4.2 6 7 6 10.2a6 6 0 0 1-12 0c0-3.2 2.4-6 6-10.2z"/>',
     prev: '<path d="M14.5 6l-6 6 6 6"/>', next: '<path d="M9.5 6l6 6-6 6"/>',
     rnd: '<path d="M3 7h3.2c1.6 0 3 .8 3.9 2.1l3.8 5.8A4.6 4.6 0 0 0 17.8 17H21M3 17h3.2c1.2 0 2.2-.4 3-1.2M13.6 8.2A4.6 4.6 0 0 1 17.8 7H21M18.6 4.4L21.2 7l-2.6 2.6M18.6 14.4l2.6 2.6-2.6 2.6"/>',

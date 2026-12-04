@@ -18,10 +18,10 @@ function cv(c, draw, o) {
   const fit = () => { const k = c._k || 1, w = (c.clientWidth || innerWidth || 1280) * k, h = (c.clientHeight || innerHeight || 720) * k, q = Math.min(1, Math.min(2200, (o.mw || 1100) * S.qm * 1.25) / w), nw = Math.max(160, Math.round(w * q)), nh = Math.max(90, Math.round(h * q)); if (nw !== W || nh !== H) { W = cn.width = nw; H = cn.height = nh; S.s = null; S.cols = null; } };
   const loop = t => {
     if (!cn.isConnected) return;
-    const idle = document.hidden || document.documentElement.classList.contains('yd-paused') || c.classList.contains('still') || (window.ydPf && ydPf.still()), fps = window.ydPf ? ydPf.sceneFps(o.fps || 30) : (o.fps || 30);
+    const idle = document.hidden || document.documentElement.classList.contains('yd-paused') || c.classList.contains('still') || (S.n > 30 && window.ydPf && ydPf.still()), fps = window.ydPf ? ydPf.sceneFps(o.fps || 30) : (o.fps || 30);
     if (window.ydPf && ydPf.next) ydPf.next(loop, idle ? 4 : fps); else requestAnimationFrame(loop);
     if (idle || t - last < 600 / fps) return;
-    const dt = Math.min(.1, (t - last) / 1000); last = t;
+    const dt = Math.min(.1, (t - last) / 1000); last = t; S.n = (S.n | 0) + 1;   // a wallpaper put on while the picture is frozen still draws its first seconds
     fit(); const t0 = performance.now(); try { draw(ctx, W, H, dt, S, t / 1000); } catch (_) {}
     const ms = performance.now() - t0; S.ema = S.ema === undefined ? ms : S.ema * .94 + ms * .06;
     if (S.ema > 13 && S.qm > 1) { S.qm = Math.max(1, S.qm - .15); S.ema = 0; }

@@ -164,7 +164,9 @@
   }
   AD.n = 0;
   function adStart() { if (!AD.run && isOn() && v('adapt')) { AD.run = true; AD.last = 0; oRAF(adTick); } }
+  const ecoFps = () => PF.eco > 1 ? 15 : PF.eco ? 30 : 99;
   const PF = window.ydPf = {
+    eco: 0, setEco: n => { PF.eco = n; classes(); },   // eco.js: 1 = on battery, 2 = saving hard (the wallpaper stands still). Works also with the optimization off
     adLevel: () => AD.lv,
     chaosK: () => isOn() ? (v('chaos') || 1) * (AD.lv >= 2 ? .8 : 1) : 1,
     on: isOn, v: v, snap: avg,
@@ -176,15 +178,15 @@
     _under: false, _held: false,   // what mega.js says / the first-run wizard is open. (The flag used to share the name of the function below, so it was always "true": 20 FPS and no glass blur for ever)
     setUnder: on => { PF._under = !!on; const u = (PF._under || PF._held) && !!v('under'); if (u === PF.under) return; PF.under = u; PF._uAt = performance.now(); classes(); }, _uAt: 0,
     hold: on => { PF._held = !!on; PF.setUnder(PF._under); },   // the first-run wizard: the wallpaper goes lighter while the sheet is open
-    fpsMs: def => { if (PF.afk) return 1000; const u = PF.under ? Math.max(8, 1000 / underFps() - 3) : 0; if (!isOn()) return Math.max(def, u); let f = lite() ? v('fps2') : v('fps'); const d = deskF(); if (d) f = lite() ? Math.min(d, f) : d; return Math.max(u, f >= 60 ? 1 : Math.max(8, 1000 / f - 3)); },
+    fpsMs: def => { if (PF.afk) return 1000; const u = Math.max(PF.under ? Math.max(8, 1000 / underFps() - 3) : 0, PF.eco ? 1000 / ecoFps() - 3 : 0); if (!isOn()) return Math.max(def, u); let f = lite() ? v('fps2') : v('fps'); const d = deskF(); if (d) f = lite() ? Math.min(d, f) : d; return Math.max(u, f >= 60 ? 1 : Math.max(8, 1000 / f - 3)); },
     edgeScale: () => (v('edgeRes') || 100) / 100,
     dprCap: def => isOn() ? v('dpr') : def,
     fxMs: def => isOn() ? v('fx') : def,
     audioMs: def => !isOn() ? def : (lite() ? Math.max(v('audio'), 120) : v('audio')),
     sceneQ: def => isOn() ? v('sceneQ') : def,
-    sceneFps: def => { if (PF.afk) return 1; if (PF.under) return Math.min(underFps(), PF._sceneFps(def)); return PF._sceneFps(def); },
+    sceneFps: def => { if (PF.afk) return 1; return Math.min(PF.under ? underFps() : 999, ecoFps(), PF._sceneFps(def)); },
     _sceneFps: def => { if (!isOn()) return def; const cap = AD.lv >= 2 ? 20 : AD.lv >= 1 ? 30 : 99, d = deskF(); if (d) return Math.min(lite() ? Math.min(d, v('fps2')) : d, cap); return Math.min(def, lite() ? Math.min(v('sceneFps'), v('fps2')) : v('sceneFps'), cap); },
-    still: () => isOn() && !!v('still'),
+    still: () => PF.eco > 1 || isOn() && !!v('still'),
     /* the next frame of a loop that draws `fps` times a second. A plain requestAnimationFrame loop wakes the whole page 60 times a second to draw 30 pictures;
        this sleeps in between, and all loops wake on the same beat (one page update for all of them). */
     next: (cb, fps) => {
@@ -215,7 +217,7 @@
     const nb = on && (!!v('noBd') || (!!v('adapt') && AD.lv >= 2));
     if (nb !== h.classList.contains('pf-nobd')) { h.classList.add('pf-bdfade'); oCT(bdT); bdT = oST(() => h.classList.remove('pf-bdfade'), 900); h.classList.toggle('pf-nobd', nb); }
     adStart(); h.classList.toggle('yd-under', PF.under); h.classList.toggle('pf-noanim', on && !!v('noAnim'));
-    h.classList.toggle('pf-still', on && !!v('still')); h.classList.toggle('pf-lite2', on && lite());
+    h.classList.toggle('pf-still', PF.still()); h.classList.toggle('pf-lite2', on && lite());
   }
 
   /* ---------- the tab ---------- */

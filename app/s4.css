@@ -6,4 +6,4 @@ html.yd-lite body .panel,html.yd-lite body :is(.timer-widget,.daily-widget,.calc
 html.yd-lite .editor-shell{background-color:rgba(14,14,20,.96)!important}
 
 /* ---------- settings (layout 9) fixes ---------- */
-.s4-lite{flex:none}
+.s4-lite{flex:none;margin-bottom:10px}

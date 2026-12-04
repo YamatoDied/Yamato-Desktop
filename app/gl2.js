@@ -540,12 +540,12 @@ function ydGL(box, key, o) {
   const frame = now => {
     if (dead) return;
     if (!cn.isConnected) { stop(); return; }
-    const idle = document.hidden || document.documentElement.classList.contains('yd-paused') || box.classList.contains('still') || (window.ydPf && ydPf.still && ydPf.still());
-    const fps = window.ydPf && ydPf.sceneFps ? ydPf.sceneFps(o.fps || 60) : (o.fps || 60);
+    const idle = document.hidden || document.documentElement.classList.contains('yd-paused') || box.classList.contains('still'), still = !!(window.ydPf && ydPf.still && ydPf.still());   // still: the time stands, one frame a second shows a changed colour or size
+    const fps = still ? 1 : window.ydPf && ydPf.sceneFps ? ydPf.sceneFps(o.fps || 60) : (o.fps || 60);
     if (window.ydPf && ydPf.next) ydPf.next(frame, idle ? 4 : fps); else requestAnimationFrame(frame);
     if (idle) { last = 0; return; }
     if (last && now - last < 600 / fps) return;
-    const gap = last ? now - last : 0, dt = last ? Math.min(.1, gap / 1000) : 1 / 60; last = now;
+    const gap = last ? now - last : 0, dt = still ? 0 : last ? Math.min(.1, gap / 1000) : 1 / 60; last = now;
     // the mouse: follows softly; after 6 s without a move it drifts by itself so the picture never freezes
     if (now - MS.at > 6000) { const k = Date.now() / 1000 % 14400;   // the clock, not the page's own time: the same on every monitor
       MS.tx = .5 + Math.sin(k * .13) * .18; MS.ty = .5 + Math.sin(k * .09 + 1) * .1; }
@@ -555,7 +555,7 @@ function ydGL(box, key, o) {
     const d = new Date(), day = (o.hour !== undefined ? o.hour : d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600) / 24;
     const tw = window.ydGlTweak ? ydGlTweak(sid, key) : null, sp = tw ? tw.sp : 1; tt += dt * sp;
     if (sp !== spOld) { spOld = sp; spAt = now; }
-    if (now - spAt > 1500 && window.ydSyncOn && ydSyncOn()) { const e = Date.now() / 1000 % 14400 * sp - tt; tt += Math.abs(e) > 2 ? e : e * Math.min(1, dt); }   // in step with the other monitors
+    if (!still && now - spAt > 1500 && window.ydSyncOn && ydSyncOn()) { const e = Date.now() / 1000 % 14400 * sp - tt; tt += Math.abs(e) > 2 ? e : e * Math.min(1, dt); }   // in step with the other monitors
     gl.uniform3f(U.G1, tw ? tw.g1[0] : 1, tw ? tw.g1[1] : 1, tw ? tw.g1[2] : 1); gl.uniform3f(U.G2, tw ? tw.g2[0] : 1, tw ? tw.g2[1] : 1, tw ? tw.g2[2] : 1);
     gl.uniform4f(U.GQ, tw ? tw.ta : 0, tw ? tw.sat : 1, tw ? tw.br : 1, tw ? tw.zm : 1);
     gl.uniform2f(U.R, W, H); gl.uniform1f(U.T, tt); gl.uniform2f(U.M, MS.x, MS.y); gl.uniform1f(U.D, day);
@@ -565,7 +565,7 @@ function ydGL(box, key, o) {
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     if (window.ydGlTap && !box._k) { const f = window.ydGlTap; window.ydGlTap = null; f(cn); }   // clk3.js reads the brightness under the clock
     if (probe) { tq.endQueryEXT(tq.TIME_ELAPSED_EXT); qWait = true; }
-    quality(now, gap, fps);
+    if (!still) quality(now, gap, fps);
   };
   requestAnimationFrame(frame);
   return true;

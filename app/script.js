@@ -375,6 +375,7 @@ function sanitize(s) {
     s.dn = {on: d.on ? 1 : 0, d: id(d.d), n: id(d.n), h1: nm(d.h1, 0, 23, 7), h2: nm(d.h2, 0, 23, 20)}; }
   s.mbacc = s.mbacc ? 1 : 0;
   s.lite = s.lite ? 1 : 0;   // 2.0 stage 4: Lite glass (no backdrop blur anywhere, cheaper for the GPU)
+  { const e = (s.eco && typeof s.eco === 'object') ? s.eco : {}; s.eco = {a: e.a === 0 ? 0 : 1, t: [0, 20, 30, 50].includes(e.t) ? e.t : 50, m: [1, 2].includes(e.m) ? e.m : 0}; }   // eco.js: lighter on battery, hard saving below t %, by hand (1 on, 2 off until the charger)
   s.wzLayout = typeof s.wzLayout === 'string' && /^[a-z0-9]{1,12}$/.test(s.wzLayout) ? s.wzLayout : '';   // 2.0 (wiz2.js): the last ready layout picked
   s.wzPack = typeof s.wzPack === 'string' && /^[a-z0-9]{1,12}$/.test(s.wzPack) ? s.wzPack : '';   // the last ready desktop (wiz2.js)
   if (![0, 1, 2].includes(s.mvg)) s.mvg = 1;   // 2.0 stage 4 (move2.js): size of the snapping grid 0 small, 1 medium, 2 large (Free = magnets)

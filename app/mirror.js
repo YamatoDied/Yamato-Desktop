@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   if (typeof state === 'undefined' || OWN) return;
-  const LIVE = ['tpl', 'palette', 'custom', 'show', 'dtheme', 'scene', 'scrot', 'wfx', 'offsets', 'panelSizes', 'hidden', 'wz', 'wl', 'fm', 'mw', 'pct', 'cx', 'clk', 'snap', 'texts', 'uiScale', 'presets', 'scfav', 'auto', 'wk', 'ed', 'uiLang', 'mybg', 'videoPlaylist', 'ys', 'wg', 'lite', 'pn', 'mvg', 'wzLayout'];   // 2.0: widget style / colours / lite glass were a full reload (flash + the shader restarts = lag)
+  const LIVE = ['tpl', 'palette', 'custom', 'show', 'dtheme', 'scene', 'scrot', 'wfx', 'offsets', 'panelSizes', 'hidden', 'wz', 'wl', 'fm', 'mw', 'pct', 'cx', 'clk', 'snap', 'texts', 'uiScale', 'presets', 'scfav', 'auto', 'wk', 'ed', 'uiLang', 'mybg', 'videoPlaylist', 'ys', 'wg', 'lite', 'eco', 'pn', 'mvg', 'wzLayout'];   // 2.0: widget style / colours / lite glass were a full reload (flash + the shader restarts = lag)
   const HAND = ['timer', 'daily', 'calc', 'mons', 'wx', 'snow'];   // these have their own live handlers (timer.js, daily.js, calc.js, mons.js, wx.js, snow.js)
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b), cl = v => JSON.parse(JSON.stringify(v));
   window.mirrorLive = function (txt) {
@@ -32,6 +32,7 @@
       if (mine.some(k => ['wl', 'clk', 'pct', 'mw', 'fm', 'wz', 'cx', 'hidden', 'panelSizes'].includes(k))) run(() => { if (typeof w2Build === 'function') w2Build(); });
       if (mine.includes('ys')) run(() => { if (typeof ydYsApply === 'function') ydYsApply(); });
       if (mine.includes('wg')) run(() => { if (typeof ydWgApply === 'function') ydWgApply(true); });
+      if (mine.includes('eco')) run(() => { if (typeof ydEcoApply === 'function') ydEcoApply(); });
       if (mine.includes('lite')) run(() => { if (typeof ydLiteApply === 'function') ydLiteApply(); });
       run(() => { document.body.classList.toggle('grid-mode', state.snap === 'grid'); });
       run(() => document.dispatchEvent(new Event('yd-state')));

@@ -4,7 +4,7 @@
   if (typeof state === 'undefined') return;
   const L = (u, e) => state.uiLang !== 'EN' ? u : e;
   /* ---------- Lite glass ---------- */
-  function lite() { document.documentElement.classList.toggle('yd-lite', !!state.lite); }
+  function lite() { document.documentElement.classList.toggle('yd-lite', !!state.lite || !!(window.ydPf && ydPf.eco > 1)); }
   window.ydLiteApply = () => { lite(); paintLite(); }; lite();
   /* its switch also sits at the top of OPTIMISATION (the HOME one is in simple2.js) */
   const pf = document.querySelector('.editor-page[data-page="perf"]');

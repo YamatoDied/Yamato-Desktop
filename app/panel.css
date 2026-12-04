@@ -46,6 +46,7 @@ body.move-mode .pn-root,body.wz-on .pn-root{visibility:hidden;pointer-events:non
 .pn-bat::after{content:"";position:absolute;right:-3.5px;top:3px;width:2px;height:3px;border-radius:0 2px 2px 0;background:rgba(255,255,255,.55)}
 .pn-bat.ac::before{background:#4cd07d}
 .pn-bat.low::before{background:#ff6259}
+html.yd-eco .pn-bar .pn-bat:not(.ac)::before{background:#ffd60a}
 
 /* the dock stands in the middle of its side (--pn-ax / bx / ay / by = what the Windows taskbar and the top bar take) */
 .pn-dock{display:flex;gap:6px;padding:7px;border-radius:24px;box-sizing:border-box}
