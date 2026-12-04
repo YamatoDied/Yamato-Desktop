@@ -19,7 +19,7 @@ main{position:absolute;inset:0;z-index:3;display:flex;flex-direction:column;alig
 .bottom-grid.bg-gap{display:grid;width:100vw;grid-template-columns:minmax(0,2fr) minmax(0,10fr) minmax(0,1fr) minmax(0,10fr) minmax(0,2fr) minmax(0,10fr) minmax(0,1fr) minmax(0,10fr) minmax(0,2fr);column-gap:0}   /* Release 1.4: a grid of 48 cells (1 cell = 1/48 of the screen, the same as the move grid): margin 2 | tile 10 | gap 1 | tile 10 | gap 2 | tile 10 | gap 1 | tile 10 | margin 2 */
 .bottom-grid.bg-gap>.hidden-element{display:none}
 .bottom-grid.bg-gap>.panel{width:auto}
-.panel.wg-custom{width:var(--wg-w)!important;height:var(--wg-h)!important;flex:none}
+.panel.wg-custom{width:calc(var(--wg-w)*var(--wgs,1))!important;height:calc(var(--wg-h)*var(--wgs,1))!important;flex:none}
 .bottom-grid.bg-gap>.panel.wg-custom{justify-self:start;align-self:start}
 body:not(.swin) #bottomGrid.bg-gap>.mw-widget.mw-docked:not(.wg-custom){width:auto!important}
 .panel{flex:0 1 var(--panel-width,31%);width:var(--panel-width,31%);height:var(--panel-height,195px);min-width:0;border:1px solid rgba(var(--t),.14);background:rgba(var(--p),.32);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);padding:var(--panel-pad,18px 20px);box-shadow:inset 0 0 0 1px rgba(255,255,255,.05),0 14px 36px rgba(0,0,0,.22);overflow:hidden;transition:width .48s cubic-bezier(.2,.75,.2,1),height .48s cubic-bezier(.2,.75,.2,1),padding .48s ease,background-color .48s ease}

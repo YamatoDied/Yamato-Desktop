@@ -12,8 +12,7 @@
   const wgsNow = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--wgs')) || 1;
   const sizeOf = k => {
     const z = state.wz && state.wz.s && state.wz.s[k]; if (z) return z;
-    if (PANELS.includes(k)) { const e = document.querySelector(SEL[k]); if (e && e.offsetWidth) return [Math.round(e.offsetWidth), Math.round(e.offsetHeight)]; }   // the bottom panels: their size now = the default
-    if (k === 'musicw') { const e = document.querySelector(SEL.musicw); if (e && e.offsetWidth) { const g = wgsNow(); return [Math.round(e.offsetWidth / g), Math.round(e.offsetHeight / g)]; } }   // Release 1: the player sits in the bottom row, its default size = size of the panels
+    if (PANELS.includes(k) || k === 'musicw') { const e = document.querySelector(SEL[k]); if (e && e.offsetWidth) { const g = wgsNow(); return [Math.round(e.offsetWidth / g), Math.round(e.offsetHeight / g)]; } }   // the bottom panels and the player: their size now = the default
     return defOf(k);
   };
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));

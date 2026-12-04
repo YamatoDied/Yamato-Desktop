@@ -478,16 +478,16 @@
   window.sqArrange = arrange;
   window.sqSet = function (on) {   // the whole set: on = switch on the ones that work without extra setup, then arrange
     if (SEC) return;
-    const want = on ? KEYS.filter(k => k !== 'rem' || sq().rem.items.length).filter(k => k !== 'nowp' || HOST_ON) : [];
+    const want = on ? KEYS.filter(k => k !== 'wxsq' || shown(k)).filter(k => k !== 'rem' || sq().rem.items.length).filter(k => k !== 'nowp' || HOST_ON) : [];
     KEYS.forEach(k => setOn(k, want.includes(k)));
     commit(); if (on) setTimeout(() => { arrange(); sig = ''; tick(); }, 120);
   };
-  /* 2.0, once: the set appears by itself the first time (calendar, weather, computer), arranged right of the big clock */
+  /* 2.0, once: the set appears by itself the first time (player, computer, calendar, batteries; the weather waits in the catalogue), arranged right of the big clock */
   if (!SEC && !sq().v2 && state.consentSeen === true) {   // a brand new install gets its layout from the first-run wizard (wiz2.js) instead
     sq().v2 = 1;
-    ['cal', 'wxsq', 'rings'].forEach(k => setOn(k, true));
+    ['nowp', 'rings', 'cal', 'batr'].forEach(k => setOn(k, true));
     try { save(); } catch (_) {}
-    setTimeout(() => { arrange(['cal', 'wxsq', 'rings'], true); sig = ''; tick(); }, 1600);
+    setTimeout(() => { arrange(['nowp', 'rings', 'cal', 'batr'], true); sig = ''; tick(); }, 1600);
   }
 
   /* ================= the card on the WIDGETS page ================= */
@@ -495,6 +495,7 @@
   const ICON = {face: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', cal: '<rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
     rings: '<rect x="6" y="6" width="12" height="12" rx="2.5"/><path d="M9.5 3v3M14.5 3v3M9.5 18v3M14.5 18v3M3 9.5h3M3 14.5h3M18 9.5h3M18 14.5h3"/>', wxsq: '<path d="M7 18a4 4 0 0 1 0-8 5 5 0 0 1 9.6-1.4A3.6 3.6 0 1 1 17 18z"/>',
     nowp: '<path d="M9 18V6l11-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/>', batr: '<rect x="3" y="7" width="16" height="10" rx="2.5"/><path d="M21 10.5v3M6.5 10v4M9.5 10v4"/>', rem: '<circle cx="6" cy="7" r="2"/><circle cx="6" cy="17" r="2"/><path d="M11 7h9M11 17h9"/>'};
+  window.sqIcons = ICON;
   function homeCard() {
     const pg = document.querySelector('.editor-page[data-page="widgets"]'); if (!pg || SEC) return;
     let c = pg.querySelector('.sq-home');

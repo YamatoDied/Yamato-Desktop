@@ -68,7 +68,8 @@ The user writes in Ukrainian; answer in Ukrainian, short and plain.
 - One COM class (`[ComImport]` + Guid) per object in the whole host: a second class with the same Guid throws (killed `/__tb/snd` on the real host, not in a test exe).
 - The mouse hook ignores injected clicks: computer use cannot click the wallpaper, the user has to.
 - The Browser pane flips `document.hidden` about every second: the dock sleeps then, so updates look late there. Override `document.hidden` in a test.
-- Backups: `backup/stage-2-grid` (the newest). Everything is uncommitted on `yamato-2.0`.
+- Backups: `backup/stage-2-grid` (the newest). Stage 2.3 is committed on `yamato-2.0`.
+**Stage 2.5 first part (mock only): wizard.** `wiz2.js`: hello -> ready desktop -> widget style + widgets (`POOL`) -> composition -> name. `LAYOUTS` say only WHERE things stand (`make(C, keys)`), `pack()` builds a full rectangle of grid blocks from any widgets, `applyLayout(id, done, keys)` without keys arranges what is on the desktop now. The old panels (notes, progress, system) now scale with `--wgs` like the other widgets.
 
 ## Next ideas (agreed with the user)
 Done: square widgets (calendar, reminders, face, rings, now playing, weather, batteries), AURORA look, new move mode.

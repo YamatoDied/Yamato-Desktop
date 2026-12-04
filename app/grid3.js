@@ -39,8 +39,8 @@
     if (window.ydPanel) ydPanel.rects().forEach(p => o.push({x: p.left, y: p.top, w: p.width, h: p.height}));
     return o;
   }
-  function field() {   // the lattice: half blocks, centred on the screen
-    const s = scale(), st = P * s / 2, W = innerWidth, H = innerHeight, M = 20, n = Math.floor((W - 2 * M + G * s) / (P * s)), m = Math.floor((H - 2 * M + G * s) / (P * s));
+  function field(W = innerWidth, H = innerHeight, s = scale()) {   // the lattice: half blocks, centred on the screen
+    const st = P * s / 2, M = 20, n = Math.floor((W - 2 * M + G * s) / (P * s)), m = Math.floor((H - 2 * M + G * s) / (P * s));
     return {st, g: G * s, x0: Math.round((W - n * P * s + G * s) / 2), y0: Math.round((H - m * P * s + G * s) / 2), W, H};
   }
   function spots(F, w, h, fx, fy) {   // all places for a w x h widget, the nearest to (fx, fy) first
@@ -154,9 +154,10 @@
   const sizeOf = k => { const e = $(elementIds[k]), s = scale(); return e && e.offsetWidth ? fit(e.offsetWidth / s, e.offsetHeight / s) : [1, 1]; };
   /* a widget that was just added gets a block size; the tall ones do not fit into one row. The squares are 1x1 already, a size chosen by hand stays */
   const TALL = ['mediaHub', 'musicw', 'weather', 'pct', 'calc', 'aiPanel', 'wk1', 'wk2', 'wk3', 'wk4'];
-  function birth(k) { if (!on() || !isBlock(k) || state.wz.s[k] || $(elementIds[k]).classList.contains('sq-widget')) return; const p = px(2, TALL.includes(k) ? 2 : 1); wzSetSize(k, p[0], p[1]); }
+  const born = k => $(elementIds[k]).classList.contains('sq-widget') ? [1, 1] : [2, TALL.includes(k) ? 2 : 1];
+  function birth(k) { if (!on() || !isBlock(k) || state.wz.s[k] || $(elementIds[k]).classList.contains('sq-widget')) return; const p = px(...born(k)); wzSetSize(k, p[0], p[1]); }
   function split(k) { const g = ydStack.split(k); requestAnimationFrame(() => g.slice(1).forEach(settle)); }
-  window.ydGrid = {on, fit: (w, h) => { const s = fit(w, h); return px(s[0], s[1]); }, name: (w, h) => fit(w, h).join(' × '), settle, clear, birth, setSize, sizeOf, split, px, isBlock};
+  window.ydGrid = {field, free, born, moveTo, scale, visible: k => isBlock(k) && visible($(elementIds[k])), fit: (w, h) => { const s = fit(w, h); return px(s[0], s[1]); }, name: (w, h) => fit(w, h).join(' × '), settle, clear, birth, setSize, sizeOf, split, px, isBlock};
 
   /* ---------- the bar: Blocks | Magnets | Grid; the size button on the labels ---------- */
   const seg = document.querySelector('#moveBar .seg'), bb = mk('button', 'mini-btn'); bb.type = 'button'; bb.id = 'modeBlock';

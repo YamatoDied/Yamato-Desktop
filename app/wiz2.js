@@ -1,9 +1,10 @@
 /* wiz2.js - Yamato 2.0: the NEW first-run wizard (replaces the consent screen + the 7-step quick start of qs.js on the first run and on "Run again").
-   Light and quick: 4 short steps, nothing reloads, every choice shows on the desktop at once.
+   Light and quick: 5 short steps, nothing reloads, every choice shows on the desktop at once.
      0 Hello      - what the program is, 3 short promises, the network details one click away, language. "Start" = the consent (state.consentSeen).
-     1 Look       - a bottom sheet over the live desktop: the ready looks (wallpaper + widget style), applied live.
-     2 Layout     - the same sheet: READY LAYOUTS (where the clock and the widgets stand), applied live with a soft fade.
-     3 Done       - an optional name for the desktop label, 24 / 12 h, done.
+     1 Look       - a bottom sheet over the live desktop: the ready desktops, applied live.
+     2 Widgets    - the same sheet: the widget style and which widgets are on the desktop.
+     3 Layout     - the READY LAYOUTS drawn with exactly these widgets.
+     4 Done       - an optional name for the desktop label, 24 / 12 h, done.
    Why the old one lagged: a full-screen backdrop blur over a running GPU wallpaper (every frame), and a page reload to place the widgets.
    Here: no full-screen blur, no reload: widgets are measured and moved in place (the same moving code as the move mode: setOffset).
    The layouts are also offered later on HOME ("Ready layouts"): window.ydLayouts. */
@@ -14,144 +15,147 @@
   const esc = v => String(v).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
   const mk = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
   const SQK = ['face', 'cal', 'rings', 'wxsq', 'nowp', 'batr', 'rem'];
-  const MANAGED = ['heroGroup', 'analog', 'notesPanel', 'musicw', 'progressPanel', 'sysPanel', 'mediaPanel', 'timer', 'daily', 'calc', 'pct', 'chaos', 'weather', 'mediaHub', 'aiPanel', 'custom1', 'custom2', 'custom3'].concat(SQK);
-  const G = 16;
+  const STD = ['nowp', 'rings', 'cal', 'batr'];   // the standard set. No weather: it goes online, so it waits in the catalogue
+  /* what the wizard offers: key, name, icon (sq2.js has the icons of the square ones) */
+  const POOL = [['nowp', 'Плеєр', 'Player'], ['rings', 'Комп’ютер', 'Computer'], ['cal', 'Календар', 'Calendar'], ['batr', 'Батареї', 'Batteries'], ['rem', 'Нагадування', 'Reminders'], ['face', 'Циферблат', 'Clock face'],
+    ['timer', 'Таймер', 'Timer', '<circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4l2.5 1.5M9.5 3h5"/>'], ['daily', 'Задачі дня', 'Daily tasks', '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8.5 12l2.5 2.5 4.5-5"/>'],
+    ['notesPanel', 'Нотатки', 'Notes', '<path d="M6 3.5h8l4 4v13H6zM9 11h6M9 15h6"/>'], ['calc', 'Калькулятор', 'Calculator', '<rect x="5" y="3" width="14" height="18" rx="3"/><path d="M8.5 7h7M9 12h.01M12 12h.01M15 12h.01M9 16h.01M12 16h.01M15 16h.01"/>'], ['wxsq', 'Погода', 'Weather']];
+  const WKEYS = POOL.map(p => p[0]).concat(['musicw', 'progressPanel', 'sysPanel', 'mediaPanel', 'pct', 'chaos', 'weather', 'mediaHub', 'aiPanel', 'wk1', 'wk2', 'wk3', 'wk4']);
 
   /* ================= READY LAYOUTS =================
-     make(sz, W, H) -> items [{k, x, y}] (top-left corners). sz(k) = [w, h]: measured on the real desktop, or nominal sizes for the thumbnails.
-     The tiles are the ones people look at every day: weather, calendar, what is playing, the computer. The weather tile goes online only after a click on it (weather.js). */
-  const row = (keys, cx, top, sz) => { const ws = keys.map(k => sz(k)[0]), tw = ws.reduce((a, b) => a + b, 0) + G * (keys.length - 1); let x = cx - tw / 2; return keys.map((k, i) => { const it = {k, x, y: top}; x += ws[i] + G; return it; }); };
-  /* a block of tiles from x, vertically centred: cols = 1 (a column) or 2 (a square); a column that is too tall for the screen becomes two */
-  const block = (keys, x, H, sz, cols) => {
-    const w = Math.max.apply(null, keys.map(k => sz(k)[0])), h = Math.max.apply(null, keys.map(k => sz(k)[1])), n = keys.length;
-    if (cols === 1 && n * h + (n - 1) * G > H * .84) cols = 2;
-    const rows = Math.ceil(n / cols), top = H * .46 - (rows * h + (rows - 1) * G) / 2;
-    return keys.map((k, i) => ({k, x: x + (i % cols) * (w + G), y: top + Math.floor(i / cols) * (h + G)}));
-  };
-  const at = (k, cx, cy, sz) => ({k, x: cx - sz(k)[0] / 2, y: cy - sz(k)[1] / 2});
+     A layout says only WHERE things stand; the widgets are the ones the user picked. They are put together from blocks of the grid (grid3.js) into a full
+     rectangle: wide ones alone in a row, small ones in pairs, and a widget grows when a column would end with a hole. */
+  const size = k => k === 'nowp' || k === 'rings' ? [2, 1] : ydGrid.born(k);
+  function bricks(keys) {   // rows two blocks wide: {h, it: [[key, x, w]]}
+    const out = []; let one = null;
+    keys.forEach(k => { const z = size(k); if (z[0] > 1) out.push({h: z[1], it: [[k, 0, 2]]}); else if (one) { one.it.push([k, 1, 1]); one = null; } else out.push(one = {h: 1, it: [[k, 0, 1]]}); });
+    if (one) one.it[0][2] = 2;
+    return out;
+  }
+  const high = c => c.reduce((n, b) => n + b.h, 0);
+  function pack(keys, m, h0) {   // columns of at most m rows; the first column is the short one, so its first widget becomes the big one
+    const bs = bricks(keys), n = Math.ceil(high(bs) / m), T = Math.ceil(high(bs) / n), cols = [[]]; if (!bs.length || bs.some(b => b.h > m)) return null;
+    bs.slice().reverse().forEach(b => { if (cols[0].length && high(cols[0]) + b.h > T) cols.unshift([]); cols[0].unshift(b); });
+    const H = Math.max(h0 || 0, ...cols.map(high)), it = [];
+    cols.forEach((c, i) => {
+      for (let b; high(c) < H && (b = c.find(x => x.h === 1));) b.h = 2;
+      let y = 0; c.forEach(b => { b.it.forEach(([k, x, w]) => it.push({k, c: w, r: b.h, x: i * 2 + x, y})); y += b.h; });
+    });
+    return {w: cols.length * 2, h: H, it};
+  }
+  /* C = the screen: {W, H, s: scale of the widgets, F: the lattice, busy: rectangles that are taken, clk: [w, h] of the clock, out: the result} */
+  function region(C, keys, ms, want, h0) {   // the widgets as one rectangle near want(w, h); ms = the numbers of rows to try, the best first
+    if (!keys.length) return 0; let best = null;
+    ms.forEach((m, i) => {
+      const R = pack(keys, m, h0); if (!R) return; const w = (R.w * 214 - 14) * C.s, h = (R.h * 214 - 14) * C.s, p = ydGrid.free(C.F, w, h, ...want(w, h), C.busy); if (!p) return;
+      const q = p.d + i * C.H * .15; if (!best || q < best.q) best = {q, p, R};
+    });
+    if (best) best.R.it.forEach(o => C.out.push(Object.assign(o, {x: best.p.x + o.x * 214 * C.s, y: best.p.y + o.y * 214 * C.s, w: (o.c * 214 - 14) * C.s, h: (o.r * 214 - 14) * C.s})));
+    else keys.forEach(k => {   // a small screen: each one for itself, what has no place stays off
+      const z = size(k), p = [z, [1, 1]].slice(0, SQK.includes(k) ? 2 : 1).map(q => ({q, f: ydGrid.free(C.F, (q[0] * 214 - 14) * C.s, (q[1] * 214 - 14) * C.s, ...want(C.W * .2, C.H * .2), C.busy.concat(C.out))})).find(q => q.f);
+      if (p) C.out.push({k, c: p.q[0], r: p.q[1], x: p.f.x, y: p.f.y, w: p.f.w, h: p.f.h});
+    });
+    C.busy = C.busy.concat(C.out); return best ? best.R.h : 0;
+  }
+  function clock(C, cx, cy) { let x = cx - C.clk[0] / 2, y = cy - C.clk[1] / 2; if (C.safe) [x, y] = C.safe(x, y, C.clk[0], C.clk[1]); C.at = {x, y, w: C.clk[0], h: C.clk[1]}; C.busy.push(C.at); return C.at; }
   const LAYOUTS = [
-    {id: 'lock', n: ['Як на iPhone', 'Like an iPhone'], d: ['Великий час угорі, плитки під ним', 'Big time on top, tiles below'], clock: 'd', cs: 110,
-      show: ['heroGroup', 'wxsq', 'cal', 'nowp'],
-      make: (sz, W, H) => { const c = at('heroGroup', W / 2, H * .25, sz); return [c].concat(row(['wxsq', 'cal', 'nowp'], W / 2, c.y + sz('heroGroup')[1] + H * .07, sz)); }},
-    {id: 'focus', n: ['Фокус', 'Focus'], d: ['Годинник ліворуч, усе потрібне праворуч', 'Clock on the left, the essentials on the right'], clock: 'd', cs: 100,
-      show: ['heroGroup', 'cal', 'wxsq', 'rings'], wide: ['cal'],
-      make: (sz, W, H) => {
-        const c = at('heroGroup', W * .34, H * .47, sz), cw = sz('cal'), rw = sz('wxsq'), bw = Math.max(cw[0], rw[0] + G + sz('rings')[0]), bh = cw[1] + G + rw[1];
-        const bx = W * .67 - bw / 2, by = H * .47 - bh / 2;
-        return [c, {k: 'cal', x: bx, y: by}, {k: 'wxsq', x: bx, y: by + cw[1] + G}, {k: 'rings', x: bx + rw[0] + G, y: by + cw[1] + G}];
+    {id: 'lock', n: ['Під годинником', 'Under the clock'], d: ['Великий час угорі, віджети рядом під ним', 'Big time on top, the widgets in a row below'], cs: 110,
+      make: (C, K) => { const c = clock(C, C.W / 2, C.H * .25); region(C, K, [1, 2, 3], w => [(C.W - w) / 2, c.y + c.h + C.H * .07]); }},
+    {id: 'mosaic', n: ['Мозаїка', 'Mosaic'], d: ['Один великий віджет і менші навколо', 'One big widget and smaller ones around it'], cs: 100,
+      make: (C, K) => { const c = clock(C, C.W / 2, C.H * .2); region(C, K, [2, 3], w => [(C.W - w) / 2, c.y + c.h + C.H * .06]); }},
+    {id: 'focus', n: ['Фокус', 'Focus'], d: ['Годинник ліворуч, віджети праворуч', 'The clock on the left, the widgets on the right'], cs: 100,
+      make: (C, K) => { clock(C, C.W * .32, C.H * .46); region(C, K, [3, 2], (w, h) => [C.W * .74 - w / 2, C.H * .47 - h / 2]); }},
+    {id: 'side', n: ['Збоку', 'Side'], d: ['Віджети ліворуч, годинник праворуч', 'The widgets on the left, the clock on the right'], cs: 105,
+      make: (C, K) => { clock(C, C.W * .68, C.H * .46); region(C, K, [3, 2, 4], (w, h) => [C.W * .05, C.H * .47 - h / 2]); }},
+    {id: 'flank', n: ['З двох боків', 'Both sides'], d: ['Годинник по центру, віджети обабіч', 'The clock in the middle, widgets on both sides'], cs: 100,
+      make: (C, K) => {
+        const b = bricks(K).map(x => x.it.map(i => i[0])), n = Math.ceil(b.length / 2), y = h => C.H * .47 - h / 2; clock(C, C.W / 2, C.H * .46);
+        const h = region(C, b.slice(0, n).flat(), [3, 2, 4], (w, h) => [C.W * .04, y(h)]); region(C, b.slice(n).flat(), [3, 2, 4], (w, h) => [C.W * .96 - w, y(h)], h);
       }},
-    {id: 'calm', n: ['Тиша', 'Calm'], d: ['Лише час посередині — і шпалера', 'Only the time in the middle — and the wallpaper'], clock: 'd', cs: 120,
-      show: ['heroGroup'],
-      make: (sz, W, H) => [at('heroGroup', W / 2, H * .44, sz)]},
-    {id: 'music', n: ['Музика', 'Music'], d: ['Що грає — велике, спектр унизу', 'What is playing, big; the spectrum below'], clock: 'd', cs: 90, bars: 1,
-      show: ['heroGroup', 'nowp', 'wxsq'], wide: ['nowp'],
-      make: (sz, W, H) => { const c = at('heroGroup', W / 2, H * .27, sz); return [c].concat(row(['nowp', 'wxsq'], W / 2, c.y + sz('heroGroup')[1] + H * .07, sz)); }},
-    {id: 'work', n: ['Робочий', 'Workspace'], d: ['Нагадування, таймер, календар і погода', 'Reminders, timer, calendar and weather'], clock: 'd', cs: 75,
-      show: ['heroGroup', 'rem', 'timer', 'cal', 'wxsq'],
-      make: (sz, W, H) => { const c = at('heroGroup', W / 2, H * .2, sz); return [c].concat(row(['rem', 'timer', 'cal', 'wxsq'], W / 2, c.y + sz('heroGroup')[1] + H * .06, sz)); }},
-    {id: 'side', n: ['Збоку', 'Side'], d: ['Годинник праворуч, плитки колонкою зліва', 'Clock on the right, tiles in a column on the left'], clock: 'd', cs: 105,
-      show: ['heroGroup', 'wxsq', 'cal', 'rings'],
-      make: (sz, W, H) => [at('heroGroup', W * .68, H * .46, sz)].concat(block(['wxsq', 'cal', 'rings'], W * .1, H, sz, 1))},
-    {id: 'bottom', n: ['Знизу', 'Bottom'], d: ['Годинник угорі ліворуч, плитки рядом унизу', 'Clock top-left, a row of tiles at the bottom'], clock: 'd', cs: 90,
-      show: ['heroGroup', 'wxsq', 'cal', 'nowp', 'rings'],
-      make: (sz, W, H) => [{k: 'heroGroup', x: W * .06, y: H * .12}].concat(row(['wxsq', 'cal', 'nowp', 'rings'], W / 2, H * .82 - sz('cal')[1], sz))},
-    {id: 'col4', n: ['4 плитки зліва', '4 tiles on the left'], d: ['Колонка плиток зліва, годинник по центру', 'A column of tiles on the left, the clock in the middle'], clock: 'd', cs: 110,
-      show: ['heroGroup', 'wxsq', 'cal', 'nowp', 'rings'],
-      make: (sz, W, H) => [at('heroGroup', W / 2, H * .46, sz)].concat(block(['wxsq', 'cal', 'nowp', 'rings'], W * .04, H, sz, 1))},
-    {id: 'grid22', n: ['Блок 2×2', '2×2 block'], d: ['Чотири плитки квадратом зліва, годинник по центру', 'Four tiles in a square on the left, the clock in the middle'], clock: 'd', cs: 110,
-      show: ['heroGroup', 'wxsq', 'cal', 'nowp', 'rings'],
-      make: (sz, W, H) => [at('heroGroup', W * .56, H * .46, sz)].concat(block(['wxsq', 'cal', 'nowp', 'rings'], W * .04, H, sz, 2))},
-    {id: 'flank', n: ['З двох боків', 'Both sides'], d: ['Годинник по центру, по дві плитки ліворуч і праворуч', 'The clock in the middle, two tiles on each side'], clock: 'd', cs: 105,
-      show: ['heroGroup', 'wxsq', 'cal', 'nowp', 'rings'],
-      make: (sz, W, H) => { const L2 = block(['wxsq', 'cal'], W * .06, H, sz, 1), a = sz('nowp'), R2 = block(['nowp', 'rings'], W * .94 - a[0], H, sz, 1); return [at('heroGroup', W / 2, H * .46, sz)].concat(L2, R2); }},
-    {id: 'classic', n: ['Класика', 'Classic'], d: ['Як було: годинник і чотири панелі', 'As it was: the clock and four panels'], clock: 'd', cs: 100,
-      show: ['heroGroup', 'notesPanel', 'musicw', 'progressPanel', 'sysPanel'], classic: 1,
-      make: () => []}
+    {id: 'bottom', n: ['Знизу', 'Bottom'], d: ['Годинник угорі ліворуч, віджети рядом унизу', 'The clock top-left, a row of widgets at the bottom'], cs: 90,
+      make: (C, K) => { clock(C, C.W * .06 + C.clk[0] / 2, C.H * .12 + C.clk[1] / 2); region(C, K, [1, 2], (w, h) => [(C.W - w) / 2, C.H * .96 - h]); }},
+    {id: 'calm', n: ['Тиша', 'Calm'], d: ['Лише час посередині — і шпалера', 'Only the time in the middle — and the wallpaper'], cs: 120, only: [],
+      make: C => { clock(C, C.W / 2, C.H * .44); }},
+    {id: 'classic', n: ['Класика', 'Classic'], d: ['Як було: годинник і чотири панелі', 'As it was: the clock and four panels'], cs: 100, only: ['notesPanel', 'musicw', 'progressPanel', 'sysPanel'],
+      make: (C, K) => { const c = clock(C, C.W / 2, C.H * .22); region(C, K, [2, 3], w => [(C.W - w) / 2, c.y + c.h + C.H * .06]); }}
   ];
-  const NOM = {heroGroup: [496, 182], analog: [320, 320], daily: [360, 216], timer: [360, 208], notesPanel: [400, 240], musicw: [400, 240], progressPanel: [400, 240], sysPanel: [400, 240]};
-  const nomSz = P => k => { if (k === 'heroGroup') { const c = (P.cs || 100) / 100; return [496 * c, 182 * c]; } if (k === 'analog') return [P.apx || 320, P.apx || 320]; if (SQK.includes(k)) return (P.wide || []).includes(k) ? [414, 200] : [200, 200]; return NOM[k] || [300, 200]; };
 
   /* the thumbnail: the layout drawn at 1920 x 1080 into a small 16:9 picture */
-  function thumb(P) {
-    const W = 1920, H = 1080, sz = nomSz(P), box = mk('span', 'wz-th');
-    let items = P.make(sz, W, H);
-    if (P.classic) items = [at('heroGroup', W / 2, 250, sz)].concat(row(['notesPanel', 'musicw', 'progressPanel', 'sysPanel'], W / 2, 690, sz));
-    items.forEach(it => {
-      const s = sz(it.k), e = mk('i', 'wz-t-' + (it.k === 'heroGroup' ? 'clk' : it.k === 'analog' ? 'dial' : SQK.includes(it.k) ? 'sq' : 'w'));
-      e.style.cssText = 'left:' + (it.x / W * 100).toFixed(2) + '%;top:' + (it.y / H * 100).toFixed(2) + '%;width:' + (s[0] / W * 100).toFixed(2) + '%;height:' + (s[1] / H * 100).toFixed(2) + '%';
-      if (it.k === 'heroGroup') e.append(mk('b', '', '12:30'));
-      box.append(e);
-    });
-    return box;
+  function thumb(P, keys) {
+    const W = 1920, H = 1080, k = (P.cs || 100) / 100, C = {W, H, s: 1, F: ydGrid.field(W, H, 1), busy: [], out: [], clk: [496 * k, 182 * k]}, box = mk('span', 'wz-th');
+    P.make(C, P.only || keys || STD);
+    const put = (c, r, txt) => { const e = mk('i', c); e.style.cssText = 'left:' + (r.x / W * 100).toFixed(2) + '%;top:' + (r.y / H * 100).toFixed(2) + '%;width:' + (r.w / W * 100).toFixed(2) + '%;height:' + (r.h / H * 100).toFixed(2) + '%'; if (txt) e.append(mk('b', '', txt)); box.append(e); };
+    put('wz-t-clk', C.at, '12:30'); C.out.forEach(r => put('wz-t-sq', r)); return box;
   }
 
-  /* applying a layout on the real desktop (no reload) */
+  /* applying a layout on the real desktop: everything is measured and moved in one go, the widgets glide to their new places */
   const safe = f => { try { f(); } catch (_) {} };
   function el(k) { return typeof elementIds !== 'undefined' ? $(elementIds[k]) : null; }
-  function liveSz(k) { const e = el(k); if (!e) return [0, 0]; const r = e.getBoundingClientRect(); return [r.width, r.height]; }
   function moveTo(k, x, y) {
     const e = el(k); if (!e) return; const r = e.getBoundingClientRect(); if (!r.width && !r.height) return;
     const o = state.offsets[k] || [0, 0];
     state.offsets[k] = [Math.round((o[0] + (x - r.left) / innerWidth * 100) * 1000) / 1000, Math.round((o[1] + (y - r.top) / innerHeight * 100) * 1000) / 1000];
     safe(() => setOffsetStyle(k));
   }
-  let busy = false;
-  function applyLayout(id, done) {
-    const P = LAYOUTS.find(x => x.id === id); if (!P || busy) return;
-    busy = true; const B = document.body;
-    B.classList.add('wz-fade');
-    setTimeout(() => {
-      B.classList.add('wz-measure');
-      const show = P.show, analog = P.clock === 'a';
-      MANAGED.forEach(k => { if (state.hidden) state.hidden[k] = !show.includes(k); });
-      state.hidden.heroGroup = analog || !show.includes('heroGroup');
-      state.clk = Object.assign({}, state.clk, {aon: analog ? 1 : 0, don: analog ? 0 : 1, dateon: analog ? 0 : 1, cs: P.cs || 100, apx: analog ? (P.apx || 0) : 0});
-      if (state.sq && state.sq.stk) state.sq.stk.g = [];
-      if (state.sq) state.sq.v2 = 1;   // sq2.js must not put its own first set on top of the layout
-      state.music = Object.assign({}, state.music, {bars: !!P.bars || !!(state.music && state.music.bars && P.classic)});
-      SQK.forEach(k => { const wide = (P.wide || []).includes(k), cur = state.wz && state.wz.s && state.wz.s[k]; if (window.wzSetSize && (wide || cur)) safe(() => wzSetSize(k, wide ? 414 : 200, 200)); });
-      if (show.includes('timer') && window.wzSetSize) safe(() => wzSetSize('timer', 360, 200));   // as tall as the square tiles next to it
-      MANAGED.concat(['bottomGrid', 'brand']).forEach(k => { if (defaultOffsets[k]) state.offsets[k] = defaultOffsets[k].slice(); });
-      safe(() => applyVisual()); safe(() => window.ckApply && ckApply());
-      MANAGED.concat(['bottomGrid', 'brand']).forEach(k => safe(() => setOffsetStyle(k)));
-      safe(() => window.sqTick && sqTick());
-      requestAnimationFrame(() => requestAnimationFrame(() => {
-        if (!P.classic) {
-          const W = innerWidth, H = innerHeight, items = P.make(liveSz, W, H), M = Math.round(W * .02);
-          items.forEach(it => {
-            const s = liveSz(it.k); let x = Math.max(M, Math.min(W - M - s[0], it.x)), y = Math.max(M, Math.min(H - M - s[1], it.y));
-            if (window.ydPanel) [x, y] = ydPanel.free(x, y, s[0], s[1], G);   // never under the control panel
-            moveTo(it.k, x, y);
-          });
-        }
-        placeBrand();
-        state.wzLayout = id;
-        safe(() => save());
-        B.classList.remove('wz-fade');
-        setTimeout(() => { B.classList.remove('wz-measure'); busy = false; if (done) done(); }, 420);
-      }));
-    }, 170);
+  const current = () => WKEYS.filter(k => !state.hidden[k] && ydGrid.visible(k));
+  let last = STD;   // the widgets before "Calm" hid them
+  const shownNow = () => { const k = current(); return k.length ? k : last; };
+  /* keys = the widgets to show; without them the ones that are on the desktop now are only arranged. Returns the keys that found a place */
+  function applyLayout(id, done, keys) {
+    const P = LAYOUTS.find(x => x.id === id); if (!P) return [];
+    const was = current(), locked = keys ? [] : was.filter(k => window.wzLocked && wzLocked(k)), group = k => (window.ydStack && ydStack.group(k)) || [k];
+    if (!keys) { keys = was.filter(k => !locked.includes(k)); if (keys.length) last = keys; else if (!locked.length) keys = last; }
+    else if (state.sq && state.sq.stk) state.sq.stk.g = [];
+    const dial = !!state.hidden.heroGroup && !!(state.clk && state.clk.aon), ck = dial ? 'analog' : 'heroGroup';   // a desktop with only the round clock keeps it
+    if (P.only) keys = P.only;
+    const on = new Set(keys.concat(locked).flatMap(group));
+    WKEYS.forEach(k => { state.hidden[k] = !on.has(k); });
+    if (!dial) { state.hidden.heroGroup = false; state.hidden.analog = true; state.clk = Object.assign({}, state.clk, {aon: 0, don: 1, dateon: 1, cs: P.cs || 100, apx: 0}); }
+    if (state.sq) state.sq.v2 = 1;   // sq2.js must not put its own first set on top of the layout
+    state.offsets.bottomGrid = defaultOffsets.bottomGrid.slice();
+    safe(() => applyVisual()); safe(() => window.ckApply && ckApply()); safe(() => applyOffsets());
+    const still = k => { const e = el(k); if (e) e.getAnimations().forEach(a => safe(() => a.finish())); };   // exact rectangles: nothing may be on its way
+    const rects = () => (window.ydPanel ? ydPanel.rects() : []).map(p => ({x: p.left, y: p.top, w: p.width, h: p.height}));
+    still(ck); const cr = el(ck).getBoundingClientRect(), s = ydGrid.scale();
+    const C = {W: innerWidth, H: innerHeight, s, F: ydGrid.field(), out: [], clk: [cr.width, cr.height], busy: rects().concat(locked.map(k => { const r = el(k).getBoundingClientRect(); return {x: r.left, y: r.top, w: r.width, h: r.height}; })),
+      safe: (x, y, w, h) => { const M = Math.round(innerWidth * .02); x = Math.max(M, Math.min(innerWidth - M - w, x)); y = Math.max(M, Math.min(innerHeight - M - h, y)); return window.ydPanel ? ydPanel.free(x, y, w, h, 16) : [x, y]; }};
+    P.make(C, keys);
+    const got = C.out.map(o => o.k), lost = keys.filter(k => !got.includes(k));
+    lost.forEach(k => { state.hidden[k] = true; safe(() => setOffsetStyle(k)); });
+    C.out.forEach(o => { const p = ydGrid.px(o.c, o.r); group(o.k).forEach(k => safe(() => wzSetSize(k, p[0], p[1]))); });
+    safe(() => window.sqTick && sqTick());
+    ydGrid.moveTo(ck, C.at.x, C.at.y);
+    C.out.forEach((o, i) => {
+      still(o.k); const isNew = !was.includes(o.k); ydGrid.moveTo(o.k, o.x, o.y, isNew);
+      if (isNew) el(o.k).animate([{opacity: 0, translate: '0 18px'}, {opacity: 1, translate: '0 0'}], {duration: 420, delay: i * 45, easing: 'cubic-bezier(.2,.9,.25,1)', fill: 'backwards'});
+    });
+    state.wzLayout = id; safe(() => save());
+    const me = ++turn;
+    requestAnimationFrame(() => requestAnimationFrame(() => { if (me !== turn) return; placeBrand(C.at); safe(() => save()); if (done) done(); }));
+    return got;
   }
+  let turn = 0;
   /* the label (nick / Desktop) centred above the clock, or hidden when there is no name */
-  function placeBrand() {
-    const b = el('brand'); if (!b || state.hidden.brand) return;
+  let spot = null;   // where the clock goes (it may still be gliding there)
+  function placeBrand(at) {
+    if (at) spot = at; const b = el('brand'); if (!b || state.hidden.brand) return;
     const c = el(state.hidden.heroGroup ? 'analog' : 'heroGroup'); if (!c) return;
-    const r = c.getBoundingClientRect(), s = b.getBoundingClientRect(); if (!r.width || !s.width) return;
-    moveTo('brand', r.left + r.width / 2 - s.width / 2, Math.max(14, r.top - s.height - 22));
+    const q = c.getBoundingClientRect(), r = spot || {x: q.left, y: q.top, w: q.width}, s = b.getBoundingClientRect(); if (!r.w || !s.width) return;
+    b.style.translate = ''; moveTo('brand', r.x + r.w / 2 - s.width / 2, Math.max(14, r.y - s.height - 22));
   }
   window.ydLayouts = {list: LAYOUTS, apply: applyLayout, thumb};
 
   /* ================= STYLE PACKS =================
      One click = a whole desktop: wallpaper + widget style + clock design + layout. Every pack has its own layout, so they differ by more than a few pixels. */
   const PACKS = [
-    {id: 'iphone', n: ['iPhone', 'iPhone'], d: ['Як екран блокування', 'Like the lock screen'], sc: 'g2glass', ys: 1, lay: 'lock', ds: 28},
-    {id: 'pixel', n: ['Pixel', 'Pixel'], d: ['Android, м’які кольори', 'Android, soft colours'], sc: 'g2waves', ys: 2, lay: 'focus', ds: 29},
-    {id: 'mac', n: ['macOS', 'macOS'], d: ['Чисто й спокійно', 'Clean and calm'], sc: 'g2dune', ys: 1, lay: 'calm', ds: 30},
-    {id: 'win', n: ['Windows 11', 'Windows 11'], d: ['Скло, плитки внизу', 'Glass, tiles at the bottom'], sc: 'g2aurora', ys: 4, lay: 'bottom', ds: 27},
-    {id: 'nothing', n: ['Nothing', 'Nothing'], d: ['Крапковий годинник, колонка плиток зліва', 'A dot-matrix clock, a column of tiles on the left'], sc: 'g2silk', ys: 3, lay: 'col4', ds: -1, tune: {br: 50, sat: 60}},
-    {id: 'work', n: ['Робочий', 'Workspace'], d: ['Нагадування, таймер і календар', 'Reminders, a timer and a calendar'], sc: 'g2bokeh', ys: 4, lay: 'work', ds: -1},
-    {id: 'kde', n: ['KDE Plasma', 'KDE Plasma'], d: ['Блок 2×2 зліва, годинник по центру', 'A 2×2 block on the left, the clock in the middle'], sc: 'g2nebula', ys: 4, lay: 'grid22', ds: 32},
-    {id: 'gnome', n: ['GNOME', 'GNOME'], d: ['Океан, плитки з двох боків', 'The ocean, tiles on both sides'], sc: 'g2ocean', ys: 0, lay: 'flank', ds: 31}
+    {id: 'iphone', n: ['iPhone', 'iPhone'], d: ['Як екран блокування', 'Like the lock screen'], sc: 'g2glass', ys: 1, lay: 'lock', ds: 28, w: STD},
+    {id: 'pixel', n: ['Pixel', 'Pixel'], d: ['Android, м’які кольори', 'Android, soft colours'], sc: 'g2waves', ys: 2, lay: 'focus', ds: 29, w: ['nowp', 'cal', 'batr', 'rings']},
+    {id: 'mac', n: ['macOS', 'macOS'], d: ['Чисто й спокійно', 'Clean and calm'], sc: 'g2dune', ys: 1, lay: 'calm', ds: 30, w: STD},
+    {id: 'win', n: ['Windows 11', 'Windows 11'], d: ['Скло, віджети внизу', 'Glass, widgets at the bottom'], sc: 'g2aurora', ys: 4, lay: 'bottom', ds: 27, w: ['rings', 'cal', 'batr', 'nowp']},
+    {id: 'nothing', n: ['Nothing', 'Nothing'], d: ['Крапковий годинник, віджети ліворуч', 'A dot-matrix clock, widgets on the left'], sc: 'g2silk', ys: 3, lay: 'side', ds: -1, tune: {br: 50, sat: 60}, w: ['face', 'batr', 'rings', 'nowp']},
+    {id: 'work', n: ['Робочий', 'Workspace'], d: ['Нагадування, таймер і календар', 'Reminders, a timer and a calendar'], sc: 'g2bokeh', ys: 4, lay: 'focus', ds: -1, w: ['timer', 'cal', 'rem', 'nowp']},
+    {id: 'kde', n: ['KDE Plasma', 'KDE Plasma'], d: ['Мозаїка з великим плеєром', 'A mosaic with a big player'], sc: 'g2nebula', ys: 4, lay: 'mosaic', ds: 32, w: STD},
+    {id: 'gnome', n: ['GNOME', 'GNOME'], d: ['Океан, віджети з двох боків', 'The ocean, widgets on both sides'], sc: 'g2ocean', ys: 0, lay: 'flank', ds: 31, w: STD}
   ];
 
   /* ONE snapshot of everything a pack touches: "Put it back" returns the whole desktop (wallpaper, styles, clock, panel, widgets) */
@@ -169,15 +173,14 @@
   }
   let undo = null;
   const dirty = () => { document.querySelectorAll('.wz-undo').forEach(b => { b.disabled = !undo; }); };
-  let queued = null;
-  function runPack(p, keep) {
-    const LK = window.ydLooks; if (!LK) return;
-    if (!keep && !undo) { undo = snap(); dirty(); }
+  const mark = () => { if (!undo) { undo = snap(); dirty(); } };
+  function runPack(p, keys) {
+    const LK = window.ydLooks; if (!LK) return; mark();
     safe(() => LK.apply([p.sc, p.ys]));
-    state.clk = Object.assign({}, state.clk, {ds: p.ds != null ? p.ds : -1, ast: p.ast != null ? p.ast : -1});
+    state.clk = Object.assign({}, state.clk, {ds: p.ds != null ? p.ds : -1, ast: p.ast != null ? p.ast : -1}); state.hidden.heroGroup = false;
+    state.music = Object.assign({}, state.music, {bars: false});
     if (p.tune) { state.gt = state.gt || {f: 1, s: {}}; state.gt.s = state.gt.s || {}; state.gt.s[p.sc] = Object.assign({}, state.gt.s[p.sc], p.tune); safe(() => save()); }   // e.g. a darker, quieter wallpaper so the clock does not melt into it
-    if (busy) { queued = p; return; }
-    applyLayout(p.lay, () => { if (queued) { const q = queued; queued = null; runPack(q, true); } });
+    last = keys || p.w; applyLayout(p.lay, null, last);
   }
   window.ydPacks = {list: PACKS, run: runPack};
   /* ================= THE WIZARD ================= */
@@ -190,7 +193,9 @@
     more: ['Детальніше про мережу', 'Network details'],
     start: ['Почати', 'Start'],
     lookT: ['Обери стиль', 'Pick a style'], lookS: ['Шпалери, віджети, годинник і розкладка — одразу на столі', 'Wallpaper, widgets, clock and layout show on the desktop at once'],
-    layT: ['Що на столі?', 'What is on the desktop?'], layS: ['Інший розклад, якщо хочеш. Потім усе можна посунути', 'A different arrangement if you like. Everything can be moved later'],
+    wgT: ['Обери віджети', 'Pick your widgets'], wgS: ['Натисни, щоб додати чи прибрати. Стіл перебудується сам', 'Click to add or remove. The desktop rearranges by itself'], sty: ['Стиль', 'Style'],
+    layT: ['Як їх розташувати?', 'How should they stand?'], layS: ['Твої віджети в різних композиціях. Потім усе можна посунути', 'Your widgets in different compositions. Everything can be moved later'],
+    full: ['На екрані більше немає місця', 'There is no more room on the screen'],
     doneT: ['Майже все', 'Almost done'], doneS: ['Підпиши свій стіл, якщо хочеш', 'Sign your desktop if you like'],
     nick: ['Твоє ім’я або нік (не обов’язково)', 'Your name or nick (optional)'], h24: ['24 години', '24-hour'], h12: ['12 годин', '12-hour'],
     next: ['Далі', 'Next'], back: ['Назад', 'Back'], skip: ['Пропустити', 'Skip'], finish: ['Готово', 'Done'], peek: ['Подивитись стіл', 'Peek at the desktop'],
@@ -199,14 +204,11 @@
   };
   const t = k => TX[k][UA() ? 0 : 1];
   let root = null, W = null, cleanup = [];
-  const css = document.createElement('style');
-  css.textContent = 'body.wz-measure .moveable{transition:opacity .4s ease!important;animation:none!important}body.wz-fade .moveable{opacity:0!important;transition:opacity .16s ease!important}';
-  document.head.append(css);
 
   function open(rerun) {
     if (root) return;
     document.querySelectorAll('#ydConsent,#ydQs').forEach(x => x.remove());
-    W = {step: rerun ? 1 : 0, rerun: !!rerun, look: -1, lay: state.wzLayout || '', nick: nickNow(), h12: !!(state.clk && state.clk.h12)};
+    W = {step: rerun ? 1 : 0, rerun: !!rerun, look: -1, lay: state.wzLayout || '', keys: rerun ? current() : STD.slice(), own: false, nick: nickNow(), h12: !!(state.clk && state.clk.h12)};
     root = mk('div', 'wz-root'); root.id = 'ydWiz';
     document.body.append(root);
     document.body.classList.add('wz-on');
@@ -215,14 +217,14 @@
   }
   function close() { if (!root) return; safe(() => window.ydPf && ydPf.hold && ydPf.hold(false)); cleanup.forEach(f => f()); cleanup = []; root.classList.add('wz-out'); const r = root; root = null; document.body.classList.remove('wz-on', 'wz-peeking'); setTimeout(() => r.remove(), 260); }
   function nickNow() { const m = /^(.*?)\s*\/\s*desktop\s*$/i.exec((state.texts && state.texts.brand) || ''); return m && m[1] && m[1].toLowerCase() !== 'yamato' ? m[1] : ''; }
-  const dots = () => '<div class="wz-dots">' + [1, 2, 3].map(i => '<i class="' + (W.step >= i ? 'on' : '') + '"></i>').join('') + '</div>';
+  const dots = () => '<div class="wz-dots">' + [1, 2, 3, 4].map(i => '<i class="' + (W.step >= i ? 'on' : '') + '"></i>').join('') + '</div>';
   const lang = () => '<div class="wz-lang"><button type="button" data-lang="UA" class="' + (UA() ? 'on' : '') + '">UA</button><button type="button" data-lang="EN" class="' + (UA() ? '' : 'on') + '">EN</button></div>';
 
   function render() {
     if (!root) return;
     cleanup.forEach(f => f()); cleanup = [];
     const s = W.step;
-    root.className = 'wz-root ' + (s === 1 || s === 2 ? 'wz-sheet' : 'wz-center') + ' wz-s' + s;
+    root.className = 'wz-root ' + (s > 0 && s < 4 ? 'wz-sheet' : 'wz-center') + ' wz-s' + s;
     let h = '';
     if (s === 0) {
       h = '<div class="wz-card wz-hello"><div class="wz-top"><span class="wz-logo"></span>' + lang() + '</div>' +
@@ -230,9 +232,9 @@
         '<ul class="wz-pts"><li class="p1">' + t('b1') + '</li><li class="p2">' + t('b2') + '</li><li class="p3">' + t('b3') + '</li></ul>' +
         '<details class="wz-more"><summary>' + t('more') + '</summary><div class="wz-legal"></div></details>' +
         '<button type="button" class="wz-main" data-go="next">' + t('start') + '</button></div>';
-    } else if (s === 1 || s === 2) {
-      h = '<div class="wz-card wz-panel"><div class="wz-head">' + dots() + '<div class="wz-ht"><b>' + t(s === 1 ? 'lookT' : 'layT') + '</b><span>' + t(s === 1 ? 'lookS' : 'layS') + '</span></div>' +
-        '<button type="button" class="wz-peek" data-go="peek" title="' + t('peek') + '" aria-label="' + t('peek') + '"></button></div><div class="wz-strip"></div>' +
+    } else if (s < 4) {
+      h = '<div class="wz-card wz-panel"><div class="wz-head">' + dots() + '<div class="wz-ht"><b>' + t(['', 'lookT', 'wgT', 'layT'][s]) + '</b><span>' + t(['', 'lookS', 'wgS', 'layS'][s]) + '</span></div>' +
+        '<button type="button" class="wz-peek" data-go="peek" title="' + t('peek') + '" aria-label="' + t('peek') + '"></button></div>' + (s === 2 ? '<div class="wz-seg wz-sty"></div><div class="wz-wgs"></div>' : '<div class="wz-strip"></div>') +
         '<div class="wz-foot">' + (s > 1 || !W.rerun ? '<button type="button" class="wz-ghost" data-go="back">' + t('back') + '</button>' : '<span></span>') +
         '<span class="wz-sp"></span><button type="button" class="wz-link" data-go="skip">' + t('skip') + '</button><button type="button" class="wz-main" data-go="next">' + t('next') + '</button></div></div>';
     } else {
@@ -246,34 +248,57 @@
     root.innerHTML = h;
     if (s === 0) { const lg = root.querySelector('.wz-legal'); const src = window.ydConsentText ? ydConsentText() : null; if (lg && src) src.forEach(p => lg.append(mk('p', '', p))); }
     if (s === 1) fillLooks();
-    if (s === 2) fillLayouts();
-    if (s === 3) { const i = root.querySelector('.wz-nick'), pv = root.querySelector('.wz-prev span'), up = () => { pv.textContent = (W.nick.trim() || 'Yamato') + ' / Desktop'; }; up(); i.oninput = () => { W.nick = i.value; up(); }; setTimeout(() => { try { i.focus({preventScroll: true}); } catch (_) {} }, 80); i.onkeydown = e => { if (e.key === 'Enter') finish(); }; }
+    if (s === 2) fillWidgets();
+    if (s === 3) fillLayouts();
+    if (s === 4) { const i = root.querySelector('.wz-nick'), pv = root.querySelector('.wz-prev span'), up = () => { pv.textContent = (W.nick.trim() || 'Yamato') + ' / Desktop'; }; up(); i.oninput = () => { W.nick = i.value; up(); }; setTimeout(() => { try { i.focus({preventScroll: true}); } catch (_) {} }, 80); i.onkeydown = e => { if (e.key === 'Enter') finish(); }; }
     wire();
   }
   function fillLooks() {
     const strip = root.querySelector('.wz-strip'), LK = window.ydLooks, SL = window.ydSceneList || []; if (!LK) return;
     const keep = mk('button', 'wz-tile wz-keep' + (W.look === -1 ? ' on' : '')); keep.type = 'button';
-    keep.append(mk('span', 'wz-pv'), mk('b', '', t('keep'))); keep.onclick = () => { W.look = -1; mark(); }; if (W.rerun) strip.append(keep);
+    keep.append(mk('span', 'wz-pv'), mk('b', '', t('keep'))); keep.onclick = () => { W.look = -1; sel(); }; if (W.rerun) strip.append(keep);
     PACKS.forEach((p, k) => {
       const i = LK.sceneIdx(p.sc); if (i < 0) return;
       const b = mk('button', 'wz-tile' + (W.look === k ? ' on' : '')); b.type = 'button'; b.dataset.k = k;
       const pv = mk('span', 'wz-pv'); pv.style.background = SL[i][3];
-      const lay = LAYOUTS.find(x => x.id === p.lay); if (lay) pv.append(thumb(lay));
+      const lay = LAYOUTS.find(x => x.id === p.lay); if (lay) pv.append(thumb(lay, p.w));
       b.append(pv, mk('b', '', L(p.n[0], p.n[1])), mk('small', '', L(p.d[0], p.d[1])));
-      b.onclick = () => { W.look = k; W.lay = p.lay; mark(); runPack(p); state.wzPack = p.id; };
+      b.onclick = () => { W.look = k; W.lay = p.lay; if (!W.own) W.keys = p.w.slice(); sel(); runPack(p, W.keys); state.wzPack = p.id; };   // widgets picked by hand stay
       strip.append(b);
     });
-    function mark() { strip.querySelectorAll('.wz-tile').forEach(b => b.classList.toggle('on', b.classList.contains('wz-keep') ? W.look === -1 : +b.dataset.k === W.look)); }
+    function sel() { strip.querySelectorAll('.wz-tile').forEach(b => b.classList.toggle('on', b.classList.contains('wz-keep') ? W.look === -1 : +b.dataset.k === W.look)); }
     if (!W.rerun && W.look === -1) { const b = strip.querySelector('.wz-tile'); if (b) b.click(); }   // a new desktop starts with a finished look, not with an empty one
     const on = strip.querySelector('.on'); if (on) setTimeout(() => on.scrollIntoView({inline: 'center', block: 'nearest'}), 30);
   }
+  function fillWidgets() {
+    const seg = root.querySelector('.wz-sty'), box = root.querySelector('.wz-wgs'), ic = window.sqIcons || {};
+    [L('Класичний', 'Classic'), 'iOS', 'Pixel', 'Nothing', 'Yamato'].forEach((n, i) => {
+      const b = mk('button', (state.ys | 0) === i ? 'on' : '', n); b.type = 'button';
+      b.onclick = () => { mark(); state.ys = i; safe(() => ydYsApply()); safe(() => ckApply()); safe(() => save()); [...seg.children].forEach(x => x.classList.toggle('on', x === b)); }; seg.append(b);
+    });
+    const paint = () => [...box.children].forEach(b => { const on = W.keys.includes(b.dataset.k); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+    POOL.forEach(([k, ua, en, svg]) => {
+      const b = mk('button', 'wz-wg'); b.type = 'button'; b.dataset.k = k; b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + (svg || ic[k] || '') + '</svg><span>' + esc(L(ua, en)) + '</span><i></i>';
+      b.onclick = () => { toggle(k); paint(); }; box.append(b);
+    });
+    paint();
+  }
+  function toggle(k) {
+    const on = !W.keys.includes(k); mark(); W.own = true; W.keys = on ? W.keys.concat(k) : W.keys.filter(x => x !== k);
+    if (W.rerun && W.look === -1) {   // "Keep as is": the own arrangement stays, only this widget comes or goes
+      state.hidden[k] = !on; safe(() => setOffsetStyle(k)); if (on) { ydGrid.birth(k); safe(() => sqTick()); ydGrid.settle(k); } safe(() => save()); return;
+    }
+    const P = LAYOUTS.find(x => x.id === W.lay); if (!P || P.only) W.lay = 'lock';
+    const got = applyLayout(W.lay, null, W.keys);
+    if (got.length < W.keys.length) { W.keys = W.keys.filter(x => got.includes(x)); if (typeof toast === 'function') toast(t('full')); }
+  }
   function fillLayouts() {
     const strip = root.querySelector('.wz-strip');
-    LAYOUTS.forEach(P => {
+    LAYOUTS.filter(P => P.id !== 'classic').forEach(P => {
       const b = mk('button', 'wz-tile wz-lay' + (W.lay === P.id ? ' on' : '')); b.type = 'button'; b.dataset.id = P.id;
-      const pv = mk('span', 'wz-pv'); pv.append(thumb(P));
+      const pv = mk('span', 'wz-pv'); pv.append(thumb(P, W.keys));
       b.append(pv, mk('b', '', L(P.n[0], P.n[1])), mk('small', '', L(P.d[0], P.d[1])));
-      b.onclick = () => { if (busy) return; W.lay = P.id; strip.querySelectorAll('.wz-tile').forEach(x => x.classList.toggle('on', x === b)); applyLayout(P.id); };
+      b.onclick = () => { mark(); W.lay = P.id; strip.querySelectorAll('.wz-tile').forEach(x => x.classList.toggle('on', x === b)); applyLayout(P.id, null, W.keys); };
       strip.append(b);
     });
   }
@@ -314,7 +339,7 @@
       const g = b.dataset.go;
       if (g === 'next') {
         if (W.step === 0) { state.consentSeen = true; safe(() => save()); }
-        if (W.step === 2 && !W.lay && !W.rerun) { applyLayout('lock', () => {}); W.lay = 'lock'; }   // nothing picked: the first layout, so a fresh desktop never stays messy. On a second run the user's own desktop stays
+        if (W.step === 3 && !W.lay && !W.rerun) { applyLayout('lock', null, W.keys); W.lay = 'lock'; }   // nothing picked: the first layout, so a fresh desktop never stays messy. On a second run the user's own desktop stays
         W.step++; render();
       } else if (g === 'back') { W.step = Math.max(W.rerun ? 1 : 0, W.step - 1); render(); }
       else if (g === 'skip') { if (W.step === 0) state.consentSeen = true; state.qsSeen = true; if (state.sq) state.sq.v2 = 1; safe(() => save()); close(); }
@@ -344,7 +369,7 @@
   /* ---------- HOME: READY DESKTOPS (a whole look in one click) + READY LAYOUTS (only where things stand), one "Put it back" for both ---------- */
   function undoRow() {
     const row = mk('div', 's2-row'), ub = mk('button', 'wide-btn wz-undo', L('Повернути як було', 'Put it back')); ub.type = 'button'; ub.disabled = !undo;
-    ub.onclick = () => { if (busy) { setTimeout(() => ub.click(), 150); return; } const u = undo; if (!u) return; undo = null; dirty(); restore(u); homeMark(); };   // not while a layout is still moving in
+    ub.onclick = () => { const u = undo; if (!u) return; undo = null; dirty(); restore(u); homeMark(); };
     row.append(ub); return row;
   }
   function homeMark() { document.querySelectorAll('.wz-lay').forEach(b => b.classList.toggle('on', b.dataset.id === state.wzLayout)); document.querySelectorAll('.wz-home .wz-pk').forEach(b => b.classList.toggle('on', b.dataset.id === state.wzPack)); }
@@ -355,32 +380,32 @@
     PACKS.forEach(p => {
       const i = LK ? LK.sceneIdx(p.sc) : -1; if (i < 0) return;
       const b = mk('button', 'wz-tile wz-pk' + (state.wzPack === p.id ? ' on' : '')); b.type = 'button'; b.dataset.id = p.id;
-      const pv = mk('span', 'wz-pv'); pv.style.background = SL[i][3]; const lay = LAYOUTS.find(x => x.id === p.lay); if (lay) pv.append(thumb(lay));
+      const pv = mk('span', 'wz-pv'); pv.style.background = SL[i][3]; const lay = LAYOUTS.find(x => x.id === p.lay); if (lay) pv.append(thumb(lay, p.w));
       b.append(pv, mk('b', '', L(p.n[0], p.n[1])), mk('small', '', L(p.d[0], p.d[1])));
-      b.onclick = () => { if (busy) return; runPack(p); state.wzPack = p.id; safe(() => save()); homeMark(); };
+      b.onclick = () => { runPack(p); state.wzPack = p.id; safe(() => save()); homeMark(); };
       strip.append(b);
     });
     c.append(strip, undoRow()); return c;
   }
   function layoutsCard() {
-    const c = mk('div', 'layout-card s2-card wz-home wz-lays'); c._lang = state.uiLang;
+    const c = mk('div', 'layout-card s2-card wz-home wz-lays'); c._lang = state.uiLang + shownNow();
     c.append(mk('div', 'card-title', L('Готові макети', 'Ready layouts')), mk('p', '', L('Лише розстановка: годинник і віджети стають красиво за один клік.', 'Only the arrangement: the clock and widgets line up nicely in one click.')));
     const strip = mk('div', 'wz-strip');
     LAYOUTS.forEach(P => {
       const b = mk('button', 'wz-tile wz-lay' + (state.wzLayout === P.id ? ' on' : '')); b.type = 'button'; b.dataset.id = P.id;
-      const pv = mk('span', 'wz-pv'); pv.append(thumb(P)); b.append(pv, mk('b', '', L(P.n[0], P.n[1])), mk('small', '', L(P.d[0], P.d[1])));
-      b.onclick = () => { if (busy) return; if (!undo) { undo = snap(); dirty(); } state.wzPack = ''; applyLayout(P.id, () => { placeBrand(); safe(() => save()); homeMark(); }); homeMark(); };
+      const pv = mk('span', 'wz-pv'); pv.append(thumb(P, shownNow())); b.append(pv, mk('b', '', L(P.n[0], P.n[1])), mk('small', '', L(P.d[0], P.d[1])));
+      b.onclick = () => { mark(); state.wzPack = ''; applyLayout(P.id); homeMark(); };
       strip.append(b);
     });
     const row = undoRow(), td = mk('button', 'wide-btn', L('Рівні колонки', 'Neat columns')); td.type = 'button'; td.title = L('Теперішні віджети стануть рівними колонками, годинник не рухається', 'The widgets you have now line up in columns, the clock stays');
-    td.onclick = () => { if (busy) return; const u = snap(); if (window.ydTidy && ydTidy()) { if (!undo) undo = u; dirty(); } };
+    td.onclick = () => { const u = snap(); if (window.ydTidy && ydTidy()) { if (!undo) undo = u; dirty(); } };
     row.prepend(td); c.append(strip, row); return c;
   }
   /* HOME has the ready desktops, WIDGETS has the layouts */
   function homeCard() {
     [['home', '.wz-packs', packsCard], ['widgets', '.wz-lays', layoutsCard]].forEach(([p, q, make]) => {
       const pg = document.querySelector('.editor-page[data-page="' + p + '"]'); if (!pg || (p === 'home' && pg.childElementCount < 2)) return;
-      const c = pg.querySelector(q); if (c && c._lang === state.uiLang) return;
+      const c = pg.querySelector(q); if (c && c._lang === state.uiLang + (p === 'widgets' ? shownNow() : '')) return;
       if (c) c.remove(); pg.append(make());
     });
     homeMark();
