@@ -99,13 +99,42 @@ static unsafe class Test
             for (int i = 0; i < c.Places.Count; i++) for (int j = i + 1; j < c.Places.Count; j++) { Place a = c.Places[i], b = c.Places[j]; if (a.X < b.X + b.W * K && b.X < a.X + a.W * K && a.Y < b.Y + b.H * K && b.Y < a.Y + a.H * K) { Console.WriteLine($"{a.Key} lies on {b.Key}"); bad++; } }
             v.Dirty = true; t.Fit(1920, 1080); app.Frame(v, app.Now, true, t.Fb); GL.BindFramebuffer(GL.FRAMEBUFFER, t.Fb); Save(Path.Combine(dir, $"desk{n++}.png"), 1920, 1080);
         }
+        // the widget styles (layout 0 and 1 in each) and smart stacks with their menu
+        for (int st = 1; st <= 3; st++) for (int li = 0; li < 2; li++)
+        {
+            c.Style = st; c.Places.Clear(); c.Places.AddRange(Array.ConvertAll(all[li], o => o.Copy())); app.Desk.Arrange();
+            v.Dirty = true; t.Fit(1920, 1080); app.Frame(v, app.Now, true, t.Fb); GL.BindFramebuffer(GL.FRAMEBUFFER, t.Fb); Save(Path.Combine(dir, $"style{st}-{li}.png"), 1920, 1080);
+        }
+        Ok2(Look.DotsW("12:45", 7) > 0, "dot numbers", ref bad);
+        for (int st = 0; st <= 3; st++)
+        {
+            const int K = Desk.K; c.Style = st; c.Places.Clear();
+            var s1 = new Place { Key = "stack", Stk = new() { "now", "cal", "pc" }, X = 0, Y = 0, W = 2 }; var s2 = new Place { Key = "stack", Stk = new() { "timer", "face", "bat" }, X = 3 * K, Y = 0 }; var s3 = new Place { Key = "stack", Stk = new() { "cal", "wx", "rem" }, X = 5 * K, Y = 0, W = 2, H = 2, At = 1 };
+            c.Places.AddRange(new[] { new Place { Key = "clock", X = 3 * K, Y = 2 * K, W = 4 }, s1, s2, s3 }); app.Desk.Arrange();
+            Ok2(Desk.SizesOf(s1).Length > 0 && Array.IndexOf(Desk.SizesOf(s2), (1, 1)) >= 0 && Array.IndexOf(Desk.SizesOf(s2), (2, 2)) < 0, "stack sizes: only the ones every widget has", ref bad);
+            if (st == 0)
+            {
+                Ok2(app.Desk.Has("face") && app.Desk.Joiners(s2).Exists(w => w.Key == "note") && !app.Desk.Joiners(s2).Exists(w => w.Key == "clock"), "stack: has / joiners", ref bad);
+                app.Desk.StackAdd(s1, "tasks"); Ok2(s1.Stk.Count == 4 && s1.Shown == "tasks", "stack: add", ref bad); app.Desk.StackOut(s1); Ok2(s1.Stk.Count == 3 && c.Places.Exists(p => p.Key == "tasks"), "stack: take out stands next to it", ref bad);
+                app.Desk.Toggle("tasks"); s1.At = 0;
+            }
+            app.Desk.Pose(st == 1 ? s1 : s2, st == 2 ? "add" : "", st == 2 ? 700 : 300, 560);
+            v.Dirty = true; for (int i = 0; i < 3; i++) { v.Dirty = true; app.Frame(v, app.Now, true, t.Fb); } GL.BindFramebuffer(GL.FRAMEBUFFER, t.Fb); Save(Path.Combine(dir, $"stack-{st}.png"), 1920, 1080);
+            app.Desk.Pose(null, "", 0, 0);
+        }
+        c.Style = 0;
+        // profiles: a ready one is made from the desktop of now, switching back gives the widgets back
+        { c.Places.Clear(); c.Places.AddRange(Array.ConvertAll(all[0], o => o.Copy())); int was = c.Places.Count; c.Profs.Clear(); c.ProfCur = c.ProfBack = ""; var pf = app.Desk.Prof;
+          Prof g = pf.FromTpl("game"); Ok2(c.Profs.Count == 2 && c.ProfCur == g.Id && c.Style == 3 && c.Scene == "synth" && c.Places.Count == 4, "profile from a template", ref bad);
+          pf.Go(c.Profs[0]); Ok2(c.Places.Count == was && c.Style == 0, "profile: back to my desktop", ref bad); pf.FromTpl("work"); pf.Go(c.Profs[0]); g.Apps.Add(("obs64.exe", "OBS Studio")); }
         Mem("desktop"); bad += Shell(app, v, t, dir);
         var q = new View { Id = "panel", W = 1410, H = 960, Scale = 1.5f }; app.Desk.Panel.View = q; t.Fit(q.W, q.H);
-        foreach (string s in new[] { "wall", "wid", "look", "dock", "sys", "tasks", "rem", "note" })
+        foreach (string s in new[] { "wall", "wid", "look", "prof", "dock", "sys", "tasks", "rem", "note" })
         {
-            app.Desk.Panel.Test(s); for (int i = 0; i < (s == "wall" ? 17 : 1); i++) { q.Dirty = true; app.Frame(q, app.Now, true, t.Fb); }
+            app.Desk.Panel.Test(s); for (int i = 0; i < (s == "wall" || s == "prof" ? 17 : 1); i++) { q.Dirty = true; app.Frame(q, app.Now, true, t.Fb); }
             GL.BindFramebuffer(GL.FRAMEBUFFER, t.Fb); Save(Path.Combine(dir, "panel-" + s + ".png"), q.W, q.H);
         }
+        app.Desk.Panel.Test("prof", c.Profs[1].Id); for (int i = 0; i < 3; i++) { q.Dirty = true; app.Frame(q, app.Now, true, t.Fb); } GL.BindFramebuffer(GL.FRAMEBUFFER, t.Fb); Save(Path.Combine(dir, "panel-prof-edit.png"), q.W, q.H);
         uint e = GL.GetError(); Console.WriteLine("gl error " + e + ", layout problems " + bad); Mem("panel"); return (int)e + bad;
     }
 
@@ -155,7 +184,9 @@ static unsafe class Test
         {
             ("idle", "", dock, "", -1, -1), ("hover", "", dock, "", 960, 520), ("prev", "prev", dock, Hash("Google Chrome"), 900, 520), ("menu", "menu", dock, "g:o", 1100, 520),
             ("sound", "snd", bar, "", 1500, 10), ("cal", "cal", bar, "", 1620, 10), ("wall", "wall", bar, "", 160, 10), ("brand", "brand", bar, "", 50, 10), ("apps", "apps", dock, "", -1, -1), ("find", "apps", dock, "te", -1, -1),
+            ("calc", "apps", dock, "12*7+15%", -1, -1), ("search", "apps", dock, "му", -1, -1), ("search2", "apps", bar, "ігр", -1, -1),
         };
+        Files.Fake(@"C:\Users\u\Music\Мураха - демо.mp3", @"C:\Users\u\Documents\Музей квитки.pdf", @"C:\Users\u\Downloads\ігри-список.txt", @"C:\Users\u\Desktop\Telegram-фото.png");
         foreach (var p in poses)
         {
             app.Desk.Shell.Pose(p.pop, p.pv, p.key, p.x, p.y);
@@ -166,4 +197,5 @@ static unsafe class Test
         return 0;
     }
     static string Hash(string s) => TaskSys.Hash(s);
+    static void Ok2(bool ok, string what, ref int bad) { Console.WriteLine((ok ? "ok    " : "FAIL  ") + what); if (!ok) bad++; }
 }

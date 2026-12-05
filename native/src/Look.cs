@@ -1,0 +1,65 @@
+using System;
+
+namespace Yamato;
+
+/// <summary>The widget styles (Config.Style): 0 Yamato (coloured glass), 1 iOS (frosted, no colour), 2 Pixel (a solid tonal surface, very round), 3 Nothing (black, red, dot-matrix numbers).
+/// Same names and order as state.ys of the web version.</summary>
+static class Look
+{
+    public static readonly string[] Ua = { "Yamato", "iOS", "Pixel", "Nothing" }, En = Ua;
+    public const uint Red = 0xFFD71921;
+    /// <summary>the corner radius against the size of a block</summary>
+    public static float Round(int s) => s switch { 1 => .2f, 2 => .25f, 3 => .17f, _ => .17f };
+    /// <summary>the two colours the widgets draw with</summary>
+    public static (uint a, uint b) Ink(int s, uint a, uint b) => s switch
+    {
+        1 => (Col.Mix(a, Col.White, .18f), Col.Mix(b, Col.White, .18f)),
+        2 => (Col.Mix(a, Col.White, .45f), Col.Mix(b, Col.White, .55f)),
+        3 => (Red, 0xFFF0F0F0),
+        _ => (a, b),
+    };
+    /// <summary>the card under a widget, at 0, 0 (Canvas.Dx / Dy say where)</summary>
+    public static void Card(Canvas c, int s, float w, float h, float r, float hov, bool drag, uint a, uint b, bool glow)
+    {
+        switch (s)
+        {
+            case 1:   // iOS: frosted glass without colour, a hairline edge
+                c.Shadow(0, 10, w, h, r, drag ? 36 : 26, drag ? 0x60000000u : 0x34000000u);
+                c.Glass(0, 0, w, h, r, Col.A(Col.White, .08f + hov * .05f), Col.A(Col.White, .05f + hov * .05f), .44f - hov * .05f);
+                c.Line(0, 0, w, h, r, 1, 0x22FFFFFF); break;
+            case 2:   // Pixel (Material You): an even tonal surface made of the accent
+                c.Shadow(0, 6, w, h, r, drag ? 30 : 18, drag ? 0x58000000u : 0x2C000000u);
+                c.Glass(0, 0, w, h, r, Col.A(a, .3f), Col.A(b, .22f), .5f);
+                c.Rect(0, 0, w, h, r, Col.A(Col.Mix(a, 0xFF15171F, .8f), .87f - hov * .07f)); break;
+            case 3:   // Nothing: black with a thin grey edge
+                c.Shadow(0, 8, w, h, r, drag ? 30 : 20, drag ? 0x70000000u : 0x4C000000u);
+                c.Rect(0, 0, w, h, r, Col.A(0xFF0A0A0B, .94f)); c.Line(0, 0, w, h, r, 1, Col.A(Col.White, .13f + hov * .12f)); break;
+            default:
+                c.Shadow(0, 8, w, h, r, drag ? 34 : 22, drag ? 0x70000000u : 0x48000000u); float g = glow ? 1 : 0;
+                c.Glass(0, 0, w, h, r, Col.A(a, (.26f + hov * .08f) * g), Col.A(b, (.24f + hov * .08f) * g), .30f - hov * .05f); break;
+        }
+    }
+
+    /* ------------------------------------------------ the dot-matrix numbers of the Nothing style: 5 x 7 dots ------------------------------------------------ */
+    static readonly string[] digits =
+    {
+        "01110100011001110101110011000101110", "00100011000010000100001000010001110", "01110100010000100010001000100011111", "11111000100010000010000011000101110", "00010001100101010010111110001000010",
+        "11111100001111000001000011000101110", "00110010001000011110100011000101110", "11111000010001000100010000100001000", "01110100011000101110100011000101110", "01110100011000101111000010001001100",
+    };
+    static int Cols(char ch) => ch == ':' || ch == '.' ? 1 : ch == ' ' ? 2 : 5;
+    /// <summary>the width of a number drawn with dots h tall</summary>
+    public static float DotsW(string s, float h) { float k = h / 7; int n = 0; foreach (char ch in s) n += Cols(ch) + 1; return Math.Max(0, n - 1) * k; }
+    /// <summary>digits, ':' and '.' as round dots; y = the top, align 0 left / 1 centre / 2 right</summary>
+    public static void Dots(Canvas c, string s, float x, float y, float h, uint col, int align = 0, uint off = 0)
+    {
+        float k = h / 7, r = k * .43f; if (align > 0) x -= DotsW(s, h) * (align == 1 ? .5f : 1);
+        foreach (char ch in s)
+        {
+            int cols = Cols(ch);
+            if (ch is >= '0' and <= '9') { string m = digits[ch - '0']; for (int j = 0; j < 7; j++) for (int i = 0; i < 5; i++) { bool on = m[j * 5 + i] == '1'; if (on || off != 0) c.Dot(x + (i + .5f) * k, y + (j + .5f) * k, r, on ? col : off); } }
+            else if (ch == ':') { c.Dot(x + k * .5f, y + 2.5f * k, r, col); c.Dot(x + k * .5f, y + 4.5f * k, r, col); }
+            else if (ch == '.') c.Dot(x + k * .5f, y + 6.5f * k, r, col);
+            x += (cols + 1) * k;
+        }
+    }
+}

@@ -81,7 +81,9 @@ sealed class Shell
         Sync(); if (T == null) return;
         if (T.Fresh) { T.Fresh = false; Fill(); Mark(); if (desk.Panel.View != null) desk.Panel.View.Dirty = true; }
         int mm = DateTime.Now.Minute; if (mm != minute) { minute = mm; if (Bar != null) Bar.Dirty = true; }
+        if (pop == "apps" && popV != null && Files.Gen != filesGen) { filesGen = Files.Gen; popV.Dirty = true; }   // the files were read: the results get them
     }
+    int filesGen;
     public void Step(float dt)
     {
         if (T == null) return;
@@ -342,7 +344,7 @@ sealed class Shell
         if (pop != "" && popV != v) ClosePop();
         pop = kind; popV = v; popKey = key; popAx = ax; popAy = ay; calM = 0; app.P.Watch(v); v.Dirty = true; app.Animate();
         if (kind == "snd") T.Ask("snd");
-        if (kind == "apps") { query = ""; sel = 0; row = 0; lit = false; app.P.Keys(v); if (T.Apps.Count == 0) T.Ask("apps"); }
+        if (kind == "apps") { query = ""; sel = 0; row = 0; lit = false; app.P.Keys(v); if (T.Apps.Count == 0) T.Ask("apps"); Files.Warm(); }
     }
     void ClosePop()
     {
@@ -435,17 +437,79 @@ sealed class Shell
     }
     uint AppTex(TApp a) { if (tex.TryGetValue(a.Id, out uint t)) return t; if (a.Path != "") T.Want(a.Id, a.Path); return 0; }
     void Start(TApp a) { ClosePop(); T.Launch(a.Path); if (Pinned(a.Id)) { bounce[a.Id] = app.Now; app.Animate(1.3); } }
+
+    /* ------------------------------------------------ the search: with a word typed the list shows everything that fits (Alt+Space opens it too) ------------------------------------------------ */
+    sealed class Hit { public string T = "", Sub = "", Ico = global::Yamato.Ico.Grid; public TApp App; public Action F; public bool Keep; }
+    List<Hit> hits = new(); string hitSig = ""; const float HR = 46; const int HN = 7;
+    static bool Fits(string name, string q, out int rank)
+    {
+        rank = 9; int i = name.IndexOf(q, StringComparison.CurrentCultureIgnoreCase); if (i < 0) return false;
+        rank = i == 0 ? 0 : char.IsLetterOrDigit(name[i - 1]) ? 2 : 1; return true;
+    }
+    List<Hit> Hits()
+    {
+        string q = query.Trim(); string sig = T.Apps.Count + "|" + q + "|" + Files.Gen + "|" + C.Profs.Count + "|" + C.Scene + "|" + C.Places.Count + "|" + C.ProfCur; if (sig == hitSig) return hits; hitSig = sig;
+        var l = new List<Hit>(); if (q == "") return hits = l;
+        // a sum: 12*7+1, 15% ...
+        if (q.IndexOfAny(new[] { '+', '-', '*', '/', '×', '÷', '−', '%' }) > 0 && q.IndexOfAny("0123456789".ToCharArray()) >= 0) { double r = Calc.Eval(q); if (!double.IsNaN(r) && !double.IsInfinity(r)) { string s = Calc.Nice(r); l.Add(new Hit { T = "= " + s, Sub = L("Enter: далі рахувати з цим", "Enter: go on from this"), Ico = Ico.Sum, Keep = true, F = () => { query = s.Replace(" ", "").Replace('−', '-'); sel = 0; } }); } }
+        // programs: the best ones first
+        int n = 0; foreach (TApp a in Found()) { if (n++ == 6) break; TApp ap = a; l.Add(new Hit { T = a.Name, Sub = L("Програма", "Program"), App = a, F = () => Start(ap) }); }
+        // Yamato itself: the profiles, the pages of the settings, the wallpapers, the widgets, a few commands
+        var mine = new List<(int r, Hit h)>(); void Add(string name, string keys, Hit h) { if (Fits(name, q, out int r) || Fits(keys, q, out r) && r <= 1 && (r = r + 3) > 0) mine.Add((r, h)); }   // the extra words count only from the start of a word
+        foreach (Prof p in C.Profs) { Prof pp = p; Add(p.Name, L("профіль", "profile"), new Hit { T = p.Name, Sub = p.Id == C.ProfCur ? L("Профіль · увімкнено", "Profile · on") : L("Профіль", "Profile"), Ico = Profiles.IcoOf(p.Ico), F = () => { ClosePop(); desk.Prof.Go(pp); } }); }
+        foreach (var (id, ico, ua, en, keys) in Pages) { string pid = id; Add(L(ua, en), keys, new Hit { T = L(ua, en), Sub = L("Налаштування", "Settings"), Ico = ico, F = () => { ClosePop(); desk.Panel.Show(pid); } }); }
+        foreach (var d in Scenes.All) { string k = d.Key; Add(C.En ? d.En : d.Ua, L("шпалери", "wallpaper") + " " + d.Key, new Hit { T = C.En ? d.En : d.Ua, Sub = C.Scene == k ? L("Шпалери · зараз", "Wallpaper · now") : L("Шпалери", "Wallpaper"), Ico = Ico.Picture, Keep = true, F = () => { C.Scene = k; app.Save(); app.Animate(); hitSig = ""; } }); }
+        foreach (Widget w in Widget.All) { string k = w.Key; bool on = desk.Has(k); Add(C.En ? w.En : w.Ua, L("віджет", "widget"), new Hit { T = C.En ? w.En : w.Ua, Sub = on ? L("Віджет · на столі, Enter прибере", "Widget · on the desktop, Enter removes") : L("Віджет · Enter додасть", "Widget · Enter adds"), Ico = w.Icon, Keep = true, F = () => { desk.Toggle(k); hitSig = ""; } }); }
+        for (int i = 0; i < 4; i++) { int s = i; Add(L("Стиль віджетів ", "Widget style ") + Look.Ua[i], L("вигляд", "look"), new Hit { T = L("Стиль віджетів: ", "Widget style: ") + Look.Ua[i], Sub = C.Style == i ? L("Вигляд · зараз", "Look · now") : L("Вигляд", "Look"), Ico = Ico.Drop, Keep = true, F = () => { C.Style = s; app.Save(); app.Animate(.6); hitSig = ""; } }); }
+        Add(L("Наступні шпалери", "Next wallpaper"), "next", new Hit { T = L("Наступні шпалери", "Next wallpaper"), Sub = L("Дія", "Action"), Ico = Ico.Next, Keep = true, F = () => { desk.Command("next"); hitSig = ""; } });
+        Add(L("Закріпити віджети", "Lock the widgets"), "lock", new Hit { T = C.Locked ? L("Відкріпити віджети", "Unlock the widgets") : L("Закріпити віджети", "Lock the widgets"), Sub = L("Дія", "Action"), Ico = Ico.Check, Keep = true, F = () => { C.Locked = !C.Locked; app.Save(); hitSig = ""; } });
+        Add(L("Вимкнути Yamato", "Turn Yamato off"), "quit exit", new Hit { T = L("Вимкнути Yamato", "Turn Yamato off"), Sub = L("Дія", "Action"), Ico = Ico.Close, F = () => app.P.Quit = true });
+        mine.Sort((x, y) => x.r - y.r); foreach (var m in mine) { if (l.Count >= 30) break; l.Add(m.h); }
+        // files by name: the desktop, documents, downloads, pictures, music, videos
+        foreach (var f in Files.Find(q, 8)) { string path = f.p; l.Add(new Hit { T = f.n, Sub = f.where, Ico = f.dir ? Ico.Folder : Ico.File, F = () => { ClosePop(); T.Launch(path); } }); }
+        return hits = l;
+    }
+    /// <summary>the pages of the settings the search knows, with more words that lead to them</summary>
+    static readonly (string id, string ico, string ua, string en, string keys)[] Pages =
+    {
+        ("wall", Ico.Picture, "Шпалери", "Wallpapers", "wallpaper шпалери фон картинка відео video background"), ("wid", Ico.Grid, "Віджети", "Widgets", "widgets віджети додати add"),
+        ("look", Ico.Drop, "Вигляд", "Look", "look style стиль колір colour color iOS Pixel Nothing годинник clock"), ("prof", Ico.User, "Профілі", "Profiles", "profiles профілі робота ігри музика work games music"),
+        ("dock", Ico.Dock, "Док і бар", "Dock and bar", "dock bar док бар панель taskbar"), ("sys", Ico.Gear, "Система", "System", "system система мова language fps автозапуск"),
+        ("tasks", Ico.Check, "Задачі", "Tasks", "tasks задачі todo справи"), ("rem", Ico.Bell, "Нагадування", "Reminders", "reminders нагадування"), ("note", Ico.Pen, "Нотатка", "Note", "note нотатка"),
+    };
+    void Results(Canvas c, Ui ui, List<Hit> l, float x, float y, float w, uint a)
+    {
+        row = Math.Clamp(row, 0, Math.Max(0, l.Count - HN)); if (sel < row) row = sel; else if (sel >= row + HN) row = sel - HN + 1;
+        for (int i = row; i < l.Count && i < row + HN; i++)
+        {
+            Hit hit = l[i]; float ry = y + (i - row) * HR; Action f = hit.F; bool keep = hit.Keep; int at = i;
+            float hv = ui.Button(c, "ph" + i, x, ry, w, HR - 4, () => { sel = at; if (!keep) ClosePop(); f?.Invoke(); Mark(); });
+            bool on = i == sel; if (hv > 0 || on) c.Rect(x, ry, w, HR - 4, 12, Col.A(on ? a : Col.White, on ? .3f + hv * .06f : hv * .1f));
+            if (hit.App != null) { uint t = AppTex(hit.App); if (t != 0) Img(c, hit.App.Id, t, x + 8, ry + 5, 32); else { c.Grad(x + 9, ry + 6, 30, 30, 9, Col.Mix(a, 0xFF202634, .25f), 0xFF2A3040, 60); c.Text(hit.T.Substring(0, 1).ToUpperInvariant(), x + 24, ry + 27, 15, Col.White, 3, 1); } }
+            else { c.Rect(x + 9, ry + 6, 30, 30, 9, 0x1CFFFFFF); c.Icon(hit.Ico, x + 15, ry + 12, 18, 0xE8FFFFFF); }
+            float sw = MathF.Min(c.Measure(hit.Sub, 12.5f, 1), w * .42f); c.Text(hit.T, x + 52, ry + 27, 15, Col.White, on ? 2 : 1, 0, w - 76 - sw); c.Text(hit.Sub, x + w - 14, ry + 27, 12.5f, 0x90FFFFFF, 1, 2, w * .42f);
+        }
+        if (l.Count == 0) c.Text(L("Нічого не знайдено", "Nothing found"), x + w / 2, y + HN * HR / 2, 15, 0x90FFFFFF, 1, 1);
+    }
     void Apps(View v, Canvas c, Ui ui, uint a, uint b)
     {
-        Upload(); var l = Found(); int rows = (l.Count + AC - 1) / AC; row = Math.Clamp(row, 0, Math.Max(0, rows - AR)); sel = Math.Clamp(sel, 0, Math.Max(0, l.Count - 1));
+        Upload(); bool search = query.Trim() != ""; var l = Found(); var hl = search ? Hits() : null; int rows = (l.Count + AC - 1) / AC;
+        if (!search) { row = Math.Clamp(row, 0, Math.Max(0, rows - AR)); sel = Math.Clamp(sel, 0, Math.Max(0, l.Count - 1)); } else sel = Math.Clamp(sel, 0, Math.Max(0, hl.Count - 1));
         float w = AC * ACW + 40, h = AH, x = MathF.Round((v.LW - w) / 2), y = MathF.Round(v == Dock ? top - 16 - h : BH + 8);
         Sheet(c, ui, x, y, w, h, a, b);
         // the search line: the keys go here while the list is open (the windows never take the focus: a keyboard hook brings them)
         float fx = x + 20, fy = y + 22, fw = w - 40, fh = 44;
         c.Rect(fx, fy, fw, fh, 14, 0x1AFFFFFF); c.Line(fx, fy, fw, fh, 14, 1, 0x1CFFFFFF); c.Icon(Ico.Search, fx + 14, fy + 12, 20, 0xB0FFFFFF);
-        if (query == "") c.Text(L("Пошук програм: просто друкуйте", "Find a program: just type"), fx + 46, fy + 28, 15, 0x80FFFFFF, 1);
+        if (query == "") c.Text(L("Пошук: програми, файли, налаштування, шпалери… просто друкуйте", "Search programs, files, settings, wallpapers… just type"), fx + 46, fy + 28, 15, 0x80FFFFFF, 1, 0, fw - 60);
         else { float tw = c.Text(query, fx + 46, fy + 28, 15, Col.White, 2, 0, fw - 70); c.Rect(fx + 47 + MathF.Min(tw, fw - 70), fy + 12, 2, 20, 1, Col.A(a, .95f)); }
         float gx = x + 20, gy = fy + fh + 14;
+        if (search)
+        {
+            Results(c, ui, hl, gx, gy, w - 40, a); float fy2 = y + h - 42;
+            c.Text(hl.Count + " " + L("знайдено", "found") + (Files.Busy ? L(" · ще шукаю у файлах…", " · still looking in the files…") : ""), x + 24, fy2 + 23.5f, 12.5f, 0x80FFFFFF, 1);
+            c.Text(L("↑ ↓ вибрати · Enter відкрити · Esc закрити", "↑ ↓ pick · Enter open · Esc close"), x + w - 24, fy2 + 23.5f, 12.5f, 0x80FFFFFF, 1, 2);
+            return;
+        }
         if (l.Count == 0) c.Text(T.Apps.Count == 0 ? L("Збираю програми…", "Looking for programs…") : L("Нічого не знайдено", "Nothing found"), x + w / 2, gy + AR * ACH / 2, 15, 0x90FFFFFF, 1, 1);
         for (int i = row * AC, end = Math.Min(l.Count, (row + AR) * AC); i < end; i++)
         {
@@ -471,13 +535,22 @@ sealed class Shell
     }
     void AppsKey(Ev e, int n)
     {
-        var l = Found();
+        var l = Found(); bool search = query.Trim() != "";
         if (e == Ev.Char)
         {
             if (n == 8) { if (query.Length > 0) query = query.Substring(0, query.Length - 1); sel = 0; row = 0; }
-            else if (n == 13) { if (l.Count > 0) Start(l[Math.Clamp(sel, 0, l.Count - 1)]); }
-            else if (n >= 32 && query.Length < 40) { query += (char)n; sel = 0; row = 0; }
+            else if (n == 13)
+            {
+                if (search) { var hl = Hits(); if (hl.Count > 0) { Hit hit = hl[Math.Clamp(sel, 0, hl.Count - 1)]; if (!hit.Keep) ClosePop(); hit.F?.Invoke(); Mark(); } }
+                else if (l.Count > 0) Start(l[Math.Clamp(sel, 0, l.Count - 1)]);
+            }
+            else if (n >= 32 && query.Length < 60) { query += (char)n; sel = 0; row = 0; }
             return;
+        }
+        if (search)   // the list of results: up and down
+        {
+            int c = Hits().Count; if (n == 6) { ClosePop(); return; }
+            sel = Math.Clamp(n switch { 7 or 1 => sel - 1, 8 or 2 => sel + 1, 9 => sel - HN, 10 => sel + HN, 3 => 0, 4 => c - 1, _ => sel }, 0, Math.Max(0, c - 1)); return;
         }
         int to = sel;
         switch (n)
@@ -533,6 +606,12 @@ sealed class Shell
         switch (kind)
         {
             case "brand":
+                if (C.Profs.Count > 0)
+                {
+                    foreach (Prof p in C.Profs) { Prof q = p; l.Add(new Row { T = p.Name, On = p.Id == C.ProfCur, F = () => desk.Prof.Go(q) }); }
+                    l.Add(new Row { T = L("Профілі…", "Profiles…"), F = () => desk.Panel.Show("prof") }); l.Add(new Row { Sep = true });
+                }
+                l.Add(new Row { T = L("Пошук…   Alt+Пробіл", "Search…   Alt+Space"), F = ToggleApps });
                 l.Add(new Row { T = L("Налаштування Yamato", "Yamato settings"), F = () => desk.Panel.Show() }); l.Add(new Row { T = L("Шпалери…", "Wallpapers…"), F = () => desk.Panel.Show("wall") });
                 l.Add(new Row { T = L("Віджети…", "Widgets…"), F = () => desk.Panel.Show("wid") }); l.Add(new Row { T = L("Док і бар…", "Dock and bar…"), F = () => desk.Panel.Show("dock") }); l.Add(new Row { Sep = true });
                 l.Add(new Row { T = L("Закріпити віджети", "Lock the widgets"), On = C.Locked, F = () => { C.Locked = !C.Locked; app.Save(); } });
@@ -632,9 +711,9 @@ sealed class Shell
     public void Input(View v, Ui ui, Ev e, float x, float y, int n)
     {
         if (T == null) return;
-        if (e == Ev.Key && n == 100) { ToggleApps(); return; }
+        if (e == Ev.Key && n is 100 or 101) { ToggleApps(); return; }   // the Windows key alone, Alt+Space
         if (e is Ev.Key or Ev.Char) { if (pop == "apps") { AppsKey(e, n); if (popV != null) popV.Dirty = true; app.Animate(); } return; }
-        if (e == Ev.Wheel && pop == "apps" && popV == v && InPop(x, y)) { row -= n; v.Dirty = true; app.Animate(); return; }
+        if (e == Ev.Wheel && pop == "apps" && popV == v && InPop(x, y)) { if (query.Trim() != "") sel = Math.Max(0, sel - n); else row -= n; v.Dirty = true; app.Animate(); return; }
         if (e == Ev.Down && pop != "" && popV != v) ClosePop();
         if (v == Dock) DockInput(v, ui, e, x, y, n); else BarInput(v, ui, e, x, y, n);
         v.Dirty = true; app.Animate();

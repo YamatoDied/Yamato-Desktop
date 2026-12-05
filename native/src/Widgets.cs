@@ -6,7 +6,7 @@ namespace Yamato;
 /// <summary>what a widget gets when it draws itself: W x H logical pixels, Bw x Bh blocks, S = size of a block against the usual one, A and B = the colours</summary>
 struct Draw
 {
-    public Canvas C; public Ui Ui; public App App; public Data Data; public float W, H, S, Hover; public int Bw, Bh; public uint A, B;
+    public Canvas C; public Ui Ui; public App App; public Data Data; public float W, H, S, Hover; public int Bw, Bh, Style; public uint A, B;
     public readonly string T(string uk, string en) => App.C.En ? en : uk;
     /// <summary>a round button with an icon</summary>
     public readonly void Btn(string id, string ico, float cx, float cy, float r, Action f, bool strong = false)
@@ -44,10 +44,39 @@ sealed class Clock : Widget
     public override bool Live(Config c, Data d, int s) => c.Sec || s == 0;
     public override void Draw(in Draw d)
     {
-        DateTime t = DateTime.Now; string s = Time(d.App.C, t); if (d.App.C.Sec) s += t.Second.ToString(":00"); float w1 = d.C.Measure(s, 100, 2) / 100, size = MathF.Min(d.W * .96f / w1, d.H * (d.Bh == 1 ? .86f : .72f)), cap = size * d.C.Font.Face(2).CapH, ds = MathF.Max(13, MathF.Min(size * .17f, 30)), y = (d.H + cap + ds * 1.4f) / 2, x = d.W / 2;
-        string date = DateText(d.App.C.En, t); float dy = y - cap - ds * .9f;
-        d.C.Text(date, x, dy + 1.5f, ds, 0x50000000, 2, 1, d.W); d.C.Text(date, x, dy, ds, 0xE8FFFFFF, 2, 1, d.W);
-        d.C.Text(s, x, y + 3, size, 0x38000000, 2, 1, 0, -size * .02f); d.C.Text(s, x, y, size, 0xFAFFFFFF, 2, 1, 0, -size * .02f, Col.A(Col.Mix(d.A, Col.White, .55f), .92f));
+        DateTime t = DateTime.Now; Config cf = d.App.C; string s = Time(cf, t); if (cf.Sec) s += t.Second.ToString(":00"); string date = DateText(cf.En, t); Canvas c = d.C; float x = d.W / 2;
+        switch (d.Style)
+        {
+            case 1:   // iOS lock screen: the date above, a heavy white time
+            {
+                float w1 = c.Measure(s, 100, 3, -3) / 100, size = MathF.Min(d.W * .94f / w1, d.H * (d.Bh == 1 ? .84f : .7f)), cap = size * c.Font.Face(3).CapH, ds = MathF.Max(13, MathF.Min(size * .16f, 28)), y = (d.H + cap + ds * 1.5f) / 2, dy = y - cap - ds;
+                c.Text(date, x, dy + 1.5f, ds, 0x48000000, 2, 1, d.W); c.Text(date, x, dy, ds, 0xEEFFFFFF, 2, 1, d.W);
+                c.Text(s, x, y + 3, size, 0x30000000, 3, 1, 0, -size * .03f); c.Text(s, x, y, size, 0xF4FFFFFF, 3, 1, 0, -size * .03f); return;
+            }
+            case 2:   // Pixel: hours in the light accent, minutes white; two lines when the widget is tall
+            {
+                int col = s.IndexOf(':'); string hh = s.Substring(0, col), mm = s.Substring(col + 1); uint ha = Col.Mix(d.A, Col.White, .15f);
+                if (d.Bh > 1)
+                {
+                    float w1 = MathF.Max(c.Measure(hh, 100, 2), c.Measure(mm, 100, 2)) / 100, size = MathF.Min(d.W * .9f / w1, d.H * .43f), cap = size * c.Font.Face(2).CapH, gap = size * .12f, y1 = (d.H - cap * 2 - gap) / 2 + cap - 6;
+                    c.Text(hh, x, y1, size, ha, 2, 1); c.Text(mm, x, y1 + cap + gap, size, 0xF4FFFFFF, 2, 1); c.Text(date, x, y1 + cap * 2 + gap + MathF.Max(18, size * .2f), MathF.Max(13, size * .12f), 0xD8FFFFFF, 1, 1, d.W); return;
+                }
+                float w2 = c.Measure(s, 100, 2) / 100, sz = MathF.Min(d.W * .92f / w2, d.H * .7f), cp = sz * c.Font.Face(2).CapH, ds = MathF.Max(13, MathF.Min(sz * .17f, 26)), yy = (d.H + cp - ds * 1.6f) / 2, x0 = x - c.Measure(s, sz, 2) / 2;
+                c.Text(hh, x0, yy, sz, ha, 2); c.Text(":" + mm, x0 + c.Measure(hh, sz, 2), yy, sz, 0xF4FFFFFF, 2); c.Text(date, x, yy + ds * 1.7f, ds, 0xD8FFFFFF, 1, 1, d.W); return;
+            }
+            case 3:   // Nothing: dot-matrix time, the date in spaced capitals after a red dot
+            {
+                float h = MathF.Min(d.H * (d.Bh == 1 ? .6f : .5f), d.W * .92f / MathF.Max(1, Look.DotsW(s, 1))), ds = MathF.Max(12, MathF.Min(h * .2f, 24)), top = (d.H - h - ds * 2.2f) / 2;
+                Look.Dots(c, s, x, top, h, 0xF4FFFFFF, 1); string dt = date.ToUpperInvariant();
+                float tw = c.Measure(dt, ds, 1, ds * .14f), bx = x - tw / 2 + ds * .5f, by = top + h + ds * 2f; c.Dot(bx - ds * .9f, by - ds * .36f, ds * .22f, Look.Red); c.Text(dt, bx, by, ds, 0xD8FFFFFF, 1, 0, 0, ds * .14f); return;
+            }
+        }
+        {
+            float w1 = c.Measure(s, 100, 2) / 100, size = MathF.Min(d.W * .96f / w1, d.H * (d.Bh == 1 ? .86f : .72f)), cap = size * c.Font.Face(2).CapH, ds = MathF.Max(13, MathF.Min(size * .17f, 30)), y = (d.H + cap + ds * 1.4f) / 2;
+            float dy = y - cap - ds * .9f;
+            c.Text(date, x, dy + 1.5f, ds, 0x50000000, 2, 1, d.W); c.Text(date, x, dy, ds, 0xE8FFFFFF, 2, 1, d.W);
+            c.Text(s, x, y + 3, size, 0x38000000, 2, 1, 0, -size * .02f); c.Text(s, x, y, size, 0xFAFFFFFF, 2, 1, 0, -size * .02f, Col.A(Col.Mix(d.A, Col.White, .55f), .92f));
+        }
     }
 }
 
@@ -61,6 +90,7 @@ sealed class Face : Widget
         for (int i = 0; i < 60; i++)
         {
             float a = i * MathF.Tau / 60, s = MathF.Sin(a), o = -MathF.Cos(a); bool h = i % 5 == 0;
+            if (d.Style == 3) { if (h || d.Bw > 1) c.Dot(cx + s * (r - 4 * k), cy + o * (r - 4 * k), (h ? 2.6f : 1.2f) * k, h ? (i == 0 ? Look.Red : 0xE8FFFFFF) : 0x58FFFFFF); continue; }   // Nothing: dots instead of lines
             if (h || d.Bw > 1) c.Hand(cx + s * (r - (h ? 7 : 4) * k), cy + o * (r - (h ? 7 : 4) * k), cx + s * r, cy + o * r, (h ? 2.6f : 1.3f) * k, h ? 0xD8FFFFFF : 0x60FFFFFF);
             if (h && d.Bw > 1) c.Text((i == 0 ? 12 : i / 5).ToString(), cx + s * (r - 20 * k), cy + o * (r - 20 * k) + 5 * k, 14 * k, 0xE8FFFFFF, 2, 1);
         }
@@ -78,7 +108,8 @@ sealed class Cal : Widget
         DateTime t = DateTime.Now; bool en = d.App.C.En; float p = Pad(d), s = d.S; Canvas c = d.C;
         if (d.Bh == 1)
         {
-            c.Text(Day(en, t), p, p + 13 * s, 14 * s, Col.Mix(d.A, Col.White, .35f), 2, 0, 136 * s); c.Text(t.Day.ToString(), p - 3 * s, p + 84 * s, 74 * s, Col.White, 0);
+            c.Text(Day(en, t), p, p + 13 * s, 14 * s, Col.Mix(d.A, Col.White, .35f), 2, 0, 136 * s);
+            if (d.Style == 3) Look.Dots(c, t.Day.ToString(), p, p + 26 * s, 60 * s, Col.White); else c.Text(t.Day.ToString(), p - 3 * s, p + 84 * s, 74 * s, Col.White, d.Style == 1 ? 3 : d.Style == 2 ? 1 : 0);
             c.Text(Month(en, t), p, d.H - p - 2, 15 * s, 0xC8FFFFFF, 1);
             if (d.Bw > 1) Grid(d, t, 160 * s, p - 2 * s, d.W - 160 * s - p, d.H - p * 2 + 4 * s, false);
         }

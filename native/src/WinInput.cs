@@ -80,7 +80,7 @@ sealed unsafe partial class Win
     [DllImport("user32.dll")] static extern nint GetKeyboardLayout(uint th);
     [DllImport("user32.dll")] static extern int ToUnicodeEx(uint vk, uint scan, byte* state, char* buf, int n, uint flags, nint hkl);
     [DllImport("user32.dll")] static extern void keybd_event(byte vk, byte scan, uint f, nint x);
-    W32.HookProc keyProc; nint khook; volatile View winKeyV, keysV; bool winHeld, winOther;
+    W32.HookProc keyProc; nint khook; volatile View winKeyV, keysV; bool winHeld, winOther, altSpace;
     public override void WinKey(View v) => winKeyV = v;
     public override void Keys(View v) => keysV = v;
     nint KeyHook(int code, nint wp, nint lp)
@@ -103,6 +103,14 @@ sealed unsafe partial class Win
             Add(v, Ev.Key, 0, 0, 100); return true;
         }
         if (winHeld) { if (down) winOther = true; return false; }
+        // Alt+Space: the search of Yamato (only while the dock or the bar is shown: not in a game). A mask key keeps the program in front from opening its window menu when Alt goes up
+        if (vk == 0x20 && up && altSpace && (k->Flags & 0x20) == 0) { altSpace = false; return true; }
+        if (vk == 0x20 && (k->Flags & 0x20) != 0 && winKeyV != null && GetAsyncKeyState(0x11) >= 0 && GetAsyncKeyState(0x10) >= 0)
+        {
+            if (down && !altSpace) { altSpace = true; keybd_event(0xE8, 0, 0, 0); keybd_event(0xE8, 0, 2, 0); Add(winKeyV, Ev.Key, 0, 0, 101); }
+            if (up) altSpace = false;
+            return true;
+        }
         View kv = keysV; if (kv == null || !down && !up) return false;
         if (GetAsyncKeyState(0x11) < 0 || GetAsyncKeyState(0x12) < 0) return false;   // Ctrl / Alt shortcuts stay the program's
         int key = vk switch { 0x1B => 6, 0x25 => 1, 0x27 => 2, 0x26 => 7, 0x28 => 8, 0x24 => 3, 0x23 => 4, 0x21 => 9, 0x22 => 10, _ => 0 };

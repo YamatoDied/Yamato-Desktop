@@ -1,0 +1,92 @@
+using System;
+using System.Collections.Generic;
+
+namespace Yamato;
+
+/// <summary>Profiles: whole desktops (wallpaper, colours, widget style, widgets) switched with one click, or by themselves while a game or a chosen program is in front.
+/// The same rules as prof6.js of the web version: the changes of a profile are kept in it (unless Lock), an automatic switch goes back when the program leaves.</summary>
+sealed class Profiles
+{
+    readonly App app; readonly Desk desk; Config C => app.C;
+    public Profiles(App a, Desk d) { app = a; desk = d; }
+    string L(string uk, string en) => C.T(uk, en);
+
+    /// <summary>ready profiles: what they put on the desktop</summary>
+    public static readonly (string id, string ua, string en, string ico, string scene, string pal, int style, bool game, (string k, int w, int h)[] wid)[] Tpl =
+    {
+        ("work", "Робота", "Work", "work", "glass", "mono", 1, false, new[] { ("clock", 4, 1), ("cal", 2, 1), ("tasks", 2, 1), ("rem", 2, 1), ("pc", 1, 1), ("act", 1, 1) }),
+        ("game", "Ігри", "Games", "game", "synth", "scene", 3, true, new[] { ("clock", 3, 1), ("pc", 2, 1), ("bat", 2, 1), ("now", 2, 1) }),
+        ("music", "Музика", "Music", "music", "waves", "scene", 2, false, new[] { ("clock", 4, 1), ("now", 2, 2), ("face", 2, 2) }),
+        ("calm", "Спокій", "Calm", "calm", "aurora", "scene", 0, false, new[] { ("clock", 4, 2), ("wx", 2, 1), ("cal", 1, 1), ("prog", 1, 1) }),
+    };
+    public static string IcoOf(string ic) => ic switch { "work" => Ico.Check, "game" => Ico.Pad, "music" => Ico.Music, "calm" => Ico.Drop, _ => Ico.User };
+
+    public Prof Cur => C.Profs.Find(p => p.Id == C.ProfCur);
+    public Prof Find(string id) => C.Profs.Find(p => p.Id == id);
+    static string NewId() => Guid.NewGuid().ToString("N").Substring(0, 8);
+
+    /// <summary>the desktop as it is now goes into the profile</summary>
+    public void Snap(Prof p)
+    {
+        p.Scene = C.Scene; p.Own = C.Own; p.Fit = C.Fit; p.Pal = C.Palette; p.C1 = C.C1; p.C2 = C.C2; p.Glow = C.Glow; p.Style = C.Style; p.Dim = C.Dim;
+        p.Places = C.Places.ConvertAll(x => x.Copy());
+    }
+    void Load(Prof p)
+    {
+        C.Scene = p.Scene == "own" && p.Own != "" ? "own" : Scenes.Find(p.Scene).Key; C.Own = p.Own; C.Fit = p.Fit; C.Palette = p.Pal; C.C1 = p.C1; C.C2 = p.C2; C.Glow = p.Glow; C.Style = p.Style; C.Dim = p.Dim;
+        C.Places.Clear(); C.Places.AddRange(p.Places.ConvertAll(x => x.Copy()));
+    }
+    /// <summary>the desktop before the first profile is never lost: it becomes "My desktop"</summary>
+    Prof Home()
+    {
+        Prof h = Cur; if (h != null) return h;
+        h = new Prof { Id = NewId(), Name = L("Мій стіл", "My desktop"), Ico = "home" }; Snap(h); C.Profs.Insert(0, h); C.ProfCur = h.Id; return h;
+    }
+    public void Go(Prof p, bool auto = false)
+    {
+        if (p == null) return; Prof cur = Home(); if (cur == p) return;
+        if (!cur.Lock) Snap(cur);
+        Load(p); C.ProfCur = p.Id; if (!auto) C.ProfBack = "";
+        desk.Arrange(); app.Save(); app.Animate(1); Log.Add("profile: " + p.Name + (auto ? " (by itself)" : ""));
+    }
+    /// <summary>a new profile of the desktop as it is now</summary>
+    public Prof Add()
+    {
+        Home(); int n = C.Profs.Count + 1; string name; do name = L("Профіль ", "Profile ") + n++; while (C.Profs.Exists(x => x.Name == name));
+        var p = new Prof { Id = NewId(), Name = name, Ico = "home" }; Snap(p); C.Profs.Add(p); C.ProfCur = p.Id; C.ProfBack = ""; app.Save(); return p;
+    }
+    /// <summary>a ready profile: made and switched on</summary>
+    public Prof FromTpl(string id)
+    {
+        int i = Array.FindIndex(Tpl, t => t.id == id); if (i < 0) return null; var t = Tpl[i];
+        Home(); var p = new Prof { Id = NewId(), Name = C.En ? t.en : t.ua, Ico = t.ico, Tp = t.id, Scene = t.scene, Pal = t.pal, Style = t.style, Game = t.game, C1 = C.C1, C2 = C.C2, Glow = C.Glow, Places = desk.Lay(t.wid) };
+        C.Profs.Add(p); Go(p); return p;
+    }
+    public void Remove(Prof p)
+    {
+        C.Profs.Remove(p); if (C.ProfCur == p.Id) C.ProfCur = ""; if (C.ProfBack == p.Id) C.ProfBack = ""; if (hot == p.Id) hot = ""; app.Save();
+    }
+    /// <summary>what the switch of a profile says under its name</summary>
+    public string Note(Prof p) => p.Id == C.ProfCur ? L("Увімкнено", "On") : p.Apps.Count > 0 ? L("Разом із ", "With ") + p.Apps[0].name + (p.Apps.Count > 1 ? " +" + (p.Apps.Count - 1) : "") : p.Game ? L("Разом із грою", "With a game") : L("Натисни, щоб увімкнути", "Click to switch on");
+
+    /* ------------------------------------------------ switching by itself ------------------------------------------------ */
+    static readonly HashSet<string> notGames = new() { "chrome.exe", "msedge.exe", "firefox.exe", "opera.exe", "opera_gx.exe", "brave.exe", "vivaldi.exe", "yandex.exe", "vlc.exe", "mpv.exe", "mpc-hc64.exe", "mpc-be64.exe", "potplayermini64.exe", "wmplayer.exe", "video.ui.exe", "applicationframehost.exe", "powerpnt.exe", "explorer.exe", "yamatocore.exe" };
+    string hot = "", want = ""; double wantAt; public bool Watch;   // Watch: the settings page of profiles is open (it lists the programs seen in front)
+    public readonly List<(string exe, string name)> Seen = new();
+    public void Tick()
+    {
+        bool rules = C.Profs.Exists(p => p.Game || p.Apps.Count > 0); desk.Data.FrontNeed = rules || hot != "" || Watch;
+        string exe = desk.Data.FrontExe; if (exe != "" && !notGames.Contains(exe) && !Seen.Exists(s => s.exe == exe)) { Seen.Insert(0, (exe, desk.Data.FrontName)); if (Seen.Count > 12) Seen.RemoveAt(12); }
+        if (!rules && hot == "") return;
+        bool game = exe != "" && !notGames.Contains(exe) && app.Views.Exists(v => v.Full);
+        Prof m = C.Profs.Find(p => p.Apps.Exists(a => a.exe == exe)) ?? (game ? C.Profs.Find(p => p.Game) : null);
+        string id = m?.Id ?? "";
+        // a rule starts at once, it ends after 4 s (Alt+Tab out of a game for a moment changes nothing)
+        if (id != want) { want = id; wantAt = app.Now; }
+        if (id == hot || id == "" && app.Now - wantAt < 4) return;
+        string was = hot; hot = id;
+        if (id != "") { if (C.ProfCur != id) { string from = C.ProfBack != "" ? C.ProfBack : Home().Id; Go(m, true); C.ProfBack = from; app.Save(); } }
+        else if (C.ProfBack != "" && C.ProfCur == was) { Prof b = Find(C.ProfBack); C.ProfBack = ""; if (b != null) Go(b, true); }
+        else C.ProfBack = "";
+    }
+}
