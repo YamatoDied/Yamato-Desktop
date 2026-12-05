@@ -95,12 +95,14 @@ static unsafe class Scenes
     /// <summary>the scenes that are not shown any more give their program back</summary>
     public static void Keep(HashSet<string> used) { foreach (string k in new List<string>(progs.Keys)) if (!used.Contains(k)) { GL.DeleteProgram(progs[k].P); progs.Remove(k); } }
 
+    /// <summary>the base pace of every living wallpaper (the user's wish 2026-12-05: livelier, not slow); the speed slider multiplies it</summary>
+    public const double Pace = 1.6;
     public static void Draw(string key, int w, int h, double time, float mx, float my, float day, in Tune t)
     {
         Prog p = Get(key); GL.UseProgram(p.P); GL.BindVertexArray(vao);
         for (int i = 0; i < 16; i++) specB[i] = (byte)(Math.Clamp(Music.Bars[i], 0, 1) * 255);
         GL.Bind(0, spec); GL.PixelStorei(GL.UNPACK_ALIGNMENT, 1); fixed (byte* b = specB) GL.TexSubImage2D(GL.TEXTURE_2D, 0, 0, 0, 16, 1, GL.RED, GL.UBYTE, b);
-        GL.Bind(1, noise); GL.Uniform2f(p.R, w, h); GL.Uniform1f(p.T, (float)(time % 14400 * t.Speed)); GL.Uniform2f(p.M, mx, my); GL.Uniform1f(p.D, day); GL.Uniform4f(p.A, Music.Lv, Music.B, Music.M, Music.H);
+        GL.Bind(1, noise); GL.Uniform2f(p.R, w, h); GL.Uniform1f(p.T, (float)(time % 14400 * t.Speed * Pace)); GL.Uniform2f(p.M, mx, my); GL.Uniform1f(p.D, day); GL.Uniform4f(p.A, Music.Lv, Music.B, Music.M, Music.H);
         void C(int l, uint c) => GL.Uniform3f(l, (c >> 16 & 255) / 255f, (c >> 8 & 255) / 255f, (c & 255) / 255f);
         C(p.G1, t.C1); C(p.G2, t.C2); GL.Uniform4f(p.GQ, t.Tint, t.Sat, t.Bright, t.Zoom); GL.DrawArrays(GL.TRIANGLES, 0, 3);
     }

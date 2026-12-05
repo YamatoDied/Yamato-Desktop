@@ -15,6 +15,7 @@ sealed class Config
     public bool En, Sync = true, Glow = true, Sec; public string Scene = "glass", Own = "", Palette = "scene"; public int Fit, Fps = 240, Dim; public bool Eco = true, H12, Music = true, Locked, SnapAll = true;
     public uint C1 = 0xFF7C5CFF, C2 = 0xFFFF4F9A; public readonly Dictionary<string, Tune> Tunes = new(); public readonly Dictionary<string, string> MonScene = new(); public readonly List<Place> Places = new();
     public readonly List<string> Tasks = new(); public readonly List<bool> Done = new(); public string Note = "";
+    public double WLat = double.NaN, WLon = double.NaN; public string WCity = ""; public bool WF;   // the weather place (NaN = by the IP address) and Fahrenheit
     public string Html = ""; public bool HtmlAuto;   // the web version this program took over: its exe (to give the desktop back) and whether it started with Windows
     string file; bool fresh; public bool Fresh => fresh;
     const int Ver = 3;   // 1: made only by the first tests, built again from state.json. 2: places in whole blocks (now in steps of Desk.K per block)
@@ -36,8 +37,10 @@ sealed class Config
         if (o["mon"] is JsonObject m) foreach (var k in m) MonScene[k.Key] = Scenes.Find(S(k.Value, "glass")).Key;
         if (o["tune"] is JsonObject t) foreach (var k in t) if (k.Value is JsonArray a && a.Count >= 4) MonTune(k.Key, a);
         if (o["w"] is JsonArray w) foreach (JsonNode n in w) if (n is JsonObject p) Places.Add(new Place { Key = S(p["k"], ""), Mon = S(p["m"], ""), X = I(p["x"], 0, 0, 240) * bk, Y = I(p["y"], 0, 0, 160) * bk, W = I(p["w"], 1, 1, 4), H = I(p["h"], 1, 1, 4) });
+        if (o["wx"] is JsonObject wx) Weather(wx);
         if (o["tasks"] is JsonArray q) foreach (JsonNode n in q) { string s = S(n, ""); if (s.Length > 1) { Tasks.Add(s.Substring(1)); Done.Add(s[0] == '+'); } }
     }
+    void Weather(JsonObject w) { double D(JsonNode n) { try { return n == null ? double.NaN : (double)n; } catch (Exception) { return double.NaN; } } WLat = D(w["lat"]); WLon = D(w["lon"]); WCity = S(w["city"], ""); WF = S(w["unit"], "C") == "F"; if (double.IsNaN(WLat) || double.IsNaN(WLon)) { WLat = WLon = double.NaN; WCity = ""; } }
     void MonTune(string key, JsonArray a) => Tunes[key] = new Tune { Speed = I(a[0], 100, 0, 300) / 100f, Zoom = I(a[1], 100, 50, 200) / 100f, Sat = I(a[2], 100, 0, 200) / 100f, Bright = I(a[3], 100, 20, 160) / 100f, C1 = Col.White, C2 = Col.White };
 
     /// <summary>the first start: what the user has in the web version. Its file is only read</summary>
@@ -56,6 +59,7 @@ sealed class Config
             if (s["daily"] is JsonObject d && d["tasks"] is JsonArray l) foreach (JsonNode n in l) if (n is JsonObject q && S(q["t"], "") != "") { Tasks.Add(S(q["t"], "")); Done.Add(B(q["d"], false)); }
             Note = S(s["note"], ""); if (Note == "" && s["nts"] is JsonObject nt && nt["l"] is JsonArray pages && pages.Count > 0) Note = S(pages[0], "");
             if (s["clk"] is JsonObject ck) Sec = B(ck["sec"], false);
+            if (s["weather"] is JsonObject we) { Weather(we); if (B(we["auto"], true)) { WLat = WLon = double.NaN; WCity = ""; } }
             if (s["eco"] is JsonObject ec) Eco = B(ec["a"], true);
             if (s["mons"] is JsonObject mo) Sync = B(mo["sync"], true);
             if (s["dsk"] is JsonObject dk) Locked = B(dk["lock"], false);
@@ -63,7 +67,7 @@ sealed class Config
             // the widgets the user sees there; they get a place on the grid when the monitors are known (X = Y = -1)
             if (s["hidden"] is JsonObject hid)
             {
-                var map = new (string web, string key, int w, int h)[] { ("heroGroup", "clock", 4, 1), ("analog", "face", 1, 1), ("face", "face", 1, 1), ("cal", "cal", 1, 1), ("nowp", "now", 2, 1), ("mediaPanel", "now", 2, 1), ("musicw", "now", 2, 1), ("sysPanel", "pc", 1, 1), ("rings", "pc", 1, 1), ("batr", "bat", 1, 1), ("pct", "bat", 1, 1), ("timer", "timer", 1, 1), ("daily", "tasks", 2, 1), ("notesPanel", "note", 2, 1) };
+                var map = new (string web, string key, int w, int h)[] { ("heroGroup", "clock", 4, 1), ("analog", "face", 1, 1), ("face", "face", 1, 1), ("cal", "cal", 1, 1), ("nowp", "now", 2, 1), ("mediaPanel", "now", 2, 1), ("musicw", "now", 2, 1), ("sysPanel", "pc", 1, 1), ("rings", "pc", 1, 1), ("batr", "bat", 1, 1), ("pct", "bat", 1, 1), ("timer", "timer", 1, 1), ("daily", "tasks", 2, 1), ("notesPanel", "note", 2, 1), ("weather", "wx", 2, 1), ("wxsq", "wx", 2, 1) };
                 foreach (var m in map) if (hid[m.web] != null && !B(hid[m.web], true) && !Places.Exists(p => p.Key == m.key)) Places.Add(new Place { Key = m.key, X = -1, Y = -1, W = m.w, H = m.h });
             }
             Log.Add($"imported from state.json: scene {Scene}, widgets {string.Join(" ", Places.ConvertAll(p => p.Key))}, language {(En ? "en" : "uk")}");
@@ -77,11 +81,12 @@ sealed class Config
         var mon = new JsonObject(); foreach (var k in MonScene) mon[k.Key] = k.Value;
         var tune = new JsonObject(); foreach (var k in Tunes) tune[k.Key] = new JsonArray((int)(k.Value.Speed * 100 + .5f), (int)(k.Value.Zoom * 100 + .5f), (int)(k.Value.Sat * 100 + .5f), (int)(k.Value.Bright * 100 + .5f));
         var w = new JsonArray(); foreach (Place p in Places) w.Add((JsonNode)new JsonObject { ["k"] = p.Key, ["m"] = p.Mon, ["x"] = p.X, ["y"] = p.Y, ["w"] = p.W, ["h"] = p.H });
+        var wxo = new JsonObject { ["city"] = WCity, ["unit"] = WF ? "F" : "C" }; if (!double.IsNaN(WLat)) { wxo["lat"] = WLat; wxo["lon"] = WLon; }
         var q = new JsonArray(); for (int i = 0; i < Tasks.Count; i++) q.Add((JsonNode)JsonValue.Create((Done[i] ? "+" : "-") + Tasks[i]));
         var o = new JsonObject
         {
             ["v"] = Ver, ["html"] = Html, ["htmlAuto"] = HtmlAuto, ["lang"] = En ? "en" : "uk", ["scene"] = Scene, ["own"] = Own, ["fit"] = Fit, ["fps"] = Fps, ["dim"] = Dim, ["eco"] = Eco, ["h12"] = H12, ["sec"] = Sec, ["music"] = Music, ["glow"] = Glow, ["sync"] = Sync, ["lock"] = Locked, ["pal"] = Palette,
-            ["c1"] = "#" + (C1 & 0xFFFFFF).ToString("x6"), ["c2"] = "#" + (C2 & 0xFFFFFF).ToString("x6"), ["note"] = Note, ["mon"] = mon, ["tune"] = tune, ["w"] = w, ["tasks"] = q
+            ["c1"] = "#" + (C1 & 0xFFFFFF).ToString("x6"), ["c2"] = "#" + (C2 & 0xFFFFFF).ToString("x6"), ["note"] = Note, ["mon"] = mon, ["tune"] = tune, ["w"] = w, ["tasks"] = q, ["wx"] = wxo
         };
         try { string t = file + ".tmp"; File.WriteAllText(t, o.ToJsonString()); if (File.Exists(file)) File.Copy(file, file + ".bak", true); File.Move(t, file, true); fresh = false; }
         catch (Exception e) { Log.Add("settings not saved: " + e.Message); }

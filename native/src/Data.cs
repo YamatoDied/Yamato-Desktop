@@ -13,14 +13,15 @@ sealed class Data
     public volatile bool Fresh; readonly App app; readonly Sys sys; readonly Thread th; volatile bool needPc, needNow, needBat, sleep; readonly AutoResetEvent wake = new(false);
     public float Cpu = -1, Gpu = -1, Ram, Disk; public double RamGb, RamAll, DiskGb, DiskAll; public int CpuT, GpuT, HistAt; public readonly float[] CpuH = new float[40], GpuH = new float[40];
     public volatile List<Dev> Bats = new();
+    public volatile Wx Wx; public volatile bool WxFail; volatile bool needWx; long wxNext; double ipLat = double.NaN, ipLon; string ipCity = "", wxSig = "";
     public string Title = "", Artist = ""; public bool Playing; public double Len, Pos; public long PosAt; volatile Pix art; uint tex; bool noArt; string artKey = "";
 
     public Data(App a) { app = a; sys = OperatingSystem.IsWindows() ? new WinSys() : new LinuxSys(); th = new Thread(Work) { IsBackground = true, Name = "data" }; }
     public double PosNow => Playing ? Math.Min(Len > 0 ? Len : 1e9, Pos + (Environment.TickCount64 - PosAt) / 1000.0) : Pos;
     public void Need(List<Place> l)
     {
-        bool pc = l.Exists(p => p.Key == "pc"), now = l.Exists(p => p.Key == "now"), bat = l.Exists(p => p.Key == "bat"), s = !app.Views.Exists(v => !v.Covered), wakeUp = pc && !needPc || now && !needNow || bat && !needBat || sleep && !s; needPc = pc; needNow = now; needBat = bat; sleep = s;
-        if (!th.IsAlive && (pc || now || bat)) try { th.Start(); } catch (ThreadStateException) { }
+        bool pc = l.Exists(p => p.Key == "pc"), now = l.Exists(p => p.Key == "now"), bat = l.Exists(p => p.Key == "bat"), wx = l.Exists(p => p.Key == "wx"), s = !app.Views.Exists(v => !v.Covered), wakeUp = pc && !needPc || now && !needNow || bat && !needBat || wx && !needWx || sleep && !s; needPc = pc; needNow = now; needBat = bat; needWx = wx; sleep = s;
+        if (!th.IsAlive && (pc || now || bat || wx)) try { th.Start(); } catch (ThreadStateException) { }
         if (wakeUp) wake.Set();
         sys.Music(app.C.Music && !s && !(app.Battery && app.C.Eco)); TickTimer();
     }
@@ -36,12 +37,25 @@ sealed class Data
                     if (needPc) { sys.Load(this); HistAt = (HistAt + 1) % CpuH.Length; CpuH[(HistAt + CpuH.Length - 1) % CpuH.Length] = Math.Max(0, Cpu); GpuH[(HistAt + GpuH.Length - 1) % GpuH.Length] = Math.Max(0, Gpu); }
                     if (needNow) { string was = Title + Artist + Playing; sys.Media(this); if (was != Title + Artist + Playing) Fresh = true; }
                     if (needBat && n % 8 == 0) { var l = sys.Batteries(); string Sig(List<Dev> x) { string s = ""; foreach (Dev d in x) s += d.N + d.P + d.Ch; return s; } if (Sig(l) != Sig(Bats)) { Bats = l; Fresh = true; } }
+                    if (needWx) Weather();
                     n++;
                 }
             }
             catch (Exception e) { if (n++ < 5) Log.Add("data: " + e.Message); }
             wake.WaitOne(sleep ? 5000 : 1000);
         }
+    }
+    /// <summary>the weather every 30 minutes (after a failure again in 5), at once when the place or the unit changes. Only while the widget is on the desktop</summary>
+    void Weather()
+    {
+        Config c = app.C; string sig = c.WLat + "|" + c.WLon + "|" + c.WF; if (sig != wxSig) { wxSig = sig; wxNext = 0; }
+        if (Environment.TickCount64 < wxNext) return; wxNext = Environment.TickCount64 + 5 * 60000;
+        double lat = c.WLat, lon = c.WLon; string city = c.WCity;
+        if (double.IsNaN(lat) || double.IsNaN(lon)) { if (double.IsNaN(ipLat)) (ipLat, ipLon, ipCity) = Yamato.Wx.Locate(); lat = ipLat; lon = ipLon; city = ipCity; }
+        if (double.IsNaN(lat)) { WxFail = true; Fresh = true; return; }
+        try { Wx = Yamato.Wx.Fetch(lat, lon, city, c.WF); WxFail = false; wxNext = Environment.TickCount64 + 30 * 60000; }
+        catch (Exception e) { WxFail = true; Log.Add("weather: " + e.Message); }
+        Fresh = true;
     }
     public void Cmd(string c) { ThreadPool.QueueUserWorkItem(_ => { try { sys.Cmd(c); } catch (Exception e) { Log.Add("player: " + e.Message); } Thread.Sleep(250); wake.Set(); }); if (c == "play") { Pos = PosNow; PosAt = Environment.TickCount64; Playing = !Playing; } }
     public void Seek(double s) { Pos = s; PosAt = Environment.TickCount64; seekTo = s; if (seeking) return; seeking = true; ThreadPool.QueueUserWorkItem(_ => { Thread.Sleep(180); seeking = false; try { sys.Seek(seekTo); } catch (Exception) { } }); }

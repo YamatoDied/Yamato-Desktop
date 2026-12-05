@@ -23,7 +23,7 @@ abstract class Widget
     /// <summary>asked every second: does the picture change by itself?</summary>
     public virtual bool Live(Config c, Data d, int second) => second == 0;
     public virtual bool Wheel(Data d, int n) => false;
-    public static readonly Widget[] All = { new Clock(), new Face(), new Cal(), new Now(), new Pc(), new Bat(), new Timer(), new Tasks(), new Note() };
+    public static readonly Widget[] All = { new Clock(), new Face(), new Cal(), new Now(), new Pc(), new Bat(), new Timer(), new Tasks(), new Note(), new Weather() };
     public static Widget Get(string k) { foreach (Widget w in All) if (w.Key == k) return w; return null; }
 
     static readonly string[] MU = { "січня", "лютого", "березня", "квітня", "травня", "червня", "липня", "серпня", "вересня", "жовтня", "листопада", "грудня" }, MN = { "Січень", "Лютий", "Березень", "Квітень", "Травень", "Червень", "Липень", "Серпень", "Вересень", "Жовтень", "Листопад", "Грудень" };

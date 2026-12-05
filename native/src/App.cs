@@ -99,7 +99,7 @@ sealed unsafe class App
     {
         string key = SceneOf(v);
         float tx = v.Mx, ty = v.My; double wall = (DateTime.UtcNow - DateTime.UnixEpoch).TotalSeconds;
-        if (now - mouseAt > 6) { double k = wall % 14400; tx = .5f + MathF.Sin((float)k * .13f) * .18f; ty = .5f + MathF.Sin((float)k * .09f + 1) * .1f; }   // nobody moves the mouse: it drifts by itself
+        { double k = wall % 14400; tx = .5f + MathF.Sin((float)k * .31f) * .22f + MathF.Sin((float)k * .113f) * .08f; ty = .5f + MathF.Sin((float)k * .23f + 1) * .14f; }   // the user's wish (2026-12-05): the wallpaper never follows the cursor, it moves by itself
         float s = (float)Math.Min(1, (now - smAt) * 2.5); if (v == Views[0] || Views[0].Covered) { smx += (tx - smx) * s; smy += (ty - smy) * s; smAt = now; }
         if (live || !v.SceneOk || key == "own")
         {

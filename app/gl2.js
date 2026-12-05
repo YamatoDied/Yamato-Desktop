@@ -547,13 +547,13 @@ function ydGL(box, key, o) {
     if (last && now - last < 600 / fps) return;
     const gap = last ? now - last : 0, dt = still ? 0 : last ? Math.min(.1, gap / 1000) : 1 / 60; last = now;
     // the mouse: follows softly; after 6 s without a move it drifts by itself so the picture never freezes
-    if (now - MS.at > 6000) { const k = Date.now() / 1000 % 14400;   // the clock, not the page's own time: the same on every monitor
-      MS.tx = .5 + Math.sin(k * .13) * .18; MS.ty = .5 + Math.sin(k * .09 + 1) * .1; }
+    { const k = Date.now() / 1000 % 14400;   // the user's wish: never follows the cursor, drifts by itself (the clock: the same on every monitor)
+      MS.tx = .5 + Math.sin(k * .31) * .22 + Math.sin(k * .113) * .08; MS.ty = .5 + Math.sin(k * .23 + 1) * .14; }
     MS.x += (MS.tx - MS.x) * Math.min(1, dt * 2.5); MS.y += (MS.ty - MS.y) * Math.min(1, dt * 2.5);
     if (audio) { auStep(dt); for (let i = 0; i < 16; i++) specBytes[i] = Math.round(AU.s[i] * 255); gl.bindTexture(gl.TEXTURE_2D, tex); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 16, 1, gl.LUMINANCE, gl.UNSIGNED_BYTE, specBytes); }
     fit();
     const d = new Date(), day = (o.hour !== undefined ? o.hour : d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600) / 24;
-    const tw = window.ydGlTweak ? ydGlTweak(sid, key) : null, sp = tw ? tw.sp : 1; tt += dt * sp;
+    const tw = window.ydGlTweak ? ydGlTweak(sid, key) : null, sp = (tw ? tw.sp : 1) * 1.6; tt += dt * sp;   // 1.6 = the base pace, as Scenes.Pace in the core
     if (sp !== spOld) { spOld = sp; spAt = now; }
     if (!still && now - spAt > 1500 && window.ydSyncOn && ydSyncOn()) { const e = Date.now() / 1000 % 14400 * sp - tt; tt += Math.abs(e) > 2 ? e : e * Math.min(1, dt); }   // in step with the other monitors
     gl.uniform3f(U.G1, tw ? tw.g1[0] : 1, tw ? tw.g1[1] : 1, tw ? tw.g1[2] : 1); gl.uniform3f(U.G2, tw ? tw.g2[0] : 1, tw ? tw.g2[1] : 1, tw ? tw.g2[2] : 1);
