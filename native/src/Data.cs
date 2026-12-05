@@ -14,7 +14,8 @@ sealed class Data
     public float Cpu = -1, Gpu = -1, Ram, Disk; public double RamGb, RamAll, DiskGb, DiskAll; public int CpuT, GpuT, HistAt; public readonly float[] CpuH = new float[40], GpuH = new float[40];
     public volatile List<Dev> Bats = new();
     public volatile Wx Wx; public volatile bool WxFail; volatile bool needWx; long wxNext; double ipLat = double.NaN, ipLon; string ipCity = "", wxSig = "";
-    public string Title = "", Artist = ""; public bool Playing; public double Len, Pos; public long PosAt; volatile Pix art; uint tex; bool noArt; string artKey = "";
+    public string Title = "", Artist = "", Source = ""; public bool Playing; public volatile uint ArtA, ArtB;   // Source: the program that plays (its app id); ArtA / ArtB: the colours of the cover (0 = none)
+    public double Len, Pos; public long PosAt; volatile Pix art; uint tex; bool noArt; string artKey = "";
 
     public Data(App a) { app = a; sys = OperatingSystem.IsWindows() ? new WinSys() : new LinuxSys(); th = new Thread(Work) { IsBackground = true, Name = "data" }; }
     public double PosNow => Playing ? Math.Min(Len > 0 ? Len : 1e9, Pos + (Environment.TickCount64 - PosAt) / 1000.0) : Pos;
@@ -67,6 +68,8 @@ sealed class Data
         catch (Exception e) { WxFail = true; Log.Add("weather: " + e.Message); }
         Fresh = true;
     }
+    /// <summary>the weather failed: the user asks again now</summary>
+    public void WxAgain() { WxFail = false; wxNext = 0; Fresh = true; wake.Set(); }
     public void Cmd(string c) { ThreadPool.QueueUserWorkItem(_ => { try { sys.Cmd(c); } catch (Exception e) { Log.Add("player: " + e.Message); } Thread.Sleep(250); wake.Set(); }); if (c == "play") { Pos = PosNow; PosAt = Environment.TickCount64; Playing = !Playing; } }
     public void Seek(double s) { Pos = s; PosAt = Environment.TickCount64; seekTo = s; if (seeking) return; seeking = true; ThreadPool.QueueUserWorkItem(_ => { Thread.Sleep(180); seeking = false; try { sys.Seek(seekTo); } catch (Exception) { } }); }
     volatile bool seeking; double seekTo;
@@ -74,8 +77,29 @@ sealed class Data
     public void SetArt(string key, Func<byte[]> get)
     {
         if (key == artKey) return; artKey = key; byte[] b = null; try { b = get(); } catch (Exception) { }
-        if (b == null || b.Length < 50) { noArt = true; if (key != "") artKey = "?" + key; } else try { art = Decoder.Bytes(b, 512); } catch (Exception) { noArt = true; }
+        if (b == null || b.Length < 50) { noArt = true; ArtA = ArtB = 0; if (key != "") artKey = "?" + key; } else try { Pix p = Decoder.Bytes(b, 512); (ArtA, ArtB) = Tones(p); art = p; } catch (Exception) { noArt = true; ArtA = ArtB = 0; }
         Fresh = true;
+    }
+    /// <summary>the colours of a cover: the strongest colour it has (hue buckets weighted by colour and light) and a deep one for the shade.
+    /// A grey cover gives a calm grey-blue, never mud</summary>
+    public static (uint a, uint b) Tones(Pix p)
+    {
+        if (p == null || p.W < 2 || p.H < 2) return (0, 0);
+        var w = new float[24]; var r = new float[24]; var g = new float[24]; var bl = new float[24]; float lum = 0; int n = 0, step = Math.Max(1, p.W * p.H / 4096);
+        for (int i = 0; i < p.W * p.H; i += step)
+        {
+            int o = i * 4; if (p.D[o + 3] < 128) continue; float R = p.D[o] / 255f, G = p.D[o + 1] / 255f, B = p.D[o + 2] / 255f, mx = MathF.Max(R, MathF.Max(G, B)), mn = MathF.Min(R, MathF.Min(G, B)), s = mx <= 0 ? 0 : (mx - mn) / mx; lum += .2126f * R + .7152f * G + .0722f * B; n++;
+            if (s < .18f || mx < .16f) continue;
+            float h = mx == R ? (G - B) / (mx - mn) : mx == G ? 2 + (B - R) / (mx - mn) : 4 + (R - G) / (mx - mn); h = (h / 6 + 1) % 1; int k = (int)(h * 24) % 24; float wt = s * s * MathF.Min(1, mx * 1.4f);
+            w[k] += wt; r[k] += R * wt; g[k] += G * wt; bl[k] += B * wt;
+        }
+        if (n == 0) return (0, 0);
+        int best = 0; float bw = 0; for (int k = 0; k < 24; k++) { float v = w[(k + 23) % 24] * .5f + w[k] + w[(k + 1) % 24] * .5f; if (v > bw) { bw = v; best = k; } }
+        if (bw < n * .02f) return (0xFF8A98B8, 0xFF2A3040);   // almost no colour on it
+        float sw = 0, sr = 0, sg = 0, sb = 0; foreach (int k in new[] { (best + 23) % 24, best, (best + 1) % 24 }) { sw += w[k]; sr += r[k]; sg += g[k]; sb += bl[k]; }
+        uint c = 0xFF000000 | (uint)(sr / sw * 255) << 16 | (uint)(sg / sw * 255) << 8 | (uint)(sb / sw * 255);
+        float l = Col.Lum(c); if (l > .62f) c = Col.Mix(c, 0xFF000000, (l - .62f) * 1.2f); else if (l < .22f) c = Col.Mix(c, Col.White, (.22f - l) * 1.2f);   // light enough to glow, dark enough for white text
+        return (c, Col.Mix(c, 0xFF06070C, .72f));
     }
     public uint Art() { if (noArt) { GL.Drop(ref tex); noArt = false; } Pix p = art; if (p != null) { art = null; GL.Drop(ref tex); tex = Picture.Load(p, true); } return tex; }
 

@@ -106,6 +106,34 @@ static unsafe class Test
             v.Dirty = true; t.Fit(1920, 1080); app.Frame(v, app.Now, true, t.Fb); GL.BindFramebuffer(GL.FRAMEBUFFER, t.Fb); Save(Path.Combine(dir, $"style{st}-{li}.png"), 1920, 1080);
         }
         Ok2(Look.DotsW("12:45", 7) > 0, "dot numbers", ref bad);
+        c.Style = 0;
+        // the designs of the big clock, each in four sizes
+        { const int K = Desk.K;
+          for (int lk = 1; lk < Clock.LookUa.Length; lk++)
+          {
+              c.ClockLook = lk; c.Places.Clear(); c.Places.AddRange(new[] { new Place { Key = "clock", X = 0, Y = 0, W = 4 }, new Place { Key = "clock", X = 5 * K, Y = 0, W = 3 }, new Place { Key = "clock", X = 0, Y = 2 * K, W = 2 }, new Place { Key = "clock", X = 3 * K, Y = 2 * K, W = 4, H = 2 } }); app.Desk.Arrange();
+              v.Dirty = true; t.Fit(1920, 1080); app.Frame(v, app.Now, true, t.Fb); GL.BindFramebuffer(GL.FRAMEBUFFER, t.Fb); Save(Path.Combine(dir, $"clock-{lk}.png"), 1920, 1080);
+          }
+          c.ClockLook = 0;
+          var (w1, w2) = Clock.Words(false, new DateTime(2026, 1, 1, 16, 44, 0)); var (w3, w4) = Clock.Words(false, new DateTime(2026, 1, 1, 9, 31, 0)); var (w5, w6) = Clock.Words(true, new DateTime(2026, 1, 1, 12, 1, 0));
+          Ok2(w1 == "за чверть" && w2 == "п’ята" && w3 == "пів на" && w4 == "десяту" && w5 == "" && w6 == "twelve o’clock", "the time in words", ref bad); }
+        // more cards, names under the widgets, the undo pill, empty widgets, the guides of a dragged widget
+        { const int K = Desk.K; c.Titles = true;
+          foreach (string pk in new[] { "wx", "bat", "cal", "act" })
+          {
+              c.Places.Clear(); c.Places.AddRange(Array.ConvertAll(all[pk == "act" ? 2 : 0], o => o.Copy())); app.Desk.Arrange(); Place at = c.Places.Find(o => o.Key == pk);
+              app.Desk.TestPose(null, null, null); v.Dirty = true; app.Frame(v, app.Now, true, t.Fb);   // the widgets get their places first
+              app.Desk.TestPose(at, pk == "wx" ? new Place { Key = "note", X = 0, Y = 0, W = 2 } : null, null); v.Dirty = true; app.Frame(v, app.Now, true, t.Fb); GL.BindFramebuffer(GL.FRAMEBUFFER, t.Fb); Save(Path.Combine(dir, $"more-{pk}.png"), 1920, 1080);
+          }
+          c.Titles = false; var bats = d.Bats; var wxs = d.Wx; var tasks = new List<string>(c.Tasks); var done = new List<bool>(c.Done); var rems = new List<Rem>(c.Rems);
+          d.Bats = new(); d.Wx = null; d.WxFail = true; c.Tasks.Clear(); c.Done.Clear(); c.Rems.Clear();
+          c.Places.Clear(); c.Places.AddRange(new[] { new Place { Key = "bat", X = 0, Y = 0 }, new Place { Key = "bat", X = K, Y = 0, W = 2 }, new Place { Key = "tasks", X = 3 * K, Y = 0 }, new Place { Key = "tasks", X = 4 * K, Y = 0, W = 2 }, new Place { Key = "rem", X = 6 * K, Y = 0 }, new Place { Key = "rem", X = 7 * K, Y = 0, W = 2 }, new Place { Key = "wx", X = 0, Y = K }, new Place { Key = "wx", X = K, Y = K, W = 2 }, new Place { Key = "now", X = 3 * K, Y = K, W = 2 } });
+          string ti = d.Title; d.Title = ""; app.Desk.Arrange(); app.Desk.TestPose(null, null, null); v.Dirty = true; app.Frame(v, app.Now, true, t.Fb); GL.BindFramebuffer(GL.FRAMEBUFFER, t.Fb); Save(Path.Combine(dir, "empty.png"), 1920, 1080);
+          d.Bats = bats; d.Wx = wxs; d.WxFail = false; c.Tasks.AddRange(tasks); c.Done.AddRange(done); c.Rems.AddRange(rems); d.Title = ti;
+          c.Places.Clear(); c.Places.AddRange(Array.ConvertAll(all[0], o => o.Copy())); app.Desk.Arrange(); Place dr = c.Places.Find(o => o.Key == "pc" && o.W == 1); var g = Desk.GridOf(v);
+          dr.X = 4 * K; dr.Y = 3 * K + 0; Place under = c.Places.Find(o => o != dr && o.X == dr.X && o.Y == dr.Y); if (under != null) c.Places.Remove(under);
+          app.Desk.TestPose(null, null, dr, g.Px(dr.X) + 20, g.Py(dr.Y) - 14); v.Dirty = true; app.Frame(v, app.Now, true, t.Fb); GL.BindFramebuffer(GL.FRAMEBUFFER, t.Fb); Save(Path.Combine(dir, "drag-guides.png"), 1920, 1080);
+          app.Desk.TestPose(null, null, null); }
         for (int st = 0; st <= 3; st++)
         {
             const int K = Desk.K; c.Style = st; c.Places.Clear();
@@ -129,10 +157,10 @@ static unsafe class Test
           pf.Go(c.Profs[0]); Ok2(c.Places.Count == was && c.Style == 0, "profile: back to my desktop", ref bad); pf.FromTpl("work"); pf.Go(c.Profs[0]); g.Apps.Add(("obs64.exe", "OBS Studio")); }
         Mem("desktop"); bad += Shell(app, v, t, dir);
         var q = new View { Id = "panel", W = 1410, H = 960, Scale = 1.5f }; app.Desk.Panel.View = q; t.Fit(q.W, q.H);
-        foreach (string s in new[] { "wall", "wid", "look", "prof", "dock", "sys", "tasks", "rem", "note" })
+        foreach (string s in new[] { "wall", "wid", "wid:wx", "wid:now", "clock", "look", "prof", "dock", "sys", "tasks", "rem", "note" })
         {
             app.Desk.Panel.Test(s); for (int i = 0; i < (s == "wall" || s == "prof" ? 17 : 1); i++) { q.Dirty = true; app.Frame(q, app.Now, true, t.Fb); }
-            GL.BindFramebuffer(GL.FRAMEBUFFER, t.Fb); Save(Path.Combine(dir, "panel-" + s + ".png"), q.W, q.H);
+            GL.BindFramebuffer(GL.FRAMEBUFFER, t.Fb); Save(Path.Combine(dir, "panel-" + s.Replace(':', '-') + ".png"), q.W, q.H);
         }
         app.Desk.Panel.Test("prof", c.Profs[1].Id); for (int i = 0; i < 3; i++) { q.Dirty = true; app.Frame(q, app.Now, true, t.Fb); } GL.BindFramebuffer(GL.FRAMEBUFFER, t.Fb); Save(Path.Combine(dir, "panel-prof-edit.png"), q.W, q.H);
         uint e = GL.GetError(); Console.WriteLine("gl error " + e + ", layout problems " + bad); Mem("panel"); return (int)e + bad;

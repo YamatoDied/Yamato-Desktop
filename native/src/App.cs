@@ -120,7 +120,16 @@ sealed unsafe class App
         v.Frames++; bool redo = v.Dirty || Desk.Moving(v); v.Dirty = false;
         if (redo) { for (int i = 0; i < 2; i++) { int g = Font.Gen; v.Canvas.Begin(Font, v.Scale); Desk.Draw(v, v.Canvas); if (g == Font.Gen) break; } }   // the letters were thrown out of the texture on the way: once more
         if (v.Canvas.N > 0 || Desk.Shell.Over(v)) Post.Blur(v.Scene, v.Blur, v.W, v.H);   // the dock and the bar take their glass from here too
-        GL.BindFramebuffer(GL.FRAMEBUFFER, target); GL.Viewport(0, 0, v.W, v.H); Post.Copy(v.Scene.Tex, v.W, v.H, C.Dim / 100f); v.Canvas.Draw(v.W, v.H, v.Blur[1].Tex);
+        if (v.Canvas.N > 0 && now - v.LumAt > 2 && v.Blur[3].Fb != 0) ReadLum(v, now);
+        GL.BindFramebuffer(GL.FRAMEBUFFER, target); GL.Viewport(0, 0, v.W, v.H); Post.Copy(v.Scene.Tex, v.W, v.H, C.Dim / 100f); v.Canvas.Draw(v.W, v.H, v.Blur[1].Tex, 0, 0, 0, 0, v.Scene.Tex);
+    }
+    /// <summary>the brightness of the wallpaper for the widgets without a card (the big clock): the smallest blurred copy is only ~60 x 34 pixels</summary>
+    void ReadLum(View v, double now)
+    {
+        v.LumAt = now; Target t = v.Blur[3]; int n = t.W * t.H; if (n <= 0 || n > 40000) return; var px = new byte[n * 4];
+        GL.BindFramebuffer(GL.FRAMEBUFFER, t.Fb); fixed (byte* p = px) GL.ReadPixels(0, 0, t.W, t.H, GL.RGBA, GL.UBYTE, p);
+        var l = v.Lum != null && v.Lum.Length == n ? v.Lum : new byte[n]; for (int i = 0; i < n; i++) l[i] = (byte)Math.Min(255, px[i * 4] * .2126f + px[i * 4 + 1] * .7152f + px[i * 4 + 2] * .0722f);
+        v.Lum = l; v.LumW = t.W; v.LumH = t.H;
     }
     /// <summary>a window over everything (the dock, the bar): see-through, its glass is the blurred wallpaper of its monitor under it</summary>
     public void FrameOver(View v, uint target, int tx = -1, int ty = 0)   // tx, ty: tests draw it into a picture of the monitor, at this place (from below)

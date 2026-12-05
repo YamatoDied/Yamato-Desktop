@@ -6,8 +6,22 @@ namespace Yamato;
 /// <summary>what a widget gets when it draws itself: W x H logical pixels, Bw x Bh blocks, S = size of a block against the usual one, A and B = the colours</summary>
 struct Draw
 {
-    public Canvas C; public Ui Ui; public App App; public Data Data; public float W, H, S, Hover; public int Bw, Bh, Style; public uint A, B;
+    public Canvas C; public Ui Ui; public App App; public Data Data; public float W, H, S, Hover, R; public int Bw, Bh, Style; public uint A, B;
+    public bool Light;   // a widget without a card stands on a light part of the wallpaper: dark letters
     public readonly string T(string uk, string en) => App.C.En ? en : uk;
+    /// <summary>an empty widget: a calm icon, one line that says what is missing and (if there is something to do) one button that does it</summary>
+    public readonly void Empty(string id, string ico, string text, string btn, Action f, bool head = false)
+    {
+        float s = S, cy = H / 2 + (head ? 12 * s : 0); bool small = Bh == 1 && Bw == 1, icon = !(head && small); float bh = 30 * s;
+        var lines = Note.Wrap(C, text, 13 * s, W - 30 * s); if (lines.Count > 2) lines.RemoveRange(2, lines.Count - 2);
+        float top = cy - ((icon ? 34 : 0) + 18 * lines.Count + (f != null ? 14 + 30 : 0)) * s / 2;
+        if (icon) { C.Icon(ico, W / 2 - 13 * s, top, 26 * s, 0x80FFFFFF); top += 34 * s; }
+        foreach (string l in lines) { C.Text(l, W / 2, top + 13 * s, 13 * s, 0xB0FFFFFF, 1, 1, W - 24 * s); top += 18 * s; }
+        if (f == null) return;
+        float bw = MathF.Min(W - 28 * s, C.Measure(btn, 13 * s, 2) + 34 * s), bx = W / 2 - bw / 2, by = top + 12 * s, h = Ui.Button(C, id, bx, by, bw, bh, f);
+        uint fill = Col.Mix(A, Col.White, .3f); C.Rect(bx, by, bw, bh, bh / 2, Col.A(fill, .78f + h * .22f));
+        C.Text(btn, W / 2, by + bh / 2 + 4.6f * s, 13 * s, Col.Lum(fill) > .6f ? 0xFF11141C : Col.White, 2, 1, bw - 16 * s);
+    }
     /// <summary>a round button with an icon</summary>
     public readonly void Btn(string id, string ico, float cx, float cy, float r, Action f, bool strong = false)
     {
@@ -23,6 +37,9 @@ abstract class Widget
     /// <summary>asked every second: does the picture change by itself?</summary>
     public virtual bool Live(Config c, Data d, int second) => second == 0;
     public virtual bool Wheel(Data d, int n) => false;
+    /// <summary>a click on the widget opens a bigger card next to it ("more"); its size at the usual block size, (0, 0) = none</summary>
+    public virtual (float w, float h) PeekSize(in Draw d) => (0, 0);
+    public virtual void Peek(in Draw d) { }
     public static readonly Widget[] All = { new Clock(), new Face(), new Cal(), new Now(), new Pc(), new Bat(), new Timer(), new Tasks(), new Note(), new Weather(), new Rems(), new Prog(), new Calc(), new Act() };
     public static Widget Get(string k) { foreach (Widget w in All) if (w.Key == k) return w; return null; }
 
@@ -44,9 +61,19 @@ sealed class Clock : Widget
     public override bool Live(Config c, Data d, int s) => c.Sec || s == 0;
     /// <summary>the size is worked out from the widest time of this shape ("12:34" -> "00:00"), so it does not grow and shrink with the time</summary>
     static string Wide(string s) => new string(Array.ConvertAll(s.ToCharArray(), ch => char.IsDigit(ch) ? '0' : ch));
+    /* ------------------------------------------------ the designs of the big clock (Config.ClockLook; 0 = as the widget style). Only append: the number is saved ------------------------------------------------ */
+    public static readonly string[] LookUa = { "Як стиль віджетів", "Рідке скло", "Тонкий", "Стовпчиком", "Перекидний", "Неон", "Табло", "Крапки", "Збоку", "Словами" };
+    public static readonly string[] LookEn = { "As the widget style", "Liquid glass", "Thin", "Stacked", "Flip", "Neon", "LCD", "Dots", "Side", "In words" };
+    /// <summary>the order in the settings: the best looking first</summary>
+    public static readonly int[] LookOrder = { 0, 1, 2, 3, 8, 4, 5, 7, 6, 9 };
+    public static int Force = -1;   // the settings draw every design in a small preview
+    /// <summary>the biggest size at which s fits w x h (cap height)</summary>
+    static float Fit(Canvas c, string s, int weight, float w, float h, float track = 0) { float w1 = c.MeasureT(Wide(s), 100, weight, track * 100) / 100; return MathF.Min(w / MathF.Max(.01f, w1), h / MathF.Max(.3f, c.Font.Face(weight).CapH)); }
     public override void Draw(in Draw d)
     {
         DateTime t = DateTime.Now; Config cf = d.App.C; string s = Time(cf, t); if (cf.Sec) s += t.Second.ToString(":00"); string date = DateText(cf.En, t); Canvas c = d.C; float x = d.W / 2;
+        int look = Force >= 0 ? Force : cf.ClockLook; if (look > 0 && look < LookUa.Length) { Designs(d, look, t, s, date); return; }
+        uint fg = d.Light ? 0xF2141519 : 0xF8FFFFFF, sh = d.Light ? 0x40FFFFFFu : 0x38000000u;
         switch (d.Style)
         {
             case 1:   // iOS lock screen: the date above, a heavy white time
@@ -76,8 +103,118 @@ sealed class Clock : Widget
         {
             float w1 = c.MeasureT(Wide(s), 100, 2) / 100, size = MathF.Min(d.W * .96f / w1, d.H * (d.Bh == 1 ? .86f : .72f)), cap = size * c.Font.Face(2).CapH, ds = MathF.Max(13, MathF.Min(size * .17f, 30)), y = (d.H + cap + ds * 1.4f) / 2;
             float dy = y - cap - ds * .9f;
-            c.Text(date, x, dy + 1.5f, ds, 0x50000000, 2, 1, d.W); c.Text(date, x, dy, ds, 0xE8FFFFFF, 2, 1, d.W);
-            c.TextT(s, x, y + 3, size, 0x38000000, 2, 1, -size * .02f); c.TextT(s, x, y, size, 0xFAFFFFFF, 2, 1, -size * .02f, Col.A(Col.Mix(d.A, Col.White, .55f), .92f));
+            c.Text(date, x, dy + 1.5f, ds, d.Light ? 0x40FFFFFFu : 0x50000000u, 2, 1, d.W); c.Text(date, x, dy, ds, Col.A(fg, .93f), 2, 1, d.W);
+            c.TextT(s, x, y + 3, size, sh, 2, 1, -size * .02f); c.TextT(s, x, y, size, fg, 2, 1, -size * .02f, d.Light ? Col.Mix(d.A, 0xFF101114, .55f) : Col.A(Col.Mix(d.A, Col.White, .55f), .92f));
+        }
+    }
+
+    static readonly string[] HU = { "дванадцята", "перша", "друга", "третя", "четверта", "п’ята", "шоста", "сьома", "восьма", "дев’ята", "десята", "одинадцята" }, HA = { "дванадцяту", "першу", "другу", "третю", "четверту", "п’яту", "шосту", "сьому", "восьму", "дев’яту", "десяту", "одинадцяту" };
+    static readonly string[] HE = { "twelve", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven" };
+    /// <summary>the time in words, to five minutes: "пів на шосту", "за чверть п’ята"; the last words are the hour</summary>
+    public static (string lead, string hour) Words(bool en, DateTime t)
+    {
+        int m = (t.Minute + 2) / 5 * 5, h = t.Hour % 12; if (m == 60) { m = 0; h = (h + 1) % 12; } int nx = (h + 1) % 12;
+        if (en)
+        {
+            string[] me = { "", "five past", "ten past", "quarter past", "twenty past", "twenty-five past", "half past", "twenty-five to", "twenty to", "quarter to", "ten to", "five to" };
+            return m == 0 ? ("", HE[h] + " o’clock") : (me[m / 5], m <= 30 ? HE[h] : HE[nx]);
+        }
+        string[] mu = { "", "п’ять на", "десять на", "чверть на", "двадцять на", "двадцять п’ять на", "пів на", "за двадцять п’ять", "за двадцять", "за чверть", "за десять", "за п’ять" };
+        return m == 0 ? ("рівно", HU[h]) : (mu[m / 5], m <= 30 ? HA[nx] : HU[nx]);
+    }
+    /// <summary>seven segments: a b c d e f g</summary>
+    static readonly int[] seg = { 63, 6, 91, 79, 102, 109, 125, 7, 127, 111 };
+    static void Seg(Canvas c, char ch, float x, float y, float w, float h, uint on, uint off)
+    {
+        float t = h * .12f, g = t * .35f; int m = ch is >= '0' and <= '9' ? seg[ch - '0'] : 0;
+        void S(int bit, float sx, float sy, float sw, float sh) { uint col = (m & bit) != 0 ? on : off; if (col != 0) c.Rect(sx, sy, sw, sh, t / 2, col); }
+        S(1, x + t * .5f + g, y, w - t - g * 2, t); S(64, x + t * .5f + g, y + h / 2 - t / 2, w - t - g * 2, t); S(8, x + t * .5f + g, y + h - t, w - t - g * 2, t);
+        S(32, x, y + t * .5f + g, t, h / 2 - t * .5f - g * 2); S(2, x + w - t, y + t * .5f + g, t, h / 2 - t * .5f - g * 2);
+        S(16, x, y + h / 2 + g, t, h / 2 - t * .5f - g * 2); S(4, x + w - t, y + h / 2 + g, t, h / 2 - t * .5f - g * 2);
+    }
+    void Designs(in Draw d, int look, DateTime t, string s, string date)
+    {
+        Canvas c = d.C; Config cf = d.App.C; float W = d.W, H = d.H, x = W / 2; bool tall = d.Bh > 1, lt = d.Light;
+        uint fg = lt ? 0xF2141519 : 0xF8FFFFFF, soft = lt ? 0xB8141519 : 0xE0FFFFFF, sh = lt ? 0x36FFFFFFu : 0x3A000000u, acc = lt ? Col.Mix(d.A, 0xFF101114, .35f) : Col.Mix(d.A, Col.White, .35f);
+        float ds = MathF.Max(13, MathF.Min(H * (tall ? .075f : .13f), 28));
+        void Date(float y, int w = 2, float track = 0, bool caps = false) { string q = caps ? date.ToUpperInvariant() : date; c.Text(q, x, y + 1.5f, ds, sh, w, 1, W, track); c.Text(q, x, y, ds, soft, w, 1, W, track); }
+        int col = s.IndexOf(':'); string hh = s.Substring(0, col), mm = s.Substring(col + 1, 2);
+        switch (look)
+        {
+            case 1:   // LIQUID GLASS: heavy numbers made of glass over the wallpaper, the date above them (like the lock screen of iOS 26)
+            {
+                float size = Fit(c, s, 3, W * .94f, H * (tall ? .6f : .7f) - ds * 1.4f, -.03f), cap = size * c.Font.Face(3).CapH, y = (H + cap + ds * 1.5f) / 2, dy = y - cap - ds * .95f;
+                Date(dy);
+                c.TextT(s, x, y + size * .03f, size, lt ? 0x14000000u : 0x22000000u, 3, 1, -size * .03f);
+                c.GlassOn(size * .09f, lt ? .1f : -.06f, lt ? 0 : .025f); c.TextT(s, x, y, size, Col.A(d.A, lt ? .03f : .05f), 3, 1, -size * .03f, 0xFFFFFFFF); c.GlassOff();
+                return;
+            }
+            case 2:   // THIN: a large light time, small spaced capitals above it
+            {
+                float size = Fit(c, s, 0, W * .94f, H * (tall ? .62f : .74f) - ds * 1.3f, -.01f), cap = size * c.Font.Face(0).CapH, y = (H + cap + ds * 1.6f) / 2;
+                Date(y - cap - ds * 1.1f, 1, ds * .16f, true); c.TextT(s, x, y + 2, size, sh, 0, 1, -size * .01f); c.TextT(s, x, y, size, fg, 0, 1, -size * .01f); return;
+            }
+            case 3:   // STACKED: the hours over the minutes (tall), else side by side; the minutes in the accent
+            {
+                if (tall)
+                {
+                    float size = Fit(c, "00", 3, W * .9f, (H - ds * 2.2f) * .46f, -.04f), cap = size * c.Font.Face(3).CapH, gap = cap * .14f, y1 = (H - cap * 2 - gap - ds * 2) / 2 + cap;
+                    c.TextT(hh, x, y1, size, fg, 3, 1, -size * .04f); c.TextT(mm, x, y1 + cap + gap, size, acc, 3, 1, -size * .04f); Date(y1 + cap + gap + ds * 1.8f); return;
+                }
+                string q = hh + " " + mm; float sz = Fit(c, q, 3, W * .92f, H * .7f - ds * 1.4f, -.04f), cp = sz * c.Font.Face(3).CapH, yy = (H + cp - ds * 1.6f) / 2, x0 = x - c.MeasureT(q, sz, 3, -sz * .04f) / 2;
+                float hw = c.TextT(hh, x0, yy, sz, fg, 3, 0, -sz * .04f); c.TextT(mm, x0 + hw + c.Measure(" ", sz, 3), yy, sz, acc, 3, 0, -sz * .04f); Date(yy + ds * 1.7f); return;
+            }
+            case 4:   // FLIP: dark cards that fold in the middle
+            {
+                string[] parts = s.Split(':'); int n = parts.Length; float gap = W * .03f, cw = MathF.Min((W * .94f - gap * (n - 1)) / n, (H - (tall ? ds * 2.4f : ds * 2)) * 1.25f), ch = cw * .8f;
+                float x0 = x - (cw * n + gap * (n - 1)) / 2, y0 = (H - ch - ds * 1.8f) / 2, r = ch * .12f; uint card = d.Style == 3 ? 0xFF111112 : Col.Mix(0xFF1C1D22, d.A, .07f);
+                for (int i = 0; i < n; i++)
+                {
+                    float cx = x0 + i * (cw + gap); c.Shadow(cx, y0 + ch * .05f, cw, ch, r, ch * .12f, 0x60000000);
+                    c.Grad(cx, y0, cw, ch / 2, r, Col.Mix(card, Col.White, .07f), card, 90); c.Grad(cx, y0 + ch / 2, cw, ch / 2, r, Col.Mix(card, 0xFF000000, .1f), Col.Mix(card, 0xFF000000, .3f), 90);
+                    c.Rect(cx, y0 + ch / 2 - ch * .012f, cw, ch * .024f, 0, 0xC0000000); c.Dot(cx + 1, y0 + ch / 2, ch * .03f, 0xFF0A0A0C); c.Dot(cx + cw - 1, y0 + ch / 2, ch * .03f, 0xFF0A0A0C);
+                    float fs = Fit(c, "00", 2, cw * .84f, ch * .62f); c.TextT(parts[i], cx + cw / 2, y0 + ch / 2 + fs * c.Font.Face(2).CapH / 2, fs, 0xFFF3F3F0, 2, 1, -fs * .02f);
+                }
+                Date(y0 + ch + ds * 1.6f); return;
+            }
+            case 5:   // NEON: the time glows in the accent
+            {
+                float size = Fit(c, s, 1, W * .9f, H * (tall ? .6f : .7f) - ds * 1.5f), cap = size * c.Font.Face(1).CapH, y = (H + cap - ds * 1.8f) / 2; uint glow = Col.Mix(d.A, Col.White, .15f);
+                for (int k = 0; k < 2; k++) { float rr = size * (k == 0 ? .05f : .022f); for (int i = 0; i < 10; i++) { float a = i * MathF.Tau / 10; c.TextT(s, x + MathF.Cos(a) * rr, y + MathF.Sin(a) * rr, size, Col.A(glow, k == 0 ? .07f : .13f), 1, 1); } }
+                c.TextT(s, x, y, size, Col.Mix(d.A, Col.White, .78f), 1, 1); c.Text(date, x, y + ds * 1.9f, ds, Col.A(Col.Mix(d.A, Col.White, .6f), .95f), 1, 1, W, ds * .06f); return;
+            }
+            case 6:   // LCD: seven segments, the unlit ones faintly there
+            {
+                float dh = MathF.Min(H * (tall ? .5f : .62f) - ds, W * .9f / (s.Length * .62f)), dw = dh * .52f, gp = dh * .14f, cw2 = dh * .22f; uint on = Col.Mix(d.A, Col.White, .62f), off = Col.A(on, lt ? .1f : .07f);
+                float tw = 0; foreach (char ch in s) tw += ch == ':' ? cw2 : dw + gp; tw -= gp; float px = x - tw / 2, y0 = (H - dh - ds * 2) / 2;
+                foreach (char ch in s) { if (ch == ':') { c.Dot(px + cw2 / 2 - gp / 2, y0 + dh * .3f, dh * .055f, on); c.Dot(px + cw2 / 2 - gp / 2, y0 + dh * .7f, dh * .055f, on); px += cw2; continue; } Seg(c, ch, px, y0, dw, dh, on, off); px += dw + gp; }
+                c.Text(date.ToUpperInvariant(), x, y0 + dh + ds * 1.8f, ds * .9f, Col.A(on, .85f), 2, 1, W, ds * .12f); return;
+            }
+            case 7:   // DOTS: a dot matrix, the dark dots faintly there
+            {
+                float h = MathF.Min(H * (tall ? .5f : .6f) - ds, W * .92f / MathF.Max(1, Look.DotsW(s, 1))), top = (H - h - ds * 2.2f) / 2;
+                Look.Dots(c, s, x, top, h, fg, 1, Col.A(fg, .08f)); c.Text(date.ToUpperInvariant(), x, top + h + ds * 2f, ds * .9f, soft, 1, 1, W, ds * .16f); return;
+            }
+            case 8:   // SIDE: the time and the date at the left edge, like the lock screen of Windows
+            {
+                float px = d.W * .04f, size = Fit(c, s, 2, W * .7f, H * (tall ? .5f : .6f) - ds), cap = size * c.Font.Face(2).CapH, y = (H + cap - ds * 1.9f) / 2;
+                c.TextT(s, px, y + 3, size, sh, 2, 0, -size * .02f); c.TextT(s, px, y, size, fg, 2, 0, -size * .02f);
+                c.Text(date, px + size * .04f + 1, y + ds * 1.9f + 1.5f, ds * 1.05f, sh, 1); c.Text(date, px + size * .04f, y + ds * 1.9f, ds * 1.05f, soft, 1); return;
+            }
+            case 9:   // IN WORDS: "за чверть п’ята", the hour in the accent
+            {
+                var (lead, hour) = Words(cf.En, t); string all = lead == "" ? hour : lead + " " + hour; all = char.ToUpperInvariant(all[0]) + all.Substring(1);
+                float size = H * .5f; List<string> lines = null;
+                for (; size > 12; size *= .94f) { lines = Note.Wrap(c, all, size, W * .92f); float lh = size * 1.08f; bool ok = lines.Count * lh <= H * .86f - ds * 1.4f; foreach (string l in lines) if (c.Measure(l, size, 2) > W * .94f) ok = false; if (ok) break; }
+                float lh2 = size * 1.08f, cap = size * c.Font.Face(2).CapH, y = (H - lines.Count * lh2 - ds * 1.4f) / 2 + cap + (lh2 - cap) * .3f; string hw = hour.Split(' ')[0];
+                foreach (string l in lines)
+                {
+                    int at = l.LastIndexOf(hw, StringComparison.OrdinalIgnoreCase); float lw = c.Measure(l, size, 2), lx = x - lw / 2;
+                    c.Text(l, x, y + 2, size, sh, 2, 1); if (at >= 0 && l == lines[^1]) { c.Text(l.Substring(0, at), lx, y, size, fg, 2); c.Text(l.Substring(at), lx + c.Measure(l.Substring(0, at), size, 2), y, size, acc, 2); } else c.Text(l, x, y, size, fg, 2, 1);
+                    y += lh2;
+                }
+                Date(y - lh2 + ds * 1.8f); return;
+            }
         }
     }
 }
@@ -103,7 +240,27 @@ sealed class Face : Widget
 
 sealed class Cal : Widget
 {
-    public Cal() { Key = "cal"; Ua = "Календар"; En = "Calendar"; Sizes = new[] { (1, 1), (2, 1), (2, 2) }; }
+    public Cal() { Key = "cal"; Ua = "Календар"; En = "Calendar"; Icon = Ico.Cal; Sizes = new[] { (1, 1), (2, 1), (2, 2) }; }
+    public override (float w, float h) PeekSize(in Draw d) => (340, 400);
+    /// <summary>the month and the reminders that are ahead</summary>
+    public override void Peek(in Draw d)
+    {
+        DateTime t = DateTime.Now; Canvas c = d.C; float s = d.S, p = 20 * s; bool en = d.App.C.En; App app = d.App;
+        c.Text(Day(en, t), p, p + 14 * s, 13 * s, Col.Mix(d.A, Col.White, .4f), 2); c.Text(t.Day + " " + Month(en, t).ToLowerInvariant(), p, p + 40 * s, 22 * s, Col.White, 2);
+        Grid(d, t, p - 4 * s, p + 52 * s, d.W - p * 2 + 8 * s, 170 * s, false);
+        float y = p + 236 * s; c.Rect(p, y - 8 * s, d.W - p * 2, 1, 0, 0x22FFFFFF);
+        var l = Rems.Order(app.C).FindAll(r => !r.Done); int n = 0;
+        foreach (Rem r in l)
+        {
+            if (n == 3) break; string w = Rems.When(en, r.D, out bool late); float ww = w == "" ? 0 : c.Measure(w, 12 * s, 2) + 10 * s;
+            c.Dot(p + 4 * s, y + 13 * s, 3 * s, late ? 0xFFFF8A80 : Col.Mix(d.A, Col.White, .4f)); c.Text(r.T, p + 16 * s, y + 18 * s, 13.5f * s, Col.White, 1, 0, d.W - p * 2 - 16 * s - ww);
+            if (w != "") c.Text(w, d.W - p, y + 18 * s, 12 * s, late ? 0xFFFF8A80 : 0xB0FFFFFF, 2, 2); y += 28 * s; n++;
+        }
+        if (n == 0) { c.Text(d.T("Нагадувань наперед немає", "Nothing ahead"), p, y + 18 * s, 13 * s, 0x90FFFFFF, 1); y += 28 * s; }
+        float bw = d.W - p * 2, by = d.H - p - 34 * s, h = d.Ui.Button(c, "pkrem", p, by, bw, 34 * s, () => app.Desk.Panel.Show("rem"));
+        c.Rect(p, by, bw, 34 * s, 17 * s, Col.A(Col.White, .1f + h * .12f)); c.Icon(Ico.Plus, d.W / 2 - c.Measure(d.T("Нагадування", "Reminder"), 13 * s, 2) / 2 - 20 * s, by + 9 * s, 16 * s, Col.White);
+        c.Text(d.T("Нагадування", "Reminder"), d.W / 2 + 4 * s, by + 22 * s, 13 * s, Col.White, 2, 1);
+    }
     public override bool Live(Config c, Data d, int s) => s == 0 && DateTime.Now.Minute == 0;
     public override void Draw(in Draw d)
     {
@@ -136,21 +293,43 @@ sealed class Now : Widget
 {
     public Now() { Key = "now"; Ua = "Плеєр"; En = "Player"; Sizes = new[] { (2, 1), (1, 1), (2, 2) }; }
     public override bool Live(Config c, Data d, int s) => d.Playing;
+    /// <summary>the program that plays comes to the front: its window if it has one (found by the exe name in the app id), else it is started by its app id</summary>
+    public static void OpenSource(App app, Data m)
+    {
+        string src = m.Source; TaskSys t = app.Desk.Shell.Tasks; if (src == "" || t == null) return;
+        string id = src.ToLowerInvariant(), exe = id.Contains('!') ? id.Substring(id.LastIndexOf('!') + 1) : id; if (!exe.EndsWith(".exe")) exe += ".exe";
+        string bare = exe.Substring(0, exe.Length - 4);
+        foreach (TWin w in t.Wins)
+        {
+            if (!t.Groups.TryGetValue(w.G, out TGroup g)) continue; string ge = System.IO.Path.GetFileName(g.Exe ?? "").ToLowerInvariant();
+            if (g.Aum != "" && g.Aum.Equals(src, StringComparison.OrdinalIgnoreCase) || ge == exe || ge.Length > 4 && bare.Length > 2 && (ge.StartsWith(bare) || bare.StartsWith(ge.Substring(0, ge.Length - 4)))) { t.Do("show", w.H); return; }
+        }
+        t.Launch("shell:AppsFolder\\" + src);
+    }
     public override void Draw(in Draw d)
     {
         // a player that is always a player: with nothing playing it keeps its buttons (play wakes the last program that played) and says what to do
         Canvas c = d.C; Data m = d.Data; float p = Pad(d), s = d.S; uint art = m.Art(); bool none = string.IsNullOrEmpty(m.Title);
         string title = none ? d.T("Нічого не грає", "Nothing is playing") : m.Title, artist = none ? d.T("Увімкни музику будь-де, кнопки тут", "Play music anywhere, control it here") : m.Artist;
-        float prog = m.Len > 0 ? (float)(m.PosNow / m.Len) : 0; Data dt = m;
-        void Cover(float x, float y, float sz, float r) { if (art != 0) c.Image(art, x, y, sz, sz, r); else { c.Grad(x, y, sz, sz, r, 0x50FFFFFF, 0x20FFFFFF, 90); c.Icon(Ico.Music, x + sz * .3f, y + sz * .3f, sz * .4f, 0xB0FFFFFF); } }
+        float prog = m.Len > 0 ? (float)(m.PosNow / m.Len) : 0; Data dt = m; App app = d.App; Ui wui = d.Ui;
+        // the card takes the colours of the cover (not in the Nothing style: black and red only)
+        uint ta = art != 0 && d.Style != 3 ? m.ArtA : 0, fill = ta != 0 ? Col.Mix(ta, Col.White, .55f) : 0xE8FFFFFF;
+        if (ta != 0 && d.Bw > 1) c.Grad(0, 0, d.W, d.H, d.R, Col.A(ta, .5f), Col.A(m.ArtB, .62f), 115);
+        // a click on the cover brings the program that plays to the front
+        void Cover(float x, float y, float sz, float r)
+        {
+            float h = !none && m.Source != "" ? wui.Button(c, "nowart", x, y, sz, sz, () => OpenSource(app, dt)) : 0;
+            if (art != 0) { c.Shadow(x, y + 6 * s, sz, sz, r, 16 * s, 0x50000000); c.Image(art, x, y, sz, sz, r); if (h > 0) c.Line(x, y, sz, sz, r, 1.5f * s, Col.A(Col.White, h * .7f)); }
+            else { c.Grad(x, y, sz, sz, r, 0x50FFFFFF, 0x20FFFFFF, 90); c.Icon(Ico.Music, x + sz * .3f, y + sz * .3f, sz * .4f, 0xB0FFFFFF); }
+        }
         void Bar(in Draw q, float x, float y, float w)
         {
-            float h = q.Ui.Button(c, "nowbar", x, y - 8, w, 16, null, dt.Len > 0 ? (a, b) => dt.Seek(a * dt.Len) : null), t = 4 + h * 2; c.Rect(x, y - t / 2, w, t, t / 2, 0x30FFFFFF); c.Rect(x, y - t / 2, MathF.Max(t, w * prog), t, t / 2, 0xE8FFFFFF);
+            float h = q.Ui.Button(c, "nowbar", x, y - 8, w, 16, null, dt.Len > 0 ? (a, b) => dt.Seek(a * dt.Len) : null), t = 4 + h * 2; c.Rect(x, y - t / 2, w, t, t / 2, 0x30FFFFFF); c.Rect(x, y - t / 2, MathF.Max(t, w * prog), t, t / 2, fill);
         }
         string play = m.Playing ? Ico.Pause : Ico.Play;
         if (d.Bw == 1)
         {
-            if (art != 0) { c.Image(art, 0, 0, d.W, d.H, d.S * 172 * .17f); c.Grad(0, 0, d.W, d.H, d.S * 172 * .17f, 0x20000000, 0xD0000000, 90); }
+            if (art != 0) { if (!none && m.Source != "") d.Ui.Button(c, "nowart", 0, 0, d.W, d.H, () => OpenSource(app, dt)); c.Image(art, 0, 0, d.W, d.H, d.R); c.Grad(0, 0, d.W, d.H, d.R, 0x20000000, ta != 0 ? Col.A(m.ArtB, .9f) : 0xD0000000, 90); }
             else c.Icon(Ico.Music, p, p, 22 * s, 0x90FFFFFF);
             d.Btn("nowp", play, d.W - p - 16 * s, p + 16 * s, 18 * s, () => dt.Cmd("play"), true); c.Text(title, p, d.H - p - 20 * s, 15 * s, Col.White, 2, 0, d.W - p * 2); c.Text(none ? d.T("Плеєр", "Player") : artist, p, d.H - p - 1 * s, 12.5f * s, 0xC0FFFFFF, 1, 0, d.W - p * 2);
             if (!none) Bar(d, p, d.H - p * .45f, d.W - p * 2);
@@ -170,7 +349,7 @@ sealed class Now : Widget
             float cx = d.W / 2, cy = d.H - p - (vol ? 52 : 20) * s; d.Btn("nowa", Ico.Prev, cx - 60 * s, cy, 19 * s, () => dt.Cmd("prev")); d.Btn("nowp", play, cx, cy, 25 * s, () => dt.Cmd("play"), true); d.Btn("nown", Ico.Next, cx + 60 * s, cy, 19 * s, () => dt.Cmd("next"));
             if (vol)
             {
-                float vy = d.H - p - 8 * s, vx = p + 26 * s, vw = w - 26 * s, v = ts.Mute ? 0 : Math.Clamp(ts.Vol, 0, 1); App app = d.App;
+                float vy = d.H - p - 8 * s, vx = p + 26 * s, vw = w - 26 * s, v = ts.Mute ? 0 : Math.Clamp(ts.Vol, 0, 1);
                 c.Icon(ts.Mute || v == 0 ? Ico.Mute : Ico.Vol, p - 2 * s, vy - 9 * s, 18 * s, 0xB0FFFFFF);
                 float h = d.Ui.Button(c, "nowvol", vx - 6 * s, vy - 10 * s, vw + 12 * s, 20 * s, null, (fx, fy) => { ts.SetVol(Math.Clamp((fx * (vw + 12 * s) - 6 * s) / vw, 0, 1)); if (ts.Mute) ts.SetMute(false); app.Changed(); }), t = 4 * s + h * 2 * s;
                 c.Rect(vx, vy - t / 2, vw, t, t / 2, 0x30FFFFFF); c.Rect(vx, vy - t / 2, MathF.Max(t, vw * v), t, t / 2, Col.Mix(d.A, Col.White, .5f));
@@ -215,11 +394,32 @@ sealed class Pc : Widget
 
 sealed class Bat : Widget
 {
-    public Bat() { Key = "bat"; Ua = "Батареї"; En = "Batteries"; Sizes = new[] { (1, 1), (2, 1), (2, 2) }; }
+    public Bat() { Key = "bat"; Ua = "Батареї"; En = "Batteries"; Icon = Ico.Battery; Sizes = new[] { (1, 1), (2, 1), (2, 2) }; }
+    static uint Level(int v, bool ch) => v < 0 ? 0xFF9AA4B8 : ch || v > 45 ? 0xFF5FE39A : v > 20 ? 0xFFFFC857 : 0xFFFF6B6B;
+    public override (float w, float h) PeekSize(in Draw d) => d.Data.Bats.Count == 0 ? (0, 0) : (340, 60 + Math.Min(8, d.Data.Bats.Count) * 52 + (d.App.Desk.Shell.Tasks != null ? 52 : 6));
+    /// <summary>every device, with its level in words</summary>
+    public override void Peek(in Draw d)
+    {
+        Canvas c = d.C; float s = d.S, p = 20 * s, y = p + 46 * s; var l = d.Data.Bats; c.Text(d.T("Батареї", "Batteries"), p, p + 18 * s, 18 * s, Col.White, 2);
+        for (int i = 0; i < l.Count && i < 8; i++)
+        {
+            Dev b = l[i]; uint q = Level(b.P, b.Ch); float x = p + 44 * s, w = d.W - x - p - 56 * s;
+            c.Dot(p + 16 * s, y + 18 * s, 17 * s, Col.A(q, .16f)); c.Icon(b.Icon, p + 5 * s, y + 7 * s, 22 * s, Col.Mix(q, Col.White, .55f));
+            c.Text(b.N, x, y + 14 * s, 14.5f * s, Col.White, 2, 0, w + 40 * s);
+            string st = b.Ch ? d.T("заряджається", "charging") : b.P < 0 ? d.T("рівень невідомий", "level unknown") : b.P <= 20 ? d.T("час зарядити", "charge it soon") : d.T("працює від батареї", "on battery");
+            c.Text(st, x, y + 33 * s, 12 * s, 0x98FFFFFF, 1, 0, w);
+            c.Text(b.P < 0 ? "–" : b.P + "%", d.W - p, y + 24 * s, 18 * s, Col.White, 2, 2);
+            c.Rect(x, y + 42 * s, d.W - x - p, 4 * s, 2 * s, 0x22FFFFFF); if (b.P > 0) c.Rect(x, y + 42 * s, MathF.Max(4 * s, (d.W - x - p) * b.P / 100), 4 * s, 2 * s, q);
+            y += 52 * s;
+        }
+        TaskSys ts = d.App.Desk.Shell.Tasks; if (ts == null) return;
+        float bw = d.W - p * 2, h = d.Ui.Button(c, "pkbt", p, y + 6 * s, bw, 34 * s, () => ts.Open("bt"));
+        c.Rect(p, y + 6 * s, bw, 34 * s, 17 * s, Col.A(Col.White, .1f + h * .12f)); c.Text(d.T("Налаштування Bluetooth", "Bluetooth settings"), d.W / 2, y + 28 * s, 13 * s, Col.White, 2, 1);
+    }
     public override void Draw(in Draw d)
     {
         Canvas c = d.C; float p = Pad(d), s = d.S; var l = d.Data.Bats; uint Cl(int v, bool ch) => v < 0 ? 0xFF9AA4B8 : ch || v > 45 ? 0xFF5FE39A : v > 20 ? 0xFFFFC857 : 0xFFFF6B6B;
-        if (l.Count == 0) { c.Icon(Ico.Bolt, d.W / 2 - 15 * s, d.H / 2 - 30 * s, 30 * s, 0x90FFFFFF); c.Text(d.T("Немає пристроїв", "No devices"), d.W / 2, d.H / 2 + 26 * s, 13.5f * s, 0xB0FFFFFF, 1, 1, d.W - p * 2); return; }
+        if (l.Count == 0) { TaskSys ts = d.App.Desk.Shell.Tasks; d.Empty("batbt", Ico.Battery, d.T("Немає пристроїв з батареєю", "No devices with a battery"), d.T("Підключити Bluetooth", "Connect Bluetooth"), ts == null ? null : () => ts.Open("bt")); return; }
         if (d.Bw == 1)
         {
             int n = Math.Min(4, l.Count); bool one = n == 1; for (int i = 0; i < n; i++)
@@ -264,7 +464,7 @@ sealed class Tasks : Widget
         Canvas c = d.C; Config f = d.App.C; App app = d.App; float p = Pad(d), s = d.S, y = p + 34 * s, rh = 28 * s; int left = 0; foreach (bool b in f.Done) if (!b) left++;
         c.Text(d.T("Задачі", "Tasks"), p, p + 14 * s, 16 * s, Col.White, 2); if (f.Tasks.Count > 0) c.Text(left.ToString(), p + c.Measure(d.T("Задачі", "Tasks"), 16 * s, 2) + 9 * s, p + 14 * s, 15 * s, Col.Mix(d.A, Col.White, .4f), 2);
         d.Btn("tadd", Ico.Plus, d.W - p - 9 * s, p + 8 * s, 14 * s, () => app.Desk.Panel.Show("tasks"));
-        if (f.Tasks.Count == 0) { c.Text(d.T("Немає задач", "No tasks"), d.W / 2, d.H / 2 + 14 * s, 13.5f * s, 0x90FFFFFF, 1, 1); return; }
+        if (f.Tasks.Count == 0) { d.Empty("taddc", Ico.Check, d.T("Список порожній", "The list is empty"), d.T("Додати задачу", "Add a task"), () => app.Desk.Panel.Show("tasks"), true); return; }
         int n = (int)((d.H - y - p * .5f) / rh); var order = new List<int>(); for (int k = 0; k < 2; k++) for (int i = 0; i < f.Tasks.Count; i++) if (f.Done[i] == (k == 1)) order.Add(i);
         for (int r = 0; r < order.Count && r < n; r++)
         {

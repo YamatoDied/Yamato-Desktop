@@ -99,6 +99,11 @@ sealed unsafe class Canvas
         foreach (char ch in s) { float cw = char.IsDigit(ch) ? dw : Measure(ch.ToString(), size, weight); Text(ch.ToString(), px + cw / 2, y, size, c, weight, 1, 0, 0, c2); px += cw + track; }
         return w;
     }
+    float tk = 1, tr, td, tl;
+    /// <summary>the letters drawn after this are GLASS (until GlassOff): they bend and show the wallpaper behind them, with a lit rim. bevel: how wide the rounded edge is;
+    /// dark / milk as in Glass(); the colour of Text() tints the glass (its alpha says how much), c2 = white with the alpha of the whole letter</summary>
+    public void GlassOn(float bevel, float dark, float milk) { tk = 6; tr = bevel; td = dark; tl = milk; }
+    public void GlassOff() => tk = 1;
     /// <summary>y is the line the letters stand on. align: 0 left, 1 centre, 2 right of x. max: the longest width, a longer text ends with "…"</summary>
     public float Text(string s, float x, float y, float size, uint c, int weight = 1, int align = 0, float max = 0, float track = 0, uint c2 = 0)
     {
@@ -114,7 +119,7 @@ sealed unsafe class Canvas
         foreach (Rune r in s.EnumerateRunes())
         {
             float fl = MathF.Floor(px), fr = px - fl; int q = sz > 40 ? 0 : (int)(fr * 4); Glyph g = Font.Get(r.Value, weight, sz, q);
-            if (g.W > 0) { ref Inst i = ref Add(1, fl + g.Ox, by + g.Oy, g.W, g.H, c, c2 == 0 ? c : c2); i.V0 = g.X; i.V1 = g.Y; i.V2 = g.W; i.V3 = g.H; }
+            if (g.W > 0) { ref Inst i = ref Add(tk, fl + g.Ox, by + g.Oy, g.W, g.H, c, c2 == 0 ? c : c2); i.V0 = g.X; i.V1 = g.Y; i.V2 = g.W; i.V3 = g.H; if (tk == 6) { i.K1 = tr * K; i.K2 = td; i.K3 = tl; } }
             px += g.Adv + track * K;
         }
         return (px - start) / K;
@@ -132,12 +137,23 @@ void main(){
   gl_Position = vec4(P.x/R.x*2.0 - 1.0, 1.0 - P.y/R.y*2.0, 0.0, 1.0);
 }";
     const string FS = @"#version 330 core
-in vec2 P; flat in vec4 Q, V, L, K, C1, C2; out vec4 o; uniform vec2 R; uniform vec4 O; uniform sampler2D A, I, B;
+in vec2 P; flat in vec4 Q, V, L, K, C1, C2; out vec4 o; uniform vec2 R; uniform vec4 O; uniform sampler2D A, I, B, D;
 float rr(vec2 p, vec2 h, float r){ vec2 q = abs(p) - h + r; return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r; }
 void main(){
   if (P.x < L.x || P.y < L.y || P.x > L.z || P.y > L.w) discard;
   vec2 h = Q.zw*.5, p = P - Q.xy - h; int k = int(K.x + .5); float r = min(K.y, min(h.x, h.y));
   if (k == 1) { vec4 c = mix(C1, C2, (P.y - Q.y)/Q.w); float a = texelFetch(A, ivec2(V.xy + (P - Q.xy)), 0).r*c.a; o = vec4(c.rgb*a, a); return; }
+  if (k == 6) {                                                                  // glass letters: the height is how far the letter goes on around a pixel
+    ivec2 b0 = ivec2(V.xy), bs = ivec2(V.zw); vec2 lp = P - Q.xy; float a0 = texelFetch(A, b0 + ivec2(lp), 0).r; if (a0 < .004) discard;
+    vec2 g = vec2(0.0); float m = 0.0, rb = max(K.y, 1.0);
+    for (int i = 0; i < 16; i++) { float t = float(i)*.39269908; vec2 dir = vec2(cos(t), sin(t));
+      for (int j = 1; j <= 3; j++) { ivec2 ip = ivec2(floor(lp + dir*rb*float(j)/3.0)); float cv = ip.x < 0 || ip.y < 0 || ip.x >= bs.x || ip.y >= bs.y ? 0.0 : texelFetch(A, b0 + ip, 0).r; g += dir*(1.0 - cv); m += 1.0 - cv; } }
+    float e = clamp(m/48.0*2.4, 0.0, 1.0); vec2 n = length(g) > .001 ? normalize(g) : vec2(0.0, -1.0);   // e: 0 deep inside, 1 at the edge; n points out of the letter
+    vec2 q = P - n*e*e*rb*1.6, bs2 = O.z > 0.0 ? O.zw : R, bq = q + O.xy, bu = vec2(bq.x/bs2.x, 1.0 - bq.y/bs2.y); vec3 c = mix(texture(D, bu).rgb, texture(B, bu).rgb, .25 + .5*e);   // clear in the middle, softer at the rim
+    float l = dot(c, vec3(.2126, .7152, .0722)); c = mix(vec3(l), c, 1.3); c = mix(c*(1.0 - K.z), vec3(1.0), K.w) + C1.rgb*C1.a;
+    float lit = pow(max(0.0, dot(n, vec2(-.447, -.894))), 2.0), far = max(0.0, dot(n, vec2(.447, .894)));
+    c += vec3(1.0)*(.06 + .8*lit)*smoothstep(.3, 1.0, e); c *= 1.0 - .22*far*smoothstep(.4, 1.0, e); c += .04*(1.0 - e);
+    float a = a0*C2.a; o = vec4(c*a, a); return; }
   if (k == 0) {
     float d = rr(p, h, r), a = V.y > 0.0 ? 1.0 - smoothstep(-V.y, V.y*1.5, d) : clamp(.5 - d, 0.0, 1.0); if (V.z > 0.0) a *= clamp(d + V.z + .5, 0.0, 1.0);
     vec2 g = vec2(cos(V.x), sin(V.x)); vec4 c = mix(C1, C2, clamp(dot(p/h, g)*.5/max(abs(g.x) + abs(g.y), .001) + .5, 0.0, 1.0)); a *= c.a; o = vec4(c.rgb*a, a); return; }
@@ -162,7 +178,7 @@ void main(){
     public static void Init()
     {
         prog = GL.Program(VS, FS, "a", "b", "c", "d", "e", "f"); GL.UseProgram(prog); uR = GL.Loc(prog, "R"); uO = GL.Loc(prog, "O");
-        GL.Uniform1i(GL.Loc(prog, "A"), 0); GL.Uniform1i(GL.Loc(prog, "I"), 1); GL.Uniform1i(GL.Loc(prog, "B"), 2);
+        GL.Uniform1i(GL.Loc(prog, "A"), 0); GL.Uniform1i(GL.Loc(prog, "I"), 1); GL.Uniform1i(GL.Loc(prog, "B"), 2); GL.Uniform1i(GL.Loc(prog, "D"), 3);
         uint v; GL.GenVertexArrays(1, &v); vao = v; GL.BindVertexArray(vao); GL.GenBuffers(1, &v); vbo = v; GL.BindBuffer(GL.ARRAY_BUFFER, vbo);
         for (uint i = 0; i < 6; i++)
         {
@@ -173,11 +189,11 @@ void main(){
     }
     /// <summary>draws the list on the current target (w x h real pixels) over what is there. back: the blurred wallpaper for the glass;
     /// ox, oy, bw, bh: the target stands at ox, oy of a wallpaper bw x bh big (a window over everything), 0 = the wallpaper is the target</summary>
-    public void Draw(int w, int h, uint back, float ox = 0, float oy = 0, float bw = 0, float bh = 0)
+    public void Draw(int w, int h, uint back, float ox = 0, float oy = 0, float bw = 0, float bh = 0, uint sharp = 0)
     {
         if (N == 0) return;
         GL.UseProgram(prog); GL.Uniform2f(uR, w, h); GL.Uniform4f(uO, ox, oy, bw, bh); GL.BindVertexArray(vao); GL.BindBuffer(GL.ARRAY_BUFFER, vbo);
-        GL.Bind(2, back); GL.Bind(0, Font.Tex); GL.Enable(GL.BLEND); GL.BlendFunc(GL.ONE, GL.ONE_MINUS_SRC_ALPHA);
+        GL.Bind(2, back); GL.Bind(3, sharp != 0 ? sharp : back); GL.Bind(0, Font.Tex); GL.Enable(GL.BLEND); GL.BlendFunc(GL.ONE, GL.ONE_MINUS_SRC_ALPHA);
         if (N > cap) cap = Math.Max(1024, N * 2);
         GL.BufferData(GL.ARRAY_BUFFER, cap * sizeof(Inst), null, GL.STREAM_DRAW); fixed (Inst* p = I) GL.BufferSubData(GL.ARRAY_BUFFER, 0, N * sizeof(Inst), p);
         int from = 0;

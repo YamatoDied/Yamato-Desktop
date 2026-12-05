@@ -35,6 +35,7 @@ sealed class Config
     public bool DockOn = true, BarOn, DockAuto, DockWins = true, DockMag = true, HideBar, HideIcons, Seeded; public int DockSize = 46; public readonly List<Pin> Pins = new();
     public int DockLook, DockClear = 55;   // the look of the dock: 0 the wallpaper's colours, 1 the widget colours, 2 dark, 3 no background; how much of the wallpaper shows through (0-100)
     public int Style;   // the widget style: 0 Yamato glass, 1 iOS, 2 Pixel, 3 Nothing (Look.cs)
+    public int ClockLook, Zoom = 100; public bool Titles;   // the design of the big clock (0 = as the widget style, Clock.Looks), the size of the widgets in % of the usual, names under the widgets
     public readonly List<Prof> Profs = new(); public string ProfCur = "", ProfBack = "";   // the profile that is on; where an automatic switch goes back to
     string file; bool fresh; public bool Fresh => fresh;
     const int Ver = 4;   // 1: made only by the first tests, built again from state.json. 2: places in whole blocks. 3: in half blocks. 4: in steps of Desk.K per block
@@ -57,7 +58,7 @@ sealed class Config
         if (o["mon"] is JsonObject m) foreach (var k in m) MonScene[k.Key] = Scenes.Find(S(k.Value, "glass")).Key;
         if (o["tune"] is JsonObject t) foreach (var k in t) if (k.Value is JsonArray a && a.Count >= 4) MonTune(k.Key, a);
         if (o["w"] is JsonArray w) Places.AddRange(PlacesOf(w, bk));
-        Style = I(o["style"], 0, 0, 3); ProfCur = S(o["pcur"], ""); ProfBack = S(o["pback"], "");
+        Style = I(o["style"], 0, 0, 3); ClockLook = I(o["clk"], 0, 0, 20); Zoom = I(o["zoom"], 100, 80, 125); Titles = B(o["titles"], false); ProfCur = S(o["pcur"], ""); ProfBack = S(o["pback"], "");
         if (o["prof"] is JsonArray pl) foreach (JsonNode n in pl) if (n is JsonObject p && S(p["id"], "") != "")
         {
             var f = new Prof { Id = S(p["id"], ""), Name = S(p["n"], "?"), Ico = S(p["ic"], "home"), Tp = S(p["tp"], ""), Scene = S(p["sc"], "glass"), Own = S(p["own"], ""), Pal = S(p["pal"], "scene"), Fit = I(p["fit"], 0, 0, 2), Style = I(p["st"], 0, 0, 3), Dim = I(p["dim"], 0, 0, 80),
@@ -181,7 +182,7 @@ sealed class Config
         {
             ["v"] = Ver, ["html"] = Html, ["htmlAuto"] = HtmlAuto, ["lang"] = En ? "en" : "uk", ["scene"] = Scene, ["own"] = Own, ["fit"] = Fit, ["fps"] = Fps, ["dim"] = Dim, ["eco"] = Eco, ["h12"] = H12, ["sec"] = Sec, ["music"] = Music, ["glow"] = Glow, ["sync"] = Sync, ["lock"] = Locked, ["pal"] = Palette,
             ["c1"] = "#" + (C1 & 0xFFFFFF).ToString("x6"), ["c2"] = "#" + (C2 & 0xFFFFFF).ToString("x6"), ["note"] = Note, ["mon"] = mon, ["tune"] = tune, ["w"] = w, ["tasks"] = q, ["rem"] = rem, ["wx"] = wxo, ["dock"] = dock,
-            ["style"] = Style, ["prof"] = prof, ["pcur"] = ProfCur, ["pback"] = ProfBack
+            ["style"] = Style, ["clk"] = ClockLook, ["zoom"] = Zoom, ["titles"] = Titles, ["prof"] = prof, ["pcur"] = ProfCur, ["pback"] = ProfBack
         };
         try { string t = file + ".tmp"; File.WriteAllText(t, o.ToJsonString()); if (File.Exists(file)) File.Copy(file, file + ".bak", true); File.Move(t, file, true); fresh = false; }
         catch (Exception e) { Log.Add("settings not saved: " + e.Message); }

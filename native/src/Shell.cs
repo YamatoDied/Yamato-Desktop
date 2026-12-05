@@ -234,8 +234,10 @@ sealed class Shell
         var rg = new List<float>();
         if (hideK < .98f && n > 0)
         {
-            if (over || pressed || drag != "") { float y0 = top - s * (M - 1) - 46; rg.AddRange(new[] { px - s, y0, pw + s * 2, H - y0 }); }
-            else rg.AddRange(new[] { px, top, pw, H - top });
+            float up = 0; foreach (Item it in items) up = MathF.Max(up, bottom - P - it.Y - s);   // how far the grown icons stand over the pill
+            // the room over the icons only while the mouse is on an icon (its name shows there) or drags one; else only the dock and its grown icons
+            if (pressed || drag != "" || over && At(mx, my) != null) { float y0 = top - up - 40; rg.AddRange(new[] { px - s, y0, pw + s * 2, H - y0 }); }
+            else rg.AddRange(new[] { px, top - up, pw, H - top + up });
         }
         if (pop == "apps" && popV == v) rg.AddRange(popR);
         else if (pop != "" && popV == v) { rg.AddRange(popR); rg.AddRange(new[] { popR[0], popR[1] + popR[3] - 2, popR[2], top - popR[1] - popR[3] + 4 }); }
@@ -258,13 +260,18 @@ sealed class Shell
             case 2: c.Shadow(x, y + 6, w, h, r, 22, 0x60000000); c.Glass(x, y, w, h, r, 0x0CFFFFFF, 0x06FFFFFF, .4f + k * .5f); c.Line(x, y, w, h, r, 1, 0x1CFFFFFF); break;
             // 3: no background, only the icons
         }
+        if (C.DockLook != 3) c.Rect(x + r * .8f, y + 1, w - r * 1.6f, 1, .5f, 0x2EFFFFFF);   // light on the upper edge: the pill reads as glass, not a flat plate
     }
     void Icon(Canvas c, Item it, float x, float y, float z, uint a, uint b)
     {
         if (it.Kind == 2)
         {
             bool on = it.Key == "@hide" && (T.Hidden("bar") || T.Hidden("icons"));
-            c.Glass(x + z * .04f, y + z * .04f, z * .92f, z * .92f, z * .26f, Col.A(a, on ? .9f : .45f), Col.A(b, on ? .9f : .45f), .2f); c.Icon(SysIco(it.Key), x + z * .25f, y + z * .25f, z * .5f, Col.White); return;
+            // the dock's own buttons stay quiet (a round piece of glass) so the programs keep the eye; "on" = the accent
+            float d = z * .8f, o = (z - d) / 2;
+            c.Glass(x + o, y + o, d, d, d / 2, on ? Col.A(a, .85f) : 0x1EFFFFFFu, on ? Col.A(b, .85f) : 0x10FFFFFFu, on ? .2f : .1f);
+            c.Line(x + o, y + o, d, d, d / 2, 1, on ? 0x50FFFFFFu : 0x2AFFFFFFu);
+            c.Icon(SysIco(it.Key), x + z * .31f, y + z * .31f, z * .38f, on ? Col.White : 0xE6FFFFFFu); return;
         }
         uint t = Tex(it);
         if (t != 0) Img(c, it.Key, t, x, y, z);
@@ -288,6 +295,13 @@ sealed class Shell
         {
             case Ev.Move:
             {
+                // the window is taller than the dock (room for the grown icons and the name over them): the mouse above the icons is not the dock's.
+                // It lets go at once, the window shrinks to the dock again and the program under it gets the mouse (the user could not click the bottom of a window)
+                if (!pressed && drag == "" && pop == "" && y < top - 2 && At(x, y) == null && ui.At(x, y) < 0)
+                {
+                    if (over) { over = false; mx = my = -1; ui.Leave(); hoverKey = ""; leftAt = app.Now; app.P.Cursor(0); v.Dirty = true; app.Animate(); }
+                    break;
+                }
                 mx = x; my = y; over = true; ui.Move(x, y);
                 if (pressed && drag == "" && pressIt != null && MathF.Abs(x - pressX) + MathF.Abs(y - pressY) > 8) { drag = pressIt.Key; ClosePop(); }
                 if (drag != "") { Reorder(x); break; }
@@ -491,7 +505,7 @@ sealed class Shell
     {
         ("wall", Ico.Picture, "Шпалери", "Wallpapers", "wallpaper шпалери фон картинка відео video background"), ("wid", Ico.Grid, "Віджети", "Widgets", "widgets віджети додати add"),
         ("look", Ico.Drop, "Вигляд", "Look", "look style стиль колір colour color iOS Pixel Nothing годинник clock"), ("prof", Ico.User, "Профілі", "Profiles", "profiles профілі робота ігри музика work games music"),
-        ("dock", Ico.Dock, "Док і бар", "Dock and bar", "dock bar док бар панель taskbar"), ("sys", Ico.Gear, "Система", "System", "system система мова language fps автозапуск"),
+        ("dock", Ico.Dock, "Док і панель", "Dock and bar", "dock bar док бар панель taskbar"), ("sys", Ico.Gear, "Система", "System", "system система мова language fps автозапуск"),
         ("tasks", Ico.Check, "Задачі", "Tasks", "tasks задачі todo справи"), ("rem", Ico.Bell, "Нагадування", "Reminders", "reminders нагадування"), ("note", Ico.Pen, "Нотатка", "Note", "note нотатка"),
     };
     void Results(Canvas c, Ui ui, List<Hit> l, float x, float y, float w, uint a)

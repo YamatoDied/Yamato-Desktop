@@ -36,7 +36,7 @@ sealed class Rems : Widget
         else c.Text(head, p, p + 14 * s, 16 * s, Col.White, 2, 0, d.W - p * 2 - 40 * s);
         if (open > 0 && d.Bw > 1) c.Text(open.ToString(), p + c.Measure(head, 16 * s, 2) + 9 * s, p + 14 * s, 15 * s, Col.Mix(d.A, Col.White, .4f), 2);
         d.Btn("radd", Ico.Plus, d.W - p - 9 * s, p + 8 * s, 14 * s, () => app.Desk.Panel.Show("rem"));
-        if (open == 0) { c.Icon(Ico.Bell, d.W / 2 - 13 * s, d.H / 2 - 14 * s, 26 * s, 0x70FFFFFF); c.Text(f.Rems.Count > 0 ? d.T("Усе зроблено", "All done") : d.T("Натисни +, щоб додати", "Press + to add one"), d.W / 2, d.H / 2 + 32 * s, 13 * s, 0x90FFFFFF, 1, 1, d.W - p * 2); return; }
+        if (open == 0) { d.Empty("raddc", Ico.Bell, f.Rems.Count > 0 ? d.T("Усе зроблено", "All done") : d.T("Нагадувань немає", "No reminders"), d.T("Нове нагадування", "New reminder"), () => app.Desk.Panel.Show("rem"), true); return; }
         int n = (int)((d.H - y - p * .5f) / rh), row = 0;
         foreach (Rem r in Order(f))
         {

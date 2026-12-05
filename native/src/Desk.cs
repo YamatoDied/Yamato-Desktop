@@ -7,7 +7,7 @@ namespace Yamato;
 sealed class Desk
 {
     public readonly App App; readonly Config C; public Panel Panel; public readonly Data Data; public readonly Shell Shell; public readonly Profiles Prof;
-    sealed class Spot { public float X, Y, K = -1; public bool Set; } readonly Dictionary<Place, Spot> spots = new();
+    sealed class Spot { public float X, Y, K = -1; public bool Set, Light; } readonly Dictionary<Place, Spot> spots = new();
     Place drag, menu; View dragV, menuV; float dx, dy, px, py, menuX, menuY; bool pressed, moved; int press = -1; string menuMode = "";
     public Desk(App a) { App = a; C = a.C; Data = new Data(a); Panel = new Panel(a, this); Shell = new Shell(a, this); Prof = new Profiles(a, this); }
     public bool Moving(View v) => drag != null || v.Slide || v.Ui != null && v.Ui.Moving || v == Panel.View && Panel.Moving;
@@ -22,10 +22,11 @@ sealed class Desk
         public float St => (S + Gap) / K;                  // one step in pixels
         public float Px(int x) => X + x * St; public float Py(int y) => Y + y * St;
     }
+    public static float Zoom = 1;   // Config.Zoom: the widgets bigger or smaller than the usual
     const float Side = 26, Top = 26, Bottom = 84;   // free edges of the screen (the bottom one for the dock)
     public static Grid GridOf(View v)
     {
-        float s = Math.Clamp((v.LH - 150 + Gap) / 5 - Gap, 120, 200); var g = new Grid { S = s };
+        float s = Math.Clamp(((v.LH - 150 + Gap) / 5 - Gap) * Zoom, 100, 240); var g = new Grid { S = s };
         float uw = v.LW - Side * 2, uh = v.LH - Top - Bottom;   // the steps cover the whole free screen, not only whole blocks
         g.Sx = Math.Max(2 * K, (int)((uw + Gap) / g.St)); g.Sy = Math.Max(2 * K, (int)((uh + Gap) / g.St)); g.Nx = g.Sx / K; g.Ny = g.Sy / K;
         g.X = (v.LW - (g.Sx * g.St - Gap)) / 2; g.Y = Top + (uh - (g.Sy * g.St - Gap)) / 2; return g;
@@ -49,7 +50,7 @@ sealed class Desk
     /// <summary>after the monitors changed: everything gets a place that exists and nothing lies on another widget</summary>
     public void Arrange()
     {
-        spots.Clear(); if (App.Views.Count == 0) return;
+        spots.Clear(); Zoom = Math.Clamp(C.Zoom, 80, 125) / 100f; if (App.Views.Count == 0) return;
         if (C.Fresh && C.Places.Count == 0) First();
         bool seated = false;
         foreach (Place p in new List<Place>(C.Places))
@@ -96,9 +97,99 @@ sealed class Desk
     {
         Place s = C.Places.Find(p => p.Stk != null && p.Stk.Contains(key)); int i = C.Places.FindIndex(p => p.Key == key);
         if (s != null) { s.Stk.Remove(key); Unstack(s); }
-        else if (i >= 0) C.Places.RemoveAt(i);
+        else if (i >= 0) Remove(C.Places[i]);
         else { Widget w = Widget.Get(key); View v = App.Views[0]; Grid g = GridOf(v); if (Near(v, (g.Sx - w.Sizes[0].w * K) / 2, (g.Sy - w.Sizes[0].h * K) / 2, w.Sizes[0].w, w.Sizes[0].h, null, out int x, out int y)) C.Places.Add(new Place { Key = key, X = x, Y = y, W = w.Sizes[0].w, H = w.Sizes[0].h }); }
         menu = null; App.Save();
+    }
+
+    /* ------------------------------------------------ remove with "undo", the settings of a widget, the "more" card ------------------------------------------------ */
+    Place gone; int goneAt; double goneT = -100; View goneV;
+    /// <summary>the widget goes; for 6 seconds a pill at the bottom can bring it back</summary>
+    public void Remove(Place p)
+    {
+        int i = C.Places.IndexOf(p); if (i < 0) return; goneV = ViewOf(p); C.Places.RemoveAt(i); gone = p; goneAt = i; goneT = App.Now; if (peek == p) peek = null; App.Save(); App.Animate(.4);
+    }
+    void Undo()
+    {
+        Place p = gone; gone = null; if (p == null) return; View v = ViewOf(p); if (v == null) return; Grid g = GridOf(v);
+        if (!Free(v, g, p.X, p.Y, p.W, p.H, p)) { if (Near(v, p.X, p.Y, p.W, p.H, p, out int x, out int y)) { p.X = x; p.Y = y; } else return; }
+        C.Places.Insert(Math.Min(goneAt, C.Places.Count), p); spots.Remove(p); App.Save(); App.Animate(.6);
+    }
+    /// <summary>the settings open on the page of this widget</summary>
+    public void Settings(Place p)
+    {
+        peek = null; menu = null; string k = p.Shown;
+        Panel.Show(k switch { "clock" or "face" => "clock", "tasks" => "tasks", "rem" => "rem", "note" => "note", _ => "wid:" + k });
+    }
+    Place tapP, peek; double tapAt = -10, peekT; View peekV; float pkX, pkY, pkW, pkH;
+    /// <summary>a click on a widget (not on its buttons): its "more" card opens or closes; two clicks open its settings</summary>
+    void Tap(View v, Place p)
+    {
+        if (tapP == p && App.Now - tapAt < .42) { tapP = null; Settings(p); App.Changed(); return; }
+        tapP = p; tapAt = App.Now;
+        if (peek == p) { peek = null; App.Animate(.3); App.Changed(); return; }
+        Widget w = Widget.Get(p.Shown); peek = null;
+        if (w != null && w.PeekSize(new Draw { App = App, Data = Data }).w > 0) { peek = p; peekV = v; peekT = App.Now; }
+        App.Animate(.4); App.Changed();
+    }
+    bool InPeek(float x, float y) => peek != null && x >= pkX && y >= pkY && x < pkX + pkW && y < pkY + pkH;
+    void PeekDraw(View v, Canvas c, in Grid g, uint a, uint b)
+    {
+        Place p = peek; Widget w = Widget.Get(p.Shown); if (w == null || !C.Places.Contains(p)) { peek = null; return; }
+        float S = g.S / 172f; var (ia, ib) = Look.Ink(C.Style, a, b); var d = new Draw { C = c, Ui = ui, App = App, Data = Data, S = S, A = ia, B = ib, Style = C.Style, Bw = 2, Bh = 2 };
+        var (pw, ph) = w.PeekSize(d); if (pw <= 0) { peek = null; return; } pw *= S; ph *= S; d.W = pw; d.H = ph;
+        spots.TryGetValue(p, out Spot sp); float tx = sp != null ? sp.X : g.Px(p.X), ty = sp != null ? sp.Y : g.Py(p.Y), W = Len(g, p.W), H = Len(g, p.H), gap = 14, x, y;
+        if (tx + W + gap + pw <= v.LW - 12) { x = tx + W + gap; y = Math.Clamp(ty, 12, v.LH - ph - 12); }        // at the right
+        else if (tx - gap - pw >= 12) { x = tx - gap - pw; y = Math.Clamp(ty, 12, v.LH - ph - 12); }             // at the left
+        else { x = Math.Clamp(tx + W / 2 - pw / 2, 12, v.LW - pw - 12); y = ty + H + gap + ph <= v.LH - 12 ? ty + H + gap : Math.Max(12, ty - gap - ph); }
+        float k = (float)Math.Clamp((App.Now - peekT) / .18, 0, 1), e = 1 - (1 - k) * (1 - k); if (k < 1) v.Slide = true;
+        float r = MathF.Min(30, g.S * Look.Round(C.Style)); pkX = x; pkY = y; pkW = pw; pkH = ph; d.R = r;
+        c.Alpha = e; c.Dx = x; c.Dy = y + (1 - e) * 12;
+        c.Shadow(0, 16, pw, ph, r, 40, 0x70000000); Look.Card(c, C.Style, pw, ph, r, 0, false, a, b, C.Glow); if (C.Style == 0) c.Glass(0, 0, pw, ph, r, Col.A(a, .1f), Col.A(b, .1f), .32f);   // the glass card is darker: it stands over other widgets
+        ui.Button(c, "pk", 0, 0, pw, ph, null); w.Peek(d);
+        c.Dx = c.Dy = 0; c.Alpha = 1; box.Add(x); box.Add(y); box.Add(pw); box.Add(ph);
+    }
+    /// <summary>the pill "Removed · Undo" at the bottom of the screen</summary>
+    void Toast(View v, Canvas c, uint a, uint b)
+    {
+        double age = App.Now - goneT; if (gone == null || age > 6) return; View on = goneV != null && App.Views.Contains(goneV) ? goneV : App.Views.Find(q => q.Main); if (on != v) return;
+        Widget w = Widget.Get(gone.Shown); string t = gone.Stk != null ? C.T("Стопку прибрано", "The stack is removed") : C.T("Прибрано: ", "Removed: ") + (w == null ? "" : C.En ? w.En : w.Ua), bt = C.T("Повернути", "Undo");
+        float fs = 14, tw = c.Measure(t, fs, 1), bw = c.Measure(bt, fs, 2) + 48, hh = 48, ww = tw + bw + 36, x = (v.LW - ww) / 2, y = v.LH - Bottom - hh - 22;
+        float k = (float)Math.Clamp(Math.Min(age / .2, (6 - age) / .4), 0, 1); if (age < .2 || age > 5.6) v.Slide = true; c.Alpha = k; y += (1 - k) * 14;
+        c.Shadow(x, y + 8, ww, hh, hh / 2, 26, 0x60000000); c.Glass(x, y, ww, hh, hh / 2, Col.A(a, .14f), Col.A(b, .14f), .62f); c.Text(t, x + 22, y + 29.5f, fs, Col.White, 1, 0, tw + 2);
+        uint fill = Col.Mix(a, Col.White, .3f), ink = Col.Lum(fill) > .6f ? 0xFF11141C : Col.White; float bx = x + ww - bw - 6, h = ui.Button(c, "mundo", bx, y + 6, bw, hh - 12, () => { Undo(); App.Changed(); });
+        c.Rect(bx, y + 6, bw, hh - 12, (hh - 12) / 2, Col.A(fill, .86f + h * .14f)); c.Icon(Ico.Undo, bx + 14, y + 15, 18, ink); c.Text(bt, bx + 38, y + 29.5f, fs, ink, 2);
+        box.Add(x); box.Add(y); box.Add(ww); box.Add(hh); c.Alpha = 1;
+    }
+    /// <summary>while a widget is dragged: thin lines where its edges or its middle meet the ones of a neighbour, or the middle of the screen</summary>
+    void Guides(View v, Canvas c, in Grid g, uint a)
+    {
+        float x0 = g.Px(drag.X), y0 = g.Py(drag.Y), x1 = x0 + Len(g, drag.W), y1 = y0 + Len(g, drag.H), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2; uint col = Col.A(Col.Mix(a, Col.White, .55f), .9f);
+        var seen = new HashSet<int>();
+        void Vl(float x, float ya, float yb) { if (!seen.Add((int)MathF.Round(x) * 2)) return; c.Rect(x - .75f, ya, 1.5f, yb - ya, .75f, col); c.Dot(x, ya, 2.6f, col); c.Dot(x, yb, 2.6f, col); }
+        void Hl(float y, float xa, float xb) { if (!seen.Add((int)MathF.Round(y) * 2 + 1)) return; c.Rect(xa, y - .75f, xb - xa, 1.5f, .75f, col); c.Dot(xa, y, 2.6f, col); c.Dot(xb, y, 2.6f, col); }
+        const float e = 1;
+        if (MathF.Abs(cx - v.LW / 2) < e) Vl(v.LW / 2, Top - 8, v.LH - Bottom + 8);
+        if (MathF.Abs(cy - (g.Y + (g.Sy * g.St - Gap) / 2)) < e) Hl(g.Y + (g.Sy * g.St - Gap) / 2, Side - 8, v.LW - Side + 8);
+        foreach (Place q in C.Places)
+        {
+            if (q == drag || ViewOf(q) != v || q.X < 0) continue; float a0 = g.Px(q.X), b0 = g.Py(q.Y), a1 = a0 + Len(g, q.W), b1 = b0 + Len(g, q.H), ya = MathF.Min(y0, b0), yb = MathF.Max(y1, b1), xa = MathF.Min(x0, a0), xb = MathF.Max(x1, a1);
+            if (MathF.Abs(x0 - a0) < e) Vl(x0, ya, yb); if (MathF.Abs(x1 - a1) < e) Vl(x1, ya, yb); if (MathF.Abs(cx - (a0 + a1) / 2) < e) Vl(cx, ya, yb);
+            if (MathF.Abs(y0 - b0) < e) Hl(y0, xa, xb); if (MathF.Abs(y1 - b1) < e) Hl(y1, xa, xb); if (MathF.Abs(cy - (b0 + b1) / 2) < e) Hl(cy, xa, xb);
+        }
+    }
+    /// <summary>how light the wallpaper is under a part of the screen (0..1), from the small blurred copy read every 2 s; -1 = not known yet</summary>
+    static float Bright(View v, float x, float y, float w, float h, int dim)
+    {
+        byte[] l = v.Lum; int lw = v.LumW, lh = v.LumH; if (l == null || lw == 0) return -1;
+        int i0 = Math.Clamp((int)(x / v.LW * lw), 0, lw - 1), i1 = Math.Clamp((int)((x + w) / v.LW * lw), 0, lw - 1), j0 = Math.Clamp((int)((1 - (y + h) / v.LH) * lh), 0, lh - 1), j1 = Math.Clamp((int)((1 - y / v.LH) * lh), 0, lh - 1);
+        float s = 0; int n = 0; for (int j = j0; j <= j1; j++) for (int i = i0; i <= i1; i++) { s += l[j * lw + i]; n++; }
+        return n == 0 ? -1 : s / n / 255f * (1 - dim / 100f);
+    }
+    /// <summary>tests: a "more" card open, a widget just removed, one dragged</summary>
+    public void TestPose(Place pk, Place gn, Place dr, float ddx = 0, float ddy = 0)
+    {
+        View v = App.Views[0]; peek = pk; peekV = v; peekT = App.Now - 1; gone = gn; goneV = v; goneT = gn == null ? -100 : App.Now - 1; drag = dr; dragV = v; dx = ddx; dy = ddy;
     }
 
     /* ------------------------------------------------ smart stacks: several widgets of one size in one place; the wheel goes through them, "smart" shows what matters now ------------------------------------------------ */
@@ -142,7 +233,7 @@ sealed class Desk
         int h = DateTime.Now.Hour; if (p.Stk.Contains("wx") && h >= 6 && h < 9) return "wx";
         return "";
     }
-    void Resize(Place p, int w, int h)
+    public void Resize(Place p, int w, int h)
     {
         View v = ViewOf(p); Grid g = GridOf(v); int x = Math.Min(p.X, g.Sx - w * K), y = Math.Min(p.Y, g.Sy - h * K); if (x < 0 || y < 0) return;
         p.W = w; p.H = h; Push(v, p, x, y); App.Save(); App.Animate();
@@ -173,7 +264,13 @@ sealed class Desk
         if (v == Panel.View) { Panel.Draw(c, ui); return; }
         if (Shell.Has(v)) { Shell.Draw(v, c, ui); return; }
         Grid g = GridOf(v); var (a, b) = Colors(v);
-        for (int pass = 0; pass < 2; pass++) foreach (Place p in C.Places) if (ViewOf(p) == v && (p == drag) == (pass == 1) && (p == drag || p.X >= 0 && p.Y >= 0 && p.X + p.W * K <= g.Sx && p.Y + p.H * K <= g.Sy)) One(v, c, g, p, a, b);
+        for (int pass = 0; pass < 2; pass++)
+        {
+            if (pass == 1 && drag != null && dragV == v) Guides(v, c, g, a);
+            foreach (Place p in C.Places) if (ViewOf(p) == v && (p == drag) == (pass == 1) && (p == drag || p.X >= 0 && p.Y >= 0 && p.X + p.W * K <= g.Sx && p.Y + p.H * K <= g.Sy)) One(v, c, g, p, a, b);
+        }
+        if (peek != null && peekV == v && drag == null) PeekDraw(v, c, g, a, b);
+        Toast(v, c, a, b);
         if (menu != null && menuV == v) Menu(v, c, a, b);
         v.Boxes = box.ToArray();
     }
@@ -183,12 +280,16 @@ sealed class Desk
         float tx = g.Px(p.X), ty = g.Py(p.Y), W = Len(g, p.W), H = Len(g, p.H); if (!spots.TryGetValue(p, out Spot s)) spots[p] = s = new Spot();
         if (p == drag) { s.X = dx; s.Y = dy; s.Set = true; } else if (!s.Set) { s.X = tx; s.Y = ty; s.Set = true; }
         else { float k = MathF.Min(1, v.Dt * 14); s.X += (tx - s.X) * k; s.Y += (ty - s.Y) * k; if (MathF.Abs(tx - s.X) + MathF.Abs(ty - s.Y) < .4f) { s.X = tx; s.Y = ty; } else v.Slide = true; }
-        float r = g.S * Look.Round(C.Style), hov = ui.Button(c, st ? "wstack" + C.Places.IndexOf(p) : "w" + p.Key, s.X, s.Y, W, H, null); box.Add(s.X); box.Add(s.Y); box.Add(W); box.Add(H);
+        float r = g.S * Look.Round(C.Style), hov = ui.Button(c, st ? "wstack" + C.Places.IndexOf(p) : "w" + p.Key, s.X, s.Y, W, H, () => Tap(v, p)); box.Add(s.X); box.Add(s.Y); box.Add(W); box.Add(H);
         if (p == drag) { c.Line(tx, ty, W, H, r, 2, 0x50FFFFFF); }
         c.Dx = s.X; c.Dy = s.Y;
         if (w.Card || st) Look.Card(c, C.Style, W, H, r, hov, p == drag, a, b, C.Glow);
-        var (ia, ib) = Look.Ink(C.Style, a, b); var d = new Draw { C = c, Ui = ui, App = App, Data = Data, W = W, H = H, Bw = p.W, Bh = p.H, S = g.S / 172f, A = ia, B = ib, Hover = hov, Style = C.Style };
+        var (ia, ib) = Look.Ink(C.Style, a, b); var d = new Draw { C = c, Ui = ui, App = App, Data = Data, W = W, H = H, Bw = p.W, Bh = p.H, S = g.S / 172f, A = ia, B = ib, Hover = hov, Style = C.Style, R = r, Light = !w.Card && s.Light };
         if (!st) w.Draw(d); else Stack(v, c, p, s, d, r);
+        if (C.Titles && (w.Card || st) && p != drag)   // the name under the widget, like on the home screen of a phone
+        {
+            string nm = st ? C.T("Стопка", "Stack") : C.En ? w.En : w.Ua; c.Text(nm, W / 2, H + 14.5f, 11.5f, 0x90000000, 2, 1, W); c.Text(nm, W / 2, H + 13.5f, 11.5f, 0xE8FFFFFF, 2, 1, W);
+        }
         c.Dx = c.Dy = 0; c.NoClip(); c.Alpha = 1;
     }
     /// <summary>a stack: the widget shown (two while one slides up or down into the other) and a column of dots at the right edge</summary>
@@ -222,14 +323,14 @@ sealed class Desk
         else
         {
             title = st ? C.T("Стопка · ", "Stack · ") + (C.En ? w.En : w.Ua) : C.En ? w.En : w.Ua;
-            rows.Add(("mset", Ico.Gear, C.T("Налаштування", "Settings"), () => { menu = null; Panel.Show(); }, -1));
+            rows.Add(("mset", Ico.Gear, C.T("Налаштування віджета", "Widget settings"), () => { menu = null; Settings(m); }, -1));
             if (w.Card) rows.Add(("madd", Ico.Layers, st ? C.T("Додати в стопку…", "Add to the stack…") : C.T("Зробити стопку…", "Make a stack…"), () => menuMode = "add", -1));
             if (st)
             {
                 rows.Add(("mauto", Ico.Bolt, C.T("Розумний вибір", "Smart pick"), () => { m.Auto = !m.Auto; m.Smart = ""; App.Save(); }, m.Auto ? 1 : 0));
                 rows.Add(("mout", Ico.Out, C.T("Вийняти зі стопки", "Take out of the stack"), () => { StackOut(m); menu = null; }, -1));
             }
-            rows.Add(("mdel", Ico.Trash, st ? C.T("Прибрати стопку", "Remove the stack") : C.T("Прибрати віджет", "Remove widget"), () => { C.Places.Remove(m); menu = null; App.Save(); }, -1));
+            rows.Add(("mdel", Ico.Trash, st ? C.T("Прибрати стопку", "Remove the stack") : C.T("Прибрати віджет", "Remove widget"), () => { Remove(m); menu = null; App.Save(); }, -1));
         }
         var sizes = menuMode == "" ? SizesOf(m) : Array.Empty<(int w, int h)>();
         float mw = 232, top = sizes.Length > 0 ? 86 : 48, mh = top + rows.Count * 36 + 8, x = Math.Clamp(menuX, 10, v.LW - mw - 10), y = Math.Clamp(menuY, 10, v.LH - mh - 10);
@@ -276,12 +377,13 @@ sealed class Desk
                 break;
             case Ev.Down:
                 if (menu != null && Ui.At(x, y) is int i && (i < 0 || Ui.Zones[i].Id[0] != 'm')) { menu = null; App.Animate(); App.Changed(); return; }
-                px = x; py = y; pressed = true; moved = false; Place q = At(v, x, y); int z = Ui.At(x, y); press = q != null && z >= 0 && Ui.Zones[z].Drag == null ? C.Places.IndexOf(q) : -1; Ui.Press(x, y); App.Animate(); App.Changed(); break;
+                if (peek != null && !InPeek(x, y) && At(v, x, y) != peek) { peek = null; App.Animate(.3); App.Changed(); }   // a click beside the "more" card closes it
+                px = x; py = y; pressed = true; moved = false; Place q = InPeek(x, y) ? null : At(v, x, y); int z = Ui.At(x, y); press = q != null && z >= 0 && Ui.Zones[z].Drag == null ? C.Places.IndexOf(q) : -1; Ui.Press(x, y); App.Animate(); App.Changed(); break;
             case Ev.Up:
                 pressed = false; if (drag != null) { drag = null; Ui.Down = ""; App.Save(); } else Ui.Release(x, y); App.Animate(.6); App.Changed(); break;
             case Ev.Right: menu = At(v, x, y); menuMode = ""; menuV = v; menuX = x; menuY = y; App.Animate(); App.Changed(); break;
             case Ev.Wheel: { Place p = At(v, x, y); if (p != null && (p.Stk != null ? StackWheel(p, n) : Widget.Get(p.Key) is Widget w && w.Wheel(Data, n))) { App.Animate(.6); App.Changed(); } break; }
-            case Ev.Leave: if (menu != null && n == 1) { menu = null; App.Changed(); } Ui.Leave(); App.Animate(); App.Changed(); break;
+            case Ev.Leave: if (n == 1 && (menu != null || peek != null)) { menu = null; peek = null; App.Changed(); } Ui.Leave(); App.Animate(); App.Changed(); break;
         }
     }
     public readonly int[] Seen = new int[9];   // the report: mouse events the widgets got, by kind (Ev)
@@ -303,6 +405,14 @@ sealed class Desk
             }
         }
         if (Data.Fresh) { Data.Fresh = false; App.Changed(); }
+        if (gone != null && App.Now - goneT > 5.5) { App.Animate(.6); if (App.Now - goneT > 6.1) { gone = null; App.Changed(); } }
+        // a widget without a card (the big clock) on a light wallpaper gets dark letters
+        foreach (Place p in C.Places)
+        {
+            Widget w = Widget.Get(p.Shown); if (w == null || w.Card || p.Stk != null || !spots.TryGetValue(p, out Spot sp)) continue; View v = ViewOf(p); if (v == null) continue; Grid g = GridOf(v);
+            float l = Bright(v, g.Px(p.X), g.Py(p.Y), Len(g, p.W), Len(g, p.H), C.Dim); if (l < 0) continue;
+            bool light = sp.Light ? l > .5f : l > .64f; if (light != sp.Light) { sp.Light = light; v.Dirty = true; }
+        }
     }
     public void Command(string s)
     {

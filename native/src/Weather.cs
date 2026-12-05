@@ -38,7 +38,7 @@ sealed class Wx
         if (j["hourly"] is JsonObject h && h["time"] is JsonArray ht)
         {
             int at = 0; for (int i = 0; i < ht.Count; i++) if (((string)ht[i] ?? "").StartsWith(now)) { at = i; break; }
-            for (int i = at + 1; i < ht.Count && w.Hours.Count < 6; i++) { string s = (string)ht[i] ?? ""; int hr = s.Length >= 13 ? int.Parse(s.Substring(11, 2), CultureInfo.InvariantCulture) : 0; w.Hours.Add((hr, F1(h["temperature_2m"][i]), I1(h["weather_code"][i]), I1(h["is_day"][i]) != 0)); }
+            for (int i = at + 1; i < ht.Count && w.Hours.Count < 12; i++) { string s = (string)ht[i] ?? ""; int hr = s.Length >= 13 ? int.Parse(s.Substring(11, 2), CultureInfo.InvariantCulture) : 0; w.Hours.Add((hr, F1(h["temperature_2m"][i]), I1(h["weather_code"][i]), I1(h["is_day"][i]) != 0)); }
         }
         if (j["daily"] is JsonObject d && d["time"] is JsonArray dt)
             for (int i = 0; i < dt.Count; i++) if (DateTime.TryParse((string)dt[i], CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime day)) w.Days.Add((day, F1(d["temperature_2m_max"][i]), F1(d["temperature_2m_min"][i]), I1(d["weather_code"][i])));
@@ -90,13 +90,40 @@ sealed class Weather : Widget
         }
     }
 
+    public override (float w, float h) PeekSize(in Draw d) => d.Data.Wx == null ? (0, 0) : (460, 480);
+    /// <summary>more: how it feels, the wind and the humidity, 12 hours and the whole week</summary>
+    public override void Peek(in Draw d)
+    {
+        Canvas c = d.C; float s = d.S, p = 22 * s; bool en = d.App.C.En; Wx w = d.Data.Wx; if (w == null) return;
+        c.Text(w.City != "" ? w.City : d.T("Тут", "Here"), p, p + 16 * s, 16 * s, Col.White, 2, 0, d.W - p * 2 - 70 * s); c.Text(Deg(w.T), p - 2 * s, p + 76 * s, 54 * s, Col.White, 0, 0, 0, -1.5f * s);
+        Glyph(c, w.Code, w.Day, d.W - p - 58 * s, p - 2 * s, 58 * s); float tx = p + 132 * s, tw = d.W - tx - p - 64 * s;
+        c.Text(Wx.Name(w.Code, en), tx, p + 52 * s, 15 * s, Col.White, 2, 0, tw); c.Text(d.T("Відчувається як ", "Feels like ") + Deg(w.Feels), tx, p + 72 * s, 12.5f * s, 0xC0FFFFFF, 1, 0, tw);
+        string wind = en ? $"wind {w.Wind:0} km/h" : $"вітер {w.Wind:0} км/год"; c.Text(d.T("Вологість ", "Humidity ") + w.Hum + "% · " + wind, p, p + 106 * s, 12.5f * s, 0xA8FFFFFF, 1, 0, d.W - p * 2);
+        float y = p + 122 * s; c.Rect(p, y, d.W - p * 2, 1, 0, 0x22FFFFFF);
+        int n = Math.Min(12, w.Hours.Count); float cw = (d.W - p * 2) / 6;
+        for (int i = 0; i < n; i++)
+        {
+            var h = w.Hours[i]; float cx = p + cw * (i % 6 + .5f), ry = y + 6 * s + i / 6 * 84 * s; string hr = d.App.C.H12 ? ((h.h + 11) % 12 + 1) + (h.h < 12 ? "am" : "pm") : h.h.ToString("00");
+            c.Text(hr, cx, ry + 18 * s, 12 * s, 0xA8FFFFFF, 1, 1); Glyph(c, h.c, h.day, cx - 12 * s, ry + 28 * s, 24 * s); c.Text(Deg(h.t), cx, ry + 74 * s, 14 * s, Col.White, 2, 1);
+        }
+        y += 10 * s + (n > 6 ? 168 : 84) * s; c.Rect(p, y, d.W - p * 2, 1, 0, 0x22FFFFFF);
+        int m = Math.Min(w.Days.Count, 7); if (m == 0) return; float lo = 999, hi = -999; for (int i = 0; i < m; i++) { lo = MathF.Min(lo, w.Days[i].lo); hi = MathF.Max(hi, w.Days[i].hi); }
+        float rh = (d.H - y - p * .5f) / m, bx = p + 150 * s, bw = d.W - bx - p - 44 * s;
+        for (int i = 0; i < m; i++)
+        {
+            var q = w.Days[i]; float cy = y + rh * (i + .5f) + 2 * s; string name = i == 0 ? d.T("Сьогодні", "Today") : Day(en, q.d);
+            c.Text(name, p, cy + 5 * s, 13.5f * s, i == 0 ? Col.White : 0xD8FFFFFF, i == 0 ? 2 : 1, 0, 96 * s); Glyph(c, q.c, true, p + 100 * s, cy - 11 * s, 22 * s);
+            c.Text(Deg(q.lo), bx - 8 * s, cy + 5 * s, 13 * s, 0x98FFFFFF, 1, 2); c.Text(Deg(q.hi), d.W - p, cy + 5 * s, 14 * s, Col.White, 2, 2);
+            float a = (q.lo - lo) / MathF.Max(1, hi - lo), b = (q.hi - lo) / MathF.Max(1, hi - lo); c.Rect(bx, cy - 2.5f * s, bw, 5 * s, 2.5f * s, 0x22FFFFFF);
+            c.Grad(bx + bw * a, cy - 2.5f * s, MathF.Max(5 * s, bw * (b - a)), 5 * s, 2.5f * s, 0xFF7CC4FF, 0xFFFFC24A, 0);
+        }
+    }
     public override void Draw(in Draw d)
     {
         Canvas c = d.C; float p = Pad(d), s = d.S; bool en = d.App.C.En; Wx w = d.Data.Wx;
         if (w == null)
         {
-            c.Icon(Cloud, d.W / 2 - 18 * s, d.H / 2 - 34 * s, 36 * s, 0x90FFFFFF);
-            c.Text(d.Data.WxFail ? d.T("Немає зв’язку з погодою", "No weather connection") : d.T("Дізнаюсь погоду…", "Getting the weather…"), d.W / 2, d.H / 2 + 26 * s, 13.5f * s, 0xB0FFFFFF, 1, 1, d.W - p * 2); return;
+            Data dt = d.Data; d.Empty("wxagain", Cloud, dt.WxFail ? d.T("Немає зв’язку з погодою", "No weather connection") : d.T("Дізнаюсь погоду…", "Getting the weather…"), d.T("Спробувати ще", "Try again"), dt.WxFail ? dt.WxAgain : null); return;
         }
         string city = w.City != "" ? w.City : d.T("Тут", "Here"), cond = Wx.Name(w.Code, en); var t = w.Days.Count > 0 ? w.Days[0] : (DateTime.Today, w.T, w.T, w.Code); string hl = d.T("Макс. ", "H ") + Deg(t.Item2) + "  " + d.T("Мін. ", "L ") + Deg(t.Item3);
         if (d.Bw == 1)

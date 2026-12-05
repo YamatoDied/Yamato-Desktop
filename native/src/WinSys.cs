@@ -124,7 +124,8 @@ sealed unsafe class WinSys : Sys
     {
         lock (gate)
         {
-            nint s = Session(); if (s == 0) { d.Title = d.Artist = ""; d.Playing = false; d.SetArt("", () => null); return; }
+            nint s = Session(); if (s == 0) { d.Title = d.Artist = d.Source = ""; d.Playing = false; d.SetArt("", () => null); return; }
+            d.Source = Str(s, 6);   // SourceAppUserModelId: "Spotify.exe", "chrome", "SpotifyAB.SpotifyMusic_...!Spotify"
             nint p = Await(Get(s, 7)), t = Get(s, 8), b = Get(s, 9);
             try
             {

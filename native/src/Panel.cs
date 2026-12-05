@@ -27,8 +27,10 @@ sealed class Panel
         var used = new HashSet<string>(); foreach (View v in app.Views) used.Add(app.SceneOf(v)); Scenes.Keep(used); app.Changed();
     }
     public void Test(string p, string open = "") { Go(p); if (desk.Prof.Find(open) is Prof f) { sel = f.Id; text = f.Name; caret = text.Length; } }
+    string widSel = "";   // "wid:key": the page of the widgets opens with this widget picked (two clicks on it on the desktop)
     void Go(string p)
     {
+        widSel = p.StartsWith("wid:") ? p.Substring(4) : ""; if (widSel != "") p = "wid";
         page = p; scroll = scrollTo = 0; text = p == "note" ? C.Note : ""; caret = text.Length; sel = ""; sure = false; desk.Prof.Watch = p == "prof" && View != null; app.Animate(); if (View != null) View.Dirty = true;
         if (p == "prof") desk.Shell.Tasks?.Ask("wins");
     }
@@ -65,16 +67,19 @@ sealed class Panel
     uint A, B;
     public void Draw(Canvas cv, Ui u)
     {
-        c = cv; ui = u; (A, B) = desk.Colors(app.Views[0]); float k = MathF.Min(1, View.Dt * 16); scroll += (scrollTo - scroll) * k; if (MathF.Abs(scroll - scrollTo) <= .5f) scroll = scrollTo;
+        c = cv; ui = u; Pv.Begin(); (A, B) = desk.Colors(app.Views[0]); float k = MathF.Min(1, View.Dt * 16); scroll += (scrollTo - scroll) * k; if (MathF.Abs(scroll - scrollTo) <= .5f) scroll = scrollTo;
         c.Glass(-2, -2, PW + 4, PH + 4, 14, Col.A(A, .14f), Col.A(B, .12f), .66f); c.Rect(0, 0, 216, PH, 0, 0x26000000);
         c.Text("Yamato", 26, 46, 23, Col.White, 3); c.Text("Core", 26 + c.Measure("Yamato ", 23, 3), 46, 23, Col.Mix(A, Col.White, .3f), 0);
-        var menu = new (string id, string ico, string n)[] { ("wall", Ico.Picture, T("Шпалери", "Wallpapers")), ("wid", Ico.Grid, T("Віджети", "Widgets")), ("look", Ico.Drop, T("Вигляд", "Look")), ("prof", Ico.User, T("Профілі", "Profiles")), ("dock", Ico.Dock, T("Док і бар", "Dock and bar")), ("sys", Ico.Gear, T("Система", "System")), ("tasks", Ico.Check, T("Задачі", "Tasks")), ("rem", Ico.Bell, T("Нагадування", "Reminders")), ("note", Ico.Pen, T("Нотатка", "Note")) }; float y = 76;
-        foreach (var m in menu)
+        // the settings first, then a quiet heading and the user's own notes (they are things, not settings)
+        var menu = new (string id, string ico, string n)[] { ("wall", Ico.Picture, T("Шпалери", "Wallpapers")), ("wid", Ico.Grid, T("Віджети", "Widgets")), ("clock", Ico.Clock, T("Годинник", "Clock")), ("look", Ico.Drop, T("Стиль і кольори", "Style and colours")), ("prof", Ico.User, T("Профілі", "Profiles")), ("dock", Ico.Dock, T("Док і панель", "Dock and top bar")), ("sys", Ico.Gear, T("Система", "System")),
+            ("tasks", Ico.Check, T("Задачі", "Tasks")), ("rem", Ico.Bell, T("Нагадування", "Reminders")), ("note", Ico.Pen, T("Нотатка", "Note")) }; float y = 72;
+        for (int i = 0; i < menu.Length; i++)
         {
-            string id = m.id; bool on = id == page; float h = ui.Button(c, "p" + id, 14, y, 188, 42, () => Go(id)); c.Rect(14, y, 188, 42, 14, on ? Col.A(A, .32f) : Col.A(Col.White, h * .1f));
-            c.Icon(m.ico, 28, y + 11, 20, on ? Col.White : 0xB8FFFFFF); c.Text(m.n, 60, y + 27, 15, on ? Col.White : 0xD0FFFFFF, on ? 2 : 1); y += 47;
+            var m = menu[i]; if (m.id == "tasks") { c.Text(T("Мої записи", "My notes"), 28, y + 22, 12, 0x80FFFFFF, 2); y += 32; }
+            string id = m.id; bool on = id == page; float h = ui.Button(c, "p" + id, 14, y, 188, 40, () => Go(id)); c.Rect(14, y, 188, 40, 14, on ? Col.A(A, .32f) : Col.A(Col.White, h * .1f));
+            c.Icon(m.ico, 28, y + 10, 20, on ? Col.White : 0xB8FFFFFF); c.Text(m.n, 60, y + 26, 14.5f, on ? Col.White : 0xD0FFFFFF, on ? 2 : 1, 0, 136); y += 44;
         }
-        c.Dx = 216; c.Clip(0, 66, PW - 216, PH - 66); float end = page switch { "wall" => Wall(), "wid" => Wid(), "look" => Look(), "prof" => ProfPage(), "dock" => DockPage(), "sys" => SysPage(), "tasks" => TaskPage(), "rem" => RemPage(), _ => NotePage() }; maxScroll = MathF.Max(0, end + scroll - PH + 24); if (scrollTo > maxScroll) scrollTo = maxScroll;
+        c.Dx = 216; c.Clip(0, 66, PW - 216, PH - 66); float end = page switch { "wall" => Wall(), "wid" => Wid(), "clock" => ClockPage(), "look" => Look(), "prof" => ProfPage(), "dock" => DockPage(), "sys" => SysPage(), "tasks" => TaskPage(), "rem" => RemPage(), _ => NotePage() }; maxScroll = MathF.Max(0, end + scroll - PH + 24); if (scrollTo > maxScroll) scrollTo = maxScroll;
         c.NoClip(); c.Dx = 0; string title = Array.Find(menu, m => m.id == page).n; c.Text(title, 244, 46, 22, Col.White, 2);
         float q = ui.Button(c, "close", PW - 52, 20, 34, 34, Close); c.Dot(PW - 35, 37, 17, Col.A(Col.White, .08f + q * .2f)); c.Icon(Ico.Close, PW - 44, 28, 18, Col.White);
     }
@@ -123,7 +128,7 @@ sealed class Panel
             Pick("fit", T("Розмір картинки", "Picture size"), new (string, bool, Action)[] { (T("Заповнити", "Fill"), C.Fit == 0, () => { C.Fit = 0; app.Save(); }), (T("Вмістити", "Fit"), C.Fit == 1, () => { C.Fit = 1; app.Save(); }), (T("Розтягнути", "Stretch"), C.Fit == 2, () => { C.Fit = 2; app.Save(); }) }, ref y);
             if (app.Own.Error != null) { c.Text(T("Не вдалося відкрити: ", "Cannot open: ") + app.Own.Error, X0 + 4, y + 16, 13, 0xFFFF9A8A, 1, 0, WW); y += 30; }
         }
-        Slide("dim", T("Затемнити", "Dim"), C.Dim / 80f, C.Dim + "%", v => C.Dim = (int)(v * 80 + .5f), ref y); return y;
+        Slide("dim", T("Затемнення", "Dim"), C.Dim / 80f, C.Dim + "%", v => C.Dim = (int)(v * 80 + .5f), ref y); return y;
     }
     void Thumb(Scenes.Def d)
     {
@@ -137,17 +142,79 @@ sealed class Panel
     }
     public void Tick() { string f = picked; if (f == null) return; picked = null; C.Own = f; C.Scene = "own"; app.Save(); if (View != null) View.Dirty = true; }
 
+    Ui pv; Ui Pv => pv ??= new Ui(app);   // the buttons of the small previews go here: nobody clicks them
+    /// <summary>a widget drawn small, live, in the size bw x bh blocks, in the middle of x, y, w, h</summary>
+    void Mini(Widget g, float x, float y, float w, float h, int bw, int bh, uint a, uint b)
+    {
+        float wp = bw * 172 + (bw - 1) * 18, hp = bh * 172 + (bh - 1) * 18, S = MathF.Min(w / wp, h / hp), W = wp * S, H = hp * S, r = 172 * S * global::Yamato.Look.Round(C.Style);
+        float ox = c.Dx, oy = c.Dy; c.Dx += x + (w - W) / 2; c.Dy += y + (h - H) / 2;
+        if (g.Card) global::Yamato.Look.Card(c, C.Style, W, H, r, 0, false, a, b, C.Glow);
+        var (ia, ib) = global::Yamato.Look.Ink(C.Style, a, b);
+        g.Draw(new Draw { C = c, Ui = Pv, App = app, Data = desk.Data, W = W, H = H, Bw = bw, Bh = bh, S = S, A = ia, B = ib, Style = C.Style, R = r });
+        c.Dx = ox; c.Dy = oy; c.Alpha = 1;
+    }
+    static (int w, int h) First(Widget g) => g.Key == "clock" ? (4, 1) : g.Sizes[0];
     float Wid()
     {
-        float y = 70 - scroll; int cols = 3; float w = (WW - 12 * (cols - 1)) / cols;
+        float y = 70 - scroll; var (a0, b0) = desk.Colors(app.Views[0]);
+        if (widSel != "" && Widget.Get(widSel) is Widget sw) y = WidOne(sw, y, a0, b0);
+        else { foreach (string l in Note.Wrap(c, T("Натисни на віджет, щоб додати його або прибрати. На столі: перетягуй мишкою, клік відкриває більше, два кліки ведуть сюди.", "Click a widget to add or remove it. On the desktop: drag it, a click shows more, two clicks lead here."), 13, WW)) { c.Text(l, X0 + 2, y + 14, 13, 0xA0FFFFFF, 1); y += 19; } y += 16; }
+        int cols = 3; float w = (WW - 12 * (cols - 1)) / cols, ph = 100, ch = ph + 50;
         for (int i = 0; i < Widget.All.Length; i++)
         {
-            Widget g = Widget.All[i]; float x = X0 + i % cols * (w + 12), ty = y + i / cols * 84; bool on = desk.Has(g.Key); float h = ui.Button(c, "w_" + g.Key, x, ty, w, 72, () => { desk.Toggle(g.Key); View.Dirty = true; });
-            c.Rect(x, ty, w, 72, 18, on ? Col.A(A, .3f + h * .1f) : Col.A(Col.White, .06f + h * .06f)); c.Text(C.En ? g.En : g.Ua, x + 16, ty + 31, 15, Col.White, 2, 0, w - 60); c.Text(on ? T("на столі", "on the desktop") : T("додати", "add"), x + 16, ty + 51, 12.5f, 0xA0FFFFFF, 1);
-            c.Dot(x + w - 28, ty + 36, 13, on ? Col.White : 0x28FFFFFF); c.Icon(on ? Ico.Check : Ico.Plus, x + w - 36, ty + 28, 16, on ? 0xFF11141C : Col.White);
+            Widget g = Widget.All[i]; float x = X0 + i % cols * (w + 12), ty = y + i / cols * (ch + 12); bool on = desk.Has(g.Key), sel = g.Key == widSel;
+            float h = ui.Button(c, "w_" + g.Key, x, ty, w, ch, () => { desk.Toggle(g.Key); View.Dirty = true; });
+            c.Rect(x, ty, w, ch, 18, on ? Col.A(A, .2f + h * .08f) : Col.A(Col.White, .05f + h * .05f)); if (sel) c.Line(x - 3, ty - 3, w + 6, ch + 6, 21, 2.5f, Col.White); else if (h > 0) c.Line(x, ty, w, ch, 18, 1.5f, Col.A(Col.White, h * .5f));
+            var sz = First(g); Mini(g, x + 10, ty + 10, w - 20, ph - 4, sz.w, sz.h, a0, b0);
+            c.Text(C.En ? g.En : g.Ua, x + 16, ty + ph + 24, 14.5f, Col.White, 2, 0, w - 64); c.Text(on ? T("на столі", "on the desktop") : T("додати", "add"), x + 16, ty + ph + 42, 12, 0xA0FFFFFF, 1);
+            c.Dot(x + w - 28, ty + ph + 24, 13, on ? Col.White : 0x28FFFFFF); c.Icon(on ? Ico.Check : Ico.Plus, x + w - 36, ty + ph + 16, 16, on ? 0xFF11141C : Col.White);
         }
-        y += (Widget.All.Length + cols - 1) / cols * 84 + 4; c.Text(T("Перетягни віджет мишкою. Правий клік по ньому: розмір і видалення.", "Drag a widget with the mouse. Right click on it: size and remove."), X0 + 2, y + 16, 13, 0xA0FFFFFF, 1, 0, WW); y += 34;
+        y += (Widget.All.Length + cols - 1) / cols * (ch + 12) + 4;
         Switch("lock", T("Закріпити віджети", "Lock the widgets"), T("їх не можна зсунути випадково", "they cannot be moved by accident"), C.Locked, () => { C.Locked = !C.Locked; app.Save(); }, ref y); return y;
+    }
+    /// <summary>the widget picked on the desktop: big preview, its sizes, what it can do</summary>
+    float WidOne(Widget g, float y, uint a0, uint b0)
+    {
+        Place p = C.Places.Find(q => q.Key == g.Key) ?? C.Places.Find(q => q.Holds(g.Key)); const float bh = 176; string key = g.Key; void S() { app.Save(); View.Dirty = true; }
+        c.Rect(X0, y, WW, bh, 20, Col.A(A, .16f)); c.Line(X0, y, WW, bh, 20, 1.2f, Col.A(Col.Mix(A, Col.White, .4f), .55f));
+        var sz = p != null && p.Stk == null ? (p.W, p.H) : First(g); Mini(g, X0 + 14, y + 14, 220, bh - 28, sz.Item1, sz.Item2, a0, b0);
+        float x = X0 + 254, ty = y + 34; c.Text(C.En ? g.En : g.Ua, x, ty, 19, Col.White, 2, 0, WW - 300);
+        float q = ui.Button(c, "wclose", X0 + WW - 46, y + 12, 34, 34, () => { widSel = ""; View.Dirty = true; }); c.Dot(X0 + WW - 29, y + 29, 17, Col.A(Col.White, .06f + q * .14f)); c.Icon(Ico.Close, X0 + WW - 38, y + 20, 18, Col.White);
+        string note = key switch
+        {
+            "now" => T("Колір картки береться з обкладинки. Клік по обкладинці відкриває програму, що грає.", "The card takes the colours of the cover. A click on the cover opens the program that plays."),
+            "wx" => T("Клік по віджету: 12 годин і тиждень. Місце визначається саме.", "A click on it: 12 hours and the week. The place is found by itself."),
+            "bat" => T("Клік: усі пристрої з рівнем заряду.", "A click: every device with its level."),
+            "cal" => T("Клік: місяць і найближчі нагадування.", "A click: the month and the next reminders."),
+            "act" => T("Клік: години дня й до восьми програм. Рахується лише на цьому ПК.", "A click: the hours of the day and up to eight programs. Counted on this PC only."),
+            "clock" => T("Вигляд годинника вибирається на сторінці «Годинник».", "The look of the clock is picked on the page Clock."),
+            _ => p != null ? T("Правий клік по віджету: розмір, стопка, прибрати.", "Right click on the widget: size, stack, remove.") : T("Цього віджета ще немає на столі.", "This widget is not on the desktop yet."),
+        };
+        ty += 12; foreach (string l in Note.Wrap(c, note, 12.5f, WW - 274)) { ty += 18; c.Text(l, x, ty, 12.5f, 0xB8FFFFFF, 1); if (ty > y + 90) break; }
+        float cx = x, cy = y + bh - 50;
+        void Flow(float w) => cx += w + 8;
+        if (p != null && p.Stk == null && g.Sizes.Length > 1) foreach (var s in g.Sizes) { int sw = s.w, sh = s.h; Flow(Chip("wsz" + sw + sh, sw + "×" + sh, null, cx, cy, p.W == sw && p.H == sh, () => { desk.Resize(p, sw, sh); S(); })); }
+        if (key == "wx") { Flow(Chip("wxc", "°C", null, cx, cy, !C.WF, () => { C.WF = false; S(); })); Flow(Chip("wxf", "°F", null, cx, cy, C.WF, () => { C.WF = true; S(); })); }
+        if (key is "clock" or "face") Flow(Chip("wclk", T("Вигляд годинника", "Clock look"), Ico.Clock, cx, cy, false, () => Go("clock")));
+        if (p != null) Flow(Chip("wrm", T("Прибрати", "Remove"), Ico.Trash, cx, cy, false, () => { desk.Remove(p); S(); }));
+        else Flow(Chip("wad", T("Поставити на стіл", "Put on the desktop"), Ico.Plus, cx, cy, false, () => { desk.Toggle(key); S(); }));
+        return y + bh + 18;
+    }
+    float ClockPage()
+    {
+        float y = 70 - scroll; var (a0, b0) = desk.Colors(app.Views[0]); Widget clk = Widget.Get("clock"); int[] order = global::Yamato.Clock.LookOrder;
+        c.Text(T("Великий годинник над віджетами. Вигляд не залежить від стилю віджетів, крім першого.", "The big clock over the widgets. Its look does not follow the widget style, but the first one."), X0 + 2, y + 14, 13, 0xA0FFFFFF, 1, 0, WW); y += 34;
+        float tw = (WW - 12) / 2, th = 116;
+        for (int k = 0; k < order.Length; k++)
+        {
+            int n = order[k]; float x = X0 + k % 2 * (tw + 12), ty = y + k / 2 * (th + 42); bool on = C.ClockLook == n;
+            float h = ui.Button(c, "ck" + n, x, ty, tw, th + 32, () => { C.ClockLook = n; app.Save(); app.Animate(.5); });
+            c.Rect(x, ty, tw, th, 18, 0x2A000000); global::Yamato.Clock.Force = n; Mini(clk, x + 10, ty + 8, tw - 20, th - 16, 4, 1, a0, b0); global::Yamato.Clock.Force = -1;
+            if (on) c.Line(x - 3, ty - 3, tw + 6, th + 6, 21, 2.5f, Col.White); else if (h > 0) c.Line(x, ty, tw, th, 18, 1.5f, Col.A(Col.White, h * .6f));
+            c.Text(C.En ? global::Yamato.Clock.LookEn[n] : global::Yamato.Clock.LookUa[n], x + tw / 2, ty + th + 23, 13.5f, on ? Col.White : 0xC0FFFFFF, on ? 2 : 1, 1, tw);
+        }
+        y += (order.Length + 1) / 2 * (th + 42) + 6; Head(T("Час", "Time"), ref y);
+        Pick("h12", T("Формат", "Format"), new (string, bool, Action)[] { ("24", !C.H12, () => { C.H12 = false; app.Save(); }), ("12", C.H12, () => { C.H12 = true; app.Save(); }) }, ref y); Switch("sec", T("Секунди", "Seconds"), "", C.Sec, () => { C.Sec = !C.Sec; app.Save(); }, ref y); return y;
     }
     static readonly (uint a, uint b)[] pairs = { (0xFF7C5CFF, 0xFFFF4F9A), (0xFF3FA9FF, 0xFF62F0C8), (0xFFFF8A4C, 0xFFFFD166), (0xFF38D39F, 0xFFB8F171), (0xFFFF5C7A, 0xFFFFB199), (0xFF8E9BFF, 0xFFD7B8FF), (0xFF00C2D1, 0xFF6C7BFF), (0xFFE8ECF5, 0xFF9AA8C4) };
     float Look()
@@ -169,10 +236,12 @@ sealed class Panel
             y += th + 44;
         }
         Head(T("Кольори віджетів", "Colours of the widgets"), ref y); void P(string p) { C.Palette = p; app.Save(); }
-        Pick("pal", T("Звідки колір", "Take the colour from"), new (string, bool, Action)[] { (T("Шпалери", "Wallpaper"), C.Palette == "scene", () => P("scene")), (T("Два кольори", "Two colours"), C.Palette == "two", () => P("two")), (T("Спокійне скло", "Calm glass"), C.Palette == "mono", () => P("mono")) }, ref y);
+        Pick("pal", T("Колір береться з", "The colour comes from"), new (string, bool, Action)[] { (T("Шпалери", "Wallpaper"), C.Palette == "scene", () => P("scene")), (T("Два кольори", "Two colours"), C.Palette == "two", () => P("two")), (T("Спокійне скло", "Calm glass"), C.Palette == "mono", () => P("mono")) }, ref y);
         float w = (WW - 7 * 10) / 8; for (int i = 0; i < pairs.Length; i++) { var q = pairs[i]; float x = X0 + i * (w + 10); bool on = C.Palette == "two" && C.C1 == q.a && C.C2 == q.b; float h = ui.Button(c, "c" + i, x, y, w, 46, () => { C.C1 = q.a; C.C2 = q.b; P("two"); }); c.Grad(x, y, w, 46, 14, q.a, q.b, 30); if (on || h > 0) c.Line(x - 3, y - 3, w + 6, 52, 17, 2, Col.A(Col.White, on ? 1 : h * .6f)); }
-        y += 60; Switch("glow", T("Кольорове світіння скла", "Coloured glow of the glass"), "", C.Glow, () => { C.Glow = !C.Glow; app.Save(); }, ref y); Head(T("Годинник", "Clock"), ref y);
-        Pick("h12", T("Формат", "Format"), new (string, bool, Action)[] { ("24", !C.H12, () => { C.H12 = false; app.Save(); }), ("12", C.H12, () => { C.H12 = true; app.Save(); }) }, ref y); Switch("sec", T("Секунди", "Seconds"), "", C.Sec, () => { C.Sec = !C.Sec; app.Save(); }, ref y); return y;
+        y += 60; Switch("glow", T("Кольорове світіння скла", "Coloured glow of the glass"), "", C.Glow, () => { C.Glow = !C.Glow; app.Save(); }, ref y);
+        Head(T("Розмір і підписи", "Size and names"), ref y);
+        Slide("zoom", T("Розмір віджетів", "Widget size"), (C.Zoom - 80) / 45f, C.Zoom + "%", v => { int z = 80 + (int)MathF.Round(v * 9) * 5; if (z != C.Zoom) { C.Zoom = z; desk.Arrange(); } }, ref y);
+        Switch("titles", T("Назви під віджетами", "Names under the widgets"), T("як на екрані телефона", "like on the home screen of a phone"), C.Titles, () => { C.Titles = !C.Titles; app.Save(); }, ref y); return y;
     }
     /// <summary>a small rounded button with a word (and an icon); its width</summary>
     float Chip(string id, string t, string ico, float x, float y, bool on, Action f)
@@ -252,15 +321,15 @@ sealed class Panel
         if (t == null && OperatingSystem.IsWindows()) { sh.Sync(); t = sh.Tasks; }
         if (t == null) { c.Text(T("Док і верхній бар поки є лише у Windows-версії.", "The dock and the top bar are in the Windows version only for now."), X0 + 2, y + 16, 13.5f, 0xC0FFFFFF, 1, 0, WW); return y + 40; }
         Switch("don", T("Док", "Dock"), T("програми й відкриті вікна внизу екрана, поверх вікон", "programs and open windows at the bottom, over the windows"), C.DockOn, () => { C.DockOn = !C.DockOn; S(); }, ref y);
-        Switch("bon", T("Верхній бар", "Top bar"), T("меню, звук, мережа, мова, годинник з календарем", "menus, sound, network, language, the clock with a calendar"), C.BarOn, () => { C.BarOn = !C.BarOn; S(); }, ref y);
+        Switch("bon", T("Верхня панель", "Top bar"), T("меню, звук, мережа, мова, годинник з календарем", "menus, sound, network, language, the clock with a calendar"), C.BarOn, () => { C.BarOn = !C.BarOn; S(); }, ref y);
         if (C.DockOn)
         {
             Switch("dauto", T("Ховати док", "Hide the dock"), T("з'являється, коли миша біля нижнього краю", "it comes when the mouse is at the bottom edge"), C.DockAuto, () => { C.DockAuto = !C.DockAuto; S(); }, ref y);
             Switch("dwins", T("Відкриті програми в доку", "Open programs in the dock"), "", C.DockWins, () => { C.DockWins = !C.DockWins; S(); }, ref y);
-            Switch("dmag", T("Збільшувати під мишею", "Grow under the mouse"), "", C.DockMag, () => { C.DockMag = !C.DockMag; S(); }, ref y);
+            Switch("dmag", T("Збільшувати іконки під мишкою", "Grow the icons under the mouse"), "", C.DockMag, () => { C.DockMag = !C.DockMag; S(); }, ref y);
             Slide("dsz", T("Розмір іконок", "Icon size"), (C.DockSize - 32) / 40f, C.DockSize + " px", v => C.DockSize = 32 + (int)MathF.Round(v * 20) * 2, ref y);
             void Lk(int n) { C.DockLook = n; S(); }
-            Pick("dlk", T("Вигляд", "Look"), new (string, bool, Action)[] { (T("Як шпалери", "Wallpaper"), C.DockLook == 0, () => Lk(0)), (T("Кольори віджетів", "Widget colours"), C.DockLook == 1, () => Lk(1)), (T("Темний", "Dark"), C.DockLook == 2, () => Lk(2)), (T("Без фону", "No background"), C.DockLook == 3, () => Lk(3)) }, ref y);
+            Pick("dlk", T("Фон доку", "Dock background"), new (string, bool, Action)[] { (T("Як шпалери", "Wallpaper"), C.DockLook == 0, () => Lk(0)), (T("Кольори віджетів", "Widget colours"), C.DockLook == 1, () => Lk(1)), (T("Темний", "Dark"), C.DockLook == 2, () => Lk(2)), (T("Без фону", "No background"), C.DockLook == 3, () => Lk(3)) }, ref y);
             if (C.DockLook != 3) Slide("dclr", T("Прозорість", "See-through"), C.DockClear / 100f, C.DockClear + "%", v => C.DockClear = (int)MathF.Round(v * 20) * 5, ref y);
             Switch("dhb", T("Сховати панель завдань Windows", "Hide the Windows taskbar"), T("повернеться, коли Yamato вимкнеться", "it comes back when Yamato is turned off"), C.HideBar, () => { C.HideBar = !C.HideBar; S(); }, ref y);
         }
@@ -290,9 +359,9 @@ sealed class Panel
     {
         float y = 70 - scroll; void F(int n) { C.Fps = n; app.Save(); }
         Pick("lang", T("Мова", "Language"), new (string, bool, Action)[] { ("Українська", !C.En, () => { C.En = false; app.Save(); }), ("English", C.En, () => { C.En = true; app.Save(); }) }, ref y);
-        Pick("fps", T("Плавність шпалер", "Smoothness"), new (string, bool, Action)[] { ("30", C.Fps == 30, () => F(30)), ("60", C.Fps == 60, () => F(60)), ("120", C.Fps == 120, () => F(120)), (T("Як екран", "As the screen"), C.Fps == 240, () => F(240)) }, ref y);
+        Pick("fps", T("Кадрів на секунду", "Frames a second"), new (string, bool, Action)[] { ("30", C.Fps == 30, () => F(30)), ("60", C.Fps == 60, () => F(60)), ("120", C.Fps == 120, () => F(120)), (T("Як екран", "As the screen"), C.Fps == 240, () => F(240)) }, ref y);
         Switch("eco", T("Економія на батареї", "Save the battery"), T("30 кадрів і без музики, коли ноутбук не заряджається", "30 frames and no music while the laptop is not charging"), C.Eco, () => { C.Eco = !C.Eco; app.Save(); }, ref y);
-        Switch("mus", T("Шпалери чують музику", "The wallpaper hears the music"), T("лише те, що грає в колонках, не мікрофон", "only what the speakers play, not the microphone"), C.Music, () => { C.Music = !C.Music; app.Save(); }, ref y);
+        Switch("mus", T("Шпалери рухаються під музику", "The wallpaper moves with the music"), T("лише те, що грає в колонках, не мікрофон", "only what the speakers play, not the microphone"), C.Music, () => { C.Music = !C.Music; app.Save(); }, ref y);
         Switch("auto", T("Запускати разом із системою", "Start with the system"), "", app.P.Autostart, () => { app.P.Autostart = !app.P.Autostart; View.Dirty = true; }, ref y);
         if (app.Views.Count > 1)
         {

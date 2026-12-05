@@ -14,6 +14,7 @@ sealed class View
     public int SW, SH; public float Q = 1, Mx = .5f, My = .5f; public double Last, QAt; public int Frames; public bool SceneOk, Dirty = true; public int OwnGen = -1; public uint Query; public bool QueryOn; public float GpuMs;
     public Ui Ui; public volatile float[] Boxes = Array.Empty<float>(); public bool Slide; public float Dt = .016f; public double DrawAt;   // the widgets: places for the mouse, is something gliding
     public float LW => W / Scale; public float LH => H / Scale;
+    public byte[] Lum; public int LumW, LumH; public double LumAt;   // how light the wallpaper is: the smallest blurred copy, read every 2 s (row 0 = the bottom)
     public uint[] Probe; public double ProbeAt; public string Seen = "", CoverBy = "";   // the report: our own pixels, then what the screen showed
     public void Free() { Scene.Free(); Hdr.Free(); foreach (Target t in Blur) t.Free(); foreach (Target t in Glow) t.Free(); SceneOk = false; }
     // a window over everything (the dock, the top bar, a menu of theirs): Mon = the monitor it stands on; Edge 1 top / 3 bottom = it keeps a band of Band real pixels free from maximized windows

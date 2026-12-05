@@ -107,6 +107,16 @@ sealed class Act : Widget
 {
     public Act() { Key = "act"; Ua = "Активність"; En = "Activity"; Icon = Ico.Chart; Sizes = new[] { (1, 1), (2, 1), (2, 2) }; }
     public override bool Live(Config c, Data d, int s) => s == 0;
+    public override (float w, float h) PeekSize(in Draw d) => sum.Today < 60 ? (0, 0) : (400, 470);
+    /// <summary>more: the hours of the day and up to eight programs</summary>
+    public override void Peek(in Draw d)
+    {
+        Canvas c = d.C; float s = d.S, p = 22 * s; bool en = d.App.C.En; Usage.Sum u = sum;
+        c.Text(d.T("Сьогодні за комп’ютером", "Today at the computer"), p, p + 16 * s, 14 * s, Col.Mix(d.A, Col.White, .5f), 2, 0, d.W - p * 2);
+        c.Text(Dur(en, u.Today), p - 1 * s, p + 54 * s, 32 * s, Col.White, 2); c.Text(u.Session > 0 ? d.T("Сесія ", "Session ") + Dur(en, u.Session) : d.T("Перерва", "On a break"), d.W - p, p + 54 * s, 13 * s, 0xC8FFFFFF, 1, 2);
+        Hours(d, u, p, p + 74 * s, d.W - p * 2, 70 * s);
+        List(d, u, p, p + 176 * s, d.W - p * 2, d.H - p * 1.5f - 176 * s, 8);
+    }
     static Usage.Sum sum = new(); static long readAt = -100000;
     /// <summary>"3 г 12 хв", "42 хв", "<1 хв"</summary>
     public static string Dur(bool en, int sec) { int m = sec / 60, h = m / 60; m %= 60; return h > 0 ? (en ? $"{h}h {m}m" : $"{h} г {m} хв") : m > 0 ? (en ? $"{m}m" : $"{m} хв") : (en ? "<1m" : "<1 хв"); }
