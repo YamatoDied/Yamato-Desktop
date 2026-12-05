@@ -43,6 +43,7 @@ The user writes in Ukrainian; answer in Ukrainian, short and plain.
 - `state` and other `let` / `const` globals are NOT on `window`: `window.state` is undefined (English never worked in 3 files). Use `typeof state !== 'undefined'`.
 - One exception in the `aiOnTranslate` chain stops the language switch for all modules after it.
 - Two files that write the same text in different case (CAPS / sentence case, `polish2.js` softens CAPS) rewrite each other for ever (was ~600 DOM writes a second with the settings closed). Write sentence case, compare without case. Check with a MutationObserver: an idle page should change ~10 nodes a second.
+- A MIRROR page can get a settings change before `mirror.js` is loaded (the main page saves right at its start): `take()` in script.js waits for `mirrorLive`, else monitor 2 reloaded twice on every start. `restart.log` says why a mirror page reloads.
 - A wallpaper mounted while `html.yd-paused` is on stays frozen at the start of its fade-in (`mega.js` wakes it for a moment).
 
 **Tests**: `py -I extras/tests/lint.py` (static check of all files in load order, needs deno.exe: set `DENO`); mock host `extras/tests/mock_host.py` (`GET /__log` = what the page asked the host last).

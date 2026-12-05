@@ -1460,9 +1460,11 @@ window.addEventListener('pointermove', e => { if (pageDrag) pageDrag.p.scrollTop
 window.ydSyncOn = () => (EXTRA || window.ydMonN > 1) && !(state.mons && state.mons.sync === 0);   // the same wallpaper moves in step on all monitors (gl2.js, mybg.js)
 if (HOST) {
   let ver = -1, shown = stateRaw;
+  let early = 0;
   const take = txt => {
     if (!txt || txt === shown) return;
     if (typeof dragging !== 'undefined' && dragging) { setTimeout(() => take(txt), 300); return; }
+    if (MIRROR && typeof window.mirrorLive !== 'function' && early++ < 40) { setTimeout(() => take(txt), 250); return; }   // the main page saves at its start, before mirror.js of this page is loaded: wait for it, do not reload (was 2 reloads on every start)
     if (OWN) { shown = txt; try { const m = JSON.parse(txt).mons; if (!(m && m.m && m.m[MON] && m.m[MON].own)) return hostFlush().then(() => location.reload()); if (window.monLive) monLive(txt); } catch (_) {} return; }   // own settings: only the monitor card of the main page counts here
     if (MIRROR) { try { const m = JSON.parse(txt).mons; if (m && m.m && m.m[MON] && m.m[MON].own) return location.reload(); } catch (_) {} }
     if (window.mirrorLive && mirrorLive(txt)) { shown = stateRaw = txt; savedStr = stateStr(); }
