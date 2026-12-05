@@ -14,7 +14,7 @@ sealed unsafe class App
     public bool Start(bool hidden)
     {
         Log.Open(P.DataDir); if (!P.Start(hidden)) return false;
-        Scenes.Init(); Post.Init(); Canvas.Init(); C.Load(P.DataDir); Font = new Atlas(P.Fonts(out List<string> spare), spare); Font.Init();
+        Scenes.Init(); Post.Init(); Canvas.Init(); C.Load(P.DataDir); Usage.Use(P.DataDir); Font = new Atlas(P.Fonts(out List<string> spare), spare); Font.Init();
         Own = new Picture(); Desk = new Desk(this); P.Input = Desk.Input; P.Hit = Desk.Hit; P.Command = Desk.Command; if (P is Win w) { w.Word = C.T; w.Locked = () => C.Locked; }
         if (!hidden && !KeepWeb)
         {

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -204,6 +204,25 @@ sealed class LinuxSys : Sys
             }
         }
         finally { try { if (!p.HasExited) p.Kill(); } catch (Exception) { } }
+    }
+    /* the activity: X11 only (Wayland does not tell other programs which window is in front) */
+    public override int Idle() { string s = Lx.Which("xprintidle") != null ? Lx.Run("xprintidle", 1000) : null; return long.TryParse(s?.Trim(), out long ms) ? (int)(ms / 1000) : 0; }
+    public override string[] Front()
+    {
+        if (Environment.GetEnvironmentVariable("DISPLAY") == null || Lx.Which("xprop") == null) return null;
+        string a = Lx.Run("xprop", 1000, "-root", "_NET_ACTIVE_WINDOW"); int at = a?.LastIndexOf("0x", StringComparison.Ordinal) ?? -1; if (at < 0) return null;
+        string id = a.Substring(at).Trim().Split(' ', ',')[0]; if (id is "0x0" or "0x00") return new[] { "", "", "" };
+        string w = Lx.Run("xprop", 1000, "-id", id, "_NET_WM_PID", "WM_CLASS", "_NET_WM_WINDOW_TYPE") ?? ""; return XFront(w, pid => { try { return new FileInfo("/proc/" + pid + "/exe").LinkTarget ?? ""; } catch (Exception) { return ""; } });
+    }
+    /// <summary>xprop of the window in front -> name, path, exe. The name is the class ("firefox" -> "Firefox"); the desktop and docks are the desktop</summary>
+    public static string[] XFront(string w, Func<int, string> exeOf)
+    {
+        if (w.Contains("_NET_WM_WINDOW_TYPE_DESKTOP") || w.Contains("_NET_WM_WINDOW_TYPE_DOCK")) return new[] { "", "", "" };
+        string cls = ""; var m = System.Text.RegularExpressions.Regex.Match(w, "WM_CLASS\\(STRING\\) = \"([^\"]*)\", \"([^\"]*)\""); if (m.Success) cls = m.Groups[2].Value.Length > 0 ? m.Groups[2].Value : m.Groups[1].Value;
+        var p = System.Text.RegularExpressions.Regex.Match(w, @"_NET_WM_PID\(CARDINAL\) = (\d+)"); string exe = p.Success ? exeOf(int.Parse(p.Groups[1].Value)) : "";
+        if (cls == "") cls = Path.GetFileName(exe); if (cls == "") return null;
+        string name = cls.Length > 1 && char.IsLower(cls[0]) ? char.ToUpperInvariant(cls[0]) + cls.Substring(1) : cls;
+        return new[] { name, exe, (exe != "" ? Path.GetFileName(exe) : cls).ToLowerInvariant() };
     }
     bool told; long beepAt;
     public override void Beep()

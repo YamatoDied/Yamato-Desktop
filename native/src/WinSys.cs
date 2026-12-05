@@ -28,10 +28,40 @@ sealed unsafe class WinSys : Sys
     [DllImport("gdi32.dll")] static extern int D3DKMTQueryAdapterInfo(ref INFOA a);
     [DllImport("gdi32.dll")] static extern int D3DKMTCloseAdapter(ref uint h);
     [DllImport("user32.dll")] static extern bool MessageBeep(uint t);
+    [StructLayout(LayoutKind.Sequential)] struct LII { public uint Size, Time; }
+    [DllImport("user32.dll")] static extern bool GetLastInputInfo(ref LII i);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowTextW(nint h, char* s, int n);
+    [DllImport("powrprof.dll")] static extern int CallNtPowerInformation(int level, nint i, int il, out uint o, int ol);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern bool QueryFullProcessImageNameW(nint p, int f, char* s, int* n);
 
     long i0, k0, u0; nint query, cGpu, cHeat, cMem; readonly Dictionary<string, double> heat0 = new(); readonly HashSet<string> heatOk = new(); int tick;
     public override void Begin() { Com.CoInitializeEx(0, 0); }
     public override void Beep() => MessageBeep(0x40);
+
+    /* the activity: the same rules as the web host (TaskWins.Front), so the programs get the same ids */
+    public override int Idle() { var i = new LII { Size = 8 }; return GetLastInputInfo(ref i) ? (int)(((uint)Environment.TickCount - i.Time) / 1000) : 0; }
+    public override bool ScreenHeld() => CallNtPowerInformation(16, 0, 0, out uint e, 4) == 0 && (e & 2) != 0;   // SystemExecutionState: ES_DISPLAY_REQUIRED
+    readonly Dictionary<string, string> names = new();
+    public override string[] Front()
+    {
+        nint h = W32.GetForegroundWindow(); if (h == 0) return null; nint o = W32.GetAncestor(h, 3); if (o != 0) h = o;
+        string c = W32.Class(h); W32.GetWindowThreadProcessId(h, out uint pid); string[] desk = { "", "", "" };
+        if (c is "Progman" or "WorkerW" or "Shell_TrayWnd" or "Shell_SecondaryTrayWnd" || pid == Environment.ProcessId) return desk;
+        string exe = ""; nint p = W32.OpenProcess(0x1000, false, pid);
+        if (p != 0) try { char* s = stackalloc char[1024]; int n = 1024; if (QueryFullProcessImageNameW(p, 0, s, &n)) exe = new string(s, 0, n); } finally { W32.CloseHandle(p); }
+        string fn = System.IO.Path.GetFileName(exe).ToLowerInvariant();
+        if (fn is "lockapp.exe" or "logonui.exe") return null;
+        if (fn is "" or "searchhost.exe" or "startmenuexperiencehost.exe" or "shellexperiencehost.exe" || fn == "explorer.exe" && c != "CabinetWClass") return desk;   // the Start menu, the search, Alt+Tab
+        string name;
+        if (fn == "applicationframehost.exe") { char* t = stackalloc char[200]; int n = GetWindowTextW(h, t, 200); name = n > 0 ? new string(t, 0, n) : "Windows"; }   // a Store program: its window says its name
+        else if (!names.TryGetValue(exe, out name))
+        {
+            try { var v = System.Diagnostics.FileVersionInfo.GetVersionInfo(exe); string d = (v.FileDescription ?? "").Trim(); name = d.Length > 0 && d.Length < 40 ? d : System.IO.Path.GetFileNameWithoutExtension(exe); } catch (Exception) { name = System.IO.Path.GetFileNameWithoutExtension(exe); }
+            name = System.Text.RegularExpressions.Regex.Replace(name, @"([-_ ]?(Win64|Win32|x64|x86|Shipping))+$|(?<=\w)Client(?=$|[-_ ])", "", System.Text.RegularExpressions.RegexOptions.IgnoreCase).Trim();   // games: "FortniteClient-Win64-Shipping" -> "Fortnite"
+            if (name == "") name = System.IO.Path.GetFileNameWithoutExtension(exe); names[exe] = name;
+        }
+        return new[] { name, exe, fn };
+    }
 
     List<(string n, double v)> Read(nint c)
     {

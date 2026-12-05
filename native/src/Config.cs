@@ -97,7 +97,7 @@ sealed class Config
             // the widgets the user sees there; they get a place on the grid when the monitors are known (X = Y = -1)
             if (s["hidden"] is JsonObject hid)
             {
-                var map = new (string web, string key, int w, int h)[] { ("heroGroup", "clock", 4, 1), ("analog", "face", 1, 1), ("face", "face", 1, 1), ("cal", "cal", 1, 1), ("nowp", "now", 2, 1), ("mediaPanel", "now", 2, 1), ("musicw", "now", 2, 1), ("sysPanel", "pc", 1, 1), ("rings", "pc", 1, 1), ("batr", "bat", 1, 1), ("pct", "bat", 1, 1), ("timer", "timer", 1, 1), ("daily", "tasks", 2, 1), ("notesPanel", "note", 2, 1), ("weather", "wx", 2, 1), ("wxsq", "wx", 2, 1), ("rem", "rem", 2, 1),("progressPanel", "prog", 1, 1), ("calc", "calc", 2, 2) };
+                var map = new (string web, string key, int w, int h)[] { ("heroGroup", "clock", 4, 1), ("analog", "face", 1, 1), ("face", "face", 1, 1), ("cal", "cal", 1, 1), ("nowp", "now", 2, 1), ("mediaPanel", "now", 2, 1), ("musicw", "now", 2, 1), ("sysPanel", "pc", 1, 1), ("rings", "pc", 1, 1), ("batr", "bat", 1, 1), ("pct", "bat", 1, 1), ("timer", "timer", 1, 1), ("daily", "tasks", 2, 1), ("notesPanel", "note", 2, 1), ("weather", "wx", 2, 1), ("wxsq", "wx", 2, 1), ("rem", "rem", 2, 1),("progressPanel", "prog", 1, 1), ("calc", "calc", 2, 2), ("act", "act", 1, 1) };
                 foreach (var m in map) if (hid[m.web] != null && !B(hid[m.web], true) && !Places.Exists(p => p.Key == m.key)) Places.Add(new Place { Key = m.key, X = -1, Y = -1, W = m.w, H = m.h });
             }
             Log.Add($"imported from state.json: scene {Scene}, widgets {string.Join(" ", Places.ConvertAll(p => p.Key))}, language {(En ? "en" : "uk")}");

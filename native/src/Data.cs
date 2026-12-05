@@ -10,7 +10,7 @@ sealed class Dev { public string N = "", Icon = Ico.Dot; public int P = -1; publ
 /// <summary>What the widgets show. One quiet thread asks the system, and only for the widgets that are on the desktop.</summary>
 sealed class Data
 {
-    public volatile bool Fresh; readonly App app; readonly Sys sys; readonly Thread th; volatile bool needPc, needNow, needBat, sleep; readonly AutoResetEvent wake = new(false);
+    public volatile bool Fresh; readonly App app; readonly Sys sys; readonly Thread th; volatile bool needPc, needNow, needBat, needAct, sleep; readonly AutoResetEvent wake = new(false);
     public float Cpu = -1, Gpu = -1, Ram, Disk; public double RamGb, RamAll, DiskGb, DiskAll; public int CpuT, GpuT, HistAt; public readonly float[] CpuH = new float[40], GpuH = new float[40];
     public volatile List<Dev> Bats = new();
     public volatile Wx Wx; public volatile bool WxFail; volatile bool needWx; long wxNext; double ipLat = double.NaN, ipLon; string ipCity = "", wxSig = "";
@@ -20,18 +20,20 @@ sealed class Data
     public double PosNow => Playing ? Math.Min(Len > 0 ? Len : 1e9, Pos + (Environment.TickCount64 - PosAt) / 1000.0) : Pos;
     public void Need(List<Place> l)
     {
-        bool pc = l.Exists(p => p.Key == "pc"), now = l.Exists(p => p.Key == "now"), bat = l.Exists(p => p.Key == "bat"), wx = l.Exists(p => p.Key == "wx"), s = !app.Views.Exists(v => !v.Covered), wakeUp = pc && !needPc || now && !needNow || bat && !needBat || wx && !needWx || sleep && !s; needPc = pc; needNow = now; needBat = bat; needWx = wx; sleep = s;
-        if (!th.IsAlive && (pc || now || bat || wx)) try { th.Start(); } catch (ThreadStateException) { }
+        bool pc = l.Exists(p => p.Key == "pc"), now = l.Exists(p => p.Key == "now"), bat = l.Exists(p => p.Key == "bat"), wx = l.Exists(p => p.Key == "wx"), act = l.Exists(p => p.Key == "act"), s = !app.Views.Exists(v => !v.Covered), wakeUp = pc && !needPc || now && !needNow || bat && !needBat || wx && !needWx || sleep && !s; needPc = pc; needNow = now; needBat = bat; needWx = wx; sleep = s;
+        if (needAct && !act) Usage.Pause(); needAct = act;   // counted only while the widget is on the desktop (also while the monitor is covered: that is when the programs are used)
+        if (!th.IsAlive && (pc || now || bat || wx || act)) try { th.Start(); } catch (ThreadStateException) { }
         if (wakeUp) wake.Set();
         sys.Music(app.C.Music && !s && !(app.Battery && app.C.Eco)); TickTimer();
     }
     void Work()
     {
-        int n = 0; sys.Begin();
+        int n = 0; long actAt = 0; sys.Begin();
         while (true)
         {
             try
             {
+                if (needAct && Environment.TickCount64 - actAt >= 2900) { actAt = Environment.TickCount64; Activity(); }
                 if (!sleep)
                 {
                     if (needPc) { sys.Load(this); HistAt = (HistAt + 1) % CpuH.Length; CpuH[(HistAt + CpuH.Length - 1) % CpuH.Length] = Math.Max(0, Cpu); GpuH[(HistAt + GpuH.Length - 1) % GpuH.Length] = Math.Max(0, Gpu); }
@@ -44,6 +46,11 @@ sealed class Data
             catch (Exception e) { if (n++ < 5) Log.Add("data: " + e.Message); }
             wake.WaitOne(sleep ? 5000 : 1000);
         }
+    }
+    /// <summary>the program in front, unless nobody is here: no key or mouse for 3 minutes (for 3 hours while the screen is kept on and something plays: a film)</summary>
+    void Activity()
+    {
+        int idle = sys.Idle(); string[] f = idle < Usage.AWAY || idle < Usage.FILM && Playing && sys.ScreenHeld() ? sys.Front() : null; Usage.Tick(f);
     }
     /// <summary>the weather every 30 minutes (after a failure again in 5), at once when the place or the unit changes. Only while the widget is on the desktop</summary>
     void Weather()
@@ -93,6 +100,9 @@ abstract class Sys
     public abstract void Seek(double s);
     public abstract List<Dev> Batteries();
     public virtual void Beep() { }
+    public virtual string[] Front() => null;          // the program in front: name, path, exe ("" = the desktop); null = cannot tell or the screen is locked
+    public virtual int Idle() => 0;                   // seconds without a key or the mouse
+    public virtual bool ScreenHeld() => false;        // a program keeps the screen on (a film)
     protected abstract void Listen(Spectrum s);       // records what is played until s.Stop
     Spectrum sp; Thread t;
     public long HeardAgo => sp == null || sp.Heard == 0 ? long.MaxValue : Environment.TickCount64 - sp.Heard;   // ms since the last sound (tests)

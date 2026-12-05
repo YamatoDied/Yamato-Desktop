@@ -57,7 +57,7 @@ static class Ico
     public const string Bell = "M12 3a6 6 0 0 1 6 6v4.5l1.8 2.7V17H4.2v-.8L6 13.5V9a6 6 0 0 1 6-6zM10 18.5h4a2 2 0 0 1-4 0z", Eye = "M12 5c5 0 9 4.5 10 7-1 2.5-5 7-10 7S3 14.5 2 12c1-2.5 5-7 10-7zM12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z";
     public const string Search = "M10 3a7 7 0 0 1 5.6 11.2l5 5-1.4 1.4-5-5A7 7 0 1 1 10 3zM10 5a5 5 0 1 0 0 10 5 5 0 0 0 0-10z", Win = "M3 3h8.5v8.5H3zM12.5 3H21v8.5h-8.5zM3 12.5h8.5V21H3zM12.5 12.5H21V21h-8.5z";
     public const string Back = "M9 5h11a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-6-7zM11.4 8.6 10 10l2 2-2 2 1.4 1.4 2-2 2 2 1.4-1.4-2-2 2-2-1.4-1.4-2 2z";
-    public const string Battery ="M3 7h15a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1zM4 9v6h13V9zM20 10h1.5v4H20z", Dock = "M3 15h18v5H3zM5 9h3.5v4.5H5zM10.25 9h3.5v4.5h-3.5zM15.5 9H19v4.5h-3.5z";
+    public const string Battery ="M3 7h15a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1zM4 9v6h13V9zM20 10h1.5v4H20z", Chart = "M4 20v-8h3.5v8zM10.25 20V4h3.5v16zM16.5 20v-5.5H20V20z", Dock = "M3 15h18v5H3zM5 9h3.5v4.5H5zM10.25 9h3.5v4.5h-3.5zM15.5 9H19v4.5h-3.5z";
     /// <summary>the icon of a device by its name</summary>
     public static string Of(string n)
     {
