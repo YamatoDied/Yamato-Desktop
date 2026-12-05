@@ -43,6 +43,27 @@ static unsafe class Test
         s.Music(true); System.Threading.Thread.Sleep(2500); long ago = s.HeardAgo; Console.WriteLine("sound: " + (ago < 1500 ? "hears what plays" : "silence (nothing plays, or it does not hear)")); s.Music(false);
         Console.WriteLine(bad == 0 ? "OK" : bad + " FAILED"); return bad;
     }
+    /// <summary>the readers of Linux text (/proc, playerctl, busctl, upower) on samples of real output: runs on any system</summary>
+    public static int LinuxText()
+    {
+        int bad = 0; void Ok(bool c, string what) { Console.WriteLine((c ? "OK   " : "FAIL ") + what); if (!c) bad++; }
+        var (idle, all) = LinuxSys.Stat("cpu  4705 356 584 3699176 23060 0 277 0 0 0"); Ok(idle == 3699176 + 23060 && all == 4705 + 356 + 584 + 3699176 + 23060 + 277, "/proc/stat: idle with iowait, all of the first 8");
+        Ok(LinuxSys.Stat("intr 1 2 3").all == 0, "/proc/stat: a wrong line gives nothing");
+        var (ma, mf) = LinuxSys.Mem("MemTotal:       16303348 kB\nMemFree:         1234567 kB\nMemAvailable:    8151674 kB\nBuffers:          123 kB\n"); Ok(Math.Abs(ma - 15.548) < .01 && Math.Abs(mf - 7.774) < .01, "/proc/meminfo: total and available in GB");
+        var m = LinuxSys.PlayerCtl("Playing\tBohemian Rhapsody\tQueen\t354000000\t120500000\tfile:///tmp/a.jpg"); Ok(m.ok && m.playing && m.title == "Bohemian Rhapsody" && m.artist == "Queen" && Math.Abs(m.len - 354) < .01 && Math.Abs(m.pos - 120.5) < .01 && m.art == "file:///tmp/a.jpg", "playerctl: all six fields");
+        Ok(!LinuxSys.PlayerCtl("Stopped\t\t\t\t\t").ok && !LinuxSys.PlayerCtl(null).ok && !LinuxSys.PlayerCtl("No players found").ok, "playerctl: stopped / none / an error line give nothing");
+        var j = LinuxSys.Meta("{\"type\":\"a{sv}\",\"data\":{\"mpris:trackid\":{\"type\":\"o\",\"data\":\"/org/mpris/MediaPlayer2/Track/7\"},\"mpris:length\":{\"type\":\"x\",\"data\":254000000},\"xesam:title\":{\"type\":\"s\",\"data\":\"Пісня\"},\"xesam:artist\":{\"type\":\"as\",\"data\":[\"Океан Ельзи\"]},\"mpris:artUrl\":{\"type\":\"s\",\"data\":\"https://i.scdn.co/image/x\"}}}");
+        Ok(j.title == "Пісня" && j.artist == "Океан Ельзи" && Math.Abs(j.len - 254) < .01 && j.art == "https://i.scdn.co/image/x" && j.track == "/org/mpris/MediaPlayer2/Track/7", "busctl --json: title, artist list, length, cover, track");
+        Ok(LinuxSys.Meta("not json").title == "" && LinuxSys.Meta("{\"type\":\"a{sv}\",\"data\":{}}").title == "", "busctl --json: broken or empty");
+        const string up = "Device: /org/freedesktop/UPower/devices/line_power_AC\n  native-path:          AC\n  power supply:         yes\n  line-power\n    online:              yes\n\n" +
+            "Device: /org/freedesktop/UPower/devices/battery_BAT0\n  native-path:          BAT0\n  vendor:               SMP\n  model:                5B10W13930\n  power supply:         yes\n  battery\n    state:               charging\n    percentage:          76%\n\n" +
+            "Device: /org/freedesktop/UPower/devices/mouse_hidpp_battery_0\n  native-path:          hidpp_battery_0\n  model:                MX Master 3S\n  power supply:         no\n  mouse\n    state:               discharging\n    percentage:          15%\n\n" +
+            "Device: /org/freedesktop/UPower/devices/headset_dev_AA_BB\n  native-path:          /org/bluez/hci0/dev_AA_BB\n  model:                OPPO Enco Buds2\n  power supply:         no\n  headset\n    percentage:          60%\n\n" +
+            "Device: /org/freedesktop/UPower/devices/DisplayDevice\n  power supply:         yes\n  battery\n    percentage:          76%\n";
+        var u = LinuxSys.UPower(up); Ok(u.Count == 2 && u[0].N == "MX Master 3S" && u[0].P == 15 && u[0].Icon == Ico.Mouse && u[1].N == "OPPO Enco Buds2" && u[1].P == 60 && u[1].Icon == Ico.Phones, "upower -d: only the devices (mouse, headset), not the computer");
+        Console.WriteLine(bad == 0 ? "OK" : bad + " FAILED"); return bad;
+    }
+
     /// <summary>the whole desktop with widgets in all their sizes and every page of the settings. Settings of the user are read, never written</summary>
     public static int Desktop(Platform p, string dir, string scene)
     {

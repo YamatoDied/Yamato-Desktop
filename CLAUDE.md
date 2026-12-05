@@ -77,6 +77,13 @@ The user writes in Ukrainian; answer in Ukrainian, short and plain.
 
 **Stage 2.6 (mock only; the real program was not started).** `prof6.js|css` = profiles (`state.presets` items `{id, name, look, desk, ic, lk, g, a, tp}`, `state.wsp = {cur, back, hot}`, API `ydProf`), switched live through `ydRedraw(keys)` from `undo.js`; `presets2.js` is gone. `sanitize()` makes NEW objects: never keep a reference to a profile or to `state.wsp` across it. `.yamato` file = `YAMATO1`, a line of JSON, the own wallpaper (host class `Setup`). Search: `Alt+Space` = native window `SearchBox` (the wallpaper lies behind the programs), files by name = `FileFind` (Windows index through ADODB; `System.ItemPathDisplay` is translated, use `System.ItemUrl`), the page search `spot3.js` asks `/__tb/files`. A test window of the host takes the keyboard even outside the screen: do not show one while the user works.
 
+## Stage 3: native core `native/` (2026-12-05, see `native/README.md` and PLAN-2.0.md 3.1)
+.NET 10 (`dotnet build native -c Release`; one exe: `native\build.bat`, offline from the NuGet cache), OpenGL 3.3, no NuGet packages, COM / WinRT by vtable slot. The shaders are `app/gl2.js` embedded: one copy for both versions. Platforms: `Win.cs` + `WinInput.cs` + `WinSys.cs`; Linux `Unix.cs` (shared), `X11.cs` (GLX), `Wayland.cs` (layer shell described by hand, EGL, xkbcommon), `LinuxSys.cs`. Settings `core.json` (imports `state.json` once, never writes it).
+- Tests without a window: `--text`, `--shot dir`, `--desk dir [--scene k]`, `--sys`; a real short run with a report in `core.log`: `--for N` (puts a wallpaper on the user's desktop for N s: only when they do not need the desktop).
+- P/Invoke structs with `fixed char` need `CharSet = CharSet.Unicode`, else .NET marshals chars as 1 byte (the monitor name was `\`, Hz read wrong).
+- COM / WinRT calls in a test must run on a non-STA thread like the data thread, else every async call waits for its timeout (the player took 19 s).
+- Linux code only compiles here (no Linux, no WSL): say so when reporting.
+
 ## Next ideas (agreed with the user)
 Done: square widgets (calendar, reminders, face, rings, now playing, weather, batteries), AURORA look, new move mode.
 Plan (2026-11-29), in order:

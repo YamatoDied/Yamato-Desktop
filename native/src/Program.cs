@@ -39,7 +39,8 @@ static unsafe class Program
     {
         string Arg(string n, string d) { int i = Array.IndexOf(args, n); return i >= 0 && i + 1 < args.Length ? args[i + 1] : d; } bool Has(string n) => Array.IndexOf(args, n) >= 0;
         AppDomain.CurrentDomain.UnhandledException += (_, e) => Log.Add("crash: " + e.ExceptionObject);
-        Platform p = new Win();
+        if (Has("--text")) return Test.LinuxText();
+        Platform p = Pick();
         if (Has("--shot")) return Test.Scenes(p, Arg("--shot", "out"));
         if (Has("--sys")) return Test.SysInfo(p);
         if (Has("--desk")) return Test.Desktop(p, Arg("--desk", "out"), Arg("--scene", "glass"));
@@ -47,5 +48,15 @@ static unsafe class Program
         var app = new App(p); if (!app.Start(false)) { Log.Add("no OpenGL 3.3: the program cannot draw"); return 1; }
         if (int.TryParse(Arg("--for", ""), out int sec)) { var t = new System.Threading.Timer(_ => p.Quit = true, null, sec * 1000, -1); app.Report = true; GC.KeepAlive(t); app.Run(); GC.KeepAlive(t); } else app.Run();
         return 0;
+    }
+    /// <summary>Windows; on Linux the layer shell of Wayland when the compositor has it, else X11 (also GNOME through XWayland). YAMATO_BACKEND=x11 / wayland chooses by hand</summary>
+    static Platform Pick()
+    {
+        if (OperatingSystem.IsWindows()) return new Win();
+        string want = Environment.GetEnvironmentVariable("YAMATO_BACKEND") ?? "", wl = Environment.GetEnvironmentVariable("WAYLAND_DISPLAY"), x = Environment.GetEnvironmentVariable("DISPLAY");
+        if (want == "wayland") return new Wayland();
+        if (want != "x11" && !string.IsNullOrEmpty(wl) && Wayland.Usable()) return new Wayland();
+        if (!string.IsNullOrEmpty(x) || want == "x11") return new X11();
+        return new Wayland();   // no X server either: it says in the log what is missing
     }
 }
