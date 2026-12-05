@@ -23,7 +23,7 @@ abstract class Widget
     /// <summary>asked every second: does the picture change by itself?</summary>
     public virtual bool Live(Config c, Data d, int second) => second == 0;
     public virtual bool Wheel(Data d, int n) => false;
-    public static readonly Widget[] All = { new Clock(), new Face(), new Cal(), new Now(), new Pc(), new Bat(), new Timer(), new Tasks(), new Note(), new Weather() };
+    public static readonly Widget[] All = { new Clock(), new Face(), new Cal(), new Now(), new Pc(), new Bat(), new Timer(), new Tasks(), new Note(), new Weather(), new Rems(), new Prog(), new Calc() };
     public static Widget Get(string k) { foreach (Widget w in All) if (w.Key == k) return w; return null; }
 
     static readonly string[] MU = { "січня", "лютого", "березня", "квітня", "травня", "червня", "липня", "серпня", "вересня", "жовтня", "листопада", "грудня" }, MN = { "Січень", "Лютий", "Березень", "Квітень", "Травень", "Червень", "Липень", "Серпень", "Вересень", "Жовтень", "Листопад", "Грудень" };
@@ -87,12 +87,14 @@ sealed class Cal : Widget
     static void Grid(in Draw d, DateTime t, float x, float y, float w, float h, bool big)
     {
         DateTime f = new(t.Year, t.Month, 1); int off = ((int)f.DayOfWeek + 6) % 7, n = DateTime.DaysInMonth(t.Year, t.Month), rows = (off + n + 6) / 7; float cw = w / 7, ch = h / (rows + 1), fs = MathF.Min(ch * .58f, big ? 19 * d.S : 12 * d.S);
+        var marked = new HashSet<int>(); string ym = t.ToString("yyyy-MM-", System.Globalization.CultureInfo.InvariantCulture); foreach (Rem r in d.App.C.Rems) if (!r.Done && r.D.StartsWith(ym) && int.TryParse(r.D.AsSpan(8), out int dd)) marked.Add(dd);
         for (int i = 0; i < 7; i++) d.C.Text(Short(d.App.C.En, i), x + cw * (i + .5f), y + ch * .5f + fs * .34f, fs * .82f, i > 4 ? Col.A(Col.Mix(d.A, Col.White, .4f), .9f) : 0x88FFFFFF, 2, 1);
         for (int i = 0; i < n; i++)
         {
             int k = off + i; float cx = x + cw * (k % 7 + .5f), cy = y + ch * (k / 7 + 1.5f); bool now = i + 1 == t.Day;
             if (now) d.C.Dot(cx, cy, MathF.Min(cw, ch) * .5f, Col.Mix(d.A, Col.White, .12f));
             d.C.Text((i + 1).ToString(), cx, cy + fs * .36f, fs, now ? (Col.Lum(d.A) > .55f ? 0xFF11141C : Col.White) : k % 7 > 4 ? 0x90FFFFFF : 0xE8FFFFFF, now ? 3 : 1, 1);
+            if (marked.Contains(i + 1)) d.C.Dot(cx, cy + MathF.Min(cw, ch) * .5f - 1.5f * d.S, 1.8f * d.S, now ? Col.White : Col.Mix(d.A, Col.White, .45f));   // a reminder on this day
         }
     }
 }

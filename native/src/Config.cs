@@ -16,7 +16,7 @@ sealed class Config
 {
     public bool En, Sync = true, Glow = true, Sec; public string Scene = "glass", Own = "", Palette = "scene"; public int Fit, Fps = 240, Dim; public bool Eco = true, H12, Music = true, Locked, SnapAll = true;
     public uint C1 = 0xFF7C5CFF, C2 = 0xFFFF4F9A; public readonly Dictionary<string, Tune> Tunes = new(); public readonly Dictionary<string, string> MonScene = new(); public readonly List<Place> Places = new();
-    public readonly List<string> Tasks = new(); public readonly List<bool> Done = new(); public string Note = "";
+    public readonly List<string> Tasks = new(); public readonly List<bool> Done = new(); public string Note = ""; public readonly List<Rem> Rems = new();
     public double WLat = double.NaN, WLon = double.NaN; public string WCity = ""; public bool WF;   // the weather place (NaN = by the IP address) and Fahrenheit
     public string Html = ""; public bool HtmlAuto;   // the web version this program took over: its exe (to give the desktop back) and whether it started with Windows
     // the dock and the top bar (Shell.cs): on / off, hide the dock until the mouse comes, show open programs, grow under the mouse, icon size; hide the Windows taskbar / the desktop icons; Seeded = the first programs were pinned
@@ -44,7 +44,9 @@ sealed class Config
         if (o["w"] is JsonArray w) foreach (JsonNode n in w) if (n is JsonObject p) Places.Add(new Place { Key = S(p["k"], ""), Mon = S(p["m"], ""), X = I(p["x"], 0, 0, 240) * bk, Y = I(p["y"], 0, 0, 160) * bk, W = I(p["w"], 1, 1, 4), H = I(p["h"], 1, 1, 4) });
         if (o["wx"] is JsonObject wx) Weather(wx);
         if (o["tasks"] is JsonArray q) foreach (JsonNode n in q) { string s = S(n, ""); if (s.Length > 1) { Tasks.Add(s.Substring(1)); Done.Add(s[0] == '+'); } }
+        if (o["rem"] is JsonArray rl) foreach (JsonNode n in rl) if (n is JsonArray r && r.Count >= 3 && S(r[0], "") != "") Rems.Add(new Rem { T = S(r[0], ""), D = Day(S(r[1], "")), Done = B(r[2], false) });
     }
+    static string Day(string d) => d.Length == 10 && d[4] == '-' && d[7] == '-' ? d : "";
     /// <summary>the dock: from core.json, or the first time from the web version (state.json "pn" and its pins in dock.json; the ids are the same)</summary>
     void Dock(JsonObject d, string dir)
     {
@@ -84,6 +86,7 @@ sealed class Config
                 Tunes[Scenes.Find(k.Key).Key] = new Tune { Speed = I(v["sp"], 100, 0, 300) / 100f, Zoom = 1, Sat = I(v["sat"], 100, 0, 200) / 100f, Bright = I(v["br"], 100, 20, 160) / 100f, C1 = Col.White, C2 = Col.White };
             if (s["mybg"] is JsonObject b && B(b["on"], false)) { string f = Path.Combine(dir, "media", S(b["f"], "")); if (File.Exists(f)) { Own = f; Scene = "own"; } }
             if (s["daily"] is JsonObject d && d["tasks"] is JsonArray l) foreach (JsonNode n in l) if (n is JsonObject q && S(q["t"], "") != "") { Tasks.Add(S(q["t"], "")); Done.Add(B(q["d"], false)); }
+            if (s["sq"] is JsonObject sq && sq["rem"] is JsonObject re && re["items"] is JsonArray ri) foreach (JsonNode n in ri) if (n is JsonObject r && S(r["t"], "") != "" && Rems.Count < 40) Rems.Add(new Rem { T = S(r["t"], ""), D = Day(S(r["d"], "")), Done = B(r["done"], false) });
             Note = S(s["note"], ""); if (Note == "" && s["nts"] is JsonObject nt && nt["l"] is JsonArray pages && pages.Count > 0) Note = S(pages[0], "");
             if (s["clk"] is JsonObject ck) Sec = B(ck["sec"], false);
             if (s["weather"] is JsonObject we) { Weather(we); if (B(we["auto"], true)) { WLat = WLon = double.NaN; WCity = ""; } }
@@ -94,7 +97,7 @@ sealed class Config
             // the widgets the user sees there; they get a place on the grid when the monitors are known (X = Y = -1)
             if (s["hidden"] is JsonObject hid)
             {
-                var map = new (string web, string key, int w, int h)[] { ("heroGroup", "clock", 4, 1), ("analog", "face", 1, 1), ("face", "face", 1, 1), ("cal", "cal", 1, 1), ("nowp", "now", 2, 1), ("mediaPanel", "now", 2, 1), ("musicw", "now", 2, 1), ("sysPanel", "pc", 1, 1), ("rings", "pc", 1, 1), ("batr", "bat", 1, 1), ("pct", "bat", 1, 1), ("timer", "timer", 1, 1), ("daily", "tasks", 2, 1), ("notesPanel", "note", 2, 1), ("weather", "wx", 2, 1), ("wxsq", "wx", 2, 1) };
+                var map = new (string web, string key, int w, int h)[] { ("heroGroup", "clock", 4, 1), ("analog", "face", 1, 1), ("face", "face", 1, 1), ("cal", "cal", 1, 1), ("nowp", "now", 2, 1), ("mediaPanel", "now", 2, 1), ("musicw", "now", 2, 1), ("sysPanel", "pc", 1, 1), ("rings", "pc", 1, 1), ("batr", "bat", 1, 1), ("pct", "bat", 1, 1), ("timer", "timer", 1, 1), ("daily", "tasks", 2, 1), ("notesPanel", "note", 2, 1), ("weather", "wx", 2, 1), ("wxsq", "wx", 2, 1), ("rem", "rem", 2, 1),("progressPanel", "prog", 1, 1), ("calc", "calc", 2, 2) };
                 foreach (var m in map) if (hid[m.web] != null && !B(hid[m.web], true) && !Places.Exists(p => p.Key == m.key)) Places.Add(new Place { Key = m.key, X = -1, Y = -1, W = m.w, H = m.h });
             }
             Log.Add($"imported from state.json: scene {Scene}, widgets {string.Join(" ", Places.ConvertAll(p => p.Key))}, language {(En ? "en" : "uk")}");
@@ -110,12 +113,13 @@ sealed class Config
         var w = new JsonArray(); foreach (Place p in Places) w.Add((JsonNode)new JsonObject { ["k"] = p.Key, ["m"] = p.Mon, ["x"] = p.X, ["y"] = p.Y, ["w"] = p.W, ["h"] = p.H });
         var wxo = new JsonObject { ["city"] = WCity, ["unit"] = WF ? "F" : "C" }; if (!double.IsNaN(WLat)) { wxo["lat"] = WLat; wxo["lon"] = WLon; }
         var q = new JsonArray(); for (int i = 0; i < Tasks.Count; i++) q.Add((JsonNode)JsonValue.Create((Done[i] ? "+" : "-") + Tasks[i]));
+        var rem = new JsonArray(); foreach (Rem r in Rems) rem.Add((JsonNode)new JsonArray(r.T, r.D, r.Done));
         var pins = new JsonArray(); foreach (Pin p in Pins) pins.Add(p.Sys ? (JsonNode)JsonValue.Create(p.Id) : new JsonArray(p.Id, p.Name, p.Path));
         var dock = new JsonObject { ["on"] = DockOn, ["bar"] = BarOn, ["auto"] = DockAuto, ["wins"] = DockWins, ["mag"] = DockMag, ["hb"] = HideBar, ["hi"] = HideIcons, ["seeded"] = Seeded, ["size"] = DockSize, ["pins"] = pins };
         var o = new JsonObject
         {
             ["v"] = Ver, ["html"] = Html, ["htmlAuto"] = HtmlAuto, ["lang"] = En ? "en" : "uk", ["scene"] = Scene, ["own"] = Own, ["fit"] = Fit, ["fps"] = Fps, ["dim"] = Dim, ["eco"] = Eco, ["h12"] = H12, ["sec"] = Sec, ["music"] = Music, ["glow"] = Glow, ["sync"] = Sync, ["lock"] = Locked, ["pal"] = Palette,
-            ["c1"] = "#" + (C1 & 0xFFFFFF).ToString("x6"), ["c2"] = "#" + (C2 & 0xFFFFFF).ToString("x6"), ["note"] = Note, ["mon"] = mon, ["tune"] = tune, ["w"] = w, ["tasks"] = q, ["wx"] = wxo, ["dock"] = dock
+            ["c1"] = "#" + (C1 & 0xFFFFFF).ToString("x6"), ["c2"] = "#" + (C2 & 0xFFFFFF).ToString("x6"), ["note"] = Note, ["mon"] = mon, ["tune"] = tune, ["w"] = w, ["tasks"] = q, ["rem"] = rem, ["wx"] = wxo, ["dock"] = dock
         };
         try { string t = file + ".tmp"; File.WriteAllText(t, o.ToJsonString()); if (File.Exists(file)) File.Copy(file, file + ".bak", true); File.Move(t, file, true); fresh = false; }
         catch (Exception e) { Log.Add("settings not saved: " + e.Message); }

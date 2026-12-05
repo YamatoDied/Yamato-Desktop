@@ -77,10 +77,13 @@ static unsafe class Test
         d.Bats = new() { new Dev { N = "Laptop", Icon = Ico.Laptop, P = 76, Ch = true }, new Dev { N = "OPPO Enco Buds2", Icon = Ico.Phones, P = 60 }, new Dev { N = "MX Master 3S Mouse", Icon = Ico.Mouse, P = 15 }, new Dev { N = "Galaxy Phone", Icon = Ico.Phone, P = 38 } };
         var wx = new Wx { T = -3.4f, Feels = -7, Hum = 81, Code = 2, Wind = 14, Day = true, City = "Львів" }; int[] hc = { 1, 3, 45, 61, 71, 95 }; for (int i = 0; i < 6; i++) wx.Hours.Add((15 + i, -3 + i * .7f, hc[i], i < 2)); int[] dc = { 2, 0, 61, 73, 95, 1, 3 }; for (int i = 0; i < 7; i++) wx.Days.Add((DateTime.Today.AddDays(i), 1 + i % 3 * 2.5f, -6 + i % 4, dc[i])); d.Wx = wx;
         c.Tasks.Clear(); c.Done.Clear(); c.Tasks.AddRange(new[] { "Купити хліб", "Записати кліп для TikTok", "Доробити третій етап", "Подзвонити" }); c.Done.AddRange(new[] { false, false, false, true }); c.Note = "Нативне ядро працює без браузера.\nПеревірити на ноутбуці та другому моніторі.";
+        c.Rems.Clear(); c.Rems.AddRange(new Rem[] { new() { T = "Оплатити інтернет", D = Rems.Plus(-1) }, new() { T = "Забрати посилку", D = Rems.Today }, new() { T = "День народження Олі", D = Rems.Plus(1) }, new() { T = "Перевірити ядро на ноутбуці" }, new() { T = "Здати звіт", D = Rems.Plus(7) }, new() { T = "Купити подарунок", Done = true } });
+        foreach (string k in new[] { "AC", "1", "2", "×", "3", "4", "+", "5", "0", ",", "5" }) Calc.Press(k);
         var all = new Place[][]
         {
             new Place[] { new() { Key = "clock", X = 3, Y = 0, W = 4 }, new() { Key = "now", X = 0, Y = 1, W = 2 }, new() { Key = "pc", X = 2, Y = 1, W = 2 }, new() { Key = "cal", X = 4, Y = 1, W = 2 }, new() { Key = "bat", X = 6, Y = 1, W = 2 }, new() { Key = "timer", X = 8, Y = 1, W = 2 }, new() { Key = "tasks", X = 0, Y = 2, W = 2 }, new() { Key = "note", X = 2, Y = 2, W = 2 }, new() { Key = "face", X = 4, Y = 2, W = 2, H = 2 }, new() { Key = "now", X = 6, Y = 2, W = 1 }, new() { Key = "pc", X = 7, Y = 2 }, new() { Key = "cal", X = 8, Y = 2 }, new() { Key = "bat", X = 9, Y = 2 }, new() { Key = "timer", X = 0, Y = 3 }, new() { Key = "tasks", X = 1, Y = 3 }, new() { Key = "note", X = 2, Y = 3 }, new() { Key = "face", X = 3, Y = 3 }, new() { Key = "wx", X = 4, Y = 3, W = 2 }, new() { Key = "wx", X = 6, Y = 3 } },
             new Place[] { new() { Key = "now", X = 0, Y = 0, W = 2, H = 2 }, new() { Key = "pc", X = 2, Y = 0, W = 2, H = 2 }, new() { Key = "cal", X = 4, Y = 0, W = 2, H = 2 }, new() { Key = "bat", X = 6, Y = 0, W = 2, H = 2 }, new() { Key = "tasks", X = 8, Y = 0, W = 2, H = 2 }, new() { Key = "note", X = 0, Y = 2, W = 2, H = 2 }, new() { Key = "clock", X = 3, Y = 3, W = 4, H = 2 }, new() { Key = "wx", X = 8, Y = 2, W = 2, H = 2 } },
+            new Place[] { new() { Key = "rem", X = 0, Y = 0, W = 2 }, new() { Key = "rem", X = 2, Y = 0 }, new() { Key = "prog", X = 3, Y = 0 }, new() { Key = "prog", X = 4, Y = 0, W = 2 }, new() { Key = "cal", X = 6, Y = 0, W = 2, H = 2 }, new() { Key = "cal", X = 8, Y = 0 }, new() { Key = "rem", X = 0, Y = 1, W = 2, H = 2 }, new() { Key = "calc", X = 2, Y = 1, W = 2, H = 2 } },
         };
         var t = new Target(); int n = 0, bad = 0;
         foreach (var l in all)
@@ -93,7 +96,7 @@ static unsafe class Test
         }
         Mem("desktop"); bad += Shell(app, v, t, dir);
         var q = new View { Id = "panel", W = 1410, H = 960, Scale = 1.5f }; app.Desk.Panel.View = q; t.Fit(q.W, q.H);
-        foreach (string s in new[] { "wall", "wid", "look", "dock", "sys", "tasks", "note" })
+        foreach (string s in new[] { "wall", "wid", "look", "dock", "sys", "tasks", "rem", "note" })
         {
             app.Desk.Panel.Test(s); for (int i = 0; i < (s == "wall" ? 17 : 1); i++) { q.Dirty = true; app.Frame(q, app.Now, true, t.Fb); }
             GL.BindFramebuffer(GL.FRAMEBUFFER, t.Fb); Save(Path.Combine(dir, "panel-" + s + ".png"), q.W, q.H);

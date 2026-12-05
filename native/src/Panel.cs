@@ -42,9 +42,9 @@ sealed class Panel
                 if (n == 1) caret = Math.Max(0, caret - 1); if (n == 2) caret = Math.Min(text.Length, caret + 1); if (n == 3) caret = 0; if (n == 4) caret = text.Length;
                 if (n == 5 && caret < text.Length) { text = text.Remove(caret, 1); Typed(); } break;
             case Ev.Char:
-                if (page != "tasks" && page != "note" && page != "dock") break;
+                if (page != "tasks" && page != "note" && page != "dock" && page != "rem") break;
                 if (n == 8) { if (caret > 0) { int k = caret > 1 && char.IsLowSurrogate(text[caret - 1]) ? 2 : 1; caret -= k; text = text.Remove(caret, k); Typed(); } }
-                else if (n == 13) { if (page == "tasks") AddTask(); else if (page == "dock") { if (found.Count > 0) { desk.Shell.PinApp(found[0]); text = ""; caret = 0; } } else Put("\n"); }
+                else if (n == 13) { if (page == "tasks") AddTask(); else if (page == "rem") AddRem(); else if (page == "dock") { if (found.Count > 0) { desk.Shell.PinApp(found[0]); text = ""; caret = 0; } } else Put("\n"); }
                 else if (n == 22) Put((app.P.Clipboard() ?? "").Replace("\r", "").Replace('\t', ' '));
                 else if (n >= 32) Put(((char)n).ToString());
                 break;
@@ -53,6 +53,8 @@ sealed class Panel
     }
     void Put(string s) { if (page != "note") s = s.Replace('\n', ' '); if (text.Length + s.Length > 4000) return; text = text.Insert(caret, s); caret += s.Length; Typed(); }
     void Typed() { if (page == "note") { C.Note = text; app.Save(); } }
+    string remDay = "";
+    void AddRem() { if (text.Trim() == "" || C.Rems.Count >= 40) return; C.Rems.Insert(0, new Rem { T = text.Trim(), D = remDay }); text = ""; caret = 0; app.Save(); }
     void AddTask() { if (text.Trim() == "") return; C.Tasks.Insert(0, text.Trim()); C.Done.Insert(0, false); text = ""; caret = 0; app.Save(); }
 
     uint A, B;
@@ -61,13 +63,13 @@ sealed class Panel
         c = cv; ui = u; (A, B) = desk.Colors(app.Views[0]); float k = MathF.Min(1, View.Dt * 16); scroll += (scrollTo - scroll) * k; if (MathF.Abs(scroll - scrollTo) <= .5f) scroll = scrollTo;
         c.Glass(-2, -2, PW + 4, PH + 4, 14, Col.A(A, .14f), Col.A(B, .12f), .66f); c.Rect(0, 0, 216, PH, 0, 0x26000000);
         c.Text("Yamato", 26, 46, 23, Col.White, 3); c.Text("Core", 26 + c.Measure("Yamato ", 23, 3), 46, 23, Col.Mix(A, Col.White, .3f), 0);
-        var menu = new (string id, string ico, string n)[] { ("wall", Ico.Picture, T("Шпалери", "Wallpapers")), ("wid", Ico.Grid, T("Віджети", "Widgets")), ("look", Ico.Drop, T("Вигляд", "Look")), ("dock", Ico.Dock, T("Док і бар", "Dock and bar")), ("sys", Ico.Gear, T("Система", "System")), ("tasks", Ico.Check, T("Задачі", "Tasks")), ("note", Ico.Pen, T("Нотатка", "Note")) }; float y = 76;
+        var menu = new (string id, string ico, string n)[] { ("wall", Ico.Picture, T("Шпалери", "Wallpapers")), ("wid", Ico.Grid, T("Віджети", "Widgets")), ("look", Ico.Drop, T("Вигляд", "Look")), ("dock", Ico.Dock, T("Док і бар", "Dock and bar")), ("sys", Ico.Gear, T("Система", "System")), ("tasks", Ico.Check, T("Задачі", "Tasks")), ("rem", Ico.Bell, T("Нагадування", "Reminders")), ("note", Ico.Pen, T("Нотатка", "Note")) }; float y = 76;
         foreach (var m in menu)
         {
             string id = m.id; bool on = id == page; float h = ui.Button(c, "p" + id, 14, y, 188, 42, () => Go(id)); c.Rect(14, y, 188, 42, 14, on ? Col.A(A, .32f) : Col.A(Col.White, h * .1f));
             c.Icon(m.ico, 28, y + 11, 20, on ? Col.White : 0xB8FFFFFF); c.Text(m.n, 60, y + 27, 15, on ? Col.White : 0xD0FFFFFF, on ? 2 : 1); y += 47;
         }
-        c.Dx = 216; c.Clip(0, 66, PW - 216, PH - 66); float end = page switch { "wall" => Wall(), "wid" => Wid(), "look" => Look(), "dock" => DockPage(), "sys" => SysPage(), "tasks" => TaskPage(), _ => NotePage() }; maxScroll = MathF.Max(0, end + scroll - PH + 24); if (scrollTo > maxScroll) scrollTo = maxScroll;
+        c.Dx = 216; c.Clip(0, 66, PW - 216, PH - 66); float end = page switch { "wall" => Wall(), "wid" => Wid(), "look" => Look(), "dock" => DockPage(), "sys" => SysPage(), "tasks" => TaskPage(), "rem" => RemPage(), _ => NotePage() }; maxScroll = MathF.Max(0, end + scroll - PH + 24); if (scrollTo > maxScroll) scrollTo = maxScroll;
         c.NoClip(); c.Dx = 0; string title = Array.Find(menu, m => m.id == page).n; c.Text(title, 244, 46, 22, Col.White, 2);
         float q = ui.Button(c, "close", PW - 52, 20, 34, 34, Close); c.Dot(PW - 35, 37, 17, Col.A(Col.White, .08f + q * .2f)); c.Icon(Ico.Close, PW - 44, 28, 18, Col.White);
     }
@@ -229,6 +231,26 @@ sealed class Panel
             if (on) { c.Dot(X0 + 26, y + 22, 10, A); c.Icon(Ico.Check, X0 + 19, y + 15, 14, Col.White); } else c.Line(X0 + 16, y + 12, 20, 20, 10, 2, 0x90FFFFFF); c.Text(C.Tasks[i], X0 + 50, y + 27, 15, on ? 0x80FFFFFF : Col.White, 1, 0, WW - 110);
             float q = ui.Button(c, "td" + i, X0 + WW - 44, y + 4, 36, 36, () => { C.Tasks.RemoveAt(n); C.Done.RemoveAt(n); app.Save(); }); c.Icon(Ico.Trash, X0 + WW - 35, y + 13, 18, Col.A(Col.White, .4f + q * .6f)); y += 50;
         }
+        return y;
+    }
+    float RemPage()
+    {
+        float y = 70 - scroll; Field(y, 48, T("Нове нагадування, далі Enter", "New reminder, then Enter")); y += 58;
+        string t0 = Rems.Today, t1 = Rems.Plus(1), t7 = Rems.Plus(7);
+        Pick("rday", T("Коли", "When"), new (string, bool, Action)[] { (T("Без дати", "No day"), remDay == "", () => remDay = ""), (T("Сьогодні", "Today"), remDay == t0, () => remDay = t0), (T("Завтра", "Tomorrow"), remDay == t1, () => remDay = t1), (T("За тиждень", "In a week"), remDay == t7, () => remDay = t7) }, ref y);
+        if (remDay != "" && remDay != t0 && remDay != t1 && remDay != t7) remDay = "";   // a day picked yesterday: midnight has passed
+        y += 4; bool any = false;
+        foreach (Rem r in Rems.Order(C))
+        {
+            Rem it = r; string key = C.Rems.IndexOf(r).ToString(); any = true;
+            float h = ui.Button(c, "r" + key, X0, y, WW - 52, 44, () => { it.Done = !it.Done; app.Save(); }); c.Rect(X0, y, WW, 44, 14, Col.A(Col.White, .06f + h * .05f));
+            if (r.Done) { c.Dot(X0 + 26, y + 22, 10, A); c.Icon(Ico.Check, X0 + 19, y + 15, 14, Col.White); } else c.Line(X0 + 16, y + 12, 20, 20, 10, 2, 0x90FFFFFF);
+            string w = Rems.When(C.En, r.D, out bool late); float ww = w == "" ? 0 : c.Measure(w, 13, 2) + 16;
+            c.Text(r.T, X0 + 50, y + 27, 15, r.Done ? 0x80FFFFFF : Col.White, 1, 0, WW - 110 - ww); if (w != "") c.Text(w, X0 + WW - 56, y + 27, 13, late && !r.Done ? 0xFFFF8A80 : 0xA0FFFFFF, 2, 2);
+            float q = ui.Button(c, "rd" + key, X0 + WW - 44, y + 4, 36, 36, () => { C.Rems.Remove(it); app.Save(); }); c.Icon(Ico.Trash, X0 + WW - 35, y + 13, 18, Col.A(Col.White, .4f + q * .6f)); y += 50;
+        }
+        if (!any) { c.Text(T("Нагадувань ще немає. Дні з нагадуваннями видно в календарі.", "No reminders yet. Days with reminders are marked in the calendar."), X0 + 2, y + 18, 13.5f, 0x90FFFFFF, 1, 0, WW); y += 40; }
+        else if (C.Rems.Exists(r => r.Done)) { float h = ui.Button(c, "rclear", X0, y + 4, 200, 38, () => { C.Rems.RemoveAll(r => r.Done); app.Save(); }); c.Rect(X0, y + 4, 200, 38, 19, Col.A(Col.White, .08f + h * .12f)); c.Text(T("Прибрати зроблені", "Clear the done ones"), X0 + 100, y + 28, 13.5f, Col.White, 2, 1); y += 50; }
         return y;
     }
     float NotePage() { Field(70, PH - 70 - 28, T("Пиши тут. Текст зберігається сам.", "Write here. The text saves itself.")); return 0; }
