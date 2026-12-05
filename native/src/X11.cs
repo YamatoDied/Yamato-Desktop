@@ -191,14 +191,14 @@ sealed unsafe class X11 : Unix
     }
     void Events()
     {
-        XEv e;
+        XEv e; byte* buf = stackalloc byte[32];
         while (XPending(d) > 0)
         {
             XNextEvent(d, &e); byte* p = (byte*)&e; if (!byWin.TryGetValue(e.Win, out View v)) continue;
             float x = *(int*)(p + 64) / v.Scale, y = *(int*)(p + 68) / v.Scale; uint b = *(uint*)(p + 84);
             switch (e.Type)
             {
-                case 2: if (v == panel) { nuint sym; byte* buf = stackalloc byte[32]; int n = XLookupString(&e, buf, 32, &sym, null); uint u = 0; if (xkb) try { u = xkb_keysym_to_utf32((uint)sym); } catch (Exception) { xkb = false; } if (u == 0 && sym >= 0x1000000 && sym <= 0x110FFFF) u = (uint)sym & 0xFFFFFF; if (u == 0 && n == 1) u = buf[0]; Key(v, (uint)sym, u, (*(uint*)(p + 80) & 4) != 0); } break;
+                case 2: if (v == panel) { nuint sym; int n = XLookupString(&e, buf, 32, &sym, null); uint u = 0; if (xkb) try { u = xkb_keysym_to_utf32((uint)sym); } catch (Exception) { xkb = false; } if (u == 0 && sym >= 0x1000000 && sym <= 0x110FFFF) u = (uint)sym & 0xFFFFFF; if (u == 0 && n == 1) u = buf[0]; Key(v, (uint)sym, u, (*(uint*)(p + 80) & 4) != 0); } break;
                 case 4:
                     hover = v;
                     if (b == 1)
