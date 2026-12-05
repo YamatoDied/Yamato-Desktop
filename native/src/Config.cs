@@ -17,7 +17,7 @@ sealed class Config
     public readonly List<string> Tasks = new(); public readonly List<bool> Done = new(); public string Note = "";
     public string Html = ""; public bool HtmlAuto;   // the web version this program took over: its exe (to give the desktop back) and whether it started with Windows
     string file; bool fresh; public bool Fresh => fresh;
-    const int Ver = 2;   // version 1 files were made only by the first tests: they are built again from state.json
+    const int Ver = 3;   // 1: made only by the first tests, built again from state.json. 2: places in whole blocks (now in steps of Desk.K per block)
 
     static bool B(JsonNode n, bool d) { try { return n == null ? d : n.GetValueKind() == JsonValueKind.True || n.GetValueKind() != JsonValueKind.False && n.GetValueKind() == JsonValueKind.Number && (double)n != 0; } catch (Exception) { return d; } }
     static int I(JsonNode n, int d, int lo, int hi) { try { return n == null ? d : Math.Clamp((int)(double)n, lo, hi); } catch (Exception) { return d; } }
@@ -28,12 +28,14 @@ sealed class Config
     {
         file = Path.Combine(dir, "core.json"); JsonObject o = Read(file) ?? Read(file + ".bak");
         if (o != null) { Html = S(o["html"], ""); HtmlAuto = B(o["htmlAuto"], false); }
-        if (o == null || I(o["v"], 1, 0, 99) < Ver) { fresh = true; Import(Read(Path.Combine(dir, "state.json")), dir); return; }
+        int ver = o == null ? 0 : I(o["v"], 1, 0, 99);
+        if (ver < 2) { fresh = true; Import(Read(Path.Combine(dir, "state.json")), dir); return; }
+        int bk = ver < 3 ? Desk.K : 1;   // version 2 counted the places in whole blocks
         En = S(o["lang"], "uk") == "en"; Scene = Scenes.Find(S(o["scene"], "glass")).Key; Own = S(o["own"], ""); Fit = I(o["fit"], 0, 0, 2); Fps = I(o["fps"], 240, 15, 240); Dim = I(o["dim"], 0, 0, 80); Eco = B(o["eco"], true); H12 = B(o["h12"], false); Sec = B(o["sec"], false);
         Music = B(o["music"], true); Glow = B(o["glow"], true); Sync = B(o["sync"], true); Locked = B(o["lock"], false); Palette = S(o["pal"], "scene"); C1 = Col.Hex(S(o["c1"], ""), C1); C2 = Col.Hex(S(o["c2"], ""), C2); Note = S(o["note"], "");
         if (o["mon"] is JsonObject m) foreach (var k in m) MonScene[k.Key] = Scenes.Find(S(k.Value, "glass")).Key;
         if (o["tune"] is JsonObject t) foreach (var k in t) if (k.Value is JsonArray a && a.Count >= 4) MonTune(k.Key, a);
-        if (o["w"] is JsonArray w) foreach (JsonNode n in w) if (n is JsonObject p) Places.Add(new Place { Key = S(p["k"], ""), Mon = S(p["m"], ""), X = I(p["x"], 0, 0, 60), Y = I(p["y"], 0, 0, 40), W = I(p["w"], 1, 1, 4), H = I(p["h"], 1, 1, 4) });
+        if (o["w"] is JsonArray w) foreach (JsonNode n in w) if (n is JsonObject p) Places.Add(new Place { Key = S(p["k"], ""), Mon = S(p["m"], ""), X = I(p["x"], 0, 0, 240) * bk, Y = I(p["y"], 0, 0, 160) * bk, W = I(p["w"], 1, 1, 4), H = I(p["h"], 1, 1, 4) });
         if (o["tasks"] is JsonArray q) foreach (JsonNode n in q) { string s = S(n, ""); if (s.Length > 1) { Tasks.Add(s.Substring(1)); Done.Add(s[0] == '+'); } }
     }
     void MonTune(string key, JsonArray a) => Tunes[key] = new Tune { Speed = I(a[0], 100, 0, 300) / 100f, Zoom = I(a[1], 100, 50, 200) / 100f, Sat = I(a[2], 100, 0, 200) / 100f, Bright = I(a[3], 100, 20, 160) / 100f, C1 = Col.White, C2 = Col.White };

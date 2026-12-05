@@ -79,9 +79,10 @@ static unsafe class Test
         var t = new Target(); int n = 0, bad = 0;
         foreach (var l in all)
         {
+            const int K = Desk.K; foreach (Place o in l) { o.X *= K; o.Y *= K; } if (n == 0) l[0].X += 1;   // the lists say blocks, the places count steps; the clock half a block aside
             c.Places.Clear(); c.Places.AddRange(l); app.Desk.Arrange(); var g = Desk.GridOf(v);
-            foreach (Place o in c.Places) if (o.X < 0 || o.Y < 0 || o.X + o.W > g.Nx || o.Y + o.H > g.Ny) { Console.WriteLine($"{o.Key} outside the grid {g.Nx}x{g.Ny}: {o.X},{o.Y} {o.W}x{o.H}"); bad++; }
-            for (int i = 0; i < c.Places.Count; i++) for (int j = i + 1; j < c.Places.Count; j++) { Place a = c.Places[i], b = c.Places[j]; if (a.X < b.X + b.W && b.X < a.X + a.W && a.Y < b.Y + b.H && b.Y < a.Y + a.H) { Console.WriteLine($"{a.Key} lies on {b.Key}"); bad++; } }
+            foreach (Place o in c.Places) if (o.X < 0 || o.Y < 0 || o.X + o.W * K > g.Sx || o.Y + o.H * K > g.Sy) { Console.WriteLine($"{o.Key} outside the grid {g.Nx}x{g.Ny}: {o.X},{o.Y} {o.W}x{o.H}"); bad++; }
+            for (int i = 0; i < c.Places.Count; i++) for (int j = i + 1; j < c.Places.Count; j++) { Place a = c.Places[i], b = c.Places[j]; if (a.X < b.X + b.W * K && b.X < a.X + a.W * K && a.Y < b.Y + b.H * K && b.Y < a.Y + a.H * K) { Console.WriteLine($"{a.Key} lies on {b.Key}"); bad++; } }
             v.Dirty = true; t.Fit(1920, 1080); app.Frame(v, app.Now, true, t.Fb); GL.BindFramebuffer(GL.FRAMEBUFFER, t.Fb); Save(Path.Combine(dir, $"desk{n++}.png"), 1920, 1080);
         }
         Mem("desktop"); var q = new View { Id = "panel", W = 1410, H = 960, Scale = 1.5f }; app.Desk.Panel.View = q; t.Fit(q.W, q.H);
