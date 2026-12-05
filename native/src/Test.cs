@@ -118,8 +118,21 @@ static unsafe class Test
             Outs = new List<TOut> { new() { Id = "1", Name = "Динаміки (Realtek Audio)", Def = true }, new() { Id = "2", Name = "OPPO Enco Buds2", Kind = 1 }, new() { Id = "3", Name = "LG ULTRAGEAR (HDMI)", Kind = 2 } };
             Vol = .62f; Langs = new List<TLang> { new() { Code = "UK", Name = "Українська" }, new() { Code = "EN", Name = "English (US)" } }; Lang = 0; Net = 2; Bat = 76; BatAc = false;
         }
-        public override void Start() { } public override void Ask(string w) { } public override void Do(string a, nint h) { } public override void Launch(string p) { } public override void Want(string k, string p) { }
-        public override bool Take(out string k, out Pix p) { k = null; p = null; return false; }
+        public override void Start() { } public override void Ask(string w) { } public override void Do(string a, nint h) { } public override void Launch(string p) { } public override void Want(string k, string p) { if (!asked.Contains(k)) { asked.Add(k); wanted.Enqueue((k, p)); } }
+        readonly HashSet<string> asked = new(); readonly Queue<(string k, string p)> wanted = new();
+        /// <summary>a made-up icon: Spotify and Steam fill the whole picture (like Fortnite), the rest have a see-through margin</summary>
+        static Pix Fake(string path)
+        {
+            const int n = 64; var p = new Pix { W = n, H = n, D = new byte[n * n * 4] }; bool full = path.StartsWith("Spotify") || path.StartsWith("Steam"); uint hc = (uint)path.GetHashCode();
+            for (int y = 0; y < n; y++) for (int x = 0; x < n; x++)
+            {
+                int i = (y * n + x) * 4; float dx = x - 31.5f, dy = y - 31.5f; bool on = full || MathF.Max(MathF.Abs(dx), MathF.Abs(dy)) < 26 && dx * dx + dy * dy < 34 * 34;
+                if (!on) continue; p.D[i] = (byte)(hc >> 16); p.D[i + 1] = (byte)(hc >> 8 | 0x40); p.D[i + 2] = (byte)(hc | 0x80); p.D[i + 3] = 255;
+                if (MathF.Abs(dx) < 12 && MathF.Abs(dy) < 12) { p.D[i] = p.D[i + 1] = p.D[i + 2] = 245; }
+            }
+            return p;
+        }
+        public override bool Take(out string k, out Pix p) { k = null; p = null; if (wanted.Count == 0) return false; var w = wanted.Dequeue(); k = w.k; p = Fake(w.p); return true; }
         public override void SetVol(float v) => Vol = v; public override void SetMute(bool m) => Mute = m; public override void UseOut(string id) { } public override void UseLang(int i) => Lang = i; public override void Open(string w) { }
         public override string AddPath(string p, string n) => Hash(p); public override bool Hidden(string w) => false; public override void Hide(string w, bool on) { } public override void Restore() { }
     }

@@ -164,7 +164,24 @@ sealed class Shell
         l.InsertRange(run < 0 ? l.Count : run, runs); return l;
     }
     uint Tex(Item it) { if (tex.TryGetValue(it.Key, out uint t)) return t; if (it.Path != "") T.Want(it.Key, it.Path); return 0; }
-    void Upload() { while (T.Take(out string k, out Pix p)) tex[k] = p != null && p.W > 0 ? Picture.Load(p, true) : 0; }
+    void Upload() { while (T.Take(out string k, out Pix p)) { tex[k] = p != null && p.W > 0 ? Picture.Load(p, true) : 0; if (p != null && p.W > 0) fit[k] = Fit(p); } }
+    /// <summary>how to draw an icon: most have a see-through margin; one that fills its whole picture (a game: Fortnite) would touch the edge of the dock.
+    /// Such an icon is drawn smaller (its content at most 84 % of the place) and, when its corners are full too, with round corners</summary>
+    readonly Dictionary<string, (float k, bool sq)> fit = new();
+    static (float k, bool sq) Fit(Pix p)
+    {
+        int w = p.W, h = p.H, x0 = w, y0 = h, x1 = -1, y1 = -1; byte A(int x, int y) => p.D[(y * w + x) * 4 + 3];
+        for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) if (A(x, y) > 24) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+        if (x1 < 0) return (1, false);
+        float ext = MathF.Max(x1 - x0 + 1, y1 - y0 + 1) / (float)Math.Max(w, h); int m = Math.Max(1, w / 32);
+        bool sq = A(m, m) > 200 && A(w - 1 - m, m) > 200 && A(m, h - 1 - m) > 200 && A(w - 1 - m, h - 1 - m) > 200;
+        return (ext > .88f ? .84f / ext : 1, sq);
+    }
+    void Img(Canvas c, string key, uint t, float x, float y, float z)
+    {
+        var (k, sq) = fit.TryGetValue(key, out var f) ? f : (1, false); float s = z * k, o = (z - s) / 2;
+        c.Image(t, x + o, y + o, s, s, sq ? s * .225f : 0);
+    }
     static float Bell(float t) => MathF.Abs(t) >= 1 ? 0 : (MathF.Cos(t * MathF.PI) + 1) / 2;
     static bool Sep(List<Item> l, int i) => i > 0 && l[i].Kind != l[i - 1].Kind;
 
@@ -231,7 +248,7 @@ sealed class Shell
             c.Glass(x + z * .04f, y + z * .04f, z * .92f, z * .92f, z * .26f, Col.A(a, on ? .9f : .45f), Col.A(b, on ? .9f : .45f), .2f); c.Icon(SysIco(it.Key), x + z * .25f, y + z * .25f, z * .5f, Col.White); return;
         }
         uint t = Tex(it);
-        if (t != 0) c.Image(t, x, y, z, z, 0);
+        if (t != 0) Img(c, it.Key, t, x, y, z);
         else { c.Grad(x + z * .04f, y + z * .04f, z * .92f, z * .92f, z * .24f, Col.Mix(a, 0xFF202634, .25f), Col.Mix(b, 0xFF202634, .4f), 60); c.Text(it.Name.Length > 0 ? it.Name.Substring(0, 1).ToUpperInvariant() : "?", x + z / 2, y + z * .67f, z * .44f, Col.White, 3, 1); }
     }
     void Tip(Canvas c, string t, float cx, float by, uint a, uint b)
@@ -436,7 +453,7 @@ sealed class Shell
             float hv = ui.Button(c, "pa" + i, cx + 3, cy, ACW - 6, ACH - 4, () => Start(ap));
             bool on = i == sel && Lit; if (hv > 0 || on) c.Rect(cx + 3, cy, ACW - 6, ACH - 4, 16, Col.A(Col.White, MathF.Max(hv * .12f, on ? .16f : 0)));
             const float z = 54; float ix = cx + (ACW - z) / 2, iy = cy + 10; uint t = AppTex(ap);
-            if (t != 0) c.Image(t, ix, iy, z, z, 0);
+            if (t != 0) Img(c, ap.Id, t, ix, iy, z);
             else { c.Grad(ix + 2, iy + 2, z - 4, z - 4, 14, Col.Mix(a, 0xFF202634, .25f), Col.Mix(b, 0xFF202634, .4f), 60); c.Text(ap.Name.Substring(0, 1).ToUpperInvariant(), ix + z / 2, iy + z * .67f, z * .42f, Col.White, 3, 1); }
             c.Text(ap.Name, cx + ACW / 2, cy + ACH - 18, 12, 0xE8FFFFFF, 1, 1, ACW - 14);
         }
