@@ -20,7 +20,7 @@ vec3 studio(vec3 d, float k){
 }
 void main(){
   vec2 uv = (gl_FragCoord.xy - .5*R)/R.y, mm = (M - .5)*vec2(R.x/R.y, 1.0);
-  float t = T*(1.0 + A.y*.6);
+  float t = T + A.y*.6;   // the bass only nudges the phase: T*(1 + bass) made the whole scene jump by thousands of seconds at every beat
   vec2 d = uv - mm; float sw = exp(-dot(d, d)*6.0)*1.5;
   uv = mm + rot(-sw)*d;                                                     // the cursor swirls the metal around itself
   vec2 p = uv*(1.15 - A.y*.1);

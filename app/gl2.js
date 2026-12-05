@@ -81,7 +81,7 @@ float field(vec2 p, vec2 q, float t){   // q (the slow outer warp) is the same f
 }
 void main(){
   vec2 uv = (gl_FragCoord.xy - .5*R) / R.y, mm = (M - .5) * vec2(R.x/R.y, 1.0);
-  float t = T * (1.0 + A.y*.6);
+  float t = T + A.y*.6;
   vec2 d = uv - mm; float k = exp(-dot(d,d)*7.0);
   float a = k * 1.6; uv = mm + mat2(cos(a), -sin(a), sin(a), cos(a)) * d;   // the cursor swirls the liquid around itself
   vec2 p = uv * (1.25 - A.y*.12);
@@ -257,7 +257,7 @@ float hgt(vec2 p, float t){
   return sin(p.x*2.0 + t*.45)*.5 + sin(p.x*1.25 - p.y*1.6 + t*.3)*.38 + sin((p.x + p.y)*3.2 + t*.55)*.14 + (vn(p*.6 + t*.04) - .5)*.25;   // smooth noise only: silk has no grain
 }
 void main(){
-  vec2 uv = (gl_FragCoord.xy - .5*R)/R.y; float t = T*(1.0 + A.y*.8);
+  vec2 uv = (gl_FragCoord.xy - .5*R)/R.y; float t = T + A.y*.8;
   vec2 p = uv*2.2; float e = .02;
   float h = hgt(p, t), hx = hgt(p + vec2(e,0), t) - h, hy = hgt(p + vec2(0,e), t) - h;
   vec3 n = normalize(vec3(-hx/e*.28, -hy/e*.28, 1.0));

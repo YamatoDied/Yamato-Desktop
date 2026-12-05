@@ -32,7 +32,7 @@ vec3 aurora(vec3 rd, float t, float boost){
 float ridge(float x, float s, float hb, float r, float amp){ return hb + (ridgedN(vec2(x*s + r, r*1.7), 5) - .45)*amp; }
 void main(){
   vec2 uv = gl_FragCoord.xy/R, m = M - .5;
-  float asp = R.x/R.y, t = T*(1.0 + A.y*.4), e = sunH(), night = nightOf(e), px = pxl();
+  float asp = R.x/R.y, t = T + A.y*.4, e = sunH(), night = nightOf(e), px = pxl();
   float horizon = .3;
   bool water = uv.y < horizon;
   vec2 q = uv;

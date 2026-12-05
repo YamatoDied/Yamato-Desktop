@@ -11,7 +11,7 @@ float fold(vec2 p, float t){
   return h + (fbm3(q*.65 + t*.03) - .5)*.45;
 }
 void main(){
-  vec2 uv = gl_FragCoord.xy/R, p = (gl_FragCoord.xy - .5*R)/R.y*2.1; float t = T*(.9 + A.y*.7), e = .004;
+  vec2 uv = gl_FragCoord.xy/R, p = (gl_FragCoord.xy - .5*R)/R.y*2.1; float t = T*.9 + A.y*.7, e = .004;
   float h = fold(p, t), hx = fold(p + vec2(e, 0.0), t) - h, hy = fold(p + vec2(0.0, e), t) - h;
   vec3 n = normalize(vec3(-hx/e*.45, -hy/e*.45, 1.0));
   vec3 L = normalize(vec3((M.x - .5)*1.6 - .45, (M.y - .5)*1.6 + .6, .55)), V = vec3(0.0, 0.0, 1.0), H = normalize(L + V);
