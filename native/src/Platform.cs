@@ -16,9 +16,12 @@ sealed class View
     public float LW => W / Scale; public float LH => H / Scale;
     public uint[] Probe; public double ProbeAt; public string Seen = "", CoverBy = "";   // the report: our own pixels, then what the screen showed
     public void Free() { Scene.Free(); Hdr.Free(); foreach (Target t in Blur) t.Free(); foreach (Target t in Glow) t.Free(); SceneOk = false; }
+    // a window over everything (the dock, the top bar, a menu of theirs): Mon = the monitor it stands on; Edge 1 top / 3 bottom = it keeps a band of Band real pixels free from maximized windows
+    public bool Over, Shown = true; public View Mon; public int Edge, Band; public string Kind = "";
+    public volatile bool Full;   // a monitor: a program in front fills it completely (a game, a video): the dock and the bar step aside
 }
 
-enum Ev { Move, Down, Up, Right, Wheel, Leave, Key, Char }
+enum Ev { Move, Down, Up, Right, Wheel, Leave, Key, Char, Middle }
 
 /// <summary>What the operating system does for the program. Windows: Win.cs. Linux: X11.cs and Wayland.cs</summary>
 abstract class Platform
@@ -54,4 +57,17 @@ abstract class Platform
     public virtual bool GiveBack(Config c) => false;                    // back to the web version (true: it was started, this program quits)
     public virtual string Where(View v) => "";                          // for the report: where the window of the monitor hangs
     public virtual uint ScreenPixel(int x, int y) => 0xFFFFFFFF;        // what the screen really shows there (0xRRGGBB), 0xFFFFFFFF = cannot tell
+
+    /* windows over everything (Shell.cs): only where the system can show a see-through window on top. false = the dock and the bar are not there */
+    public virtual bool OpenOver(View v) => false;                      // v.Mon, Edge, Band, W, H (real pixels) are set; it finds its place itself
+    public virtual void Place(View v) { }                               // the work area changed (or Band): the window takes its place again
+    public virtual void Shape(View v, float[] r) { }                    // where the mouse belongs to the window: rectangles x, y, w, h in logical pixels; the rest goes through
+    public virtual void Show(View v, bool on) { }
+    public virtual void Watch(View v) { }                               // a click anywhere outside the windows over everything: Input(v, Leave, n = 2). null = nobody
+    public virtual (int w, int h) ThumbSize(View v, nint src) => (0, 0); // a live picture of another window, drawn by the system into v
+    public virtual void Thumbs(View v, List<(nint src, float x, float y, float w, float h)> l) { }
+    public virtual TaskSys Tasks() => null;                             // the open windows, the programs, the sound ... (TaskSys.cs)
+    public virtual (int x, int y, int w, int h) Work(View mon) => (mon.WX, mon.WY, mon.WW, mon.WH);
+    public virtual void WinKey(View v) { }                              // the Windows key pressed alone: Input(v, Key, n = 100) instead of the Start menu and the Windows taskbar. null = the system has it
+    public virtual void Keys(View v) { }                                // the keyboard goes to v (Char / Key) although it never takes the focus; null = nobody
 }

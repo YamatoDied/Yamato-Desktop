@@ -40,6 +40,7 @@ static unsafe class Program
         string Arg(string n, string d) { int i = Array.IndexOf(args, n); return i >= 0 && i + 1 < args.Length ? args[i + 1] : d; } bool Has(string n) => Array.IndexOf(args, n) >= 0;
         AppDomain.CurrentDomain.UnhandledException += (_, e) => Log.Add("crash: " + e.ExceptionObject);
         if (Has("--text")) return Test.LinuxText();
+        if (Has("--guard")) return OperatingSystem.IsWindows() && int.TryParse(Arg("--guard", ""), out int gp) ? WinTasks.Guard(gp) : 0;   // puts back the taskbar / the icons if the program is killed
         Platform p = Pick();
         if (Has("--shot")) return Test.Scenes(p, Arg("--shot", "out"), Arg("--scene", ""), float.Parse(Arg("--day", ".8"), System.Globalization.CultureInfo.InvariantCulture), float.Parse(Arg("--time", "40"), System.Globalization.CultureInfo.InvariantCulture));
         if (Has("--sys")) return Test.SysInfo(p);

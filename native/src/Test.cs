@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 
@@ -90,12 +91,58 @@ static unsafe class Test
             for (int i = 0; i < c.Places.Count; i++) for (int j = i + 1; j < c.Places.Count; j++) { Place a = c.Places[i], b = c.Places[j]; if (a.X < b.X + b.W * K && b.X < a.X + a.W * K && a.Y < b.Y + b.H * K && b.Y < a.Y + a.H * K) { Console.WriteLine($"{a.Key} lies on {b.Key}"); bad++; } }
             v.Dirty = true; t.Fit(1920, 1080); app.Frame(v, app.Now, true, t.Fb); GL.BindFramebuffer(GL.FRAMEBUFFER, t.Fb); Save(Path.Combine(dir, $"desk{n++}.png"), 1920, 1080);
         }
-        Mem("desktop"); var q = new View { Id = "panel", W = 1410, H = 960, Scale = 1.5f }; app.Desk.Panel.View = q; t.Fit(q.W, q.H);
-        foreach (string s in new[] { "wall", "wid", "look", "sys", "tasks", "note" })
+        Mem("desktop"); bad += Shell(app, v, t, dir);
+        var q = new View { Id = "panel", W = 1410, H = 960, Scale = 1.5f }; app.Desk.Panel.View = q; t.Fit(q.W, q.H);
+        foreach (string s in new[] { "wall", "wid", "look", "dock", "sys", "tasks", "note" })
         {
             app.Desk.Panel.Test(s); for (int i = 0; i < (s == "wall" ? 17 : 1); i++) { q.Dirty = true; app.Frame(q, app.Now, true, t.Fb); }
             GL.BindFramebuffer(GL.FRAMEBUFFER, t.Fb); Save(Path.Combine(dir, "panel-" + s + ".png"), q.W, q.H);
         }
         uint e = GL.GetError(); Console.WriteLine("gl error " + e + ", layout problems " + bad); Mem("panel"); return (int)e + bad;
     }
+
+    /// <summary>made-up windows, programs and sound for the pictures of the dock and the bar</summary>
+    sealed class FakeTasks : TaskSys
+    {
+        public FakeTasks()
+        {
+            string[] n = { "Провідник", "Google Chrome", "Spotify", "Telegram", "Discord", "Visual Studio Code" }; var apps = new List<TApp>(); foreach (string s in n) apps.Add(new TApp { Id = Hash(s), Name = s, Path = s + ".exe" });
+            foreach (string s in new[] { "Steam", "OBS Studio", "Блокнот", "Калькулятор", "Paint", "Термінал", "Microsoft Edge", "Minecraft Launcher", "Epic Games Launcher", "NVIDIA App", "qBittorrent", "Roblox Player", "Telegram Desktop Beta", "LM Studio", "Python 3.12", "Налаштування", "Фотографії", "Medal TV", "Armoury Crate", "Discord PTB", "Geometry Dash" }) apps.Add(new TApp { Id = Hash(s), Name = s, Path = s + ".exe" });
+            Apps = apps;
+            var g = new Dictionary<string, TGroup>
+            {
+                ["c"] = new TGroup { Id = "c", Name = "Google Chrome", Exe = "chrome.exe", Pins = new[] { Hash("Google Chrome") } }, ["t"] = new TGroup { Id = "t", Name = "Telegram", Exe = "tg.exe", Pins = new[] { Hash("Telegram") } },
+                ["s"] = new TGroup { Id = "s", Name = "Steam", Exe = "steam.exe" }, ["o"] = new TGroup { Id = "o", Name = "OBS Studio", Exe = "obs64.exe" },
+            };
+            Groups = g; Wins = new List<TWin> { new() { H = 11, Title = "YouTube – Google Chrome", G = "c", Act = true }, new() { H = 12, Title = "GitHub – Google Chrome", G = "c" }, new() { H = 13, Title = "Telegram", G = "t" }, new() { H = 14, Title = "Steam", G = "s", Min = true }, new() { H = 15, Title = "OBS 30.2 – Сцени", G = "o" } };
+            Outs = new List<TOut> { new() { Id = "1", Name = "Динаміки (Realtek Audio)", Def = true }, new() { Id = "2", Name = "OPPO Enco Buds2", Kind = 1 }, new() { Id = "3", Name = "LG ULTRAGEAR (HDMI)", Kind = 2 } };
+            Vol = .62f; Langs = new List<TLang> { new() { Code = "UK", Name = "Українська" }, new() { Code = "EN", Name = "English (US)" } }; Lang = 0; Net = 2; Bat = 76; BatAc = false;
+        }
+        public override void Start() { } public override void Ask(string w) { } public override void Do(string a, nint h) { } public override void Launch(string p) { } public override void Want(string k, string p) { }
+        public override bool Take(out string k, out Pix p) { k = null; p = null; return false; }
+        public override void SetVol(float v) => Vol = v; public override void SetMute(bool m) => Mute = m; public override void UseOut(string id) { } public override void UseLang(int i) => Lang = i; public override void Open(string w) { }
+        public override string AddPath(string p, string n) => Hash(p); public override bool Hidden(string w) => false; public override void Hide(string w, bool on) { } public override void Restore() { }
+    }
+    static int Shell(App app, View v, Target t, string dir)
+    {
+        Config c = app.C; c.Pins.Clear(); var ft = new FakeTasks(); foreach (TApp a in ft.Apps.GetRange(0, 6)) c.Pins.Add(new Pin { Id = a.Id, Name = a.Name, Path = a.Path }); foreach (string s in new[] { "@run", "@add", "@set" }) c.Pins.Add(new Pin { Id = s });
+        c.DockOn = c.BarOn = true; c.DockMag = true; c.DockSize = 52;
+        float k = v.Scale; var dock = new View { Id = "dock", Kind = "dock", Over = true, Mon = v, Scale = k, W = v.W, H = (int)(560 * k) }; dock.Y = v.H - dock.H;
+        var bar = new View { Id = "bar", Kind = "bar", Over = true, Mon = v, Scale = k, W = v.W, H = (int)(572 * k) };
+        app.Desk.Shell.Fake(ft, dock, bar); c.Places.Clear(); c.Places.Add(new Place { Key = "clock", X = 6, Y = 2, W = 4 }); app.Desk.Arrange();
+        var poses = new (string name, string pop, View pv, string key, float x, float y)[]
+        {
+            ("idle", "", dock, "", -1, -1), ("hover", "", dock, "", 960, 520), ("prev", "prev", dock, Hash("Google Chrome"), 900, 520), ("menu", "menu", dock, "g:o", 1100, 520),
+            ("sound", "snd", bar, "", 1500, 10), ("cal", "cal", bar, "", 1620, 10), ("wall", "wall", bar, "", 160, 10), ("brand", "brand", bar, "", 50, 10), ("apps", "apps", dock, "", -1, -1), ("find", "apps", dock, "te", -1, -1),
+        };
+        foreach (var p in poses)
+        {
+            app.Desk.Shell.Pose(p.pop, p.pv, p.key, p.x, p.y);
+            for (int i = 0; i < 40; i++) { dock.Dirty = bar.Dirty = true; dock.DrawAt = bar.DrawAt = app.Now - .03; app.Desk.Shell.Pose(p.pop == "" ? "" : p.pop, p.pv, p.key, p.x, p.y); app.FrameOver(dock, 0, -1); }   // the icons grow over a few frames
+            v.Dirty = true; app.Frame(v, app.Now, true, t.Fb); app.FrameOver(dock, t.Fb, 0, 0); app.FrameOver(bar, t.Fb, 0, v.H - bar.H);
+            GL.BindFramebuffer(GL.FRAMEBUFFER, t.Fb); Save(Path.Combine(dir, "shell-" + p.name + ".png"), v.W, v.H);
+        }
+        return 0;
+    }
+    static string Hash(string s) => TaskSys.Hash(s);
 }

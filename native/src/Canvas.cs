@@ -109,7 +109,7 @@ sealed unsafe class Canvas
     }
 
     /* ------------------------------------------------ the shader ------------------------------------------------ */
-    static uint prog, vao, vbo; static int uR; static int cap;
+    static uint prog, vao, vbo; static int uR, uO; static int cap;
     const string VS = @"#version 330 core
 in vec4 a; in vec4 b; in vec4 c; in vec4 d; in vec4 e; in vec4 f; uniform vec2 R;
 out vec2 P; flat out vec4 Q, V, L, K, C1, C2;
@@ -120,7 +120,7 @@ void main(){
   gl_Position = vec4(P.x/R.x*2.0 - 1.0, 1.0 - P.y/R.y*2.0, 0.0, 1.0);
 }";
     const string FS = @"#version 330 core
-in vec2 P; flat in vec4 Q, V, L, K, C1, C2; out vec4 o; uniform vec2 R; uniform sampler2D A, I, B;
+in vec2 P; flat in vec4 Q, V, L, K, C1, C2; out vec4 o; uniform vec2 R; uniform vec4 O; uniform sampler2D A, I, B;
 float rr(vec2 p, vec2 h, float r){ vec2 q = abs(p) - h + r; return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r; }
 void main(){
   if (P.x < L.x || P.y < L.y || P.x > L.z || P.y > L.w) discard;
@@ -140,7 +140,7 @@ void main(){
   float d = rr(p, h, r); if (d > 1.0) discard;                                   // glass
   vec2 e = vec2(1.0, 0.0), n = normalize(vec2(rr(p + e.xy, h, r) - rr(p - e.xy, h, r), rr(p + e.yx, h, r) - rr(p - e.yx, h, r)) + 1e-5);
   float lens = clamp(1.0 + d/(r*.7 + 1.0), 0.0, 1.0); vec2 q = P - n*lens*lens*r*.9;   // near the edge the glass bends what is behind it
-  vec3 c = texture(B, vec2(q.x/R.x, 1.0 - q.y/R.y)).rgb; float l = dot(c, vec3(.2126, .7152, .0722)); c = mix(vec3(l), c, 1.35);
+  vec2 bs = O.z > 0.0 ? O.zw : R, bq = q + O.xy; vec3 c = texture(B, vec2(bq.x/bs.x, 1.0 - bq.y/bs.y)).rgb;   // O: a window over everything takes the glass from its monitor float l = dot(c, vec3(.2126, .7152, .0722)); c = mix(vec3(l), c, 1.35);
   c = mix(c*(1.0 - K.z), vec3(1.0), K.w); vec2 s = p/h;                           // K.z: dark glass, K.w: milk glass
   c += C1.rgb*C1.a*exp(-dot(s - vec2(-.9, -1.0), s - vec2(-.9, -1.0))*.75); c += C2.rgb*C2.a*exp(-dot(s - vec2(1.0, 1.1), s - vec2(1.0, 1.1))*.75);
   float rim = smoothstep(-1.8, -.4, d); vec3 hi = vec3(1.0)*(.16 + .5*pow(abs(dot(n, normalize(vec2(-.5, -.85)))), 3.0)); c += hi*rim*(1.0 - K.w*.6); c += .05*lens*lens*max(0.0, -n.y);
@@ -149,7 +149,7 @@ void main(){
 }";
     public static void Init()
     {
-        prog = GL.Program(VS, FS, "a", "b", "c", "d", "e", "f"); GL.UseProgram(prog); uR = GL.Loc(prog, "R");
+        prog = GL.Program(VS, FS, "a", "b", "c", "d", "e", "f"); GL.UseProgram(prog); uR = GL.Loc(prog, "R"); uO = GL.Loc(prog, "O");
         GL.Uniform1i(GL.Loc(prog, "A"), 0); GL.Uniform1i(GL.Loc(prog, "I"), 1); GL.Uniform1i(GL.Loc(prog, "B"), 2);
         uint v; GL.GenVertexArrays(1, &v); vao = v; GL.BindVertexArray(vao); GL.GenBuffers(1, &v); vbo = v; GL.BindBuffer(GL.ARRAY_BUFFER, vbo);
         for (uint i = 0; i < 6; i++)
@@ -159,11 +159,12 @@ void main(){
         }
         cap = 0;
     }
-    /// <summary>draws the list on the current target (w x h real pixels) over what is there. back: the blurred wallpaper for the glass</summary>
-    public void Draw(int w, int h, uint back)
+    /// <summary>draws the list on the current target (w x h real pixels) over what is there. back: the blurred wallpaper for the glass;
+    /// ox, oy, bw, bh: the target stands at ox, oy of a wallpaper bw x bh big (a window over everything), 0 = the wallpaper is the target</summary>
+    public void Draw(int w, int h, uint back, float ox = 0, float oy = 0, float bw = 0, float bh = 0)
     {
         if (N == 0) return;
-        GL.UseProgram(prog); GL.Uniform2f(uR, w, h); GL.BindVertexArray(vao); GL.BindBuffer(GL.ARRAY_BUFFER, vbo);
+        GL.UseProgram(prog); GL.Uniform2f(uR, w, h); GL.Uniform4f(uO, ox, oy, bw, bh); GL.BindVertexArray(vao); GL.BindBuffer(GL.ARRAY_BUFFER, vbo);
         GL.Bind(2, back); GL.Bind(0, Font.Tex); GL.Enable(GL.BLEND); GL.BlendFunc(GL.ONE, GL.ONE_MINUS_SRC_ALPHA);
         if (N > cap) cap = Math.Max(1024, N * 2);
         GL.BufferData(GL.ARRAY_BUFFER, cap * sizeof(Inst), null, GL.STREAM_DRAW); fixed (Inst* p = I) GL.BufferSubData(GL.ARRAY_BUFFER, 0, N * sizeof(Inst), p);

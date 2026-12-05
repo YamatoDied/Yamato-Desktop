@@ -51,6 +51,7 @@ sealed unsafe partial class Win
         th = new Thread(() =>
         {
             hookProc = Hook; hook = W32.SetWindowsHookExW(14, hookProc, W32.GetModuleHandleW(null), 0); if (hook == 0) { Log.Add("no mouse hook"); return; }
+            keyProc = KeyHook; khook = W32.SetWindowsHookExW(13, keyProc, W32.GetModuleHandleW(null), 0); if (khook == 0) Log.Add("no keyboard hook");
             pad = W32.CreateWindowExW(0x8080088, "YamatoCoreWnd", "", POPUP, -500, -500, 64, 64, 0, 0, inst, 0); W32.SetLayeredWindowAttributes(pad, 0, 1, 2);   // an invisible window under the pointer: gives Windows the hand cursor
             while (W32.GetMessageW(out W32.MSG m, 0, 0, 0) > 0) W32.DispatchMessageW(ref m);
         }) { IsBackground = true, Name = "mouse" }; th.Start();
@@ -65,16 +66,62 @@ sealed unsafe partial class Win
     {
         nint w = W32.WindowFromPoint(p);
         if (w == pad) { W32.SetWindowLongPtrW(pad, -20, 0x80800A8); w = W32.WindowFromPoint(p); W32.SetWindowLongPtrW(pad, -20, 0x8080088); }
-        return w != 0 && w != panelWnd && Desk(W32.Class(w));
+        return w != 0 && w != panelWnd && !overSet.Contains(w) && Desk(W32.Class(w));
     }
     nint Hook(int code, nint wp, nint lp)
     {
         if (code >= 0) try { if (Mouse((int)wp, (W32.MSLL*)lp)) return 1; } catch (Exception) { held = null; }
         return W32.CallNextHookEx(hook, code, wp, lp);
     }
+    /* ------------------------------------------------ the keyboard: the Windows key alone opens our list of programs; the keys of an open list go to it ------------------------------------------------ */
+    [StructLayout(LayoutKind.Sequential)] struct KB { public uint Vk, Scan, Flags, Time; public nint X; }
+    [DllImport("user32.dll")] static extern short GetAsyncKeyState(int vk);
+    [DllImport("user32.dll")] static extern short GetKeyState(int vk);
+    [DllImport("user32.dll")] static extern nint GetKeyboardLayout(uint th);
+    [DllImport("user32.dll")] static extern int ToUnicodeEx(uint vk, uint scan, byte* state, char* buf, int n, uint flags, nint hkl);
+    [DllImport("user32.dll")] static extern void keybd_event(byte vk, byte scan, uint f, nint x);
+    W32.HookProc keyProc; nint khook; volatile View winKeyV, keysV; bool winHeld, winOther;
+    public override void WinKey(View v) => winKeyV = v;
+    public override void Keys(View v) => keysV = v;
+    nint KeyHook(int code, nint wp, nint lp)
+    {
+        if (code >= 0) try { if (Key((int)wp, (KB*)lp)) return 1; } catch (Exception) { }
+        return W32.CallNextHookEx(khook, code, wp, lp);
+    }
+    bool Key(int m, KB* k)
+    {
+        if ((k->Flags & 0x10) != 0) return false;   // injected (also our own keys): never touched
+        bool down = m is 0x100 or 0x104, up = m is 0x101 or 0x105; uint vk = k->Vk;
+        if (vk is 0x5B or 0x5C)
+        {
+            if (down) { if (!winHeld) { winHeld = true; winOther = false; } return false; }
+            if (!up) return false;
+            bool alone = winHeld && !winOther; winHeld = false; View v = winKeyV;
+            if (!alone || v == null || GetAsyncKeyState(0x11) < 0 || GetAsyncKeyState(0x12) < 0 || GetAsyncKeyState(0x10) < 0) return false;
+            // a key between the Win key down and up keeps the Start menu shut (and with it the hidden Windows taskbar); then the Win key goes up as our own key
+            keybd_event(0xE8, 0, 0, 0); keybd_event(0xE8, 0, 2, 0); keybd_event((byte)vk, 0, 1 | 2, 0);
+            Add(v, Ev.Key, 0, 0, 100); return true;
+        }
+        if (winHeld) { if (down) winOther = true; return false; }
+        View kv = keysV; if (kv == null || !down && !up) return false;
+        if (GetAsyncKeyState(0x11) < 0 || GetAsyncKeyState(0x12) < 0) return false;   // Ctrl / Alt shortcuts stay the program's
+        int key = vk switch { 0x1B => 6, 0x25 => 1, 0x27 => 2, 0x26 => 7, 0x28 => 8, 0x24 => 3, 0x23 => 4, 0x21 => 9, 0x22 => 10, _ => 0 };
+        int ch = vk switch { 0x0D => 13, 0x08 => 8, _ => 0 };
+        if (key == 0 && ch == 0 && vk is >= 0x20 and < 0x70 or >= 0xBA and <= 0xE2)
+        {
+            byte* st = stackalloc byte[256]; for (int i = 0; i < 256; i++) st[i] = 0;
+            if (GetAsyncKeyState(0x10) < 0) st[0x10] = st[0xA0] = 0x80; if ((GetKeyState(0x14) & 1) != 0) st[0x14] = 1;
+            char* b = stackalloc char[8]; nint hkl = GetKeyboardLayout(W32.GetWindowThreadProcessId(W32.GetForegroundWindow(), out _));
+            if (ToUnicodeEx(vk, k->Scan, st, b, 8, 4, hkl) == 1 && b[0] >= 32) ch = b[0];
+        }
+        if (key == 0 && ch == 0) return false;
+        if (down) { if (key != 0) Add(kv, Ev.Key, 0, 0, key); else Add(kv, Ev.Char, 0, 0, ch); }
+        return true;   // the program in front does not get it
+    }
     bool Mouse(int m, W32.MSLL* e)
     {
-        W32.POINT p = e->P; View v = held ?? At(p.X, p.Y); if (v == null) return false; float x = (p.X - v.X) / v.Scale, y = (p.Y - v.Y) / v.Scale;
+        W32.POINT p = e->P; if (winHeld && m is 0x201 or 0x204 or 0x207 or 0x20A) winOther = true; View wv = watch; if (wv != null && m is 0x201 or 0x204 or 0x207 && !InOver(p)) Add(wv, Ev.Leave, 0, 0, 2);   // a click outside closes a menu of the dock / the bar
+        View v = held ?? At(p.X, p.Y); if (v == null) return false; float x = (p.X - v.X) / v.Scale, y = (p.Y - v.Y) / v.Scale;
         if (held != null && !heldRight && m == 0x200) { View o = At(p.X, p.Y) ?? v; Add(o, Ev.Move, (p.X - o.X) / o.Scale, (p.Y - o.Y) / o.Scale, 0); held = o; Pad(p, true); return false; }
         if (m == 0x202 && held != null && !heldRight) { held = null; Add(v, Ev.Up, x, y, 0); return true; }
         if (m == 0x205 && heldRight) { held = null; heldRight = false; Add(v, Ev.Right, x, y, 0); return true; }
@@ -147,10 +194,11 @@ sealed unsafe partial class Win
             if (m == 0x8002) { Command(w == 1 ? "quit" : w == 2 ? "next" : "panel"); return true; }
             if (m == 0x8003 && (l & 0xFFFF) is 0x202 or 0x400) { Command("panel"); return true; }
             if (m == 0x8003 && (l & 0xFFFF) is 0x205 or 0x7B) { Menu(); return true; }
-            if (m == taskbar && taskbar != 0) { Tray(0); return false; }
+            if (m == taskbar && taskbar != 0) { Tray(0); BarsAgain(); return false; }
             if (m == 0x11) { Quit = true; r = 1; return true; }
             return false;
         }
+        if (overs.TryGetValue(h, out View ov)) return OverMsg(ov, h, m, w, l, ref r);
         if (panel == null || h != panelWnd) return false;
         float x = (short)(l & 0xFFFF) / panel.Scale, y = (short)(l >> 16 & 0xFFFF) / panel.Scale;
         switch (m)
@@ -193,7 +241,7 @@ sealed unsafe partial class Win
             return true;
         }, 0);
         foreach (View v in views) { int i = now.FindIndex(n => n.Id == v.Id); bool c = i >= 0 && cover[i]; if (v.Covered && !c) v.Dirty = true; v.Covered = c; if (c) v.CoverBy = by[i]; }
-        return false;
+        Fulls(views); return false;
     }
     public override bool Pointer(out int x, out int y) { bool ok = W32.GetCursorPos(out W32.POINT p); x = p.X; y = p.Y; return ok; }
     public override bool OnBattery { get { byte* p = stackalloc byte[12]; return W32.GetSystemPowerStatus(p) && p[0] == 0; } }
@@ -213,5 +261,5 @@ sealed unsafe partial class Win
     {
         nint h = W32.FindWindowW("YamatoCoreWnd", "Yamato Core"); if (h == 0) return true; W32.PostMessageW(h, 0x8002, cmd == "quit" ? 1 : cmd == "next" ? 2 : 0, 0); return false;
     }
-    public override void Dispose() { if (chains.Count == 0) dx.Stop(); Tray(2); if (hook != 0) W32.UnhookWindowsHookEx(hook); if (worker != 0) W32.SendMessageTimeoutW(progman, 0x052C, 0, 0, 0, 200, out _); }
+    public override void Dispose() { if (chains.Count == 0) dx.Stop(); Tray(2); if (hook != 0) W32.UnhookWindowsHookEx(hook); if (khook != 0) W32.UnhookWindowsHookEx(khook); if (worker != 0) W32.SendMessageTimeoutW(progman, 0x052C, 0, 0, 0, 200, out _); }
 }

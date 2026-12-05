@@ -6,10 +6,10 @@ namespace Yamato;
 /// <summary>The widgets on the desktop: where they stand, how they are moved, the small menu of a widget.</summary>
 sealed class Desk
 {
-    public readonly App App; readonly Config C; public Panel Panel; public readonly Data Data;
+    public readonly App App; readonly Config C; public Panel Panel; public readonly Data Data; public readonly Shell Shell;
     sealed class Spot { public float X, Y; public bool Set; } readonly Dictionary<Place, Spot> spots = new();
     Place drag, menu; View dragV, menuV; float dx, dy, px, py, menuX, menuY; bool pressed, moved; int press = -1;
-    public Desk(App a) { App = a; C = a.C; Data = new Data(a); Panel = new Panel(a, this); }
+    public Desk(App a) { App = a; C = a.C; Data = new Data(a); Panel = new Panel(a, this); Shell = new Shell(a, this); }
     public bool Moving(View v) => drag != null || v.Slide || v.Ui != null && v.Ui.Moving || v == Panel.View && Panel.Moving;
 
     /* ------------------------------------------------ the grid ------------------------------------------------ */
@@ -107,6 +107,7 @@ sealed class Desk
     {
         ui = v.Ui ??= new Ui(App); ui.Begin(); box.Clear(); v.Slide = false; v.Dt = (float)Math.Clamp(App.Now - v.DrawAt, .004, .05); v.DrawAt = App.Now;
         if (v == Panel.View) { Panel.Draw(c, ui); return; }
+        if (Shell.Has(v)) { Shell.Draw(v, c, ui); return; }
         Grid g = GridOf(v); var (a, b) = Colors(v);
         for (int pass = 0; pass < 2; pass++) foreach (Place p in C.Places) if (ViewOf(p) == v && (p == drag) == (pass == 1) && (p == drag || p.X >= 0 && p.Y >= 0 && p.X + p.W * K <= g.Sx && p.Y + p.H * K <= g.Sy)) One(v, c, g, p, a, b);
         if (menu != null && menuV == v) Menu(v, c, a, b);
@@ -150,6 +151,7 @@ sealed class Desk
     public void Input(View v, Ev e, float x, float y, int n)
     {
         Ui Ui = v.Ui ??= new Ui(App); if (v == Panel.View) { Panel.Input(Ui, e, x, y, n); return; }
+        if (Shell.Has(v)) { Shell.Input(v, Ui, e, x, y, n); return; }
         Seen[(int)e]++;
         switch (e)
         {
@@ -173,13 +175,13 @@ sealed class Desk
             case Ev.Leave: if (menu != null && n == 1) { menu = null; App.Changed(); } Ui.Leave(); App.Animate(); App.Changed(); break;
         }
     }
-    public readonly int[] Seen = new int[8];   // the report: mouse events the widgets got, by kind (Ev)
-    public void Step(float dt) { foreach (View v in App.Views) v.Ui?.Step(dt); Panel.View?.Ui?.Step(dt); }
+    public readonly int[] Seen = new int[9];   // the report: mouse events the widgets got, by kind (Ev)
+    public void Step(float dt) { foreach (View v in App.Views) v.Ui?.Step(dt); Panel.View?.Ui?.Step(dt); Shell.Dock?.Ui?.Step(dt); Shell.Bar?.Ui?.Step(dt); Shell.Step(dt); }
     int sec = -1;
     /// <summary>twice a second: what the widgets show may have changed</summary>
     public void Tick()
     {
-        Panel.Tick(); Data.Need(C.Places); App.Own.Pause(!App.Views.Exists(v => !v.Covered)); int s = DateTime.Now.Second; if (s != sec) { sec = s; foreach (Place p in C.Places) { Widget w = Widget.Get(p.Key); if (w != null && w.Live(C, Data, s)) { View v = ViewOf(p); if (v != null) v.Dirty = true; } } }
+        Panel.Tick(); Shell.Tick(); Data.Need(C.Places); App.Own.Pause(!App.Views.Exists(v => !v.Covered)); int s = DateTime.Now.Second; if (s != sec) { sec = s; foreach (Place p in C.Places) { Widget w = Widget.Get(p.Key); if (w != null && w.Live(C, Data, s)) { View v = ViewOf(p); if (v != null) v.Dirty = true; } } }
         if (Data.Fresh) { Data.Fresh = false; App.Changed(); }
     }
     public void Command(string s)
@@ -187,6 +189,9 @@ sealed class Desk
         switch (s)
         {
             case "panel": Panel.Show(); break;
+            case "dock": Panel.Show("dock"); break;
+            case "full": Shell.Full(); break;
+            case "abpos": Shell.Repos(); break;
             case "quit": App.P.Quit = true; break;
             case "next": { int i = Array.FindIndex(Scenes.All, d => d.Key == C.Scene); C.Scene = Scenes.All[(i + 1) % Scenes.All.Length].Key; App.Save(); App.Animate(); break; }
             case "lock": C.Locked = !C.Locked; App.Save(); break;

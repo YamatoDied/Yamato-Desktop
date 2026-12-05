@@ -51,16 +51,21 @@ sealed unsafe class Dx
     }
 
     /// <summary>one monitor: the swap chain of its window and the texture OpenGL draws into</summary>
-    public sealed class Chain { public nint Sc, Back, Tex, Obj; public uint GlTex, Fb; public Target Out = new(); public int W, H; }
+    public sealed class Chain { public nint Sc, Back, Tex, Obj, Comp, Target, Visual; public uint GlTex, Fb; public Target Out = new(); public int W, H; }
+    [DllImport("dcomp.dll")] static extern int DCompositionCreateDevice(nint dxgi, Guid* iid, nint* dev);
 
-    public Chain Make(nint hwnd, int w, int h)
+    /// <summary>see: a window over everything with see-through parts (premultiplied alpha), shown through DirectComposition</summary>
+    public Chain Make(nint hwnd, int w, int h, bool see = false)
     {
         var c = new Chain { W = w, H = h };
-        uint* sd = stackalloc uint[12] { (uint)w, (uint)h, 87, 0, 1, 0, 0x20, 2, 0, 4, 0, 0 };   // BGRA, 1 sample, render target output, 2 buffers, stretch, flip discard
+        uint* sd = stackalloc uint[12] { (uint)w, (uint)h, 87, 0, 1, 0, 0x20, 2, 0, see ? 3u : 4u, see ? 1u : 0u, 0 };   // BGRA, 1 sample, render target output, 2 buffers, stretch, flip (sequential for composition), alpha
         Guid f2 = new("50c83a1c-e072-4c48-87b0-3630fa36a6d0"); nint f = Com.Query(fac, f2.ToString()); if (f == 0) { Log.Add("no IDXGIFactory2"); return null; }
-        nint sc; int hr = ((delegate* unmanaged<nint, nint, nint, uint*, nint, nint, nint*, int>)Com.Fn(f, 15))(f, dev, hwnd, sd, 0, 0, &sc); c.Sc = sc;
-        ((delegate* unmanaged<nint, nint, uint, int>)Com.Fn(f, 8))(f, hwnd, 2); Com.Free(ref f);
+        nint sc; int hr;
+        if (see) hr = ((delegate* unmanaged<nint, nint, uint*, nint, nint*, int>)Com.Fn(f, 24))(f, dev, sd, 0, &sc);   // CreateSwapChainForComposition
+        else { hr = ((delegate* unmanaged<nint, nint, nint, uint*, nint, nint, nint*, int>)Com.Fn(f, 15))(f, dev, hwnd, sd, 0, 0, &sc); ((delegate* unmanaged<nint, nint, uint, int>)Com.Fn(f, 8))(f, hwnd, 2); }
+        c.Sc = hr < 0 ? 0 : sc; Com.Free(ref f);
         if (hr < 0) { Log.Add("no swap chain: 0x" + hr.ToString("X8")); return null; }
+        if (see && !Compose(c, hwnd)) { Free(c); return null; }
         Guid tx = new("6f15aaf2-d208-4e89-9ab4-489535d34f9c"); nint back; if (((delegate* unmanaged<nint, uint, Guid*, nint*, int>)Com.Fn(c.Sc, 9))(c.Sc, 0, &tx, &back) < 0) { Free(c); return null; } c.Back = back;
         uint* td = stackalloc uint[11] { (uint)w, (uint)h, 1, 1, 87, 1, 0, 0, 0x28, 0, 0 };   // render target + shader resource
         nint tex; hr = ((delegate* unmanaged<nint, uint*, nint, nint*, int>)Com.Fn(dev, 5))(dev, td, 0, &tex); if (hr < 0) { Log.Add("no texture: 0x" + hr.ToString("X8")); Free(c); return null; } c.Tex = tex;
@@ -71,6 +76,16 @@ sealed unsafe class Dx
         GL.ClearColor(0, 0, 0, 1); GL.Clear(GL.COLOR_BIT); unlockObj(gl, 1, &o); GL.BindFramebuffer(GL.FRAMEBUFFER, 0);
         if (st != GL.FB_COMPLETE) { Log.Add("the shared texture cannot be drawn into: 0x" + st.ToString("X")); Free(c); return null; }
         c.Out.Fit(w, h); return c;
+    }
+    /// <summary>DirectComposition: the swap chain becomes the only picture of the window (a device, a target on the window, one visual)</summary>
+    bool Compose(Chain c, nint hwnd)
+    {
+        nint dx = Com.Query(dev, "54ec77fa-1377-44e6-8c32-88fd5f44c84c"); if (dx == 0) { Log.Add("no IDXGIDevice"); return false; }
+        Guid g = new("C37EA93A-E7AA-450D-B16F-9746CB0407F3"); nint d, t, v; int hr = DCompositionCreateDevice(dx, &g, &d); Com.Free(ref dx); if (hr < 0) { Log.Add("no DirectComposition: 0x" + hr.ToString("X8")); return false; } c.Comp = d;
+        if (((delegate* unmanaged<nint, nint, int, nint*, int>)Com.Fn(d, 6))(d, hwnd, 1, &t) < 0) { Log.Add("no composition target"); return false; } c.Target = t;   // CreateTargetForHwnd, topmost
+        if (((delegate* unmanaged<nint, nint*, int>)Com.Fn(d, 7))(d, &v) < 0) return false; c.Visual = v;                                                          // CreateVisual
+        ((delegate* unmanaged<nint, nint, int>)Com.Fn(v, 15))(v, c.Sc); ((delegate* unmanaged<nint, nint, int>)Com.Fn(t, 3))(t, v);                              // SetContent, SetRoot
+        return ((delegate* unmanaged<nint, int>)Com.Fn(d, 3))(d) >= 0;                                                                                             // Commit
     }
     /// <summary>the frame OpenGL drew into Out goes to the screen (turned over: Direct3D counts rows from the top)</summary>
     public void Show(Chain c)
@@ -87,7 +102,7 @@ sealed unsafe class Dx
         if (c == null) return;
         if (c.Obj != 0 && unreg != null) { unreg(gl, c.Obj); c.Obj = 0; }
         if (c.GlTex != 0) GL.Drop(ref c.GlTex); if (c.Fb != 0) { uint f = c.Fb; GL.DeleteFramebuffers(1, &f); c.Fb = 0; } c.Out.Free();
-        Com.Free(ref c.Tex); Com.Free(ref c.Back); Com.Free(ref c.Sc);
+        Com.Free(ref c.Tex); Com.Free(ref c.Back); Com.Free(ref c.Visual); Com.Free(ref c.Target); Com.Free(ref c.Comp); Com.Free(ref c.Sc);
     }
     public void Stop() { if (gl != 0 && close != null) close(gl); gl = 0; Com.Free(ref ctx); Com.Free(ref dev); Com.Free(ref fac); }
 }

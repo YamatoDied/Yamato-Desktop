@@ -26,13 +26,13 @@ sealed unsafe class App
     }
     public void Monitors()
     {
-        foreach (View v in Views) { P.Current(v); v.Free(); P.Close(v); }
+        Desk.Shell.Close(); foreach (View v in Views) { P.Current(v); v.Free(); P.Close(v); }
         Views = P.Monitors(); foreach (View v in Views) P.Open(v);
-        Desk.Arrange(); Log.Add("monitors: " + string.Join(", ", Views.ConvertAll(v => $"{v.Id} {v.W}x{v.H} {v.Hz} Hz x{v.Scale}")));
+        Desk.Arrange(); Desk.Shell.Sync(); Log.Add("monitors: " + string.Join(", ", Views.ConvertAll(v => $"{v.Id} {v.W}x{v.H} {v.Hz} Hz x{v.Scale}")));
     }
     /// <summary>something moves for a moment: draw full speed until then</summary>
     public void Animate(double sec = .35) => animTo = Math.Max(animTo, Now + sec);
-    public void Changed() { foreach (View v in Views) v.Dirty = true; if (Desk?.Panel.View != null) Desk.Panel.View.Dirty = true; }
+    public void Changed() { foreach (View v in Views) v.Dirty = true; if (Desk?.Panel.View != null) Desk.Panel.View.Dirty = true; if (Desk?.Shell.Dock != null) Desk.Shell.Dock.Dirty = true; if (Desk?.Shell.Bar != null) Desk.Shell.Bar.Dirty = true; }
     public void Save() { if (!NoSave) saveAt = Now + .8; Changed(); }
     public string SceneOf(View v) => !v.Main && !C.Sync && C.MonScene.TryGetValue(v.Id, out string s) ? s : C.Scene;
 
@@ -47,17 +47,17 @@ sealed unsafe class App
             if (saveAt > 0 && now > saveAt) { saveAt = 0; C.Save(); }
             float dt = (float)Math.Min(.1, now - lastStep); lastStep = now; Music.Step(dt); Desk.Step(dt);
             if (P.Pointer(out int cx, out int cy) && (cx != lastX || cy != lastY)) { lastX = cx; lastY = cy; foreach (View v in Views) if (cx >= v.X && cy >= v.Y && cx < v.X + v.W && cy < v.Y + v.H) Mouse(v, (cx - v.X) / v.Scale, (cy - v.Y) / v.Scale); }
-            all.Clear(); all.AddRange(Views); if (Desk.Panel.View != null) all.Add(Desk.Panel.View);
+            all.Clear(); all.AddRange(Views); if (Desk.Panel.View != null) all.Add(Desk.Panel.View); Desk.Shell.Add(all);
             foreach (View v in all)
             {
                 if (v.Dc == 0 || v.Covered && v.Frames > 0) continue;   // one frame even under a window: when it goes away the desktop is ours at once
                 bool anim = now < animTo || Desk.Moving(v);
-                bool live = SceneOf(v) != "own" || Own.Pending || v.OwnGen != Own.Gen;   // own film: only when a new frame came
+                bool live = !v.Over && (SceneOf(v) != "own" || Own.Pending || v.OwnGen != Own.Gen);   // own film: only when a new frame came; the dock and the bar only when something changed
                 int top = anim ? Math.Max(60, C.Fps) : C.Fps; if (Battery && C.Eco) top = Math.Min(top, anim ? 60 : 30);
                 double gap = 1.0 / Math.Min(top, Math.Max(30, v.Hz)), due = v.Last + gap;
                 if (!live && !anim && !v.Dirty) continue;
                 if (now < due - .0006) { next = Math.Min(next, due); continue; }
-                v.Last = now - due > gap ? now : due; P.Current(v); Frame(v, now, live, P.Fb(v));
+                v.Last = now - due > gap ? now : due; P.Current(v); if (v.Over) FrameOver(v, P.Fb(v)); else Frame(v, now, live, P.Fb(v));
                 if (Report && v.Probe == null && now > 4 && Views.Contains(v)) { v.Probe = ReadBack(v); v.ProbeAt = now; }
                 P.Swap(v); next = Math.Min(next, v.Last + gap);
             }
@@ -70,7 +70,7 @@ sealed unsafe class App
             using var me = Process.GetCurrentProcess(); Log.Add($"report: {Now:0.0} s, private {me.PrivateMemorySize64 >> 20} MB, working set {me.WorkingSet64 >> 20} MB, threads {me.Threads.Count}; widgets got: moves {Desk.Seen[0]}, presses {Desk.Seen[1]}, releases {Desk.Seen[2]}, right clicks {Desk.Seen[3]}, wheel {Desk.Seen[4]}, leaves {Desk.Seen[5]}");
             foreach (View v in Views) Log.Add($"report {v.Id} {v.W}x{v.H} main {v.Main}: frames {v.Frames}, covered now {v.Covered} (last by {v.CoverBy}), quality {v.Q:0.00}, gpu {v.GpuMs:0.00} ms; {P.Where(v)}; screen check: {(v.Seen == "" ? "not done" : v.Seen)}");
         }
-        Desk.Panel.Close(); Desk.Data.Stop(); foreach (View v in Views) { P.Current(v); P.Close(v); }
+        Desk.Shell.End(); Desk.Panel.Close(); Desk.Data.Stop(); foreach (View v in Views) { P.Current(v); P.Close(v); }
         P.Dispose();
     }
     static readonly float[] probeX = { .3f, .5f, .7f }, probeY = { .3f, .6f, .85f };
@@ -119,8 +119,16 @@ sealed unsafe class App
         }
         v.Frames++; bool redo = v.Dirty || Desk.Moving(v); v.Dirty = false;
         if (redo) { for (int i = 0; i < 2; i++) { int g = Font.Gen; v.Canvas.Begin(Font, v.Scale); Desk.Draw(v, v.Canvas); if (g == Font.Gen) break; } }   // the letters were thrown out of the texture on the way: once more
-        if (v.Canvas.N > 0) Post.Blur(v.Scene, v.Blur, v.W, v.H);
+        if (v.Canvas.N > 0 || Desk.Shell.Over(v)) Post.Blur(v.Scene, v.Blur, v.W, v.H);   // the dock and the bar take their glass from here too
         GL.BindFramebuffer(GL.FRAMEBUFFER, target); GL.Viewport(0, 0, v.W, v.H); Post.Copy(v.Scene.Tex, v.W, v.H, C.Dim / 100f); v.Canvas.Draw(v.W, v.H, v.Blur[1].Tex);
+    }
+    /// <summary>a window over everything (the dock, the bar): see-through, its glass is the blurred wallpaper of its monitor under it</summary>
+    public void FrameOver(View v, uint target, int tx = -1, int ty = 0)   // tx, ty: tests draw it into a picture of the monitor, at this place (from below)
+    {
+        v.Frames++; v.Dirty = false;
+        for (int i = 0; i < 2; i++) { int g = Font.Gen; v.Canvas.Begin(Font, v.Scale); Desk.Draw(v, v.Canvas); if (g == Font.Gen) break; }
+        GL.BindFramebuffer(GL.FRAMEBUFFER, target); if (tx >= 0) GL.Viewport(tx, ty, v.W, v.H); else { GL.Viewport(0, 0, v.W, v.H); GL.ClearColor(0, 0, 0, 0); GL.Clear(0x4000); }
+        View m = v.Mon; v.Canvas.Draw(v.W, v.H, m.Blur[1].Tex, v.X - m.X, v.Y - m.Y, m.W, m.H);
     }
     /// <summary>the graphics card says how long the scene took; a frame may take a quarter of its time (at least 2.2 ms: a fast screen must not shrink a good card's picture), else the picture gets a little smaller</summary>
     void Quality(View v, double now)

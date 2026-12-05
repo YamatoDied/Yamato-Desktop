@@ -42,16 +42,16 @@ sealed class Panel
                 if (n == 1) caret = Math.Max(0, caret - 1); if (n == 2) caret = Math.Min(text.Length, caret + 1); if (n == 3) caret = 0; if (n == 4) caret = text.Length;
                 if (n == 5 && caret < text.Length) { text = text.Remove(caret, 1); Typed(); } break;
             case Ev.Char:
-                if (page != "tasks" && page != "note") break;
+                if (page != "tasks" && page != "note" && page != "dock") break;
                 if (n == 8) { if (caret > 0) { int k = caret > 1 && char.IsLowSurrogate(text[caret - 1]) ? 2 : 1; caret -= k; text = text.Remove(caret, k); Typed(); } }
-                else if (n == 13) { if (page == "tasks") AddTask(); else Put("\n"); }
+                else if (n == 13) { if (page == "tasks") AddTask(); else if (page == "dock") { if (found.Count > 0) { desk.Shell.PinApp(found[0]); text = ""; caret = 0; } } else Put("\n"); }
                 else if (n == 22) Put((app.P.Clipboard() ?? "").Replace("\r", "").Replace('\t', ' '));
                 else if (n >= 32) Put(((char)n).ToString());
                 break;
         }
         blink = app.Now; app.Animate(); if (View != null) View.Dirty = true;
     }
-    void Put(string s) { if (page == "tasks") s = s.Replace('\n', ' '); if (text.Length + s.Length > 4000) return; text = text.Insert(caret, s); caret += s.Length; Typed(); }
+    void Put(string s) { if (page != "note") s = s.Replace('\n', ' '); if (text.Length + s.Length > 4000) return; text = text.Insert(caret, s); caret += s.Length; Typed(); }
     void Typed() { if (page == "note") { C.Note = text; app.Save(); } }
     void AddTask() { if (text.Trim() == "") return; C.Tasks.Insert(0, text.Trim()); C.Done.Insert(0, false); text = ""; caret = 0; app.Save(); }
 
@@ -61,13 +61,13 @@ sealed class Panel
         c = cv; ui = u; (A, B) = desk.Colors(app.Views[0]); float k = MathF.Min(1, View.Dt * 16); scroll += (scrollTo - scroll) * k; if (MathF.Abs(scroll - scrollTo) <= .5f) scroll = scrollTo;
         c.Glass(-2, -2, PW + 4, PH + 4, 14, Col.A(A, .14f), Col.A(B, .12f), .66f); c.Rect(0, 0, 216, PH, 0, 0x26000000);
         c.Text("Yamato", 26, 46, 23, Col.White, 3); c.Text("Core", 26 + c.Measure("Yamato ", 23, 3), 46, 23, Col.Mix(A, Col.White, .3f), 0);
-        var menu = new (string id, string ico, string n)[] { ("wall", Ico.Picture, T("Шпалери", "Wallpapers")), ("wid", Ico.Grid, T("Віджети", "Widgets")), ("look", Ico.Drop, T("Вигляд", "Look")), ("sys", Ico.Gear, T("Система", "System")), ("tasks", Ico.Check, T("Задачі", "Tasks")), ("note", Ico.Pen, T("Нотатка", "Note")) }; float y = 76;
+        var menu = new (string id, string ico, string n)[] { ("wall", Ico.Picture, T("Шпалери", "Wallpapers")), ("wid", Ico.Grid, T("Віджети", "Widgets")), ("look", Ico.Drop, T("Вигляд", "Look")), ("dock", Ico.Dock, T("Док і бар", "Dock and bar")), ("sys", Ico.Gear, T("Система", "System")), ("tasks", Ico.Check, T("Задачі", "Tasks")), ("note", Ico.Pen, T("Нотатка", "Note")) }; float y = 76;
         foreach (var m in menu)
         {
             string id = m.id; bool on = id == page; float h = ui.Button(c, "p" + id, 14, y, 188, 42, () => Go(id)); c.Rect(14, y, 188, 42, 14, on ? Col.A(A, .32f) : Col.A(Col.White, h * .1f));
             c.Icon(m.ico, 28, y + 11, 20, on ? Col.White : 0xB8FFFFFF); c.Text(m.n, 60, y + 27, 15, on ? Col.White : 0xD0FFFFFF, on ? 2 : 1); y += 47;
         }
-        c.Dx = 216; c.Clip(0, 66, PW - 216, PH - 66); float end = page switch { "wall" => Wall(), "wid" => Wid(), "look" => Look(), "sys" => SysPage(), "tasks" => TaskPage(), _ => NotePage() }; maxScroll = MathF.Max(0, end + scroll - PH + 24); if (scrollTo > maxScroll) scrollTo = maxScroll;
+        c.Dx = 216; c.Clip(0, 66, PW - 216, PH - 66); float end = page switch { "wall" => Wall(), "wid" => Wid(), "look" => Look(), "dock" => DockPage(), "sys" => SysPage(), "tasks" => TaskPage(), _ => NotePage() }; maxScroll = MathF.Max(0, end + scroll - PH + 24); if (scrollTo > maxScroll) scrollTo = maxScroll;
         c.NoClip(); c.Dx = 0; string title = Array.Find(menu, m => m.id == page).n; c.Text(title, 244, 46, 22, Col.White, 2);
         float q = ui.Button(c, "close", PW - 52, 20, 34, 34, Close); c.Dot(PW - 35, 37, 17, Col.A(Col.White, .08f + q * .2f)); c.Icon(Ico.Close, PW - 44, 28, 18, Col.White);
     }
@@ -150,6 +150,44 @@ sealed class Panel
         float w = (WW - 7 * 10) / 8; for (int i = 0; i < pairs.Length; i++) { var q = pairs[i]; float x = X0 + i * (w + 10); bool on = C.Palette == "two" && C.C1 == q.a && C.C2 == q.b; float h = ui.Button(c, "c" + i, x, y, w, 46, () => { C.C1 = q.a; C.C2 = q.b; P("two"); }); c.Grad(x, y, w, 46, 14, q.a, q.b, 30); if (on || h > 0) c.Line(x - 3, y - 3, w + 6, 52, 17, 2, Col.A(Col.White, on ? 1 : h * .6f)); }
         y += 60; Switch("glow", T("Кольорове світіння скла", "Coloured glow of the glass"), "", C.Glow, () => { C.Glow = !C.Glow; app.Save(); }, ref y); Head(T("Годинник", "Clock"), ref y);
         Pick("h12", T("Формат", "Format"), new (string, bool, Action)[] { ("24", !C.H12, () => { C.H12 = false; app.Save(); }), ("12", C.H12, () => { C.H12 = true; app.Save(); }) }, ref y); Switch("sec", T("Секунди", "Seconds"), "", C.Sec, () => { C.Sec = !C.Sec; app.Save(); }, ref y); return y;
+    }
+    List<TApp> found = new(); bool askedApps;
+    float DockPage()
+    {
+        float y = 70 - scroll; Shell sh = desk.Shell; TaskSys t = sh.Tasks; void S() { app.Save(); View.Dirty = true; }
+        if (t == null && OperatingSystem.IsWindows()) { sh.Sync(); t = sh.Tasks; }
+        if (t == null) { c.Text(T("Док і верхній бар поки є лише у Windows-версії.", "The dock and the top bar are in the Windows version only for now."), X0 + 2, y + 16, 13.5f, 0xC0FFFFFF, 1, 0, WW); return y + 40; }
+        Switch("don", T("Док", "Dock"), T("програми й відкриті вікна внизу екрана, поверх вікон", "programs and open windows at the bottom, over the windows"), C.DockOn, () => { C.DockOn = !C.DockOn; S(); }, ref y);
+        Switch("bon", T("Верхній бар", "Top bar"), T("меню, звук, мережа, мова, годинник з календарем", "menus, sound, network, language, the clock with a calendar"), C.BarOn, () => { C.BarOn = !C.BarOn; S(); }, ref y);
+        if (C.DockOn)
+        {
+            Switch("dauto", T("Ховати док", "Hide the dock"), T("з'являється, коли миша біля нижнього краю", "it comes when the mouse is at the bottom edge"), C.DockAuto, () => { C.DockAuto = !C.DockAuto; S(); }, ref y);
+            Switch("dwins", T("Відкриті програми в доку", "Open programs in the dock"), "", C.DockWins, () => { C.DockWins = !C.DockWins; S(); }, ref y);
+            Switch("dmag", T("Збільшувати під мишею", "Grow under the mouse"), "", C.DockMag, () => { C.DockMag = !C.DockMag; S(); }, ref y);
+            Slide("dsz", T("Розмір іконок", "Icon size"), (C.DockSize - 32) / 40f, C.DockSize + " px", v => C.DockSize = 32 + (int)MathF.Round(v * 20) * 2, ref y);
+            Switch("dhb", T("Сховати панель завдань Windows", "Hide the Windows taskbar"), T("повернеться, коли Yamato вимкнеться", "it comes back when Yamato is turned off"), C.HideBar, () => { C.HideBar = !C.HideBar; S(); }, ref y);
+        }
+        Switch("dhi", T("Сховати іконки робочого столу", "Hide the desktop icons"), "", C.HideIcons, () => { C.HideIcons = !C.HideIcons; S(); }, ref y);
+        if (!C.DockOn) return y;
+        Head(T("У доку", "In the dock"), ref y);
+        for (int i = 0; i < C.Pins.Count; i++)
+        {
+            Pin p = C.Pins[i]; if (p.Id == "@run" || !p.Sys && p.Path == "") continue; string id = p.Id;
+            c.Rect(X0, y, WW, 40, 13, 0x10FFFFFF); c.Text(p.Sys ? Shell.SysName(C, id) : p.Name, X0 + 16, y + 25, 14, Col.White, 1, 0, WW - 80);
+            float q = ui.Button(c, "dp" + i, X0 + WW - 42, y + 3, 34, 34, () => { sh.Unpin(id); View.Dirty = true; }); c.Icon(Ico.Trash, X0 + WW - 34, y + 11, 18, Col.A(Col.White, .4f + q * .6f)); y += 46;
+        }
+        foreach (string s in new[] { "@add", "@hide", "@set" }) if (!sh.Pinned(s)) { string id = s; float q = ui.Button(c, "ds" + s, X0, y, WW, 40, () => { sh.PinSys(id); View.Dirty = true; }); c.Rect(X0, y, WW, 40, 13, Col.A(Col.White, .05f + q * .06f)); c.Icon(Ico.Plus, X0 + 14, y + 11, 18, 0xC0FFFFFF); c.Text(Shell.SysName(C, id), X0 + 42, y + 25, 14, 0xD0FFFFFF, 1); y += 46; }
+        y += 8; Head(T("Додати програму", "Add a program"), ref y); Field(y, 48, T("Назва програми, далі Enter", "The name of a program, then Enter")); y += 58;
+        if (t.Apps.Count == 0 && !askedApps) { askedApps = true; t.Ask("apps"); }
+        found.Clear(); string f = text.Trim();
+        if (f != "") foreach (TApp a in t.Apps) if (a.Name.Contains(f, StringComparison.OrdinalIgnoreCase) && !sh.Pinned(a.Id)) { found.Add(a); if (found.Count == 8) break; }
+        foreach (TApp a in found)
+        {
+            TApp ap = a; float q = ui.Button(c, "da" + a.Id, X0, y, WW, 40, () => { sh.PinApp(ap); text = ""; caret = 0; View.Dirty = true; });
+            c.Rect(X0, y, WW, 40, 13, Col.A(Col.White, .05f + q * .08f)); c.Text(a.Name, X0 + 16, y + 25, 14, Col.White, 1, 0, WW - 70); c.Icon(Ico.Plus, X0 + WW - 34, y + 11, 18, Col.White); y += 46;
+        }
+        if (f != "" && found.Count == 0) { c.Text(t.Apps.Count == 0 ? T("Список програм ще читається…", "The list of programs is being read…") : T("Нічого не знайдено", "Nothing found"), X0 + 4, y + 16, 13, 0x90FFFFFF, 1); y += 30; }
+        return y;
     }
     float SysPage()
     {

@@ -29,11 +29,11 @@ abstract class Widget
     static readonly string[] MU = { "січня", "лютого", "березня", "квітня", "травня", "червня", "липня", "серпня", "вересня", "жовтня", "листопада", "грудня" }, MN = { "Січень", "Лютий", "Березень", "Квітень", "Травень", "Червень", "Липень", "Серпень", "Вересень", "Жовтень", "Листопад", "Грудень" };
     static readonly string[] ME = { "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December" }, DU = { "Неділя", "Понеділок", "Вівторок", "Середа", "Четвер", "П’ятниця", "Субота" }, DE = { "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday" };
     static readonly string[] SU = { "Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Нд" }, SE = { "Mo", "Tu", "We", "Th", "Fr", "Sa", "Su" };
-    protected static string Month(bool en, DateTime t) => en ? ME[t.Month - 1] : MN[t.Month - 1];
-    protected static string Day(bool en, DateTime t) => en ? DE[(int)t.DayOfWeek] : DU[(int)t.DayOfWeek];
-    protected static string Short(bool en, int i) => en ? SE[i] : SU[i];
-    protected static string DateText(bool en, DateTime t) => en ? $"{Day(en, t)}, {ME[t.Month - 1]} {t.Day}" : $"{Day(en, t)}, {t.Day} {MU[t.Month - 1]}";
-    protected static string Time(Config c, DateTime t) { int h = c.H12 ? (t.Hour + 11) % 12 + 1 : t.Hour; return (c.H12 ? h.ToString() : h.ToString("00")) + ":" + t.Minute.ToString("00"); }
+    public static string Month(bool en, DateTime t) => en ? ME[t.Month - 1] : MN[t.Month - 1];
+    public static string Day(bool en, DateTime t) => en ? DE[(int)t.DayOfWeek] : DU[(int)t.DayOfWeek];
+    public static string Short(bool en, int i) => en ? SE[i] : SU[i];
+    public static string DateText(bool en, DateTime t) => en ? $"{Day(en, t)}, {ME[t.Month - 1]} {t.Day}" : $"{Day(en, t)}, {t.Day} {MU[t.Month - 1]}";
+    public static string Time(Config c, DateTime t) { int h = c.H12 ? (t.Hour + 11) % 12 + 1 : t.Hour; return (c.H12 ? h.ToString() : h.ToString("00")) + ":" + t.Minute.ToString("00"); }
     protected static string Span(double s) { int n = (int)Math.Max(0, s); return n >= 3600 ? $"{n / 3600}:{n / 60 % 60:00}:{n % 60:00}" : $"{n / 60}:{n % 60:00}"; }
     protected static float Pad(in Draw d) => 18 * d.S;
 }

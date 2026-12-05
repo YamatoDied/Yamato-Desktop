@@ -1,0 +1,625 @@
+using System;
+using System.Collections.Generic;
+
+namespace Yamato;
+
+/// <summary>The dock and the top bar: two windows over everything (Platform.OpenOver) on the main monitor. Their menus are drawn inside them (the windows are taller
+/// than the dock / bar, the region says where the mouse belongs). The system data comes from TaskSys (one quiet thread).</summary>
+sealed class Shell
+{
+    readonly App app; readonly Desk desk; readonly Config C; TaskSys T; bool none;   // none: this system cannot show windows over everything
+    public View Dock, Bar;
+    public Shell(App a, Desk d) { app = a; desk = d; C = a.C; }
+    string L(string uk, string en) => C.T(uk, en);
+    public bool Has(View v) => v != null && (v == Dock || v == Bar);
+    public bool Over(View m) => Dock != null && Dock.Mon == m && Dock.Shown || Bar != null && Bar.Mon == m && Bar.Shown;
+    public void Add(List<View> l) { if (Dock != null && Dock.Shown) l.Add(Dock); if (Bar != null && Bar.Shown) l.Add(Bar); }
+    public TaskSys Tasks => T;
+
+    const float P = 9, G = 8, B = 8, BH = 32, RH = 30;   // dock: padding of the pill, gap, margin under it; bar height; menu row
+    float S => C.DockSize;
+    float Pill => S + P * 2;
+    float DockBand => Pill + B + 4;
+    float DockRoom => DockBand + 24 + AH;               // the window: the dock, the list of programs over it (also room for the grown icons and the menus)
+    const int AC = 7, AR = 3; const float ACW = 100, ACH = 104, AH = 22 + 44 + 14 + AR * ACH + 52;   // the list of programs: columns, rows, a cell, its whole height
+
+    /* ------------------------------------------------ the windows ------------------------------------------------ */
+    string sig = "";
+    /// <summary>twice a second and after the monitors changed: the windows the settings want</summary>
+    public void Sync()
+    {
+        View m = app.Views.Find(v => v.Main) ?? (app.Views.Count > 0 ? app.Views[0] : null);
+        string s = m == null ? "" : $"{m.Id}|{m.X}|{m.Y}|{m.W}|{m.H}|{m.Scale}|{C.DockOn}|{C.BarOn}|{C.DockAuto}|{C.DockSize}";
+        if (s != sig)
+        {
+            sig = s; Close(); if (m == null || none) return;
+            T ??= app.P.Tasks(); if (T == null) { none = true; return; }
+            if (C.DockOn) Dock = Open("dock", m); if (C.BarOn) Bar = Open("bar", m);
+            if (C.DockOn && Dock == null || C.BarOn && Bar == null) { none = true; Log.Add("the dock and the bar cannot stand over the windows here"); }
+            T.Start(); PushPins(); Full();
+        }
+        if (T == null) return;
+        bool hb = Dock != null && C.HideBar; if (T.Hidden("bar") != hb) T.Hide("bar", hb); if (T.Hidden("icons") != C.HideIcons) T.Hide("icons", C.HideIcons);
+    }
+    View Open(string kind, View m)
+    {
+        bool dock = kind == "dock"; float h = dock ? DockRoom : BH + 16 + MathF.Max(540, AH);
+        var v = new View { Id = kind, Kind = kind, Mon = m, Scale = m.Scale, Hz = m.Hz, X = m.X, W = m.W, H = (int)MathF.Ceiling(h * m.Scale), Main = false };
+        v.Y = dock ? m.Y + m.H - v.H : m.Y; v.Edge = dock ? (C.DockAuto ? 0 : 3) : 1; v.Band = (int)MathF.Ceiling((dock ? DockBand : BH) * m.Scale);
+        if (!app.P.OpenOver(v)) return null;
+        v.Dirty = true; app.Animate(); return v;
+    }
+    public void Close()
+    {
+        ClosePop();
+        foreach (View v in new[] { Dock, Bar }) if (v != null) { app.P.Thumbs(v, new()); app.P.Current(v); v.Free(); app.P.Close(v); }
+        Dock = Bar = null; if (T != null) { T.Live = false; T.Sound = false; } app.P.WinKey(null);
+    }
+    /// <summary>where the Windows key and the list of programs go: the dock, else the bar (none while a program fills the monitor: a game keeps its Start menu)</summary>
+    View Home => Dock != null && Dock.Shown ? Dock : Bar != null && Bar.Shown ? Bar : null;
+    /// <summary>the program ends: the windows go, what was hidden comes back</summary>
+    public void End() { Close(); T?.Restore(); }
+    /// <summary>a program fills the monitor (a game, a film): the dock and the bar step aside</summary>
+    public void Full()
+    {
+        foreach (View v in new[] { Dock, Bar })
+        {
+            if (v == null) continue; bool on = !v.Mon.Full;
+            if (on != v.Shown) { if (!on && popV == v) ClosePop(); app.P.Show(v, on); v.Dirty = true; v.Frames = 0; }
+        }
+        if (T != null) { T.Live = Dock != null && Dock.Shown; T.Sound = Bar != null && Bar.Shown; }
+        app.P.WinKey(Home); app.Changed();
+    }
+    bool repos; double reposAt;
+    /// <summary>the work area moved: placed again (at most once a second: two app bars tell each other)</summary>
+    public void Repos() { if (!repos) { repos = true; reposAt = app.Now + .3; } }
+    void Mark() { if (Dock != null) Dock.Dirty = true; if (Bar != null) Bar.Dirty = true; }
+
+    int minute = -1;
+    public void Tick()
+    {
+        Sync(); if (T == null) return;
+        if (T.Fresh) { T.Fresh = false; Fill(); Mark(); if (desk.Panel.View != null) desk.Panel.View.Dirty = true; }
+        int mm = DateTime.Now.Minute; if (mm != minute) { minute = mm; if (Bar != null) Bar.Dirty = true; }
+    }
+    public void Step(float dt)
+    {
+        if (T == null) return;
+        if (repos && app.Now > reposAt) { repos = false; reposAt = app.Now + 1; foreach (View v in new[] { Dock, Bar }) if (v != null && v.Shown) app.P.Place(v); }
+        if (Dock == null || !Dock.Shown) return;
+        if (hoverKey != "" && !pressed && drag == "" && pop == "" && app.Now - hoverAt > .5) OpenPop(Dock, "prev", hoverKey, 0, 0);
+        float to = 0;
+        if (C.DockAuto)
+        {
+            bool want = over || pressed || drag != "" || pop != "" && popV == Dock;
+            if (!want && app.P.Pointer(out int px, out int py)) want = px >= Dock.X && px < Dock.X + Dock.W && py >= Dock.Y + Dock.H - 3 && py < Dock.Y + Dock.H + 2;
+            if (want) leftAt = app.Now; to = want || app.Now - leftAt < .7 ? 0 : 1;
+        }
+        if (to != hideTo) { hideTo = to; Dock.Dirty = true; }
+    }
+
+    /* ------------------------------------------------ the pinned programs ------------------------------------------------ */
+    void Fill()
+    {
+        var apps = T.Apps; if (apps.Count == 0) return; bool ch = false;
+        foreach (Pin p in C.Pins) if (!p.Sys && p.Path == "") { TApp a = apps.Find(x => x.Id == p.Id); if (a != null) { p.Name = a.Name; p.Path = a.Path; ch = true; } }
+        if (!C.Seeded) { Seed(apps); ch = true; }
+        if (ch) { PushPins(); app.Save(); }
+    }
+    void Seed(List<TApp> apps)
+    {
+        C.Seeded = true; if (C.Pins.Count > 0) return;
+        TApp F(params string[] n) { foreach (string s in n) { TApp a = apps.Find(x => x.Name.Equals(s, StringComparison.OrdinalIgnoreCase)); if (a != null) return a; } return null; }
+        foreach (TApp a in new[] { F("File Explorer", "Провідник"), F("Google Chrome", "Microsoft Edge", "Firefox", "Brave", "Opera GX Browser", "Opera Browser"), F("Spotify"), F("Telegram", "Telegram Desktop"), F("Discord"), F("Steam") })
+            if (a != null && !C.Pins.Exists(p => p.Id == a.Id)) C.Pins.Add(new Pin { Id = a.Id, Name = a.Name, Path = a.Path });
+        foreach (string s in new[] { "@run", "@add", "@set" }) C.Pins.Add(new Pin { Id = s });
+    }
+    void PushPins() { if (T == null) return; var l = new List<(string, string)>(); foreach (Pin p in C.Pins) if (!p.Sys && p.Path != "") l.Add((p.Id, p.Path)); T.Pins = l.ToArray(); }
+    void Changed() { PushPins(); app.Save(); Mark(); }
+    public bool Pinned(string id) => C.Pins.Exists(p => p.Id == id);
+    public void Unpin(string id) { int i = C.Pins.FindIndex(p => p.Id == id); if (i >= 0) { C.Pins.RemoveAt(i); Changed(); } }
+    public void PinApp(TApp a) => Insert(new Pin { Id = a.Id, Name = a.Name, Path = a.Path }, -1);
+    public void PinSys(string id) => Insert(new Pin { Id = id }, -1);
+    void Insert(Pin p, int at)
+    {
+        if (C.Pins.Exists(x => x.Id == p.Id)) return; int r = C.Pins.FindIndex(x => x.Id == "@run");
+        if (at < 0 || at > C.Pins.Count) at = p.Sys || r < 0 ? C.Pins.Count : r;
+        C.Pins.Insert(at, p); Changed(); T?.Ask("apps");
+    }
+    /// <summary>an open program joins the pinned ones: by its entry of the list, else its file is added to the list</summary>
+    void PinRun(Item it, int at)
+    {
+        if (it.Path == "") return; TApp ap = null;
+        if (T.Groups.TryGetValue(it.Key.Substring(2), out TGroup g)) foreach (string k in g.Pins) { ap = T.Apps.Find(x => x.Id == k); if (ap != null) break; }
+        Insert(ap != null ? new Pin { Id = ap.Id, Name = ap.Name, Path = ap.Path } : new Pin { Id = T.AddPath(it.Path, it.Name), Name = it.Name, Path = it.Path }, at);
+    }
+    public static string SysName(Config c, string id) => id switch { "@add" => c.T("Додати програму", "Add a program"), "@hide" => c.T("Сховати панель Windows та іконки", "Hide the Windows taskbar and icons"), "@set" => c.T("Налаштування", "Settings"), _ => id };
+    static string SysIco(string id) => id switch { "@add" => Ico.Plus, "@hide" => Ico.Eye, _ => Ico.Gear };
+
+    /* ------------------------------------------------ the dock ------------------------------------------------ */
+    sealed class Item { public string Key = "", Name = "", Path = ""; public int Kind; public readonly List<TWin> W = new(); public float X, Y, Sz, Cx, Bx; public bool Act => W.Exists(w => w.Act); }   // Kind 0 pinned, 1 only open, 2 a part of the dock
+    List<Item> items = new(); readonly Dictionary<string, float> grow = new(); readonly Dictionary<string, double> bounce = new(); readonly Dictionary<string, uint> tex = new();
+    float mx = -1, my = -1, hideK, hideTo, top, bottom; bool over, pressed; double leftAt; string drag = "", hoverKey = ""; double hoverAt; float pressX, pressY; Item pressIt;
+
+    List<Item> Build()
+    {
+        var l = new List<Item>(); var wins = T.Wins; var gr = T.Groups; var pins = new List<Item>(); int run = -1;
+        foreach (Pin p in C.Pins)
+        {
+            if (p.Id == "@run") { run = l.Count; continue; }
+            if (p.Sys) { if (p.Id is "@add" or "@hide" or "@set") l.Add(new Item { Key = p.Id, Name = SysName(C, p.Id), Kind = 2 }); continue; }
+            if (p.Path == "") continue;
+            var it = new Item { Key = p.Id, Name = p.Name, Path = p.Path }; l.Add(it); pins.Add(it);
+        }
+        var owner = new Dictionary<string, Item>();
+        foreach (TGroup g in gr.Values) foreach (Item it in pins) if (Array.IndexOf(g.Pins, it.Key) >= 0) { owner[g.Id] = it; break; }
+        var runs = new List<Item>(); var byG = new Dictionary<string, Item>();
+        foreach (TWin w in wins)
+        {
+            if (owner.TryGetValue(w.G, out Item it)) { it.W.Add(w); continue; }
+            if (!C.DockWins) continue;
+            if (!byG.TryGetValue(w.G, out it)) { gr.TryGetValue(w.G, out TGroup g); byG[w.G] = it = new Item { Key = "g:" + w.G, Name = g != null && g.Name != "" ? g.Name : w.Title, Path = g?.Path ?? "", Kind = 1 }; runs.Add(it); }
+            it.W.Add(w);
+        }
+        l.InsertRange(run < 0 ? l.Count : run, runs); return l;
+    }
+    uint Tex(Item it) { if (tex.TryGetValue(it.Key, out uint t)) return t; if (it.Path != "") T.Want(it.Key, it.Path); return 0; }
+    void Upload() { while (T.Take(out string k, out Pix p)) tex[k] = p != null && p.W > 0 ? Picture.Load(p, true) : 0; }
+    static float Bell(float t) => MathF.Abs(t) >= 1 ? 0 : (MathF.Cos(t * MathF.PI) + 1) / 2;
+    static bool Sep(List<Item> l, int i) => i > 0 && l[i].Kind != l[i - 1].Kind;
+
+    void DrawDock(View v, Canvas c, Ui ui)
+    {
+        Upload(); items = Build(); var (a, b) = desk.Colors(v.Mon); float W = v.LW, H = v.LH, s = S, M = C.DockMag ? 1.5f : 1; bool anim = false;
+        float k = MathF.Min(1, v.Dt * 10); hideK += (hideTo - hideK) * k; if (MathF.Abs(hideK - hideTo) < .01f) hideK = hideTo; else anim = true;
+        bottom = H - B + hideK * (Pill + B + 8); top = bottom - Pill;
+        int n = items.Count; float tot = 0; var bx = new float[n];
+        for (int i = 0; i < n; i++) { if (i > 0) tot += Sep(items, i) ? G * 2 + 1 : G; bx[i] = tot + s / 2; tot += s; }
+        float left0 = (W - tot) / 2; bool near = over && drag == "" && my > top - s * (M - 1) - 6 && (pop == "" || pop == "prev");
+        float tw = 0;
+        for (int i = 0; i < n; i++)
+        {
+            Item it = items[i]; it.Bx = left0 + bx[i]; float g = near ? 1 + (M - 1) * Bell((mx - it.Bx) / (s * 2.6f)) : 1;
+            float cur = grow.TryGetValue(it.Key, out float q) ? q : 1; cur += (g - cur) * MathF.Min(1, v.Dt * 14); if (MathF.Abs(g - cur) < .003f) cur = g; else anim = true;
+            grow[it.Key] = cur; it.Sz = s * cur; if (i > 0) tw += Sep(items, i) ? G * 2 + 1 : G; tw += it.Sz;
+        }
+        float px = (W - tw) / 2 - P, pw = tw + P * 2, r = MathF.Min(24, Pill * .36f);
+        if (n > 0 && hideK < .99f)
+        {
+            c.Shadow(px, top + 6, pw, Pill, r, 22, 0x50000000); c.Glass(px, top, pw, Pill, r, Col.A(a, .22f), Col.A(b, .2f), .34f); c.Line(px, top, pw, Pill, r, 1, 0x26FFFFFF);
+            float x = px + P; string hot = At(mx, my)?.Key ?? "";
+            for (int i = 0; i < n; i++)
+            {
+                Item it = items[i];
+                if (i > 0) { if (Sep(items, i)) { c.Rect(x + G - .5f, top + P + 4, 1, Pill - P * 2 - 8, .5f, 0x40FFFFFF); x += G * 2 + 1; } else x += G; }
+                float up = 0; if (bounce.TryGetValue(it.Key, out double bt)) { float t = (float)(app.Now - bt); if (t > 1.2f || it.W.Count > 0) bounce.Remove(it.Key); else { up = MathF.Abs(MathF.Sin(t * MathF.PI * 2.5f)) * s * .3f * (1 - t / 1.2f); anim = true; } }
+                it.X = x; it.Y = bottom - P - it.Sz - up; it.Cx = x + it.Sz / 2;
+                if (it.Key != drag)
+                {
+                    if (M == 1 && it.Key == hot && drag == "") c.Rect(it.X - 4, it.Y - 4, it.Sz + 8, it.Sz + 8, 12, 0x22FFFFFF);
+                    Icon(c, it, it.X, it.Y, it.Sz, a, b);
+                    if (it.W.Count > 0) { if (it.Act) c.Rect(it.Cx - 7, bottom - P / 2 - 1.25f, 14, 2.5f, 1.25f, Col.White); else c.Dot(it.Cx, bottom - P / 2, 2, 0xC8FFFFFF); }
+                }
+                x += it.Sz;
+            }
+        }
+        var th = new List<(nint, float, float, float, float)>();
+        if (pop != "" && popV == v) { if (pop == "prev") Prev(v, c, ui, a, b, th); else Menu(v, c, ui, a, b); }
+        if (pop == "" && drag == "" && !pressed && over) { Item h = At(mx, my); if (h != null) Tip(c, h.Name, h.Cx, h.Y - 10, a, b); }
+        if (drag != "")
+        {
+            Item d = items.Find(i => i.Key == drag);
+            if (d != null) { float z = s * 1.1f; c.Alpha = .92f; Icon(c, d, mx - z / 2, my - z / 2, z, a, b); c.Alpha = 1; if (my < top - 60 && d.Kind != 1) Tip(c, L("Прибрати", "Remove"), mx, my - z / 2 - 8, a, b); }
+        }
+        v.Slide = anim || v.Slide;
+        var rg = new List<float>();
+        if (hideK < .98f && n > 0)
+        {
+            if (over || pressed || drag != "") { float y0 = top - s * (M - 1) - 46; rg.AddRange(new[] { px - s, y0, pw + s * 2, H - y0 }); }
+            else rg.AddRange(new[] { px, top, pw, H - top });
+        }
+        if (pop == "apps" && popV == v) rg.AddRange(popR);
+        else if (pop != "" && popV == v) { rg.AddRange(popR); rg.AddRange(new[] { popR[0], popR[1] + popR[3] - 2, popR[2], top - popR[1] - popR[3] + 4 }); }
+        if (drag != "") rg.AddRange(new[] { 0f, 0f, W, H });
+        app.P.Shape(v, rg.ToArray()); app.P.Thumbs(v, th);
+    }
+    void Icon(Canvas c, Item it, float x, float y, float z, uint a, uint b)
+    {
+        if (it.Kind == 2)
+        {
+            bool on = it.Key == "@hide" && (T.Hidden("bar") || T.Hidden("icons"));
+            c.Glass(x + z * .04f, y + z * .04f, z * .92f, z * .92f, z * .26f, Col.A(a, on ? .9f : .45f), Col.A(b, on ? .9f : .45f), .2f); c.Icon(SysIco(it.Key), x + z * .25f, y + z * .25f, z * .5f, Col.White); return;
+        }
+        uint t = Tex(it);
+        if (t != 0) c.Image(t, x, y, z, z, 0);
+        else { c.Grad(x + z * .04f, y + z * .04f, z * .92f, z * .92f, z * .24f, Col.Mix(a, 0xFF202634, .25f), Col.Mix(b, 0xFF202634, .4f), 60); c.Text(it.Name.Length > 0 ? it.Name.Substring(0, 1).ToUpperInvariant() : "?", x + z / 2, y + z * .67f, z * .44f, Col.White, 3, 1); }
+    }
+    void Tip(Canvas c, string t, float cx, float by, uint a, uint b)
+    {
+        float w = MathF.Min(c.Measure(t, 12.5f, 2), 320) + 22, x = cx - w / 2, y = by - 26;
+        c.Shadow(x, y + 4, w, 26, 9, 12, 0x50000000); c.Glass(x, y, w, 26, 9, Col.A(a, .1f), Col.A(b, .1f), .62f); c.Text(t, cx, y + 17.5f, 12.5f, Col.White, 2, 1, 320);
+    }
+    Item At(float x, float y)
+    {
+        if (x < 0 || hideK > .5f) return null;
+        foreach (Item it in items) if (x >= it.X - G / 2 && x < it.X + it.Sz + G / 2 && y >= it.Y - 4 && y < bottom + 2) return it;
+        return null;
+    }
+
+    void DockInput(View v, Ui ui, Ev e, float x, float y, int n)
+    {
+        switch (e)
+        {
+            case Ev.Move:
+            {
+                mx = x; my = y; over = true; ui.Move(x, y);
+                if (pressed && drag == "" && pressIt != null && MathF.Abs(x - pressX) + MathF.Abs(y - pressY) > 8) { drag = pressIt.Key; ClosePop(); }
+                if (drag != "") { Reorder(x); break; }
+                Item h = At(x, y); string k = h != null && h.W.Count > 0 ? h.Key : "";
+                if (k != hoverKey) { hoverKey = k; hoverAt = app.Now; }
+                if (pop == "prev" && popV == v && h != null) { if (h.W.Count == 0) ClosePop(); else popKey = h.Key; }
+                app.P.Cursor(h != null || ui.Hot != "" && ui.Hot != "psheet" ? 1 : 0); break;
+            }
+            case Ev.Down:
+                if (pop != "" && (popV != v || !InPop(x, y))) { ClosePop(); break; }
+                if (ui.At(x, y) >= 0) { ui.Press(x, y); break; }
+                pressIt = At(x, y); pressed = pressIt != null; pressX = x; pressY = y; break;
+            case Ev.Up:
+                if (x < 0 && n == 1) { pressed = false; pressIt = null; drag = ""; break; }   // the system took the mouse away
+                if (drag != "") Drop(x, y);
+                else if (pressed) { if (pressIt != null && At(x, y)?.Key == pressIt.Key) Click(pressIt); }
+                else ui.Release(x, y);
+                pressed = false; pressIt = null; drag = ""; break;
+            case Ev.Right: { Item it = At(x, y); if (it != null) OpenPop(v, "menu", it.Key, 0, 0); else if (!InPop(x, y)) OpenPop(v, "menu", "", 0, 0); break; }
+            case Ev.Middle: { Item it = At(x, y); if (it != null && it.Kind < 2) Launch(it); break; }
+            case Ev.Leave:
+                if (n == 2) { ClosePop(); break; }
+                if (pressed || drag != "") break;
+                over = false; mx = my = -1; ui.Leave(); hoverKey = ""; leftAt = app.Now; if (pop == "prev") ClosePop(); break;
+        }
+    }
+    void Click(Item it)
+    {
+        switch (it.Key)
+        {
+            case "@add": desk.Panel.Show("dock"); return;
+            case "@set": desk.Panel.Show(); return;
+            case "@hide": { bool on = !(T.Hidden("bar") || T.Hidden("icons")); C.HideBar = on; C.HideIcons = on; app.Save(); Sync(); return; }
+        }
+        if (it.W.Count == 0) { Launch(it); return; }
+        if (it.W.Count == 1) { TWin w = it.W[0]; T.Do(w.Act ? "min" : "show", w.H); return; }
+        OpenPop(Dock, "prev", it.Key, 0, 0);
+    }
+    void Launch(Item it) { if (it.Path == "") return; T.Launch(it.Path); bounce[it.Key] = app.Now; app.Animate(1.3); }
+    /// <summary>the pin under the pointer moves to where the pointer is (base places: the growing icons do not count)</summary>
+    void Reorder(float x)
+    {
+        int from = C.Pins.FindIndex(p => p.Id == drag); if (from < 0) return;   // an open program: it is pinned when dropped
+        int to = Before(x); if (to < 0) return; Pin p = C.Pins[from]; if (to > from) to--; if (to == from) return;
+        C.Pins.RemoveAt(from); C.Pins.Insert(Math.Min(to, C.Pins.Count), p); Mark();
+    }
+    /// <summary>the index of C.Pins to put a dropped thing at; -1 = among the open programs (no pin there)</summary>
+    int Before(float x)
+    {
+        foreach (Item it in items)
+        {
+            if (it.Key == drag || x >= it.Bx) continue;
+            if (it.Kind == 1) { int r = C.Pins.FindIndex(p => p.Id == "@run"); return r >= 0 ? r : C.Pins.Count; }
+            int i = C.Pins.FindIndex(p => p.Id == it.Key); return i >= 0 ? i : C.Pins.Count;
+        }
+        return C.Pins.Count;
+    }
+    void Drop(float x, float y)
+    {
+        Item it = items.Find(i => i.Key == drag); if (it == null) return;
+        if (y < top - 60) { if (it.Kind != 1) Unpin(it.Key); return; }   // dragged up and out: a pin leaves (an open program stays until it is closed)
+        if (it.Kind == 1) { int at = Before(x); if (at >= 0 && !(at < C.Pins.Count && C.Pins[at].Id == "@run" && items.Exists(i => i.Kind == 1 && i.Key != drag && i.Bx < x))) PinRun(it, at); return; }
+        Changed();
+    }
+
+    /* ------------------------------------------------ the menus (drawn in the window they belong to) ------------------------------------------------ */
+    sealed class Row { public string T = ""; public Action F; public bool On, Sep, Keep; }
+    string pop = "", popKey = ""; View popV; float popAx, popAy; float[] popR = new float[4]; int calM;
+    void OpenPop(View v, string kind, string key, float ax, float ay)
+    {
+        if (pop != "" && popV != v) ClosePop();
+        pop = kind; popV = v; popKey = key; popAx = ax; popAy = ay; calM = 0; app.P.Watch(v); v.Dirty = true; app.Animate();
+        if (kind == "snd") T.Ask("snd");
+        if (kind == "apps") { query = ""; sel = 0; row = 0; lit = false; app.P.Keys(v); if (T.Apps.Count == 0) T.Ask("apps"); }
+    }
+    void ClosePop()
+    {
+        if (pop == "") return; View v = popV; if (pop == "apps") app.P.Keys(null); pop = ""; popV = null; popKey = "";
+        if (v != null) { app.P.Thumbs(v, new()); v.Dirty = true; } app.P.Watch(null); app.Animate();
+    }
+    void Toggle(View v, string kind, float ax, float ay) { if (pop == kind && popV == v) ClosePop(); else OpenPop(v, kind, "", ax, ay); }
+    bool InPop(float x, float y) => pop != "" && x >= popR[0] && y >= popR[1] && x < popR[0] + popR[2] && y < popR[1] + popR[3];
+    void Sheet(Canvas c, Ui ui, float x, float y, float w, float h, uint a, uint b)
+    {
+        float r = h > 300 ? 22 : 16;
+        c.Shadow(x, y + 10, w, h, r, 26, 0x66000000); c.Glass(x, y, w, h, r, Col.A(a, .14f), Col.A(b, .12f), .6f); c.Line(x, y, w, h, r, 1, 0x20FFFFFF); ui.Button(c, "psheet", x, y, w, h, null); popR = new[] { x, y, w, h };
+    }
+    void Rows(View v, Canvas c, Ui ui, List<Row> l, float ax, float ay, bool up, uint a, uint b)
+    {
+        float w = 230, h = 12; foreach (Row r in l) { h += r.Sep ? 9 : RH; if (!r.Sep) w = MathF.Max(w, MathF.Min(420, c.Measure(r.T, 13.5f) + 64)); }
+        float x = Math.Clamp(ax - (up ? w / 2 : 0), 8, v.LW - w - 8), y = up ? ay - h : ay; Sheet(c, ui, x, y, w, h, a, b);
+        float ry = y + 6;
+        for (int i = 0; i < l.Count; i++)
+        {
+            Row r = l[i]; if (r.Sep) { c.Rect(x + 14, ry + 4, w - 28, 1, .5f, 0x24FFFFFF); ry += 9; continue; }
+            Action f = r.F; bool keep = r.Keep; float hv = ui.Button(c, "pm" + i, x + 6, ry, w - 12, RH, () => { if (!keep) ClosePop(); f?.Invoke(); Mark(); });
+            c.Rect(x + 6, ry, w - 12, RH, 9, Col.A(Col.White, hv * .14f)); if (r.On) c.Icon(Ico.Check, x + 15, ry + 7, 16, Col.White);
+            c.Text(r.T, x + 38, ry + 20, 13.5f, f == null ? 0x80FFFFFF : Col.White, 1, 0, w - 52); ry += RH;
+        }
+    }
+    void Menu(View v, Canvas c, Ui ui, uint a, uint b)
+    {
+        if (pop == "apps") { Apps(v, c, ui, a, b); return; }
+        if (v == Dock)
+        {
+            Item it = popKey == "" ? null : items.Find(i => i.Key == popKey); if (popKey != "" && it == null) { ClosePop(); return; }
+            float ax = it != null ? it.Cx : mx >= 0 ? mx : v.LW / 2, ay = top - S * .3f - 10; Rows(v, c, ui, ItemRows(it), ax, ay, true, a, b); return;
+        }
+        if (pop == "snd") { Sound(v, c, ui, a, b); return; }
+        if (pop == "cal") { Calendar(v, c, ui, a, b); return; }
+        Rows(v, c, ui, BarRows(pop), popAx, popAy, false, a, b);
+    }
+    List<Row> ItemRows(Item it)
+    {
+        var l = new List<Row>();
+        if (it != null && it.Kind == 2) l.Add(new Row { T = L("Прибрати з дока", "Remove from the dock"), F = () => Unpin(it.Key) });
+        else if (it != null)
+        {
+            for (int i = 0; i < it.W.Count && i < 8; i++) { nint h = it.W[i].H; l.Add(new Row { T = it.W[i].Title, On = it.W[i].Act, F = () => T.Do("show", h) }); }
+            if (it.W.Count > 0) l.Add(new Row { Sep = true });
+            if (it.Path != "") l.Add(new Row { T = it.W.Count > 0 ? L("Нове вікно", "New window") : L("Відкрити", "Open"), F = () => Launch(it) });
+            if (it.Kind == 0) l.Add(new Row { T = L("Відкріпити від дока", "Unpin from the dock"), F = () => Unpin(it.Key) });
+            else if (it.Path != "") l.Add(new Row { T = L("Закріпити в доку", "Keep in the dock"), F = () => PinRun(it, -1) });
+            if (it.W.Count > 0) l.Add(new Row { T = it.W.Count > 1 ? L("Закрити всі вікна", "Close all windows") : L("Закрити вікно", "Close the window"), F = () => { foreach (TWin w in it.W) T.Do("close", w.H); } });
+            l.Add(new Row { Sep = true });
+        }
+        l.Add(new Row { T = L("Ховати док, доки не прийде миша", "Hide the dock until the mouse comes"), On = C.DockAuto, F = () => { C.DockAuto = !C.DockAuto; app.Save(); } });
+        l.Add(new Row { T = L("Налаштування дока", "Dock settings"), F = () => desk.Panel.Show("dock") });
+        return l;
+    }
+    void Prev(View v, Canvas c, Ui ui, uint a, uint b, List<(nint, float, float, float, float)> th)
+    {
+        Item it = items.Find(i => i.Key == popKey); if (it == null || it.W.Count == 0) { ClosePop(); return; }
+        int n = Math.Min(it.W.Count, 6); const float cw = 210, ch = 156, gap = 10; float pw = n * cw + (n - 1) * gap + 20, ph = ch + 20;
+        float x = Math.Clamp(it.Cx - pw / 2, 8, v.LW - pw - 8), y = top - S * (C.DockMag ? .5f : 0) - 18 - ph; Sheet(c, ui, x, y, pw, ph, a, b);
+        for (int i = 0; i < n; i++)
+        {
+            TWin w = it.W[i]; nint h = w.H; float cx = x + 10 + i * (cw + gap), cy = y + 10;
+            float hv = ui.Button(c, "pw" + i, cx, cy, cw, ch, () => { T.Do("show", h); ClosePop(); });
+            c.Rect(cx, cy, cw, ch, 12, Col.A(Col.White, (w.Act ? .12f : .05f) + hv * .08f)); c.Text(w.Title, cx + 10, cy + 20, 12.5f, Col.White, w.Act ? 2 : 1, 0, cw - 40);
+            float bx = cx + 8, by = cy + 30, bw = cw - 16, bh = ch - 38; var (sw, sh) = w.Min ? (0, 0) : app.P.ThumbSize(v, h);
+            if (sw > 0 && sh > 0) { float k = MathF.Min(bw / sw, bh / sh); float tw = sw * k, tth = sh * k; th.Add((h, bx + (bw - tw) / 2, by + (bh - tth) / 2, tw, tth)); }
+            else { Icon(c, it, cx + cw / 2 - 26, by + bh / 2 - 34, 52, a, b); if (w.Min) c.Text(L("згорнуто", "minimized"), cx + cw / 2, by + bh / 2 + 38, 12, 0x90FFFFFF, 1, 1); }
+            float q = ui.Button(c, "px" + i, cx + cw - 28, cy + 5, 22, 22, () => T.Do("close", h));
+            if (hv > 0 || q > 0) { c.Dot(cx + cw - 17, cy + 16, 10, Col.A(Col.White, .12f + q * .2f)); c.Icon(Ico.Close, cx + cw - 24, cy + 9, 14, Col.White); }
+        }
+    }
+
+    /* ------------------------------------------------ the list of programs (the Windows key, the first button of the bar): type to find, Enter starts ------------------------------------------------ */
+    string query = ""; int sel, row; List<TApp> found = new(); string foundSig = "";
+    public void ToggleApps() { View h = Home; if (h == null) return; if (pop == "apps") ClosePop(); else OpenPop(h, "apps", "", 0, 0); }
+    List<TApp> Found()
+    {
+        var all = T.Apps; string s = all.GetHashCode() + "|" + all.Count + "|" + query; if (s == foundSig) return found; foundSig = s;
+        string q = query.Trim(); var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase); var l = new List<(int rank, TApp a)>();
+        foreach (TApp a in all)
+        {
+            if (a.Name == "" || !seen.Add(a.Name)) continue; int r = 0;
+            if (q != "") { int i = a.Name.IndexOf(q, StringComparison.OrdinalIgnoreCase); if (i < 0) continue; r = i == 0 ? 0 : a.Name[i - 1] == ' ' ? 1 : 2; }
+            l.Add((r, a));
+        }
+        l.Sort((x, y) => x.rank != y.rank ? x.rank - y.rank : string.Compare(x.a.Name, y.a.Name, StringComparison.CurrentCultureIgnoreCase));
+        found = l.ConvertAll(x => x.a); return found;
+    }
+    uint AppTex(TApp a) { if (tex.TryGetValue(a.Id, out uint t)) return t; if (a.Path != "") T.Want(a.Id, a.Path); return 0; }
+    void Start(TApp a) { ClosePop(); T.Launch(a.Path); if (Pinned(a.Id)) { bounce[a.Id] = app.Now; app.Animate(1.3); } }
+    void Apps(View v, Canvas c, Ui ui, uint a, uint b)
+    {
+        Upload(); var l = Found(); int rows = (l.Count + AC - 1) / AC; row = Math.Clamp(row, 0, Math.Max(0, rows - AR)); sel = Math.Clamp(sel, 0, Math.Max(0, l.Count - 1));
+        float w = AC * ACW + 40, h = AH, x = MathF.Round((v.LW - w) / 2), y = MathF.Round(v == Dock ? top - 16 - h : BH + 8);
+        Sheet(c, ui, x, y, w, h, a, b);
+        // the search line: the keys go here while the list is open (the windows never take the focus: a keyboard hook brings them)
+        float fx = x + 20, fy = y + 22, fw = w - 40, fh = 44;
+        c.Rect(fx, fy, fw, fh, 14, 0x1AFFFFFF); c.Line(fx, fy, fw, fh, 14, 1, 0x1CFFFFFF); c.Icon(Ico.Search, fx + 14, fy + 12, 20, 0xB0FFFFFF);
+        if (query == "") c.Text(L("Пошук програм: просто друкуйте", "Find a program: just type"), fx + 46, fy + 28, 15, 0x80FFFFFF, 1);
+        else { float tw = c.Text(query, fx + 46, fy + 28, 15, Col.White, 2, 0, fw - 70); c.Rect(fx + 47 + MathF.Min(tw, fw - 70), fy + 12, 2, 20, 1, Col.A(a, .95f)); }
+        float gx = x + 20, gy = fy + fh + 14;
+        if (l.Count == 0) c.Text(T.Apps.Count == 0 ? L("Збираю програми…", "Looking for programs…") : L("Нічого не знайдено", "Nothing found"), x + w / 2, gy + AR * ACH / 2, 15, 0x90FFFFFF, 1, 1);
+        for (int i = row * AC, end = Math.Min(l.Count, (row + AR) * AC); i < end; i++)
+        {
+            TApp ap = l[i]; int k = i - row * AC; float cx = gx + k % AC * ACW, cy = gy + k / AC * ACH; int at = i;
+            float hv = ui.Button(c, "pa" + i, cx + 3, cy, ACW - 6, ACH - 4, () => Start(ap));
+            bool on = i == sel && Lit; if (hv > 0 || on) c.Rect(cx + 3, cy, ACW - 6, ACH - 4, 16, Col.A(Col.White, MathF.Max(hv * .12f, on ? .16f : 0)));
+            const float z = 54; float ix = cx + (ACW - z) / 2, iy = cy + 10; uint t = AppTex(ap);
+            if (t != 0) c.Image(t, ix, iy, z, z, 0);
+            else { c.Grad(ix + 2, iy + 2, z - 4, z - 4, 14, Col.Mix(a, 0xFF202634, .25f), Col.Mix(b, 0xFF202634, .4f), 60); c.Text(ap.Name.Substring(0, 1).ToUpperInvariant(), ix + z / 2, iy + z * .67f, z * .42f, Col.White, 3, 1); }
+            c.Text(ap.Name, cx + ACW / 2, cy + ACH - 18, 12, 0xE8FFFFFF, 1, 1, ACW - 14);
+        }
+        float by = y + h - 42;
+        int n10 = l.Count % 10, n100 = l.Count % 100; string pl = n10 == 1 && n100 != 11 ? "програма" : n10 is >= 2 and <= 4 && n100 is < 12 or > 14 ? "програми" : "програм";
+        c.Text(l.Count + " " + L(pl, l.Count == 1 ? "program" : "programs"), x + 24, by + 23.5f, 12.5f, 0x80FFFFFF, 1);
+        if (rows > AR)   // where the page stands: a thin rail, the wheel scrolls
+        {
+            float rw = 120, rx = x + (w - rw) / 2, k = AR / (float)rows, p = row / (float)Math.Max(1, rows - AR);
+            c.Rect(rx, by + 15, rw, 4, 2, 0x22FFFFFF); c.Rect(rx + (rw - rw * k) * p, by + 15, rw * k, 4, 2, 0xB0FFFFFF);
+        }
+        float sw = c.Measure(L("Пуск Windows", "Windows Start"), 12.5f, 2) + 44, sx = x + w - 16 - sw;
+        float q2 = ui.Button(c, "pwin", sx, by + 4, sw, 30, () => { ClosePop(); T.Open("start"); });
+        c.Rect(sx, by + 4, sw, 30, 10, Col.A(Col.White, .08f + q2 * .1f)); c.Icon(Ico.Win, sx + 12, by + 12, 14, 0xD0FFFFFF); c.Text(L("Пуск Windows", "Windows Start"), sx + 34, by + 24, 12.5f, 0xE0FFFFFF, 2);
+    }
+    void AppsKey(Ev e, int n)
+    {
+        var l = Found();
+        if (e == Ev.Char)
+        {
+            if (n == 8) { if (query.Length > 0) query = query.Substring(0, query.Length - 1); sel = 0; row = 0; }
+            else if (n == 13) { if (l.Count > 0) Start(l[Math.Clamp(sel, 0, l.Count - 1)]); }
+            else if (n >= 32 && query.Length < 40) { query += (char)n; sel = 0; row = 0; }
+            return;
+        }
+        int to = sel;
+        switch (n)
+        {
+            case 6: ClosePop(); return;
+            case 1: to--; break; case 2: to++; break; case 7: to -= AC; break; case 8: to += AC; break;
+            case 9: to -= AC * AR; break; case 10: to += AC * AR; break; case 3: to = 0; break; case 4: to = l.Count - 1; break;
+        }
+        if (!Lit) to = sel;   // the first arrow only lights the program
+        lit = true; sel = Math.Clamp(to, 0, Math.Max(0, l.Count - 1));
+        if (sel / AC < row) row = sel / AC; else if (sel / AC >= row + AR) row = sel / AC - AR + 1;
+    }
+    bool lit; bool Lit => lit || query != "";   // the program Enter starts is lit
+
+    /* ------------------------------------------------ the top bar ------------------------------------------------ */
+    static readonly string[] MSU = { "січ.", "лют.", "бер.", "квіт.", "трав.", "черв.", "лип.", "серп.", "вер.", "жовт.", "лист.", "груд." }, MSE = { "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec" };
+    void DrawBar(View v, Canvas c, Ui ui)
+    {
+        var (a, b) = desk.Colors(v.Mon); float W = v.LW;
+        c.Glass(0, 0, W, BH, 0, Col.A(a, .16f), Col.A(b, .14f), .5f); c.Rect(0, BH - 1, W, 1, 0, 0x1EFFFFFF);
+        TWin act = T.Wins.Find(w => w.Act); string front = act != null && T.Groups.TryGetValue(act.G, out TGroup g) && g.Name != "" ? g.Name : L("Робочий стіл", "Desktop");
+        float x = 6;
+        x = Btn(v, c, ui, "apps", "", Ico.Grid, x, 1, false, ToggleApps);
+        x = Btn(v, c, ui, "brand", "Yamato", null, x, 3, false, null); x = Btn(v, c, ui, "app", front, null, x, 2, false, null);
+        x = Btn(v, c, ui, "wall", L("Шпалери", "Wallpapers"), null, x, 1, false, null); Btn(v, c, ui, "wid", L("Віджети", "Widgets"), null, x, 1, false, null);
+        DateTime n = DateTime.Now; int dw = ((int)n.DayOfWeek + 6) % 7;
+        string clock = C.En ? $"{Widget.Short(true, dw)} {MSE[n.Month - 1]} {n.Day}   {Widget.Time(C, n)}" : $"{Widget.Short(false, dw)} {n.Day} {MSU[n.Month - 1]}   {Widget.Time(C, n)}";
+        float r = W - 8;
+        r = Btn(v, c, ui, "cal", clock, null, r, 2, true, null);
+        r = Btn(v, c, ui, "bell", "", Ico.Bell, r, 1, true, () => T.Open("notif"));
+        if (T.Bat >= 0) r = Btn(v, c, ui, "bat", T.Bat + "%", T.BatAc ? Ico.Bolt : Ico.Battery, r, 1, true, () => T.Open("power"));
+        r = Btn(v, c, ui, "snd", "", T.Mute || T.Vol == 0 ? Ico.Mute : Ico.Vol, r, 1, true, null);
+        r = Btn(v, c, ui, "net", "", T.Net == 2 ? Ico.Wifi : T.Net == 1 ? Ico.Lan : Ico.NoNet, r, 1, true, () => T.Open("nets"));
+        var langs = T.Langs; if (langs.Count > 1 && T.Lang >= 0 && T.Lang < langs.Count) Btn(v, c, ui, "lang", langs[T.Lang].Code, null, r, 2, true, null);
+        if (pop != "" && popV == v) Menu(v, c, ui, a, b);
+        var rg = new List<float> { 0, 0, W, BH }; if (pop != "" && popV == v) rg.AddRange(popR); app.P.Shape(v, rg.ToArray());
+    }
+    /// <summary>a word / an icon of the bar: its menu opens under it (do = an action instead)</summary>
+    float Btn(View v, Canvas c, Ui ui, string id, string t, string ico, float x, int weight, bool right, Action act)
+    {
+        float tw = (t != "" ? c.Measure(t, 13.5f, weight) : 0) + (ico != null ? 18 + (t != "" ? 6 : 0) : 0) + 20; if (right) x -= tw;
+        bool open = pop == id && popV == v; float ax = right ? x + tw : x;
+        float h = ui.Button(c, "bm" + id, x, 3, tw, BH - 6, act ?? (() => Toggle(v, id, right ? MathF.Max(8, ax - Width(id)) : ax, BH + 6)));
+        c.Rect(x, 4, tw, BH - 8, 8, Col.A(Col.White, open ? .2f : h * .12f));
+        float tx = x + 10; if (ico != null) { c.Icon(ico, tx, BH / 2 - 9, 18, 0xF0FFFFFF); tx += 24; }
+        if (t != "") c.Text(t, tx, BH / 2 + 5, 13.5f, Col.White, weight);
+        return right ? x - 2 : x + tw + 2;
+    }
+    static float Width(string id) => id switch { "snd" => 310, "cal" => 290, _ => 240 };
+    List<Row> BarRows(string kind)
+    {
+        var l = new List<Row>();
+        switch (kind)
+        {
+            case "brand":
+                l.Add(new Row { T = L("Налаштування Yamato", "Yamato settings"), F = () => desk.Panel.Show() }); l.Add(new Row { T = L("Шпалери…", "Wallpapers…"), F = () => desk.Panel.Show("wall") });
+                l.Add(new Row { T = L("Віджети…", "Widgets…"), F = () => desk.Panel.Show("wid") }); l.Add(new Row { T = L("Док і бар…", "Dock and bar…"), F = () => desk.Panel.Show("dock") }); l.Add(new Row { Sep = true });
+                l.Add(new Row { T = L("Закріпити віджети", "Lock the widgets"), On = C.Locked, F = () => { C.Locked = !C.Locked; app.Save(); } });
+                l.Add(new Row { T = L("Сховати іконки робочого столу", "Hide the desktop icons"), On = C.HideIcons, F = () => { C.HideIcons = !C.HideIcons; app.Save(); Sync(); } });
+                l.Add(new Row { Sep = true }); l.Add(new Row { T = L("Вимкнути Yamato", "Turn Yamato off"), F = () => app.P.Quit = true }); break;
+            case "app":
+            {
+                TWin act = T.Wins.Find(w => w.Act);
+                if (act != null)
+                {
+                    nint h = act.H; string path = T.Groups.TryGetValue(act.G, out TGroup g) ? g.Path : "";
+                    if (path != "") l.Add(new Row { T = L("Нове вікно", "New window"), F = () => T.Launch(path) });
+                    l.Add(new Row { T = L("Згорнути", "Minimize"), F = () => T.Do("min", h) }); l.Add(new Row { T = L("Закрити вікно", "Close the window"), F = () => T.Do("close", h) });
+                }
+                else l.Add(new Row { T = L("Налаштування Yamato", "Yamato settings"), F = () => desk.Panel.Show() });
+                break;
+            }
+            case "wall":
+                foreach (var d in Scenes.All) { string k = d.Key; l.Add(new Row { T = C.En ? d.En : d.Ua, On = C.Scene == k, Keep = true, F = () => { C.Scene = k; app.Save(); app.Animate(); } }); }
+                l.Add(new Row { Sep = true }); l.Add(new Row { T = L("Своє фото чи відео…", "Own picture or video…"), F = () => desk.Panel.Show("wall") }); break;
+            case "wid":
+                foreach (Widget w in Widget.All) { string k = w.Key; l.Add(new Row { T = C.En ? w.En : w.Ua, On = desk.Has(k), Keep = true, F = () => desk.Toggle(k) }); }
+                break;
+            case "lang":
+            {
+                var langs = T.Langs; for (int i = 0; i < langs.Count; i++) { int n = i; l.Add(new Row { T = langs[i].Name, On = i == T.Lang, F = () => T.UseLang(n) }); }
+                l.Add(new Row { Sep = true }); l.Add(new Row { T = L("Налаштування мови", "Language settings"), F = () => T.Open("lang") }); break;
+            }
+        }
+        return l;
+    }
+    void Sound(View v, Canvas c, Ui ui, uint a, uint b)
+    {
+        var outs = T.Outs; float w = Width("snd"), h = 108 + (outs.Count > 0 ? 26 + outs.Count * RH : 0) + 8 + RH + 8, x = Math.Clamp(popAx, 8, v.LW - w - 8), y = popAy;
+        Sheet(c, ui, x, y, w, h, a, b); c.Text(L("Звук", "Sound"), x + 18, y + 30, 15, Col.White, 2);
+        float vol = Math.Clamp(T.Vol, 0, 1); bool mute = T.Mute;
+        float mh = ui.Button(c, "pmute", x + 12, y + 50, 36, 36, () => { T.SetMute(!T.Mute); Mark(); }); c.Dot(x + 30, y + 68, 17, Col.A(Col.White, mute ? .3f : .1f + mh * .1f)); c.Icon(mute ? Ico.Mute : Ico.Vol, x + 20, y + 58, 20, Col.White);
+        float sx = x + 60, sw = w - 120, sy = y + 68; float sh = ui.Button(c, "pvol", sx - 8, sy - 14, sw + 16, 28, null, (p, _) => { T.SetVol(Math.Clamp((p * (sw + 16) - 8) / sw, 0, 1)); Mark(); });
+        c.Rect(sx, sy - 3, sw, 6, 3, 0x30FFFFFF); c.Grad(sx, sy - 3, MathF.Max(6, sw * (mute ? 0 : vol)), 6, 3, a, b, 0); c.Dot(sx + sw * (mute ? 0 : vol), sy, 8 + sh * 2, Col.White);
+        c.Text(T.Vol < 0 ? "–" : (int)(vol * 100 + .5f) + "%", x + w - 16, sy + 5, 13, 0xC8FFFFFF, 2, 2);
+        float ry = y + 104;
+        if (outs.Count > 0)
+        {
+            c.Text(L("Виводити звук через", "Play the sound on"), x + 18, ry + 14, 12, 0x90FFFFFF, 2); ry += 26;
+            for (int i = 0; i < outs.Count; i++)
+            {
+                TOut o = outs[i]; string id = o.Id; float hv = ui.Button(c, "po" + i, x + 6, ry, w - 12, RH, () => { T.UseOut(id); Mark(); });
+                c.Rect(x + 6, ry, w - 12, RH, 9, Col.A(Col.White, hv * .14f)); c.Icon(o.Kind == 1 ? Ico.Phones : o.Kind == 2 ? Ico.Screen : Ico.Vol, x + 16, ry + 7, 16, o.Def ? Col.White : 0xA0FFFFFF);
+                c.Text(o.Name, x + 42, ry + 20, 13.5f, o.Def ? Col.White : 0xC8FFFFFF, o.Def ? 2 : 1, 0, w - 80); if (o.Def) c.Icon(Ico.Check, x + w - 32, ry + 7, 16, Col.White); ry += RH;
+            }
+        }
+        c.Rect(x + 14, ry + 4, w - 28, 1, .5f, 0x24FFFFFF); ry += 8;
+        float q = ui.Button(c, "pset", x + 6, ry, w - 12, RH, () => { ClosePop(); T.Open("sound"); }); c.Rect(x + 6, ry, w - 12, RH, 9, Col.A(Col.White, q * .14f)); c.Text(L("Налаштування звуку…", "Sound settings…"), x + 18, ry + 20, 13.5f, Col.White, 1);
+    }
+    void Calendar(View v, Canvas c, Ui ui, uint a, uint b)
+    {
+        DateTime now = DateTime.Today, m = new DateTime(now.Year, now.Month, 1).AddMonths(calM); int weeks = ((((int)m.DayOfWeek + 6) % 7) + DateTime.DaysInMonth(m.Year, m.Month) + 6) / 7;
+        float w = Width("cal"), cell = 36, h = 96 + weeks * cell + (calM != 0 ? 40 : 12), x = Math.Clamp(popAx, 8, v.LW - w - 8), y = popAy; Sheet(c, ui, x, y, w, h, a, b);
+        c.Text(Widget.DateText(C.En, now), x + 18, y + 28, 13, 0xB0FFFFFF, 1, 0, w - 36);
+        c.Text(Widget.Month(C.En, m) + " " + m.Year, x + 18, y + 56, 17, Col.White, 2);
+        float h1 = ui.Button(c, "pcl", x + w - 78, y + 36, 30, 30, () => { calM--; Mark(); }), h2 = ui.Button(c, "pcr", x + w - 44, y + 36, 30, 30, () => { calM++; Mark(); });
+        c.Dot(x + w - 63, y + 51, 14, Col.A(Col.White, .06f + h1 * .14f)); c.Text("‹", x + w - 63, y + 57, 18, Col.White, 2, 1); c.Dot(x + w - 29, y + 51, 14, Col.A(Col.White, .06f + h2 * .14f)); c.Text("›", x + w - 29, y + 57, 18, Col.White, 2, 1);
+        float gx = x + (w - 7 * cell) / 2, gy = y + 76;
+        for (int i = 0; i < 7; i++) c.Text(Widget.Short(C.En, i), gx + i * cell + cell / 2, gy + 12, 11.5f, i >= 5 ? 0x90FFB4B4 : 0x90FFFFFF, 2, 1);
+        int off = ((int)m.DayOfWeek + 6) % 7, days = DateTime.DaysInMonth(m.Year, m.Month);
+        for (int d = 1; d <= days; d++)
+        {
+            int at = off + d - 1; float cx = gx + at % 7 * cell + cell / 2, cy = gy + 22 + at / 7 * cell + cell / 2; bool today = calM == 0 && d == now.Day;
+            if (today) c.Dot(cx, cy, 15, a);
+            c.Text(d.ToString(), cx, cy + 5, 13.5f, today && Col.Lum(a) > .6f ? 0xFF10131C : at % 7 >= 5 ? 0xFFFFC4C4 : Col.White, today ? 3 : 1, 1);
+        }
+        if (calM != 0) { float q = ui.Button(c, "pctd", x + 18, y + h - 34, 90, 26, () => { calM = 0; Mark(); }); c.Text(L("Сьогодні", "Today"), x + 18, y + h - 16, 12.5f, Col.A(Col.White, .7f + q * .3f), 2); }
+    }
+    void BarInput(View v, Ui ui, Ev e, float x, float y, int n)
+    {
+        switch (e)
+        {
+            case Ev.Move:
+                ui.Move(x, y); app.P.Cursor(ui.Hot != "" && ui.Hot != "psheet" ? 1 : 0);
+                if (pop != "" && popV == v && ui.Hot.StartsWith("bm") && pop != ui.Hot.Substring(2) && Array.IndexOf(BarPops, ui.Hot.Substring(2)) >= 0)   // a menu is open: the others open under the pointer
+                { int i = ui.At(x, y); if (i >= 0) ui.Zones[i].Click?.Invoke(); }
+                break;
+            case Ev.Down: if (pop != "" && (popV != v || !InPop(x, y) && y >= BH)) { ClosePop(); break; } ui.Press(x, y); break;
+            case Ev.Up: ui.Release(x, y); break;
+            case Ev.Wheel: if (ui.Hot == "bmsnd" || ui.Hot == "pvol") T.SetVol(Math.Clamp(T.Vol, 0, 1) + n * .04f); break;
+            case Ev.Leave: if (n == 2) ClosePop(); else ui.Leave(); break;
+        }
+    }
+    static readonly string[] BarPops = { "brand", "app", "wall", "wid", "lang", "snd", "cal" };
+
+    /// <summary>tests: made-up data and views that are not windows; a menu open, the mouse somewhere</summary>
+    public void Fake(TaskSys t, View dock, View bar) { T = t; Dock = dock; Bar = bar; none = true; }
+    public void Pose(string kind, View v, string key, float x, float y) { pop = ""; popV = null; if (kind != "") OpenPop(v, kind, key, v == Bar ? x : 0, v == Bar ? BH + 6 : 0); if (kind == "apps") { query = key; popKey = ""; } mx = x; my = y; over = v == Dock && x >= 0; hoverKey = ""; }
+
+    /* ------------------------------------------------ from Desk ------------------------------------------------ */
+    public void Draw(View v, Canvas c, Ui ui) { if (T == null) return; if (v == Dock) DrawDock(v, c, ui); else DrawBar(v, c, ui); }
+    public void Input(View v, Ui ui, Ev e, float x, float y, int n)
+    {
+        if (T == null) return;
+        if (e == Ev.Key && n == 100) { ToggleApps(); return; }
+        if (e is Ev.Key or Ev.Char) { if (pop == "apps") { AppsKey(e, n); if (popV != null) popV.Dirty = true; app.Animate(); } return; }
+        if (e == Ev.Wheel && pop == "apps" && popV == v && InPop(x, y)) { row -= n; v.Dirty = true; app.Animate(); return; }
+        if (e == Ev.Down && pop != "" && popV != v) ClosePop();
+        if (v == Dock) DockInput(v, ui, e, x, y, n); else BarInput(v, ui, e, x, y, n);
+        v.Dirty = true; app.Animate();
+    }
+}

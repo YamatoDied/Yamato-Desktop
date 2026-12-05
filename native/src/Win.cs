@@ -185,7 +185,7 @@ sealed unsafe partial class Win : Platform
     }
     readonly Dx dx = new(); readonly Dictionary<View, Dx.Chain> chains = new();
     public override uint Fb(View v) => chains.TryGetValue(v, out Dx.Chain c) ? c.Out.Fb : 0;
-    public override void Close(View v) { if (v.Wnd == 0) return; byWnd.Remove(v.Wnd); if (chains.Remove(v, out Dx.Chain ch)) { W32.wglMakeCurrent(helperDc, rc); dx.Free(ch); } W32.wglMakeCurrent(helperDc, rc); W32.ReleaseDC(v.Wnd, v.Dc); if (W32.IsWindow(v.Wnd)) W32.DestroyWindow(v.Wnd); if (v == panel) { panel = null; panelWnd = 0; } v.Wnd = v.Dc = 0; }
+    public override void Close(View v) { if (v.Wnd == 0) return; CloseOver(v); byWnd.Remove(v.Wnd); if (chains.Remove(v, out Dx.Chain ch)) { W32.wglMakeCurrent(helperDc, rc); dx.Free(ch); } W32.wglMakeCurrent(helperDc, rc); W32.ReleaseDC(v.Wnd, v.Dc); if (W32.IsWindow(v.Wnd)) W32.DestroyWindow(v.Wnd); if (v == panel) { panel = null; panelWnd = 0; } v.Wnd = v.Dc = 0; }
     public override string Where(View v)
     {
         if (v.Wnd == 0) return "no window"; var s = new System.Text.StringBuilder();

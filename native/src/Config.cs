@@ -8,6 +8,8 @@ namespace Yamato;
 
 /// <summary>a widget on a monitor: its place in the grid of blocks and its size</summary>
 sealed class Place { public string Key, Mon = ""; public int X, Y, W = 1, H = 1; }
+/// <summary>something in the dock: a program (its id in the list, name and path kept here, so it shows before the list is read) or a button "@run" (where the open programs stand), "@add", "@set", "@hide"</summary>
+sealed class Pin { public string Id = "", Name = "", Path = ""; public bool Sys => Id.StartsWith('@'); }
 
 /// <summary>The settings (core.json next to the settings of the web version). On the first start the wallpaper, the colours and the language are taken from there.</summary>
 sealed class Config
@@ -17,6 +19,8 @@ sealed class Config
     public readonly List<string> Tasks = new(); public readonly List<bool> Done = new(); public string Note = "";
     public double WLat = double.NaN, WLon = double.NaN; public string WCity = ""; public bool WF;   // the weather place (NaN = by the IP address) and Fahrenheit
     public string Html = ""; public bool HtmlAuto;   // the web version this program took over: its exe (to give the desktop back) and whether it started with Windows
+    // the dock and the top bar (Shell.cs): on / off, hide the dock until the mouse comes, show open programs, grow under the mouse, icon size; hide the Windows taskbar / the desktop icons; Seeded = the first programs were pinned
+    public bool DockOn = true, BarOn, DockAuto, DockWins = true, DockMag = true, HideBar, HideIcons, Seeded; public int DockSize = 46; public readonly List<Pin> Pins = new();
     string file; bool fresh; public bool Fresh => fresh;
     const int Ver = 3;   // 1: made only by the first tests, built again from state.json. 2: places in whole blocks (now in steps of Desk.K per block)
 
@@ -30,7 +34,8 @@ sealed class Config
         file = Path.Combine(dir, "core.json"); JsonObject o = Read(file) ?? Read(file + ".bak");
         if (o != null) { Html = S(o["html"], ""); HtmlAuto = B(o["htmlAuto"], false); }
         int ver = o == null ? 0 : I(o["v"], 1, 0, 99);
-        if (ver < 2) { fresh = true; Import(Read(Path.Combine(dir, "state.json")), dir); return; }
+        if (ver < 2) { fresh = true; Import(Read(Path.Combine(dir, "state.json")), dir); Dock(null, dir); return; }
+        Dock(o["dock"] as JsonObject, dir);
         int bk = ver < 3 ? Desk.K : 1;   // version 2 counted the places in whole blocks
         En = S(o["lang"], "uk") == "en"; Scene = Scenes.Find(S(o["scene"], "glass")).Key; Own = S(o["own"], ""); Fit = I(o["fit"], 0, 0, 2); Fps = I(o["fps"], 240, 15, 240); Dim = I(o["dim"], 0, 0, 80); Eco = B(o["eco"], true); H12 = B(o["h12"], false); Sec = B(o["sec"], false);
         Music = B(o["music"], true); Glow = B(o["glow"], true); Sync = B(o["sync"], true); Locked = B(o["lock"], false); Palette = S(o["pal"], "scene"); C1 = Col.Hex(S(o["c1"], ""), C1); C2 = Col.Hex(S(o["c2"], ""), C2); Note = S(o["note"], "");
@@ -39,6 +44,28 @@ sealed class Config
         if (o["w"] is JsonArray w) foreach (JsonNode n in w) if (n is JsonObject p) Places.Add(new Place { Key = S(p["k"], ""), Mon = S(p["m"], ""), X = I(p["x"], 0, 0, 240) * bk, Y = I(p["y"], 0, 0, 160) * bk, W = I(p["w"], 1, 1, 4), H = I(p["h"], 1, 1, 4) });
         if (o["wx"] is JsonObject wx) Weather(wx);
         if (o["tasks"] is JsonArray q) foreach (JsonNode n in q) { string s = S(n, ""); if (s.Length > 1) { Tasks.Add(s.Substring(1)); Done.Add(s[0] == '+'); } }
+    }
+    /// <summary>the dock: from core.json, or the first time from the web version (state.json "pn" and its pins in dock.json; the ids are the same)</summary>
+    void Dock(JsonObject d, string dir)
+    {
+        if (d != null)
+        {
+            DockOn = B(d["on"], true); BarOn = B(d["bar"], false); DockAuto = B(d["auto"], false); DockWins = B(d["wins"], true); DockMag = B(d["mag"], true); HideBar = B(d["hb"], false); HideIcons = B(d["hi"], false); Seeded = B(d["seeded"], false); DockSize = I(d["size"], 46, 32, 72);
+            if (d["pins"] is JsonArray a) foreach (JsonNode n in a) { if (n is JsonArray p && p.Count >= 3) Pins.Add(new Pin { Id = S(p[0], ""), Name = S(p[1], ""), Path = S(p[2], "") }); else if (S(n, "") is string s && s.StartsWith('@')) Pins.Add(new Pin { Id = s }); }
+            return;
+        }
+        try
+        {
+            if (Read(Path.Combine(dir, "state.json")) is JsonObject s && s["pn"] is JsonObject pn) { DockOn = S(pn["f"], "dock") == "dock"; BarOn = B(pn["b"], false); DockAuto = B(pn["a"], false); DockWins = B(pn["w"], true); }
+            if (Read(Path.Combine(dir, "dock.json")) is JsonObject k && k["pins"] is JsonArray l)
+            {
+                foreach (JsonNode n in l) { string id = S(n, ""); if (id == "@cc") id = "@set"; if (id == "" || id == "@edit" || Pins.Exists(p => p.Id == id)) continue; Pins.Add(new Pin { Id = id }); }   // names and paths come with the list of programs
+                Seeded = true;
+            }
+            if (OperatingSystem.IsWindows()) { using var r = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\YamatoDesktop"); if (r?.GetValue("HideTaskbar") is int hb) HideBar = hb == 1; if (r?.GetValue("HideIcons") is int hi) HideIcons = hi == 1; }
+            Log.Add($"dock from the web version: on {DockOn}, bar {BarOn}, {Pins.Count} things in it");
+        }
+        catch (Exception e) { Log.Add("dock import: " + e.Message); }
     }
     void Weather(JsonObject w) { double D(JsonNode n) { try { return n == null ? double.NaN : (double)n; } catch (Exception) { return double.NaN; } } WLat = D(w["lat"]); WLon = D(w["lon"]); WCity = S(w["city"], ""); WF = S(w["unit"], "C") == "F"; if (double.IsNaN(WLat) || double.IsNaN(WLon)) { WLat = WLon = double.NaN; WCity = ""; } }
     void MonTune(string key, JsonArray a) => Tunes[key] = new Tune { Speed = I(a[0], 100, 0, 300) / 100f, Zoom = I(a[1], 100, 50, 200) / 100f, Sat = I(a[2], 100, 0, 200) / 100f, Bright = I(a[3], 100, 20, 160) / 100f, C1 = Col.White, C2 = Col.White };
@@ -83,10 +110,12 @@ sealed class Config
         var w = new JsonArray(); foreach (Place p in Places) w.Add((JsonNode)new JsonObject { ["k"] = p.Key, ["m"] = p.Mon, ["x"] = p.X, ["y"] = p.Y, ["w"] = p.W, ["h"] = p.H });
         var wxo = new JsonObject { ["city"] = WCity, ["unit"] = WF ? "F" : "C" }; if (!double.IsNaN(WLat)) { wxo["lat"] = WLat; wxo["lon"] = WLon; }
         var q = new JsonArray(); for (int i = 0; i < Tasks.Count; i++) q.Add((JsonNode)JsonValue.Create((Done[i] ? "+" : "-") + Tasks[i]));
+        var pins = new JsonArray(); foreach (Pin p in Pins) pins.Add(p.Sys ? (JsonNode)JsonValue.Create(p.Id) : new JsonArray(p.Id, p.Name, p.Path));
+        var dock = new JsonObject { ["on"] = DockOn, ["bar"] = BarOn, ["auto"] = DockAuto, ["wins"] = DockWins, ["mag"] = DockMag, ["hb"] = HideBar, ["hi"] = HideIcons, ["seeded"] = Seeded, ["size"] = DockSize, ["pins"] = pins };
         var o = new JsonObject
         {
             ["v"] = Ver, ["html"] = Html, ["htmlAuto"] = HtmlAuto, ["lang"] = En ? "en" : "uk", ["scene"] = Scene, ["own"] = Own, ["fit"] = Fit, ["fps"] = Fps, ["dim"] = Dim, ["eco"] = Eco, ["h12"] = H12, ["sec"] = Sec, ["music"] = Music, ["glow"] = Glow, ["sync"] = Sync, ["lock"] = Locked, ["pal"] = Palette,
-            ["c1"] = "#" + (C1 & 0xFFFFFF).ToString("x6"), ["c2"] = "#" + (C2 & 0xFFFFFF).ToString("x6"), ["note"] = Note, ["mon"] = mon, ["tune"] = tune, ["w"] = w, ["tasks"] = q, ["wx"] = wxo
+            ["c1"] = "#" + (C1 & 0xFFFFFF).ToString("x6"), ["c2"] = "#" + (C2 & 0xFFFFFF).ToString("x6"), ["note"] = Note, ["mon"] = mon, ["tune"] = tune, ["w"] = w, ["tasks"] = q, ["wx"] = wxo, ["dock"] = dock
         };
         try { string t = file + ".tmp"; File.WriteAllText(t, o.ToJsonString()); if (File.Exists(file)) File.Copy(file, file + ".bak", true); File.Move(t, file, true); fresh = false; }
         catch (Exception e) { Log.Add("settings not saved: " + e.Message); }
