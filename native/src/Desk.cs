@@ -39,15 +39,18 @@ sealed class Desk
     {
         spots.Clear(); if (App.Views.Count == 0) return;
         if (C.Fresh && C.Places.Count == 0) First();
+        bool seated = false;
         foreach (Place p in new List<Place>(C.Places))
         {
             View v = ViewOf(p); Grid g = GridOf(v); p.W = Math.Min(p.W, g.Nx); p.H = Math.Min(p.H, g.Ny);
+            if (p.X == -1 && p.Y == -1) { seated = true; if (p.Key == "clock") { p.X = Math.Max(0, (g.Nx - p.W) / 2); p.Y = g.Ny > 3 ? 1 : 0; } else { p.X = Math.Max(0, (g.Nx - p.W) / 2); p.Y = g.Ny - p.H; } }   // taken from the web version: the clock on top, the rest at the bottom
             if (Free(v, g, p.X, p.Y, p.W, p.H, p)) continue;
             if (Near(v, p.X, p.Y, p.W, p.H, p, out int x, out int y)) { p.X = x; p.Y = y; continue; }
             Widget w = Widget.Get(p.Key); (int w, int h) s = w != null ? (w.Sizes[0].w, w.Sizes[0].h) : (1, 1);   // no room in its size: the smallest one
             if (Near(v, p.X, p.Y, s.w, s.h, p, out x, out y)) { p.X = x; p.Y = y; p.W = s.w; p.H = s.h; }
             else { p.X = -100; p.Y = -100; }   // the screen is full: it waits off the grid (kept in the settings, not drawn) until there is room
         }
+        if (seated) App.Save();
         App.Changed();
     }
     void First()
@@ -137,6 +140,7 @@ sealed class Desk
     public void Input(View v, Ev e, float x, float y, int n)
     {
         Ui Ui = v.Ui ??= new Ui(App); if (v == Panel.View) { Panel.Input(Ui, e, x, y, n); return; }
+        Seen[(int)e]++;
         switch (e)
         {
             case Ev.Move:
@@ -159,6 +163,7 @@ sealed class Desk
             case Ev.Leave: if (menu != null && n == 1) { menu = null; App.Changed(); } Ui.Leave(); App.Animate(); App.Changed(); break;
         }
     }
+    public readonly int[] Seen = new int[8];   // the report: mouse events the widgets got, by kind (Ev)
     public void Step(float dt) { foreach (View v in App.Views) v.Ui?.Step(dt); Panel.View?.Ui?.Step(dt); }
     int sec = -1;
     /// <summary>twice a second: what the widgets show may have changed</summary>
@@ -175,6 +180,8 @@ sealed class Desk
             case "quit": App.P.Quit = true; break;
             case "next": { int i = Array.FindIndex(Scenes.All, d => d.Key == C.Scene); C.Scene = Scenes.All[(i + 1) % Scenes.All.Length].Key; App.Save(); App.Animate(); break; }
             case "lock": C.Locked = !C.Locked; App.Save(); break;
+            case "auto": App.P.Autostart = !App.P.Autostart; break;
+            case "web": C.Save(); if (App.P.GiveBack(C)) App.P.Quit = true; break;
         }
     }
 }

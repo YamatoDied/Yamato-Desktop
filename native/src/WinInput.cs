@@ -168,12 +168,13 @@ sealed unsafe partial class Win
         return false;
     }
     W32.NID Nid() { var d = new W32.NID { Size = sizeof(W32.NID), Wnd = helper, Id = 1, Flags = 7, Msg = 0x8003, Icon = W32.LoadIconW(W32.GetModuleHandleW(null), 32512) }; if (d.Icon == 0) d.Icon = W32.LoadIconW(0, 32512); "Yamato Core".AsSpan().CopyTo(new Span<char>(d.Tip, 128)); return d; }
-    void Tray(uint what) { W32.NID d = Nid(); W32.Shell_NotifyIconW(what, ref d); }
-    public Func<string, string, string> Word = (a, b) => a;
+    void Tray(uint what) { W32.NID d = Nid(); if (!W32.Shell_NotifyIconW(what, ref d) && what == 0) Log.Add("the tray icon was not added"); }
+    public Func<string, string, string> Word = (a, b) => a; public Func<bool> Locked = () => false;
     void Menu()
     {
-        nint m = W32.CreatePopupMenu(); W32.AppendMenuW(m, 0, 1, Word("Налаштування", "Settings")); W32.AppendMenuW(m, 0, 2, Word("Наступні шпалери", "Next wallpaper")); W32.AppendMenuW(m, 0, 3, Word("Закріпити віджети", "Lock the widgets")); W32.AppendMenuW(m, 0x800, 0, null); W32.AppendMenuW(m, 0, 4, Word("Вийти", "Exit"));
-        W32.GetCursorPos(out W32.POINT p); W32.SetForegroundWindow(helper); int n = W32.TrackPopupMenu(m, 0x100, p.X, p.Y, 0, helper, 0); W32.DestroyMenu(m); if (n > 0) Command(n == 1 ? "panel" : n == 2 ? "next" : n == 3 ? "lock" : "quit");
+        nint m = W32.CreatePopupMenu(); W32.AppendMenuW(m, 0, 1, Word("Налаштування", "Settings")); W32.AppendMenuW(m, 0, 2, Word("Наступні шпалери", "Next wallpaper")); W32.AppendMenuW(m, Locked() ? 8u : 0, 3, Word("Закріпити віджети", "Lock the widgets"));
+        W32.AppendMenuW(m, Autostart ? 8u : 0, 5, Word("Запускати разом із Windows", "Start with Windows")); W32.AppendMenuW(m, 0x800, 0, null); W32.AppendMenuW(m, 0, 6, Word("Повернути HTML-версію", "Back to the web version")); W32.AppendMenuW(m, 0, 4, Word("Вийти", "Exit"));
+        W32.GetCursorPos(out W32.POINT p); W32.SetForegroundWindow(helper); int n = W32.TrackPopupMenu(m, 0x100, p.X, p.Y, 0, helper, 0); W32.DestroyMenu(m); if (n > 0) Command(n switch { 1 => "panel", 2 => "next", 3 => "lock", 5 => "auto", 6 => "web", _ => "quit" });
     }
 
     /* ------------------------------------------------ twice a second ------------------------------------------------ */
@@ -212,5 +213,5 @@ sealed unsafe partial class Win
     {
         nint h = W32.FindWindowW("YamatoCoreWnd", "Yamato Core"); if (h == 0) return true; W32.PostMessageW(h, 0x8002, cmd == "quit" ? 1 : cmd == "next" ? 2 : 0, 0); return false;
     }
-    public override void Dispose() { Tray(2); if (hook != 0) W32.UnhookWindowsHookEx(hook); if (worker != 0) W32.SendMessageTimeoutW(progman, 0x052C, 0, 0, 0, 200, out _); }
+    public override void Dispose() { if (chains.Count == 0) dx.Stop(); Tray(2); if (hook != 0) W32.UnhookWindowsHookEx(hook); if (worker != 0) W32.SendMessageTimeoutW(progman, 0x052C, 0, 0, 0, 200, out _); }
 }

@@ -8,14 +8,20 @@ namespace Yamato;
 sealed unsafe class App
 {
     public readonly Platform P; public readonly Config C = new(); public List<View> Views = new(); public Atlas Font; public Desk Desk; public readonly Stopwatch Clock = Stopwatch.StartNew();
-    public double Now => Clock.Elapsed.TotalSeconds; double lastStep, checkAt, animTo, saveAt, mouseAt = -100; public Picture Own; public bool Battery, NoSave, Report;
+    public double Now => Clock.Elapsed.TotalSeconds; double lastStep, checkAt, animTo, saveAt, mouseAt = -100; public Picture Own; public bool Battery, NoSave, Report, KeepWeb;
     public App(Platform p) { P = p; }
 
     public bool Start(bool hidden)
     {
         Log.Open(P.DataDir); if (!P.Start(hidden)) return false;
         Scenes.Init(); Post.Init(); Canvas.Init(); C.Load(P.DataDir); Font = new Atlas(P.Fonts(out List<string> spare), spare); Font.Init();
-        Own = new Picture(); Desk = new Desk(this); P.Input = Desk.Input; P.Hit = Desk.Hit; P.Command = Desk.Command;
+        Own = new Picture(); Desk = new Desk(this); P.Input = Desk.Input; P.Hit = Desk.Hit; P.Command = Desk.Command; if (P is Win w) { w.Word = C.T; w.Locked = () => C.Locked; }
+        if (!hidden && !KeepWeb)
+        {
+            string was = C.Html; bool auto = C.HtmlAuto; P.TakeOver(C);
+            if (C.Fresh && !Report) { P.Autostart = true; Log.Add("starts with Windows now"); }   // the first real start: this program replaces the web version
+            if (C.Html != was || C.HtmlAuto != auto) Save();
+        }
         return true;
     }
     public void Monitors()
@@ -44,12 +50,14 @@ sealed unsafe class App
             all.Clear(); all.AddRange(Views); if (Desk.Panel.View != null) all.Add(Desk.Panel.View);
             foreach (View v in all)
             {
-                if (v.Dc == 0 || v.Covered) continue; bool anim = now < animTo || Desk.Moving(v);
-                bool live = SceneOf(v) != "own" || Own.Moving; int top = anim ? Math.Max(60, C.Fps) : C.Fps; if (Battery && C.Eco) top = Math.Min(top, anim ? 60 : 30);
+                if (v.Dc == 0 || v.Covered && v.Frames > 0) continue;   // one frame even under a window: when it goes away the desktop is ours at once
+                bool anim = now < animTo || Desk.Moving(v);
+                bool live = SceneOf(v) != "own" || Own.Pending || v.OwnGen != Own.Gen;   // own film: only when a new frame came
+                int top = anim ? Math.Max(60, C.Fps) : C.Fps; if (Battery && C.Eco) top = Math.Min(top, anim ? 60 : 30);
                 double gap = 1.0 / Math.Min(top, Math.Max(30, v.Hz)), due = v.Last + gap;
                 if (!live && !anim && !v.Dirty) continue;
                 if (now < due - .0006) { next = Math.Min(next, due); continue; }
-                v.Last = now - due > gap ? now : due; P.Current(v); Frame(v, now, live);
+                v.Last = now - due > gap ? now : due; P.Current(v); Frame(v, now, live, P.Fb(v));
                 if (Report && v.Probe == null && now > 4 && Views.Contains(v)) { v.Probe = ReadBack(v); v.ProbeAt = now; }
                 P.Swap(v); next = Math.Min(next, v.Last + gap);
             }
@@ -59,7 +67,7 @@ sealed unsafe class App
         if (saveAt > 0) C.Save();
         if (Report)
         {
-            using var me = Process.GetCurrentProcess(); Log.Add($"report: {Now:0.0} s, private {me.PrivateMemorySize64 >> 20} MB, working set {me.WorkingSet64 >> 20} MB, threads {me.Threads.Count}");
+            using var me = Process.GetCurrentProcess(); Log.Add($"report: {Now:0.0} s, private {me.PrivateMemorySize64 >> 20} MB, working set {me.WorkingSet64 >> 20} MB, threads {me.Threads.Count}; widgets got: moves {Desk.Seen[0]}, presses {Desk.Seen[1]}, releases {Desk.Seen[2]}, right clicks {Desk.Seen[3]}, wheel {Desk.Seen[4]}, leaves {Desk.Seen[5]}");
             foreach (View v in Views) Log.Add($"report {v.Id} {v.W}x{v.H} main {v.Main}: frames {v.Frames}, covered now {v.Covered} (last by {v.CoverBy}), quality {v.Q:0.00}, gpu {v.GpuMs:0.00} ms; {P.Where(v)}; screen check: {(v.Seen == "" ? "not done" : v.Seen)}");
         }
         Desk.Panel.Close(); Desk.Data.Stop(); foreach (View v in Views) { P.Current(v); P.Close(v); }
@@ -95,7 +103,7 @@ sealed unsafe class App
         float s = (float)Math.Min(1, (now - smAt) * 2.5); if (v == Views[0] || Views[0].Covered) { smx += (tx - smx) * s; smy += (ty - smy) * s; smAt = now; }
         if (live || !v.SceneOk || key == "own")
         {
-            if (key == "own" && Own.Ready(C.Own)) { v.Scene.Fit(v.W, v.H); v.Scene.Use(); Post.Picture(Own.Tex, Own.W, Own.H, v.W, v.H, C.Fit, true, 1); }
+            if (key == "own" && Own.Ready(C.Own)) { v.Scene.Fit(v.W, v.H); v.Scene.Use(); Post.Picture(Own.Tex, Own.W, Own.H, v.W, v.H, C.Fit, true, 1); v.OwnGen = Own.Gen; }
             else
             {
                 var d = Scenes.Find(key == "own" ? "glass" : key); float q = MathF.Min(1, MathF.Max(.6f, d.Q * 1.6f)) * v.Q * MathF.Min(1, MathF.Sqrt(2073600f / (v.W * v.H)));

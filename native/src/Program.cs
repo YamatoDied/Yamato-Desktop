@@ -45,7 +45,7 @@ static unsafe class Program
         if (Has("--sys")) return Test.SysInfo(p);
         if (Has("--desk")) return Test.Desktop(p, Arg("--desk", "out"), Arg("--scene", "glass"));
         string cmd = Has("--quit") ? "quit" : Has("--next") ? "next" : "panel"; if (!p.Single(cmd) || cmd == "quit") return 0;
-        var app = new App(p); if (!app.Start(false)) { Log.Add("no OpenGL 3.3: the program cannot draw"); return 1; }
+        var app = new App(p) { KeepWeb = Has("--keep-web"), Report = Has("--for") }; if (!app.Start(false)) { Log.Add("no OpenGL 3.3: the program cannot draw"); return 1; }
         if (int.TryParse(Arg("--for", ""), out int sec)) { var t = new System.Threading.Timer(_ => p.Quit = true, null, sec * 1000, -1); app.Report = true; GC.KeepAlive(t); app.Run(); GC.KeepAlive(t); } else app.Run();
         return 0;
     }

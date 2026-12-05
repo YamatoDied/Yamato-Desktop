@@ -19,7 +19,7 @@ abstract class Film : IDisposable
     protected bool Wait(double at) { double d; while (!Stop && ((d = at - clock.Elapsed.TotalSeconds) > .001 || Pause)) { Thread.Sleep((int)Math.Clamp(d * 1000, 1, 40)); if (Pause) Shift = true; } return !Stop; }
     protected bool Shift; protected double Time => clock.Elapsed.TotalSeconds;
     protected void Put(ref byte[] frame) { lock (Gate) { (Ready, frame) = (frame, Ready ?? Spare); Spare = null; fresh = true; } }
-    bool fresh;
+    bool fresh; public bool HasNew { get { lock (Gate) return fresh; } }
     public unsafe bool Take(Action<nint> use) { lock (Gate) { if (!fresh || Ready == null) return false; fresh = false; fixed (byte* p = Ready) use((nint)p); return true; } }
     public virtual void Dispose() { Stop = true; }
 }
@@ -27,7 +27,9 @@ abstract class Film : IDisposable
 /// <summary>The user's own wallpaper: a picture or a film.</summary>
 sealed unsafe class Picture
 {
-    public int W, H; public bool Moving; string path; Film film; uint img, ty, tuv, prog;
+    public int W, H, Gen; public bool Moving; string path;
+    /// <summary>something new to show: a film frame waits, a picture is still loading, or it failed (the scene shown instead moves)</summary>
+    public bool Pending => film != null ? film.HasNew || Error != null : Moving || Error != null; Film film; uint img, ty, tuv, prog;
     public uint Tex => film != null ? rgb.Tex : img;
     int uC; readonly Target rgb = new(); Pix wait; volatile bool busy; public string Error;
     static readonly string[] films = { ".mp4", ".webm", ".mkv", ".mov", ".avi", ".m4v", ".wmv" };
@@ -45,7 +47,7 @@ sealed unsafe class Picture
             else { busy = true; ThreadPool.QueueUserWorkItem(_ => { try { wait = Decoder.File(p, 4096); } catch (Exception e) { Error = e.Message; } busy = false; }); Moving = true; }
         }
         if (film != null) { if (film.Error != null && Error == null) { Error = film.Error; Moving = false; Log.Add("video: " + Error); } Upload(); return W > 0 && rgb.Tex != 0; }
-        if (wait != null) { img = Load(wait, true); W = wait.W; H = wait.H; wait = null; Moving = false; }
+        if (wait != null) { img = Load(wait, true); W = wait.W; H = wait.H; wait = null; Moving = false; Gen++; }
         else if (!busy && img == 0) Moving = false;
         return img != 0;
     }
@@ -67,7 +69,7 @@ sealed unsafe class Picture
             }
             GL.Bind(0, ty); GL.TexSubImage2D(GL.TEXTURE_2D, 0, 0, 0, w, h, GL.RED, GL.UBYTE, (void*)p); GL.Bind(0, tuv); GL.TexSubImage2D(GL.TEXTURE_2D, 0, 0, 0, w / 2, h / 2, GL.RG, GL.UBYTE, (void*)(p + w * h));
         });
-        if (!got) return;
+        if (!got) return; Gen++;
         if (prog == 0)
         {
             prog = GL.Program(Scenes.VS, "#version 330 core\nout vec4 o; uniform sampler2D Y, U; uniform vec2 C; void main(){ vec2 u = gl_FragCoord.xy*C; float y = (texture(Y, u).r - .0627)*1.1644; vec2 c = texture(U, u).rg - .5; o = vec4(y + 1.7927*c.y, y - .2132*c.x - .5329*c.y, y + 2.1124*c.x, 1.0); }");

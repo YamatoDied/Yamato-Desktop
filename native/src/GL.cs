@@ -47,6 +47,8 @@ static unsafe class GL
     public static delegate* unmanaged<uint, byte*> GetString;
     public static delegate* unmanaged<uint> GetError;
     public static delegate* unmanaged<void> Finish, Flush;
+    public static delegate* unmanaged<int, int, int, int, int, int, int, int, uint, uint, void> BlitFramebuffer;
+    public const uint READ_FRAMEBUFFER = 0x8CA8, DRAW_FRAMEBUFFER = 0x8CA9;
 
     public static string Load(Func<string, nint> get)
     {
@@ -78,6 +80,7 @@ static unsafe class GL
         Viewport = (delegate* unmanaged<int, int, int, int, void>)F("glViewport"); Scissor = (delegate* unmanaged<int, int, int, int, void>)F("glScissor"); ClearColor = (delegate* unmanaged<float, float, float, float, void>)F("glClearColor");
         PixelStorei = (delegate* unmanaged<uint, int, void>)F("glPixelStorei"); ReadPixels = (delegate* unmanaged<int, int, int, int, uint, uint, void*, void>)F("glReadPixels");
         GetString = (delegate* unmanaged<uint, byte*>)F("glGetString"); GetError = (delegate* unmanaged<uint>)F("glGetError"); Finish = (delegate* unmanaged<void>)F("glFinish"); Flush = (delegate* unmanaged<void>)F("glFlush");
+        BlitFramebuffer = (delegate* unmanaged<int, int, int, int, int, int, int, int, uint, uint, void>)F("glBlitFramebuffer");
         return miss;
     }
 

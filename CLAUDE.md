@@ -84,6 +84,8 @@ The user writes in Ukrainian; answer in Ukrainian, short and plain.
 - P/Invoke structs with `fixed char` need `CharSet = CharSet.Unicode`, else .NET marshals chars as 1 byte (the monitor name was `\`, Hz read wrong).
 - COM / WinRT calls in a test must run on a non-STA thread like the data thread, else every async call waits for its timeout (the player took 19 s).
 - Linux code only compiles here (no Linux, no WSL): say so when reporting.
+- Windows 11 24H2+ (this PC is 26200): `Progman` has `WS_EX_NOREDIRECTIONBITMAP`, so a plain OpenGL child window behind the icons is NEVER visible (it draws fine, the screen shows the Windows wallpaper). Frames go through `WinPresent.cs`: GL draws into a D3D11 texture (WGL_NV_DX_interop), a DXGI flip swap chain shows it. Check with `--for N`: "screen check: 9 of 9 points match".
+- Native stage 1 (2026-12-05, on the real desktop): the core takes the desktop from YamatoDesktop.exe (`POST /__quit`, Run entry moved to `YamatoCore`, path kept in core.json `html`; tray "Повернути HTML-версію"). core.json `v` < 2 = made by tests: imported again from state.json. Computer use: the screenshot tool hides other windows only for the picture, the core still sees the main monitor covered (Claude is maximized there): test mouse on monitor 2 (`\\.\DISPLAY1`, left of the main one). Clicks need `yamatocore.exe` in the allowlist (its invisible cursor pad lies under the pointer).
 
 ## Next ideas (agreed with the user)
 Done: square widgets (calendar, reminders, face, rings, now playing, weather, batteries), AURORA look, new move mode.

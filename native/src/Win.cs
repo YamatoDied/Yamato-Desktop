@@ -132,7 +132,8 @@ sealed unsafe partial class Win : Platform
         nint lib = W32.LoadLibraryW("opengl32.dll");
         string miss = GL.Load(n => { nint p = W32.wglGetProcAddress(n); return p is > 3 or < -1 ? p : W32.GetProcAddress(lib, n); });
         if (miss != "") { Log.Add("OpenGL 3.3 is missing: " + miss); return false; }
-        helperDc = dc; Vsync(0); timer = W32.CreateWaitableTimerExW(0, null, 2, 0x1F0003); if (timer == 0) timer = W32.CreateWaitableTimerExW(0, null, 0, 0x1F0003);   // 2 = high resolution
+        helperDc = dc; Vsync(0);
+        if (!hidden && !dx.Start(n => W32.wglGetProcAddress(n))) Log.Add("frames are shown the old way (an OpenGL window): on Windows 11 24H2+ the wallpaper stays invisible"); timer = W32.CreateWaitableTimerExW(0, null, 2, 0x1F0003); if (timer == 0) timer = W32.CreateWaitableTimerExW(0, null, 0, 0x1F0003);   // 2 = high resolution
         if (!hidden) StartInput(inst);
         return true;
     }
@@ -178,9 +179,13 @@ sealed unsafe partial class Win : Platform
         v.Wnd = W32.CreateWindowExW(EX, "YamatoCoreWnd", "Yamato Core", CHILD | VISIBLE | CLIPS, p.X, p.Y, v.W, v.H, worker, 0, W32.GetModuleHandleW(null), 0);
         if (v.Wnd == 0) { Log.Add("no window: error " + Marshal.GetLastPInvokeError()); return; }
         W32.SetWindowPos(v.Wnd, 0, p.X, p.Y, v.W, v.H, 0x10);
-        v.Dc = W32.GetDC(v.Wnd); Format(v.Dc); byWnd[v.Wnd] = v; Current(v); Vsync(0);
+        v.Dc = W32.GetDC(v.Wnd); byWnd[v.Wnd] = v;
+        if (dx.Ok) { W32.wglMakeCurrent(helperDc, rc); Dx.Chain c = dx.Make(v.Wnd, v.W, v.H); if (c != null) { chains[v] = c; return; } }
+        Format(v.Dc); Current(v); Vsync(0);
     }
-    public override void Close(View v) { if (v.Wnd == 0) return; byWnd.Remove(v.Wnd); W32.wglMakeCurrent(helperDc, rc); W32.ReleaseDC(v.Wnd, v.Dc); if (W32.IsWindow(v.Wnd)) W32.DestroyWindow(v.Wnd); if (v == panel) { panel = null; panelWnd = 0; } v.Wnd = v.Dc = 0; }
+    readonly Dx dx = new(); readonly Dictionary<View, Dx.Chain> chains = new();
+    public override uint Fb(View v) => chains.TryGetValue(v, out Dx.Chain c) ? c.Out.Fb : 0;
+    public override void Close(View v) { if (v.Wnd == 0) return; byWnd.Remove(v.Wnd); if (chains.Remove(v, out Dx.Chain ch)) { W32.wglMakeCurrent(helperDc, rc); dx.Free(ch); } W32.wglMakeCurrent(helperDc, rc); W32.ReleaseDC(v.Wnd, v.Dc); if (W32.IsWindow(v.Wnd)) W32.DestroyWindow(v.Wnd); if (v == panel) { panel = null; panelWnd = 0; } v.Wnd = v.Dc = 0; }
     public override string Where(View v)
     {
         if (v.Wnd == 0) return "no window"; var s = new System.Text.StringBuilder();
@@ -190,8 +195,8 @@ sealed unsafe partial class Win : Platform
         return $"build {W32.Build}, raised {raised}, window{s}; in {W32.Class(top)} from the front: {string.Join(", ", order)}; visible {W32.IsWindowVisible(v.Wnd)}";
     }
     public override uint ScreenPixel(int x, int y) { nint dc = W32.GetDC(0); uint c = W32.GetPixel(dc, x, y); W32.ReleaseDC(0, dc); return c == 0xFFFFFFFF ? c : (c & 0xFF) << 16 | (c & 0xFF00) | (c >> 16 & 0xFF); }
-    public override void Current(View v) => W32.wglMakeCurrent(v == null || v.Dc == 0 ? helperDc : v.Dc, rc);
-    public override void Swap(View v) => W32.SwapBuffers(v.Dc);
+    public override void Current(View v) => W32.wglMakeCurrent(v == null || v.Dc == 0 || chains.ContainsKey(v) ? helperDc : v.Dc, rc);
+    public override void Swap(View v) { if (chains.TryGetValue(v, out Dx.Chain c)) dx.Show(c); else W32.SwapBuffers(v.Dc); }
     public override void Pump(double ms)
     {
         while (W32.PeekMessageW(out W32.MSG m, 0, 0, 0, 1)) { if (m.M == 0x12) { Quit = true; return; } W32.TranslateMessage(ref m); W32.DispatchMessageW(ref m); }
