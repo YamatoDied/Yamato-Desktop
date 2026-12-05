@@ -27,9 +27,11 @@ ok(d === 0, 'braces balanced in YamatoHost.cs (rough check, strings/comments str
 // 3. no miner anywhere in the release (code, pages, installer, docs)
 {
   const bad = /xmrig|monero|stratum|randomx|hashrate|\/__mining|mining\.(js|css)/i, hits = [];
+  // CleanOldMiner() in YamatoHost.cs is the code that DELETES the miner left by an old in-app update: it has to name it, so it is cut out before the check
+  const text = (p, n) => { let t = fs.readFileSync(p, 'utf8'); if (n === 'YamatoHost.cs') t = t.replace(/\/\/ Release 1\.4: the XMR miner[\s\S]*?\n    void CleanOldMiner\(\)\n    \{[\s\S]*?\n    \}\n/, ''); return t; };
   const walk = d => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name);
-    if (e.isDirectory()) { if (e.name !== 'tests' && e.name !== 'node_modules') walk(p); }
-    else if (/\.(js|css|html|cs|py|bat|iss|ps1|md|txt|sh)$/i.test(e.name) && e.name !== 'CHANGELOG-full.txt' && e.name !== 'Build-Installer.iss' && bad.test(fs.readFileSync(p, 'utf8'))) hits.push(path.relative(root, p)); } };
+    if (e.isDirectory()) { if (e.name !== 'tests' && e.name !== 'node_modules' && e.name !== 'bin' && e.name !== 'obj') walk(p); }
+    else if (/\.(js|css|html|cs|py|bat|iss|ps1|md|txt|sh)$/i.test(e.name) && e.name !== 'CHANGELOG-full.txt' && e.name !== 'Build-Installer.iss' && bad.test(text(p, e.name))) hits.push(path.relative(root, p)); } };
   walk(root); ok(hits.length === 0, 'no miner code or mentions left' + (hits.length ? ': ' + hits.join(', ') : ''));
   ok(!fs.existsSync(path.join(root, 'mining')) && !fs.existsSync(path.join(root, 'app/mining.js')), 'mining folder and mining.js are gone');
 }

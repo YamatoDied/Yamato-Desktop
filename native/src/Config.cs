@@ -1,0 +1,73 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+
+namespace Yamato;
+
+/// <summary>a widget on a monitor: its place in the grid of blocks and its size</summary>
+sealed class Place { public string Key, Mon = ""; public int X, Y, W = 1, H = 1; }
+
+/// <summary>The settings (core.json next to the settings of the web version). On the first start the wallpaper, the colours and the language are taken from there.</summary>
+sealed class Config
+{
+    public bool En, Sync = true, Glow = true, Sec; public string Scene = "glass", Own = "", Palette = "scene"; public int Fit, Fps = 60, Dim; public bool Eco = true, H12, Music = true, Locked, SnapAll = true;
+    public uint C1 = 0xFF7C5CFF, C2 = 0xFFFF4F9A; public readonly Dictionary<string, Tune> Tunes = new(); public readonly Dictionary<string, string> MonScene = new(); public readonly List<Place> Places = new();
+    public readonly List<string> Tasks = new(); public readonly List<bool> Done = new(); public string Note = "";
+    string file; bool fresh; public bool Fresh => fresh;
+
+    static bool B(JsonNode n, bool d) { try { return n == null ? d : n.GetValueKind() == JsonValueKind.True || n.GetValueKind() != JsonValueKind.False && n.GetValueKind() == JsonValueKind.Number && (double)n != 0; } catch (Exception) { return d; } }
+    static int I(JsonNode n, int d, int lo, int hi) { try { return n == null ? d : Math.Clamp((int)(double)n, lo, hi); } catch (Exception) { return d; } }
+    static string S(JsonNode n, string d) { try { return n == null ? d : (string)n; } catch (Exception) { return d; } }
+    static JsonObject Read(string f) { try { return File.Exists(f) ? JsonNode.Parse(File.ReadAllText(f)) as JsonObject : null; } catch (Exception) { return null; } }
+
+    public void Load(string dir)
+    {
+        file = Path.Combine(dir, "core.json"); JsonObject o = Read(file) ?? Read(file + ".bak");
+        if (o == null) { fresh = true; Import(Read(Path.Combine(dir, "state.json")), dir); return; }
+        En = S(o["lang"], "uk") == "en"; Scene = Scenes.Find(S(o["scene"], "glass")).Key; Own = S(o["own"], ""); Fit = I(o["fit"], 0, 0, 2); Fps = I(o["fps"], 60, 15, 240); Dim = I(o["dim"], 0, 0, 80); Eco = B(o["eco"], true); H12 = B(o["h12"], false); Sec = B(o["sec"], false);
+        Music = B(o["music"], true); Glow = B(o["glow"], true); Sync = B(o["sync"], true); Locked = B(o["lock"], false); Palette = S(o["pal"], "scene"); C1 = Col.Hex(S(o["c1"], ""), C1); C2 = Col.Hex(S(o["c2"], ""), C2); Note = S(o["note"], "");
+        if (o["mon"] is JsonObject m) foreach (var k in m) MonScene[k.Key] = Scenes.Find(S(k.Value, "glass")).Key;
+        if (o["tune"] is JsonObject t) foreach (var k in t) if (k.Value is JsonArray a && a.Count >= 4) MonTune(k.Key, a);
+        if (o["w"] is JsonArray w) foreach (JsonNode n in w) if (n is JsonObject p) Places.Add(new Place { Key = S(p["k"], ""), Mon = S(p["m"], ""), X = I(p["x"], 0, 0, 60), Y = I(p["y"], 0, 0, 40), W = I(p["w"], 1, 1, 4), H = I(p["h"], 1, 1, 4) });
+        if (o["tasks"] is JsonArray q) foreach (JsonNode n in q) { string s = S(n, ""); if (s.Length > 1) { Tasks.Add(s.Substring(1)); Done.Add(s[0] == '+'); } }
+    }
+    void MonTune(string key, JsonArray a) => Tunes[key] = new Tune { Speed = I(a[0], 100, 0, 300) / 100f, Zoom = I(a[1], 100, 50, 200) / 100f, Sat = I(a[2], 100, 0, 200) / 100f, Bright = I(a[3], 100, 20, 160) / 100f, C1 = Col.White, C2 = Col.White };
+
+    /// <summary>the first start: what the user has in the web version. Its file is only read</summary>
+    void Import(JsonObject s, string dir)
+    {
+        if (s == null) return;
+        try
+        {
+            En = S(s["uiLang"], "UA") == "EN"; if (s["clk"] is JsonObject c) H12 = B(c["h12"], false);
+            int i = I(s["scene"], -1, -1, 9999) - FirstGl; string[] ids = { "aurora", "liquid", "synth", "nebula", "ocean", "dots", "blackhole", "silk", "lava", "rain", "glass", "dunes", "bokeh", "waves" };
+            if (i >= 0 && i < ids.Length) Scene = ids[i];
+            if (s["wg"] is JsonObject g && I(g["m"], 0, 0, 9) == 2) { C1 = Col.Hex(S(g["c1"], ""), C1); C2 = Col.Hex(S(g["c2"], ""), C2); Palette = "two"; }
+            if (s["gt"] is JsonObject gt && gt["s"] is JsonObject ts) foreach (var k in ts) if (k.Value is JsonObject v)
+                Tunes[Scenes.Find(k.Key).Key] = new Tune { Speed = I(v["sp"], 100, 0, 300) / 100f, Zoom = 1, Sat = I(v["sat"], 100, 0, 200) / 100f, Bright = I(v["br"], 100, 20, 160) / 100f, C1 = Col.White, C2 = Col.White };
+            if (s["mybg"] is JsonObject b && B(b["on"], false)) { string f = Path.Combine(dir, "media", S(b["f"], "")); if (File.Exists(f)) { Own = f; Scene = "own"; } }
+            if (s["daily"] is JsonObject d && d["tasks"] is JsonArray l) foreach (JsonNode n in l) if (n is JsonObject q && S(q["t"], "") != "") { Tasks.Add(S(q["t"], "")); Done.Add(B(q["d"], false)); }
+            Note = S(s["note"], "");
+        }
+        catch (Exception e) { Log.Add("import: " + e.Message); }
+    }
+    public const int FirstGl = 225;   // the place of "Aurora fjord" in the list of scenes.js
+
+    public void Save()
+    {
+        var mon = new JsonObject(); foreach (var k in MonScene) mon[k.Key] = k.Value;
+        var tune = new JsonObject(); foreach (var k in Tunes) tune[k.Key] = new JsonArray((int)(k.Value.Speed * 100 + .5f), (int)(k.Value.Zoom * 100 + .5f), (int)(k.Value.Sat * 100 + .5f), (int)(k.Value.Bright * 100 + .5f));
+        var w = new JsonArray(); foreach (Place p in Places) w.Add((JsonNode)new JsonObject { ["k"] = p.Key, ["m"] = p.Mon, ["x"] = p.X, ["y"] = p.Y, ["w"] = p.W, ["h"] = p.H });
+        var q = new JsonArray(); for (int i = 0; i < Tasks.Count; i++) q.Add((JsonNode)JsonValue.Create((Done[i] ? "+" : "-") + Tasks[i]));
+        var o = new JsonObject
+        {
+            ["v"] = 1, ["lang"] = En ? "en" : "uk", ["scene"] = Scene, ["own"] = Own, ["fit"] = Fit, ["fps"] = Fps, ["dim"] = Dim, ["eco"] = Eco, ["h12"] = H12, ["sec"] = Sec, ["music"] = Music, ["glow"] = Glow, ["sync"] = Sync, ["lock"] = Locked, ["pal"] = Palette,
+            ["c1"] = "#" + (C1 & 0xFFFFFF).ToString("x6"), ["c2"] = "#" + (C2 & 0xFFFFFF).ToString("x6"), ["note"] = Note, ["mon"] = mon, ["tune"] = tune, ["w"] = w, ["tasks"] = q
+        };
+        try { string t = file + ".tmp"; File.WriteAllText(t, o.ToJsonString()); if (File.Exists(file)) File.Copy(file, file + ".bak", true); File.Move(t, file, true); fresh = false; }
+        catch (Exception e) { Log.Add("settings not saved: " + e.Message); }
+    }
+    public string T(string uk, string en) => En ? en : uk;
+}
