@@ -365,14 +365,23 @@ sealed class Pc : Widget
     public override void Draw(in Draw d)
     {
         Canvas c = d.C; Data m = d.Data; float p = Pad(d), s = d.S; uint a2 = Col.Mix(d.A, Col.White, .35f), b2 = Col.Mix(d.B, Col.White, .35f), g = 0xFF7CE7B4; string P(float v) => v < 0 ? "–" : ((int)(v * 100 + .5f)).ToString();
-        var all = new (string n, float v, uint a, uint b)[] { (d.T("ЦП", "CPU"), m.Cpu, d.A, a2), (d.T("Відео", "GPU"), m.Gpu, d.B, b2), (d.Bw == 1 ? d.T("ОЗП", "RAM") : d.T("Пам’ять", "RAM"), m.Ram, g, 0xFFB9F5DA), (d.T("Диск", "Disk"), m.Disk, 0xFFFFC46B, 0xFFFFE2B4) };
+        var all = new (string n, float v, uint a, uint b)[] { (d.T("ЦП", "CPU"), m.Cpu, d.A, a2), (d.Bw == 1 ? d.T("Відео", "GPU") : d.T("Відеокарта", "GPU"), m.Gpu, d.B, b2), (d.Bw == 1 ? d.T("ОЗП", "RAM") : d.T("Пам’ять", "RAM"), m.Ram, g, 0xFFB9F5DA), (d.T("Диск", "Disk"), m.Disk, 0xFFFFC46B, 0xFFFFE2B4) };
         if (d.Bw == 1)
         {
             float cx = d.W / 2, cy = d.H / 2 - 6 * s; for (int i = 0; i < 3; i++) d.Ring(cx, cy, (58 - i * 15) * s, 10.5f * s, all[i].v, all[i].a, all[i].b);
-            for (int i = 0; i < 3; i++)   // each ring says what it is: "ЦП 37" in the ring's colour, not a bare number
+            // each ring says what it is: a dot of the ring's colour, its name and the number (outer ring first), spread evenly over the width
+            float fs = 11 * s, dr = 3 * s, sp = 3 * s; var wi = new float[3]; float tot = 0;
+            for (int k = 0; k < 2; k++)
             {
-                float x = d.W * (.19f + i * .31f), fs = 10.5f * s; string n = all[i].n, t = P(all[i].v); float wn = c.Measure(n, fs, 1), w = wn + 4 * s + c.Measure(t, fs, 2), x0 = x - w / 2;
-                c.Text(n, x0, d.H - 9 * s, fs, Col.A(Col.Mix(all[i].a, Col.White, .45f), .95f), 1); c.Text(t, x0 + wn + 4 * s, d.H - 9 * s, fs, Col.White, 2);
+                tot = 0; for (int i = 0; i < 3; i++) { wi[i] = dr * 2 + sp + c.Measure(all[i].n, fs, 1) + sp + c.Measure(P(all[i].v), fs, 2); tot += wi[i]; }
+                if (d.W - p * 1.2f - tot >= 16 * s) break; fs = 9.5f * s;
+            }
+            float gap = (d.W - p * 1.2f - tot) / 2, lx = p * .6f;
+            for (int i = 0; i < 3; i++)
+            {
+                float x0 = lx; c.Dot(x0 + dr, d.H - 12.5f * s, dr, all[i].a); x0 += dr * 2 + sp;
+                c.Text(all[i].n, x0, d.H - 9 * s, fs, 0xB0FFFFFF, 1); x0 += c.Measure(all[i].n, fs, 1) + sp; c.Text(P(all[i].v), x0, d.H - 9 * s, fs, Col.White, 2);
+                lx += wi[i] + gap;
             }
             return;
         }
@@ -429,7 +438,13 @@ sealed class Bat : Widget
             }
             return;
         }
-        int rows = Math.Min(l.Count, d.Bh == 1 ? 3 : 7); float rh = MathF.Min(52 * s, (d.H - p * 2) / rows), y0 = (d.H - rh * rows) / 2;
+        float top = 0;
+        if (d.Bh > 1)   // the tall card: a heading (what it is, how many devices), the list right under it instead of floating in the middle
+        {
+            uint hc = Col.Mix(d.A, Col.White, .45f); c.Icon(Ico.Battery, p, p + 1 * s, 16 * s, hc); c.Text(d.T("Батареї", "Batteries"), p + 23 * s, p + 13 * s, 14 * s, hc, 2);
+            c.Text(l.Count.ToString(), d.W - p, p + 13 * s, 14 * s, 0x90FFFFFF, 2, 2); top = 30 * s;
+        }
+        int rows = Math.Min(l.Count, d.Bh == 1 ? 3 : 7); float rh = MathF.Min(52 * s, (d.H - p * 2 - top) / rows), y0 = d.Bh > 1 ? p + top + 4 * s : (d.H - rh * rows) / 2;
         for (int i = 0; i < rows; i++)
         {
             var b = l[i]; float y = y0 + rh * (i + .5f), x = p + 34 * s, w = d.W - x - p - 50 * s; uint q = Cl(b.P, b.Ch); c.Icon(b.Icon, p, y - 10 * s, 20 * s, 0xD8FFFFFF); c.Text(b.N, x, y - 2 * s, 14 * s, Col.White, 1, 0, w); c.Rect(x, y + 6 * s, w, 5 * s, 2.5f * s, 0x26FFFFFF);
@@ -451,7 +466,7 @@ sealed class Timer : Widget
         if (d.Bw == 1) { d.Btn("tmgo", ring ? Ico.Check : go, bx - (m.TimerOn || left < m.TimerAll ? 15 * s : 0), by, 12 * s, m.TimerGo, true); if (m.TimerOn || left < m.TimerAll && !ring) d.Btn("tmre", Ico.Reset, bx + 15 * s, by, 12 * s, m.TimerReset); return; }
         d.Btn("tmgo", ring ? Ico.Check : go, bx, by, 21 * s, m.TimerGo, true); d.Btn("tmre", Ico.Reset, bx + 50 * s, by, 17 * s, m.TimerReset);
         int[] q = { 5, 10, 15, 25, 45, 60 }; float x0 = cx + r + 24 * s, cw = (d.W - x0 - p + 6 * s) / 3;
-        for (int i = 0; i < 6; i++) { int v = q[i]; float x = x0 + i % 3 * cw, y = p + i / 3 * 34 * s, w = cw - 6 * s, h = d.Ui.Button(c, "tq" + v, x, y, w, 28 * s, () => m.TimerSet(v * 60)); bool on = (int)m.TimerAll == v * 60; c.Rect(x, y, w, 28 * s, 14 * s, on ? Col.A(d.A, .85f) : Col.A(Col.White, .1f + h * .14f)); c.Text(v.ToString(), x + w / 2, y + 19 * s, 14 * s, Col.White, 2, 1); }
+        for (int i = 0; i < 6; i++) { int v = q[i]; float x = x0 + i % 3 * cw, y = p + i / 3 * 34 * s, w = cw - 6 * s, h = d.Ui.Button(c, "tq" + v, x, y, w, 28 * s, () => m.TimerSet(v * 60)); bool on = (int)m.TimerAll == v * 60; c.Rect(x, y, w, 28 * s, 14 * s, on ? Col.A(d.A, .85f) : Col.A(Col.White, .1f + h * .14f)); c.Text(v == 60 ? d.T("1 год", "1 h") : v + d.T(" хв", " min"), x + w / 2, y + 19 * s, 13 * s, Col.White, 2, 1, w - 4 * s); }
     }
 }
 
@@ -492,8 +507,21 @@ sealed class Note : Widget
     }
     public override void Draw(in Draw d)
     {
-        Canvas c = d.C; App app = d.App; float p = Pad(d), s = d.S, fs = 14.5f * s, lh = 21 * s, y = p + 14 * s; float h = d.Ui.Button(c, "note", 0, 0, d.W, d.H, () => app.Desk.Panel.Show("note"));
-        if (app.C.Note.Trim() == "") { c.Icon(Ico.Pen, d.W / 2 - 13 * s, d.H / 2 - 28 * s, 26 * s, 0x90FFFFFF); c.Text(d.T("Натисни, щоб написати", "Click to write"), d.W / 2, d.H / 2 + 22 * s, 13.5f * s, Col.A(Col.White, .6f + h * .3f), 1, 1, d.W - p * 2); return; }
-        foreach (string l in Wrap(c, app.C.Note, fs, d.W - p * 2)) { if (y > d.H - p * .7f) break; c.Text(l, p, y, fs, 0xF0FFFFFF, 1, 0, d.W - p * 2); y += lh; }
+        Canvas c = d.C; App app = d.App; float p = Pad(d), s = d.S; float h = d.Ui.Button(c, "note", 0, 0, d.W, d.H, () => app.Desk.Panel.Show("note"));
+        if (app.C.Note.Trim() == "") { d.Empty("notew", Ico.Pen, d.T("Нотатка порожня", "The note is empty"), d.T("Написати", "Write"), () => app.Desk.Panel.Show("note"), true); return; }
+        // a heading like the other widgets (what it is), then the text on faint ruled lines: as big as the card allows, short notes read from afar
+        uint hc = Col.Mix(d.A, Col.White, .45f); c.Icon(Ico.Pen, p, p + 1 * s, 15 * s, hc); c.Text(d.T("Нотатка", "Note"), p + 21 * s, p + 13 * s, 14 * s, hc, 2);
+        float top = p + 30 * s, room = d.H - top - p * .6f, w = d.W - p * 2; List<string> lines = null; float fs = 14 * s, lh = 0;
+        foreach (float k in new[] { 22f, 19f, 16.5f, 14.5f, 13f })
+        {
+            fs = k * s; lh = fs * 1.45f; lines = Wrap(c, app.C.Note.Trim(), fs, w); if (lines.Count * lh <= room) break;
+        }
+        int n = Math.Max(1, (int)(room / lh)); float y = top;
+        for (int i = 0; i < lines.Count && i < n; i++)
+        {
+            string l = lines[i]; if (i == n - 1 && lines.Count > n) l = l.TrimEnd() + "…";
+            c.Text(l, p, y + fs, fs, 0xF2FFFFFF, 1, 0, w); c.Rect(p, y + lh - 2 * s, w, 1, .5f, Col.A(Col.White, .07f + h * .05f)); y += lh;
+        }
+        while (y + lh <= d.H - p * .6f) { c.Rect(p, y + lh - 2 * s, w, 1, .5f, Col.A(Col.White, .045f + h * .04f)); y += lh; }   // the rest of the page is ruled too: a notepad, not an empty box
     }
 }

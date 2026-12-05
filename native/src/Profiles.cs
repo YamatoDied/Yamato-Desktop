@@ -81,9 +81,9 @@ sealed class Profiles
         bool game = exe != "" && !notGames.Contains(exe) && app.Views.Exists(v => v.Full);
         Prof m = C.Profs.Find(p => p.Apps.Exists(a => a.exe == exe)) ?? (game ? C.Profs.Find(p => p.Game) : null);
         string id = m?.Id ?? "";
-        // a rule starts at once, it ends after 4 s (Alt+Tab out of a game for a moment changes nothing)
+        // a rule starts at once, it ends after 12 s (Alt+Tab out of a game for a while changes nothing: every switch rebuilds the desktop)
         if (id != want) { want = id; wantAt = app.Now; }
-        if (id == hot || id == "" && app.Now - wantAt < 4) return;
+        if (id == hot || id == "" && app.Now - wantAt < 12) return;
         string was = hot; hot = id;
         if (id != "") { if (C.ProfCur != id) { string from = C.ProfBack != "" ? C.ProfBack : Home().Id; Go(m, true); C.ProfBack = from; app.Save(); } }
         else if (C.ProfBack != "" && C.ProfCur == was) { Prof b = Find(C.ProfBack); C.ProfBack = ""; if (b != null) Go(b, true); }

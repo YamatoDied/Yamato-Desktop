@@ -69,6 +69,7 @@ abstract class Platform
     public virtual void Thumbs(View v, List<(nint src, float x, float y, float w, float h)> l) { }
     public virtual TaskSys Tasks() => null;                             // the open windows, the programs, the sound ... (TaskSys.cs)
     public virtual (int x, int y, int w, int h) Work(View mon) => (mon.WX, mon.WY, mon.WW, mon.WH);
+    public virtual bool FullFront() => false;                            // the window in front fills its whole monitor (a game, a film)
     public virtual void WinKey(View v) { }                              // the Windows key pressed alone: Input(v, Key, n = 100) instead of the Start menu and the Windows taskbar. null = the system has it
     public virtual void Keys(View v) { }                                // the keyboard goes to v (Char / Key) although it never takes the focus; null = nobody
 }

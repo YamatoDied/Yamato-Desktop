@@ -82,6 +82,19 @@ sealed unsafe partial class Win
     [DllImport("user32.dll")] static extern void keybd_event(byte vk, byte scan, uint f, nint x);
     W32.HookProc keyProc; nint khook; volatile View winKeyV, keysV; bool winHeld, winOther, altSpace;
     public override void WinKey(View v) => winKeyV = v;
+    public override bool FullFront() => FullInFront();
+    /// <summary>the window in front fills its whole monitor (a game, also a borderless one, a film): the Windows key is the system's there.
+    /// Checked at the moment of the key itself: the "fullscreen" state of the monitor comes late or never for borderless games, and our list over a game made it stutter</summary>
+    static bool FullInFront()
+    {
+        nint h = W32.GetForegroundWindow(); if (h == 0) return false; nint r = W32.GetAncestor(h, 2); if (r != 0) h = r;
+        W32.GetWindowThreadProcessId(h, out uint pid); if (pid == (uint)Environment.ProcessId) return false;
+        string c = W32.Class(h); if (c is "Progman" or "WorkerW" or "Shell_TrayWnd" or "Shell_SecondaryTrayWnd") return false;
+        if (!W32.GetWindowRect(h, out W32.RECT w)) return false;
+        var i = new W32.MONINFO { Size = sizeof(W32.MONINFO) };
+        if (!W32.GetMonitorInfoW(W32.MonitorFromPoint(new W32.POINT { X = (w.L + w.R) / 2, Y = (w.T + w.B) / 2 }, 2), ref i)) return false;
+        return w.L <= i.Mon.L && w.T <= i.Mon.T && w.R >= i.Mon.R && w.B >= i.Mon.B;
+    }
     public override void Keys(View v) => keysV = v;
     nint KeyHook(int code, nint wp, nint lp)
     {
@@ -97,7 +110,7 @@ sealed unsafe partial class Win
             if (down) { if (!winHeld) { winHeld = true; winOther = false; } return false; }
             if (!up) return false;
             bool alone = winHeld && !winOther; winHeld = false; View v = winKeyV;
-            if (!alone || v == null || GetAsyncKeyState(0x11) < 0 || GetAsyncKeyState(0x12) < 0 || GetAsyncKeyState(0x10) < 0) return false;
+            if (!alone || v == null || GetAsyncKeyState(0x11) < 0 || GetAsyncKeyState(0x12) < 0 || GetAsyncKeyState(0x10) < 0 || FullInFront()) return false;
             // a key between the Win key down and up keeps the Start menu shut (and with it the hidden Windows taskbar); then the Win key goes up as our own key
             keybd_event(0xE8, 0, 0, 0); keybd_event(0xE8, 0, 2, 0); keybd_event((byte)vk, 0, 1 | 2, 0);
             Add(v, Ev.Key, 0, 0, 100); return true;
@@ -105,7 +118,7 @@ sealed unsafe partial class Win
         if (winHeld) { if (down) winOther = true; return false; }
         // Alt+Space: the search of Yamato (only while the dock or the bar is shown: not in a game). A mask key keeps the program in front from opening its window menu when Alt goes up
         if (vk == 0x20 && up && altSpace && (k->Flags & 0x20) == 0) { altSpace = false; return true; }
-        if (vk == 0x20 && (k->Flags & 0x20) != 0 && winKeyV != null && GetAsyncKeyState(0x11) >= 0 && GetAsyncKeyState(0x10) >= 0)
+        if (vk == 0x20 && (k->Flags & 0x20) != 0 && winKeyV != null && GetAsyncKeyState(0x11) >= 0 && GetAsyncKeyState(0x10) >= 0 && (altSpace || !FullInFront()))
         {
             if (down && !altSpace) { altSpace = true; keybd_event(0xE8, 0, 0, 0); keybd_event(0xE8, 0, 2, 0); Add(winKeyV, Ev.Key, 0, 0, 101); }
             if (up) altSpace = false;
@@ -129,7 +142,10 @@ sealed unsafe partial class Win
     bool Mouse(int m, W32.MSLL* e)
     {
         W32.POINT p = e->P; if (winHeld && m is 0x201 or 0x204 or 0x207 or 0x20A) winOther = true; View wv = watch; if (wv != null && m is 0x201 or 0x204 or 0x207 && !InOver(p)) Add(wv, Ev.Leave, 0, 0, 2);   // a click outside closes a menu of the dock / the bar
-        View v = held ?? At(p.X, p.Y); if (v == null) return false; float x = (p.X - v.X) / v.Scale, y = (p.Y - v.Y) / v.Scale;
+        View v = held ?? At(p.X, p.Y); if (v == null) return false;
+        if (held == null && v.Covered)   // a game or a window fills this monitor: nothing of ours is there, so no Windows calls at all on the way of every mouse move (each one waits for this hook)
+        { if (inside != null) { Add(inside, Ev.Leave, 0, 0, 0); inside = null; } if (padOn) Pad(p, false); return false; }
+        float x = (p.X - v.X) / v.Scale, y = (p.Y - v.Y) / v.Scale;
         if (held != null && !heldRight && m == 0x200) { View o = At(p.X, p.Y) ?? v; Add(o, Ev.Move, (p.X - o.X) / o.Scale, (p.Y - o.Y) / o.Scale, 0); held = o; Pad(p, true); return false; }
         if (m == 0x202 && held != null && !heldRight) { held = null; Add(v, Ev.Up, x, y, 0); return true; }
         if (m == 0x205 && heldRight) { held = null; heldRight = false; Add(v, Ev.Right, x, y, 0); return true; }

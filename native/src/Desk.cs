@@ -8,6 +8,7 @@ sealed class Desk
 {
     public readonly App App; readonly Config C; public Panel Panel; public readonly Data Data; public readonly Shell Shell; public readonly Profiles Prof;
     sealed class Spot { public float X, Y, K = -1; public bool Set, Light; } readonly Dictionary<Place, Spot> spots = new();
+    int lastGx = -1, lastGy = -1; View lastGv;   // the grid step the mouse was on last while dragging
     Place drag, menu; View dragV, menuV; float dx, dy, px, py, menuX, menuY; bool pressed, moved; int press = -1; string menuMode = "";
     public Desk(App a) { App = a; C = a.C; Data = new Data(a); Panel = new Panel(a, this); Shell = new Shell(a, this); Prof = new Profiles(a, this); }
     public bool Moving(View v) => drag != null || v.Slide || v.Ui != null && v.Ui.Moving || v == Panel.View && Panel.Moving;
@@ -161,23 +162,6 @@ sealed class Desk
         c.Rect(bx, y + 6, bw, hh - 12, (hh - 12) / 2, Col.A(fill, .86f + h * .14f)); c.Icon(Ico.Undo, bx + 14, y + 15, 18, ink); c.Text(bt, bx + 38, y + 29.5f, fs, ink, 2);
         box.Add(x); box.Add(y); box.Add(ww); box.Add(hh); c.Alpha = 1;
     }
-    /// <summary>while a widget is dragged: thin lines where its edges or its middle meet the ones of a neighbour, or the middle of the screen</summary>
-    void Guides(View v, Canvas c, in Grid g, uint a)
-    {
-        float x0 = g.Px(drag.X), y0 = g.Py(drag.Y), x1 = x0 + Len(g, drag.W), y1 = y0 + Len(g, drag.H), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2; uint col = Col.A(Col.Mix(a, Col.White, .55f), .9f);
-        var seen = new HashSet<int>();
-        void Vl(float x, float ya, float yb) { if (!seen.Add((int)MathF.Round(x) * 2)) return; c.Rect(x - .75f, ya, 1.5f, yb - ya, .75f, col); c.Dot(x, ya, 2.6f, col); c.Dot(x, yb, 2.6f, col); }
-        void Hl(float y, float xa, float xb) { if (!seen.Add((int)MathF.Round(y) * 2 + 1)) return; c.Rect(xa, y - .75f, xb - xa, 1.5f, .75f, col); c.Dot(xa, y, 2.6f, col); c.Dot(xb, y, 2.6f, col); }
-        const float e = 1;
-        if (MathF.Abs(cx - v.LW / 2) < e) Vl(v.LW / 2, Top - 8, v.LH - Bottom + 8);
-        if (MathF.Abs(cy - (g.Y + (g.Sy * g.St - Gap) / 2)) < e) Hl(g.Y + (g.Sy * g.St - Gap) / 2, Side - 8, v.LW - Side + 8);
-        foreach (Place q in C.Places)
-        {
-            if (q == drag || ViewOf(q) != v || q.X < 0) continue; float a0 = g.Px(q.X), b0 = g.Py(q.Y), a1 = a0 + Len(g, q.W), b1 = b0 + Len(g, q.H), ya = MathF.Min(y0, b0), yb = MathF.Max(y1, b1), xa = MathF.Min(x0, a0), xb = MathF.Max(x1, a1);
-            if (MathF.Abs(x0 - a0) < e) Vl(x0, ya, yb); if (MathF.Abs(x1 - a1) < e) Vl(x1, ya, yb); if (MathF.Abs(cx - (a0 + a1) / 2) < e) Vl(cx, ya, yb);
-            if (MathF.Abs(y0 - b0) < e) Hl(y0, xa, xb); if (MathF.Abs(y1 - b1) < e) Hl(y1, xa, xb); if (MathF.Abs(cy - (b0 + b1) / 2) < e) Hl(cy, xa, xb);
-        }
-    }
     /// <summary>how light the wallpaper is under a part of the screen (0..1), from the small blurred copy read every 2 s; -1 = not known yet</summary>
     static float Bright(View v, float x, float y, float w, float h, int dim)
     {
@@ -266,7 +250,6 @@ sealed class Desk
         Grid g = GridOf(v); var (a, b) = Colors(v);
         for (int pass = 0; pass < 2; pass++)
         {
-            if (pass == 1 && drag != null && dragV == v) Guides(v, c, g, a);
             foreach (Place p in C.Places) if (ViewOf(p) == v && (p == drag) == (pass == 1) && (p == drag || p.X >= 0 && p.Y >= 0 && p.X + p.W * K <= g.Sx && p.Y + p.H * K <= g.Sy)) One(v, c, g, p, a, b);
         }
         if (peek != null && peekV == v && drag == null) PeekDraw(v, c, g, a, b);
@@ -366,12 +349,18 @@ sealed class Desk
         switch (e)
         {
             case Ev.Move:
-                if (pressed && !moved && press >= 0 && MathF.Abs(x - px) + MathF.Abs(y - py) > 9 && !C.Locked && menu == null) { Place p = C.Places[press]; Grid g = GridOf(v); moved = true; drag = p; dragV = v; spots.TryGetValue(p, out Spot s); dx = s != null ? s.X : x; dy = s != null ? s.Y : y; px = x - dx; py = y - dy; Ui.Down = ""; }
+                if (pressed && !moved && press >= 0 && MathF.Abs(x - px) + MathF.Abs(y - py) > 9 && !C.Locked && menu == null) { Place p = C.Places[press]; Grid g = GridOf(v); moved = true; drag = p; dragV = v; lastGx = lastGy = -1; spots.TryGetValue(p, out Spot s); dx = s != null ? s.X : x; dy = s != null ? s.Y : y; px = x - dx; py = y - dy; Ui.Down = ""; }
                 if (drag != null)
                 {
                     if (v != dragV) { drag.Mon = v.Main ? "" : v.Id; dragV = v; }
                     dx = x - px; dy = y - py; Grid g = GridOf(v); int gx = Math.Clamp((int)MathF.Round((dx - g.X) / g.St), 0, g.Sx - drag.W * K), gy = Math.Clamp((int)MathF.Round((dy - g.Y) / g.St), 0, g.Sy - drag.H * K);
-                    if (gx != drag.X || gy != drag.Y) Push(v, drag, gx, gy); App.Animate(.5); App.Changed(); return;
+                    // the neighbours never move while a widget is dragged (pushing them made them bounce like ping-pong): it only takes the free place nearest to the mouse, next to them
+                    if (gx != lastGx || gy != lastGy || v != lastGv)
+                    {
+                        lastGx = gx; lastGy = gy; lastGv = v; Grid gg = GridOf(v);
+                        if (Free(v, gg, gx, gy, drag.W, drag.H, drag) || Near(v, gx, gy, drag.W, drag.H, drag, out gx, out gy)) { drag.X = gx; drag.Y = gy; drag.Mon = v.Main ? "" : v.Id; }
+                    }
+                    App.Animate(.5); App.Changed(); return;
                 }
                 if (Ui.Move(x, y)) { App.P.Cursor(Ui.Hot == "" || Ui.Hot[0] == 'w' ? 0 : 1); App.Animate(); App.Changed(); }
                 break;

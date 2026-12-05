@@ -36,14 +36,14 @@ sealed unsafe class App
     public void Save() { if (!NoSave) saveAt = Now + .8; Changed(); }
     public string SceneOf(View v) => !v.Main && !C.Sync && C.MonScene.TryGetValue(v.Id, out string s) ? s : C.Scene;
 
-    readonly List<View> all = new(); int lastX, lastY;
+    readonly List<View> all = new(); int lastX, lastY; public bool Game;
     public void Run()
     {
         Monitors();
         while (!P.Quit)
         {
             double now = Now, next = now + .5;
-            if (now - checkAt > .5) { checkAt = now; Battery = P.OnBattery; if (P.Check(Views)) Monitors(); Desk.Tick(); }
+            if (now - checkAt > .5) { checkAt = now; Battery = P.OnBattery; if (P.Check(Views)) Monitors(); Desk.Tick(); bool g = P.FullFront(); if (g != Game) { Game = g; Log.Add(g ? "a fullscreen program in front: the other monitors 30 FPS" : "no fullscreen program in front"); } }
             if (saveAt > 0 && now > saveAt) { saveAt = 0; C.Save(); }
             float dt = (float)Math.Min(.1, now - lastStep); lastStep = now; Music.Step(dt); Desk.Step(dt);
             if (P.Pointer(out int cx, out int cy) && (cx != lastX || cy != lastY)) { lastX = cx; lastY = cy; foreach (View v in Views) if (cx >= v.X && cy >= v.Y && cx < v.X + v.W && cy < v.Y + v.H) Mouse(v, (cx - v.X) / v.Scale, (cy - v.Y) / v.Scale); }
@@ -54,6 +54,7 @@ sealed unsafe class App
                 bool anim = now < animTo || Desk.Moving(v);
                 bool live = !v.Over && (SceneOf(v) != "own" || Own.Pending || v.OwnGen != Own.Gen);   // own film: only when a new frame came; the dock and the bar only when something changed
                 int top = anim ? Math.Max(60, C.Fps) : C.Fps; if (Battery && C.Eco) top = Math.Min(top, anim ? 60 : 30);
+                if (Game && !v.Over) top = Math.Min(top, anim ? 60 : 30);   // a game in front: the wallpaper of the other monitor leaves the graphics card to the game
                 double gap = 1.0 / Math.Min(top, Math.Max(30, v.Hz)), due = v.Last + gap;
                 if (!live && !anim && !v.Dirty) continue;
                 if (now < due - .0006) { next = Math.Min(next, due); continue; }
