@@ -35,6 +35,7 @@ static unsafe class Scenes
         new() { Key = "dunes", Id = "g2dune", Ua = "Дюни", En = "Dunes", Accent = 0xFFFFB46A, Accent2 = 0xFF7AB0FF },
         new() { Key = "nebula", Id = "g2nebula", Ua = "Глибока туманність", En = "Deep nebula", Q = .48f, Accent = 0xFF9A7BFF, Accent2 = 0xFFFF9A7A },
         new() { Key = "blackhole", Id = "g2bh", Ua = "Чорна діра", En = "Black hole", Q = .52f, Accent = 0xFFFF9A3D, Accent2 = 0xFFFFD9A0 },
+        new() { Key = "blaze", Id = "blaze", Ua = "Сліпуча чорна діра", En = "Blazing black hole", Q = .52f, Accent = 0xFFE8ECFF, Accent2 = 0xFFFFB070 },
         new() { Key = "liquid", Id = "g2liquid", Ua = "Рідкий хром", En = "Liquid chrome", Q = .42f, Accent = 0xFFC79BFF, Accent2 = 0xFF7FD6FF },
         new() { Key = "rain", Id = "g2rain", Ua = "Дощ на склі", En = "Rain on glass", Q = .42f, Accent = 0xFFFFA050, Accent2 = 0xFF7AA8FF },
         new() { Key = "bokeh", Id = "g2bokeh", Ua = "Боке", En = "Bokeh", Q = .36f, Accent = 0xFFFFB070, Accent2 = 0xFFC58BFF },
@@ -57,9 +58,22 @@ static unsafe class Scenes
         foreach (Match m in Regex.Matches(js, @"SH\.(\w+) = SH\.\w+\.replace\('([^']+)', '([^']+)'\)")) src[m.Groups[1].Value] = src[m.Groups[1].Value].Replace(m.Groups[2].Value, m.Groups[3].Value);
     }
     public static IEnumerable<string> Keys => src.Keys;
+    /// <summary>the scenes written for the core only (native/scenes/*.glsl): full quality, light brighter than white, the glow and the tone curve after them</summary>
+    static readonly HashSet<string> native = new();
+    public static bool Hdr(string key) => native.Contains(key);
     public static void Init()
     {
-        using (Stream s = typeof(Scenes).Assembly.GetManifestResourceStream("gl2.js")) using (StreamReader r = new(s)) Read(r.ReadToEnd());
+        var asm = typeof(Scenes).Assembly; string Res(string n) { using Stream s = asm.GetManifestResourceStream(n); using StreamReader r = new(s); return r.ReadToEnd(); }
+        Read(Res("gl2.js"));
+        string common = Res("scenes/common.glsl");
+        foreach (string rn in asm.GetManifestResourceNames())
+            if (rn.StartsWith("scenes/") && rn.EndsWith(".glsl") && rn != "scenes/common.glsl")
+            {
+                string key = rn.Substring(7, rn.Length - 12), text = Res(rn);
+                // a variant: "#base other" on the first line, then #defines; the code is the other scene's
+                if (text.StartsWith("#base ")) { int e = text.IndexOf('\n'); text = text.Substring(e + 1) + "\n#line 1 1\n" + Res("scenes/" + text.Substring(6, e - 6).Trim() + ".glsl"); }
+                src[key] = common + "\n#line 1 1\n" + text; native.Add(key);
+            }
         uint v; GL.GenVertexArrays(1, &v); vao = v;
         spec = GL.Texture(GL.LINEAR); GL.PixelStorei(GL.UNPACK_ALIGNMENT, 1); fixed (byte* p = specB) GL.TexImage2D(GL.TEXTURE_2D, 0, (int)GL.R8, 16, 1, 0, GL.RED, GL.UBYTE, p);
         // the same noise as on the page: every texel holds the random values of its own corner and of the three next to it
@@ -91,15 +105,38 @@ static unsafe class Scenes
         C(p.G1, t.C1); C(p.G2, t.C2); GL.Uniform4f(p.GQ, t.Tint, t.Sat, t.Bright, t.Zoom); GL.DrawArrays(GL.TRIANGLES, 0, 3);
     }
     public static void FullScreen() { GL.BindVertexArray(vao); GL.DrawArrays(GL.TRIANGLES, 0, 3); }
+
+    static readonly Target sHdr = new(true); static readonly Target[] sGlow = { new(true), new(true), new(true), new(true), new(true) };
+    /// <summary>a still picture (small pictures in the settings, tests): shared work pictures</summary>
+    public static void Render(string key, Target dst, int w, int h, double time, float mx, float my, float day, in Tune t) => Render(key, sHdr, sGlow, dst, w, h, time, mx, my, day, t);
+    /// <summary>a whole picture of a scene into dst (w x h): a native scene goes through hdr, the glow and the tone curve</summary>
+    public static void Render(string key, Target hdr, Target[] glow, Target dst, int w, int h, double time, float mx, float my, float day, in Tune t)
+    {
+        if (!Hdr(key)) { dst.Fit(w, h); dst.Use(); Draw(key, w, h, time, mx, my, day, t); return; }
+        hdr.Fit(w, h); hdr.Use(); Draw(key, w, h, time, mx, my, day, t);
+        Post.Bloom(hdr, glow); dst.Fit(w, h); dst.Use(); Post.Resolve(hdr.Tex, glow[0].Tex, w, h, (float)(time % 64));
+    }
 }
 
 /// <summary>copies a picture to the screen and makes the blurred copy for the glass</summary>
 static unsafe class Post
 {
-    static uint copy, down, up, pic; static int cK, cD, dO, uO, pC, pF, pB;
+    static uint copy, down, up, pic, pre, gup, res; static int cK, cD, dO, uO, pC, pF, pB, preO, gupO, resO, resF;
     public static void Init()
     {
         const string H = "#version 330 core\nout vec4 o; uniform sampler2D S; uniform vec4 O;\n";
+        // THE GLOW (bloom) of the native scenes: only the light brighter than ~white spills; half size first, four smaller levels, then added back up
+        pre = GL.Program(Scenes.VS, H + "void main(){ vec2 u = gl_FragCoord.xy*O.xy, d = O.zw; vec3 c = (texture(S, u + d*vec2(-1,-1)).rgb + texture(S, u + d*vec2(1,-1)).rgb + texture(S, u + d*vec2(-1,1)).rgb + texture(S, u + d).rgb)*.25;" +
+            " float l = max(max(c.r, c.g), c.b), s = clamp(l - .5, 0.0, .7); s = s*s/1.4; o = vec4(c*max(s, l - .85)/max(l, 1e-4), 1.0); }"); preO = GL.Loc(pre, "O");
+        gup = GL.Program(Scenes.VS, H + "void main(){ vec2 u = gl_FragCoord.xy*O.xy, d = O.zw; o = vec4((texture(S, u - d).rgb + texture(S, u + vec2(d.x, -d.y)).rgb + texture(S, u + vec2(-d.x, d.y)).rgb + texture(S, u + d).rgb)*.25, 1.0); }"); gupO = GL.Loc(gup, "O");
+        // THE TONE CURVE: below ~.7 nothing changes (the scenes are drawn for the screen), above it the light bends softly to white instead of being cut,
+        // very bright light turns whiter like on film; then a dither of one level so smooth skies have no bands
+        res = GL.Program(Scenes.VS, H + "uniform sampler2D B; uniform float F;\n" +
+            "float ign(vec2 p){ return fract(52.9829189*fract(dot(p, vec2(.06711056, .00583715)))); }\n" +
+            "void main(){ vec2 u = gl_FragCoord.xy*O.xy; vec3 c = max(texture(S, u).rgb, 0.0) + texture(B, u).rgb*O.z;" +
+            " float m = max(max(c.r, c.g), c.b); c += max(m - 1.0, 0.0)*.16; m = max(max(c.r, c.g), c.b);" +
+            " const float k = .72; if (m > k) c *= (k + (1.0 - k)*(1.0 - exp(-(m - k)/(1.0 - k))))/m;" +
+            " c += (ign(gl_FragCoord.xy + F*5.588) + ign(gl_FragCoord.xy + F*9.137 + 31.0) - 1.0)/255.0; o = vec4(clamp(c, 0.0, 1.0), 1.0); }"); resO = GL.Loc(res, "O"); resF = GL.Loc(res, "F"); GL.UseProgram(res); GL.Uniform1i(GL.Loc(res, "B"), 1);
         copy = GL.Program(Scenes.VS, H + "uniform float D; void main(){ o = vec4(texture(S, gl_FragCoord.xy*O.xy).rgb*(1.0 - D), 1.0); }"); cK = GL.Loc(copy, "O"); cD = GL.Loc(copy, "D");
         // dual filter blur: a few cheap passes over small pictures give a wide soft blur
         down = GL.Program(Scenes.VS, H + "void main(){ vec2 u = gl_FragCoord.xy*O.xy, d = O.zw; o = (texture(S, u)*4.0 + texture(S, u - d) + texture(S, u + d) + texture(S, u + vec2(d.x, -d.y)) + texture(S, u - vec2(d.x, -d.y)))/8.0; }"); dO = GL.Loc(down, "O");
@@ -113,6 +150,26 @@ static unsafe class Post
     {
         GL.UseProgram(pic); float a = (float)tw / th / ((float)w / h), x = 1, y = 1; if (fit == 0) { if (a > 1) x = 1 / a; else y = a; } else if (fit == 1) { if (a > 1) y = a; else x = 1 / a; }
         GL.Uniform4f(GL.Loc(pic, "O"), 1f / w, 1f / h, 0, 0); GL.Uniform4f(pC, .5f - x / 2, .5f - y / 2, x, y); GL.Uniform1f(pF, flip ? 1 : 0); GL.Uniform1f(pB, bright); GL.Bind(0, tex); Scenes.FullScreen();
+    }
+    /// <summary>the glow of a native scene: g[0] (half size) holds the sum of all levels afterwards</summary>
+    public static void Bloom(Target hdr, Target[] g)
+    {
+        uint src = hdr.Tex; int sw = hdr.W, sh = hdr.H;
+        for (int i = 0; i < g.Length; i++)
+        {
+            g[i].Fit(Math.Max(4, hdr.W >> (i + 1)), Math.Max(4, hdr.H >> (i + 1))); g[i].Use();
+            if (i == 0) { GL.UseProgram(pre); GL.Uniform4f(preO, 1f / g[i].W, 1f / g[i].H, .5f / sw, .5f / sh); }
+            else { GL.UseProgram(down); GL.Uniform4f(dO, 1f / g[i].W, 1f / g[i].H, 1f / sw, 1f / sh); }
+            GL.Bind(0, src); Scenes.FullScreen(); src = g[i].Tex; sw = g[i].W; sh = g[i].H;
+        }
+        GL.UseProgram(gup); GL.Enable(GL.BLEND); GL.BlendFunc(GL.ONE, GL.ONE);   // every level keeps its own light and gets the wider ones added
+        for (int i = g.Length - 2; i >= 0; i--) { g[i].Use(); GL.Uniform4f(gupO, 1f / g[i].W, 1f / g[i].H, .5f / g[i + 1].W, .5f / g[i + 1].H); GL.Bind(0, g[i + 1].Tex); Scenes.FullScreen(); }
+        GL.Disable(GL.BLEND);
+    }
+    /// <summary>hdr + glow through the tone curve into the bound target (w x h); f: a changing number for the dither</summary>
+    public static void Resolve(uint hdr, uint glow, int w, int h, float f)
+    {
+        GL.UseProgram(res); GL.Uniform4f(resO, 1f / w, 1f / h, .085f, 0); GL.Uniform1f(resF, f); GL.Bind(1, glow); GL.Bind(0, hdr); Scenes.FullScreen();
     }
     public static void Blur(Target from, Target[] t, int w, int h)
     {

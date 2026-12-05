@@ -10,6 +10,7 @@ static unsafe class GL
     public const uint FRAGMENT_SHADER = 0x8B30, VERTEX_SHADER = 0x8B31, COMPILE_STATUS = 0x8B81, LINK_STATUS = 0x8B82, INFO_LOG_LENGTH = 0x8B84;
     public const uint TEXTURE_2D = 0x0DE1, TEXTURE0 = 0x84C0, MIN_FILTER = 0x2801, MAG_FILTER = 0x2800, WRAP_S = 0x2802, WRAP_T = 0x2803;
     public const int NEAREST = 0x2600, LINEAR = 0x2601, LINEAR_MIPMAP_LINEAR = 0x2703, CLAMP = 0x812F, REPEAT = 0x2901;
+    public const uint RGBA16F = 0x881A;
     public const uint RGBA = 0x1908, BGRA = 0x80E1, RED = 0x1903, RG = 0x8227, RGBA8 = 0x8058, R8 = 0x8229, RG8 = 0x822B, UBYTE = 0x1401, FLOAT = 0x1406;
     public const uint FRAMEBUFFER = 0x8D40, COLOR0 = 0x8CE0, FB_COMPLETE = 0x8CD5, ARRAY_BUFFER = 0x8892, STREAM_DRAW = 0x88E0, STATIC_DRAW = 0x88E4;
     public const uint TRIANGLES = 4, TRIANGLE_STRIP = 5, BLEND = 0x0BE2, ONE = 1, ONE_MINUS_SRC_ALPHA = 0x0303, COLOR_BIT = 0x4000, TIME_ELAPSED = 0x88BF, QUERY_RESULT = 0x8866, QUERY_AVAILABLE = 0x8867;
@@ -120,13 +121,14 @@ static unsafe class GL
 /// <summary>a picture the program draws into (a texture with a framebuffer)</summary>
 sealed unsafe class Target
 {
-    public uint Tex, Fb; public int W, H;
+    public uint Tex, Fb; public int W, H; readonly bool hdr;
+    public Target(bool hdr = false) { this.hdr = hdr; }   // hdr: half floats, light may be brighter than white
     public void Fit(int w, int h)
     {
         if (w == W && h == H) return;
         if (Tex == 0) { Tex = GL.Texture(GL.LINEAR); uint f; GL.GenFramebuffers(1, &f); Fb = f; }
         W = w; H = h; GL.Bind(0, Tex);
-        GL.TexImage2D(GL.TEXTURE_2D, 0, (int)GL.RGBA8, w, h, 0, GL.RGBA, GL.UBYTE, null);
+        GL.TexImage2D(GL.TEXTURE_2D, 0, (int)(hdr ? GL.RGBA16F : GL.RGBA8), w, h, 0, GL.RGBA, hdr ? GL.FLOAT : GL.UBYTE, null);
         GL.BindFramebuffer(GL.FRAMEBUFFER, Fb); GL.FramebufferTexture2D(GL.FRAMEBUFFER, GL.COLOR0, GL.TEXTURE_2D, Tex, 0);
     }
     public void Use() { GL.BindFramebuffer(GL.FRAMEBUFFER, Fb); GL.Viewport(0, 0, W, H); }

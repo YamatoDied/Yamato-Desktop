@@ -10,11 +10,12 @@ sealed class View
     public nint Wnd, Dc;                                  // the window of the system
     public bool Covered;                                  // a window hides the whole monitor: nothing is drawn
     public Target Scene = new(); public Target[] Blur = { new(), new(), new(), new() }; public Canvas Canvas = new();
-    public float Q = 1, Mx = .5f, My = .5f; public double Last, QAt; public int Frames; public bool SceneOk, Dirty = true; public int OwnGen = -1; public uint Query; public bool QueryOn; public float GpuMs;
+    public Target Hdr = new(true); public Target[] Glow = { new(true), new(true), new(true), new(true), new(true) };   // a native scene draws light brighter than white here, then the glow and the tone curve make Scene of it
+    public int SW, SH; public float Q = 1, Mx = .5f, My = .5f; public double Last, QAt; public int Frames; public bool SceneOk, Dirty = true; public int OwnGen = -1; public uint Query; public bool QueryOn; public float GpuMs;
     public Ui Ui; public volatile float[] Boxes = Array.Empty<float>(); public bool Slide; public float Dt = .016f; public double DrawAt;   // the widgets: places for the mouse, is something gliding
     public float LW => W / Scale; public float LH => H / Scale;
     public uint[] Probe; public double ProbeAt; public string Seen = "", CoverBy = "";   // the report: our own pixels, then what the screen showed
-    public void Free() { Scene.Free(); foreach (Target t in Blur) t.Free(); SceneOk = false; }
+    public void Free() { Scene.Free(); Hdr.Free(); foreach (Target t in Blur) t.Free(); foreach (Target t in Glow) t.Free(); SceneOk = false; }
 }
 
 enum Ev { Move, Down, Up, Right, Wheel, Leave, Key, Char }

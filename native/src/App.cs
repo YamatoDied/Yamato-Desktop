@@ -106,11 +106,12 @@ sealed unsafe class App
             if (key == "own" && Own.Ready(C.Own)) { v.Scene.Fit(v.W, v.H); v.Scene.Use(); Post.Picture(Own.Tex, Own.W, Own.H, v.W, v.H, C.Fit, true, 1); v.OwnGen = Own.Gen; }
             else
             {
-                var d = Scenes.Find(key == "own" ? "glass" : key); float q = MathF.Min(1, MathF.Max(.6f, d.Q * 1.6f)) * v.Q * MathF.Min(1, MathF.Sqrt(2073600f / (v.W * v.H)));
-                if (!v.SceneOk || v.Frames % 60 == 0) v.Scene.Fit(Math.Max(64, (int)(v.W * q)), Math.Max(36, (int)(v.H * q)));   // the size changes at most once a second
-                v.Scene.Use(); Tune t = C.Tunes.TryGetValue(d.Key, out Tune u) ? u : Tune.Def; bool probe = !v.QueryOn && v.Frames % 8 == 0;
+                // the native scenes are drawn in full size (up to 3.7 MP, i.e. 1440p); only a slow graphics card makes them smaller (Quality)
+                var d = Scenes.Find(key == "own" ? "glass" : key); bool hdr = Scenes.Hdr(d.Key); float q = (hdr ? 1 : MathF.Min(1, MathF.Max(.6f, d.Q * 1.6f))) * v.Q * MathF.Min(1, MathF.Sqrt((hdr ? 3686400f : 2073600f) / (v.W * v.H)));
+                if (!v.SceneOk || v.Frames % 60 == 0 || v.SW == 0) { v.SW = Math.Max(64, (int)(v.W * q)); v.SH = Math.Max(36, (int)(v.H * q)); }   // the size changes at most once a second
+                Tune t = C.Tunes.TryGetValue(d.Key, out Tune u) ? u : Tune.Def; bool probe = !v.QueryOn && v.Frames % 8 == 0;
                 if (probe) { if (v.Query == 0) { uint id; GL.GenQueries(1, &id); v.Query = id; } GL.BeginQuery(GL.TIME_ELAPSED, v.Query); }
-                DateTime n = DateTime.Now; Scenes.Draw(d.Key, v.Scene.W, v.Scene.H, wall, smx, smy, (float)(n.TimeOfDay.TotalHours / 24), t);
+                DateTime n = DateTime.Now; Scenes.Render(d.Key, v.Hdr, v.Glow, v.Scene, v.SW, v.SH, wall, smx, smy, (float)(n.TimeOfDay.TotalHours / 24), t);
                 if (probe) { GL.EndQuery(GL.TIME_ELAPSED); v.QueryOn = true; }
                 Quality(v, now);
             }
@@ -121,13 +122,13 @@ sealed unsafe class App
         if (v.Canvas.N > 0) Post.Blur(v.Scene, v.Blur, v.W, v.H);
         GL.BindFramebuffer(GL.FRAMEBUFFER, target); GL.Viewport(0, 0, v.W, v.H); Post.Copy(v.Scene.Tex, v.W, v.H, C.Dim / 100f); v.Canvas.Draw(v.W, v.H, v.Blur[1].Tex);
     }
-    /// <summary>the graphics card says how long the scene took; a frame may take a quarter of its time, else the picture gets a little smaller</summary>
+    /// <summary>the graphics card says how long the scene took; a frame may take a quarter of its time (at least 2.2 ms: a fast screen must not shrink a good card's picture), else the picture gets a little smaller</summary>
     void Quality(View v, double now)
     {
         if (!v.QueryOn) return; int r; GL.GetQueryObjectiv(v.Query, GL.QUERY_AVAILABLE, &r); if (r == 0) return;
         GL.GetQueryObjectiv(v.Query, GL.QUERY_RESULT, &r); v.QueryOn = false; float ms = r / 1e6f; v.GpuMs = v.GpuMs == 0 ? ms : v.GpuMs * .75f + ms * .25f;
         if (now - v.QAt < 2 || v.Frames < 30) return;
-        float k = MathF.Sqrt(250f / C.Fps / MathF.Max(.01f, v.GpuMs)), q = k < .95f ? MathF.Max(.4f, v.Q * MathF.Max(.85f, k)) : k > 1.2f ? MathF.Min(1, v.Q * 1.05f) : v.Q;
+        float k = MathF.Sqrt(MathF.Max(250f / C.Fps, 2.2f) / MathF.Max(.01f, v.GpuMs)), q = k < .95f ? MathF.Max(.4f, v.Q * MathF.Max(.85f, k)) : k > 1.2f ? MathF.Min(1, v.Q * 1.05f) : v.Q;
         if (MathF.Abs(q - v.Q) > .01f) { v.Q = q; v.GpuMs = 0; v.QAt = now; }
     }
 }

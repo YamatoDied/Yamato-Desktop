@@ -11,15 +11,18 @@ static unsafe class Test
     static void Save(string f, int w, int h) { byte[] px = new byte[w * h * 4]; fixed (byte* q = px) GL.ReadPixels(0, 0, w, h, GL.RGBA, GL.UBYTE, q); Png.Save(f, px, w, h, true); }
 
     /// <summary>every living wallpaper, with the time the graphics card needed</summary>
-    public static int Scenes(Platform p, string dir)
+    /// <summary>only: one scene key or "" for all; day: the time of day 0..1 (.8 = 19:12); time: the scene clock in seconds</summary>
+    public static int Scenes(Platform p, string dir, string only = "", float day = .8f, float time = 40)
     {
-        Directory.CreateDirectory(dir); if (!p.Start(true)) return 1; Console.WriteLine(GL.Str(GL.VENDOR) + " | " + GL.Str(GL.RENDERER) + " | " + GL.Str(GL.VERSION)); Yamato.Scenes.Init(); int w = 1920, h = 1080, bad = 0; var t = new Target(); t.Fit(w, h);
+        Directory.CreateDirectory(dir); if (!p.Start(true)) return 1; Console.WriteLine(GL.Str(GL.VENDOR) + " | " + GL.Str(GL.RENDERER) + " | " + GL.Str(GL.VERSION)); Yamato.Scenes.Init(); Post.Init(); int w = 1920, h = 1080, bad = 0; var t = new Target();
         foreach (string k in Yamato.Scenes.Keys) if (!Array.Exists(Yamato.Scenes.All, d => d.Key == k)) { bad++; Console.WriteLine(k + ": in gl2.js, but not in the list"); }
         foreach (var d in Yamato.Scenes.All)
             try
             {
-                t.Use(); Yamato.Scenes.Draw(d.Key, w, h, 40, .5f, .5f, .8f, Tune.Def); GL.Finish(); var sw = Stopwatch.StartNew(); for (int i = 0; i < 20; i++) Yamato.Scenes.Draw(d.Key, w, h, 40 + i, .5f, .5f, .8f, Tune.Def); GL.Finish(); double ms = sw.Elapsed.TotalMilliseconds / 20;
-                Save(Path.Combine(dir, d.Key + ".png"), w, h); uint e = GL.GetError(); if (e != 0) bad++; Console.WriteLine($"{d.Key,-10} {ms,6:0.00} ms  error {e}");
+                if (only != "" && only != d.Key) continue;
+                Yamato.Scenes.Render(d.Key, t, w, h, time, .5f, .5f, day, Tune.Def); GL.Finish(); var sw = Stopwatch.StartNew(); for (int i = 0; i < 20; i++) Yamato.Scenes.Render(d.Key, t, w, h, time + i / 60f, .5f, .5f, day, Tune.Def); GL.Finish(); double ms = sw.Elapsed.TotalMilliseconds / 20;
+                Yamato.Scenes.Render(d.Key, t, w, h, time, .5f, .5f, day, Tune.Def);
+                Save(Path.Combine(dir, d.Key + ".png"), w, h); uint e = GL.GetError(); if (e != 0) bad++; Console.WriteLine($"{d.Key,-10} {ms,6:0.00} ms  error {e}{(Yamato.Scenes.Hdr(d.Key) ? "  native" : "")}");
             }
             catch (Exception e) { bad++; Console.WriteLine(d.Key + " FAILED: " + e.Message); }
         Console.WriteLine(bad == 0 ? "OK" : bad + " FAILED"); return bad;

@@ -37,5 +37,7 @@
     <Compile Include="src\**\*.cs" />
     <!-- the shaders of the living wallpapers: the same file the web page uses, so there is only one copy -->
     <EmbeddedResource Include="..\app\gl2.js" LogicalName="gl2.js" />
+    <!-- the core's own full-quality scenes (no browser limits): a file here replaces the gl2.js scene of the same key -->
+    <EmbeddedResource Include="scenes\*.glsl" LogicalName="scenes/%(Filename).glsl" />
   </ItemGroup>
 </Project>

@@ -41,7 +41,7 @@ static unsafe class Program
         AppDomain.CurrentDomain.UnhandledException += (_, e) => Log.Add("crash: " + e.ExceptionObject);
         if (Has("--text")) return Test.LinuxText();
         Platform p = Pick();
-        if (Has("--shot")) return Test.Scenes(p, Arg("--shot", "out"));
+        if (Has("--shot")) return Test.Scenes(p, Arg("--shot", "out"), Arg("--scene", ""), float.Parse(Arg("--day", ".8"), System.Globalization.CultureInfo.InvariantCulture), float.Parse(Arg("--time", "40"), System.Globalization.CultureInfo.InvariantCulture));
         if (Has("--sys")) return Test.SysInfo(p);
         if (Has("--desk")) return Test.Desktop(p, Arg("--desk", "out"), Arg("--scene", "glass"));
         string cmd = Has("--quit") ? "quit" : Has("--next") ? "next" : "panel"; if (!p.Single(cmd) || cmd == "quit") return 0;

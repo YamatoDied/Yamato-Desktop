@@ -120,7 +120,7 @@ sealed class Panel
     }
     void Thumb(Scenes.Def d)
     {
-        var t = new Target(); t.Fit(320, 180); t.Use(); try { Scenes.Draw(d.Key, 320, 180, 40, .5f, .5f, .8f, Tune.Def); } catch (Exception e) { Log.Add(d.Key + ": " + e.Message); } thumbs[d.Key] = t; View.Dirty = true;
+        var t = new Target(); try { Scenes.Render(d.Key, t, 320, 180, 40, .5f, .5f, .8f, Tune.Def); } catch (Exception e) { Log.Add(d.Key + ": " + e.Message); } thumbs[d.Key] = t; View.Dirty = true;
     }
     volatile string picked; bool picking;
     void PickOwn()
