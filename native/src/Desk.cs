@@ -15,18 +15,20 @@ sealed class Desk
     /* ------------------------------------------------ the grid ------------------------------------------------ */
     public const float Gap = 18;
     /// <summary>a widget is W x H blocks big, but it stands on a finer grid: K steps per block (so it can stand in the middle between two blocks). Place.X / Y count steps</summary>
-    public const int K = 2;
+    public const int K = 4;   // a quarter of a block: a widget can be moved a little left / right / up (the user's wish, 2026-12-05)
     public struct Grid
     {
-        public float S, X, Y; public int Nx, Ny;           // block size, where the grid begins, blocks across and down
+        public float S, X, Y; public int Nx, Ny, Sx, Sy;   // block size, where the grid begins, whole blocks across and down, the grid in steps
         public float St => (S + Gap) / K;                  // one step in pixels
-        public int Sx => Nx * K; public int Sy => Ny * K;  // the grid in steps
         public float Px(int x) => X + x * St; public float Py(int y) => Y + y * St;
     }
+    const float Side = 26, Top = 26, Bottom = 84;   // free edges of the screen (the bottom one for the dock)
     public static Grid GridOf(View v)
     {
-        float s = Math.Clamp((v.LH - 150 + Gap) / 5 - Gap, 120, 200); var g = new Grid { S = s, Nx = Math.Max(2, (int)((v.LW - 80 + Gap) / (s + Gap))), Ny = Math.Max(2, (int)((v.LH - 130 + Gap) / (s + Gap))) };
-        g.X = (v.LW - g.Nx * (s + Gap) + Gap) / 2; g.Y = (v.LH - 40 - g.Ny * (s + Gap) + Gap) / 2; return g;
+        float s = Math.Clamp((v.LH - 150 + Gap) / 5 - Gap, 120, 200); var g = new Grid { S = s };
+        float uw = v.LW - Side * 2, uh = v.LH - Top - Bottom;   // the steps cover the whole free screen, not only whole blocks
+        g.Sx = Math.Max(2 * K, (int)((uw + Gap) / g.St)); g.Sy = Math.Max(2 * K, (int)((uh + Gap) / g.St)); g.Nx = g.Sx / K; g.Ny = g.Sy / K;
+        g.X = (v.LW - (g.Sx * g.St - Gap)) / 2; g.Y = Top + (uh - (g.Sy * g.St - Gap)) / 2; return g;
     }
     static float Len(in Grid g, int n) => n * (g.S + Gap) - Gap;
     View ViewOf(Place p) { foreach (View v in App.Views) if (v.Id == p.Mon) return v; foreach (View v in App.Views) if (v.Main) return v; return App.Views.Count > 0 ? App.Views[0] : null; }
@@ -53,7 +55,7 @@ sealed class Desk
         foreach (Place p in new List<Place>(C.Places))
         {
             View v = ViewOf(p); Grid g = GridOf(v); p.W = Math.Min(p.W, g.Nx); p.H = Math.Min(p.H, g.Ny);
-            if (p.X == -1 && p.Y == -1) { seated = true; p.X = Math.Max(0, (g.Nx - p.W) * K / 2); p.Y = p.Key == "clock" ? (g.Ny > 3 ? K : 0) : (g.Ny - p.H) * K; }   // taken from the web version: the clock on top, the rest at the bottom
+            if (p.X == -1 && p.Y == -1) { seated = true; p.X = Math.Max(0, (g.Sx - p.W * K) / 2); p.Y = p.Key == "clock" ? (g.Ny > 3 ? K : 0) : g.Sy - p.H * K; }   // taken from the web version: the clock on top, the rest at the bottom
             if (Free(v, g, p.X, p.Y, p.W, p.H, p)) continue;
             if (Near(v, p.X, p.Y, p.W, p.H, p, out int x, out int y)) { p.X = x; p.Y = y; continue; }
             var all = SizesOf(p); (int w, int h) s = all.Length > 0 ? all[0] : (1, 1);   // no room in its size: the first one it has
@@ -65,7 +67,7 @@ sealed class Desk
     }
     void First()
     {
-        View v = App.Views[0]; Grid g = GridOf(v); int m = Math.Max(0, (g.Nx - 4) * K / 2), y = (g.Ny - 1) * K;   // all centred: the clock above, a row of 4 blocks below
+        View v = App.Views[0]; Grid g = GridOf(v); int m = Math.Max(0, (g.Sx - 4 * K) / 2), y = g.Sy - K;   // all centred: the clock above, a row of 4 blocks below
         C.Places.Add(new Place { Key = "clock", X = m, Y = g.Ny > 3 ? K : 0, W = 4, H = 1 });
         C.Places.Add(new Place { Key = "now", X = m, Y = y, W = 2 }); C.Places.Add(new Place { Key = "pc", X = m + 2 * K, Y = y }); C.Places.Add(new Place { Key = "cal", X = m + 3 * K, Y = y });
         App.Save();
@@ -77,15 +79,15 @@ sealed class Desk
         var rows = new List<List<(string k, int w, int h)>> { new() }; int used = 0;
         foreach (var t in l)
         {
-            if (t.k == "clock") { int cw = Math.Min(t.w, g.Nx); o.Add(new Place { Key = t.k, X = (g.Nx - cw) * K / 2, Y = g.Ny > 3 ? K : 0, W = cw, H = t.h }); continue; }
+            if (t.k == "clock") { int cw = Math.Min(t.w, g.Nx); o.Add(new Place { Key = t.k, X = (g.Sx - cw * K) / 2, Y = g.Ny > 3 ? K : 0, W = cw, H = t.h }); continue; }
             if (used + t.w > g.Nx && rows[^1].Count > 0) { rows.Add(new()); used = 0; }
             rows[^1].Add(t); used += t.w;
         }
-        int y = g.Ny;
+        int y = g.Sy;   // in steps
         for (int i = rows.Count - 1; i >= 0; i--)
         {
             var r = rows[i]; if (r.Count == 0) continue; int hm = 0, tw = 0; foreach (var t in r) { hm = Math.Max(hm, t.h); tw += t.w; }
-            y -= hm; int x = Math.Max(0, (g.Nx - tw) * K / 2); foreach (var t in r) { o.Add(new Place { Key = t.k, X = x, Y = Math.Max(0, (y + hm - t.h) * K), W = t.w, H = t.h }); x += t.w * K; }
+            y -= hm * K; int x = Math.Max(0, (g.Sx - tw * K) / 2); foreach (var t in r) { o.Add(new Place { Key = t.k, X = x, Y = Math.Max(0, y + (hm - t.h) * K), W = t.w, H = t.h }); x += t.w * K; }
         }
         return o;
     }
@@ -95,7 +97,7 @@ sealed class Desk
         Place s = C.Places.Find(p => p.Stk != null && p.Stk.Contains(key)); int i = C.Places.FindIndex(p => p.Key == key);
         if (s != null) { s.Stk.Remove(key); Unstack(s); }
         else if (i >= 0) C.Places.RemoveAt(i);
-        else { Widget w = Widget.Get(key); View v = App.Views[0]; Grid g = GridOf(v); if (Near(v, (g.Nx - w.Sizes[0].w) * K / 2, (g.Ny - w.Sizes[0].h) * K / 2, w.Sizes[0].w, w.Sizes[0].h, null, out int x, out int y)) C.Places.Add(new Place { Key = key, X = x, Y = y, W = w.Sizes[0].w, H = w.Sizes[0].h }); }
+        else { Widget w = Widget.Get(key); View v = App.Views[0]; Grid g = GridOf(v); if (Near(v, (g.Sx - w.Sizes[0].w * K) / 2, (g.Sy - w.Sizes[0].h * K) / 2, w.Sizes[0].w, w.Sizes[0].h, null, out int x, out int y)) C.Places.Add(new Place { Key = key, X = x, Y = y, W = w.Sizes[0].w, H = w.Sizes[0].h }); }
         menu = null; App.Save();
     }
 
@@ -142,7 +144,7 @@ sealed class Desk
     }
     void Resize(Place p, int w, int h)
     {
-        View v = ViewOf(p); Grid g = GridOf(v); int x = Math.Min(p.X, (g.Nx - w) * K), y = Math.Min(p.Y, (g.Ny - h) * K); if (x < 0 || y < 0) return;
+        View v = ViewOf(p); Grid g = GridOf(v); int x = Math.Min(p.X, g.Sx - w * K), y = Math.Min(p.Y, g.Sy - h * K); if (x < 0 || y < 0) return;
         p.W = w; p.H = h; Push(v, p, x, y); App.Save(); App.Animate();
     }
     /// <summary>the widget gets the place, the ones that stand there step aside</summary>
@@ -267,7 +269,7 @@ sealed class Desk
                 if (drag != null)
                 {
                     if (v != dragV) { drag.Mon = v.Main ? "" : v.Id; dragV = v; }
-                    dx = x - px; dy = y - py; Grid g = GridOf(v); int gx = Math.Clamp((int)MathF.Round((dx - g.X) / g.St), 0, (g.Nx - drag.W) * K), gy = Math.Clamp((int)MathF.Round((dy - g.Y) / g.St), 0, (g.Ny - drag.H) * K);
+                    dx = x - px; dy = y - py; Grid g = GridOf(v); int gx = Math.Clamp((int)MathF.Round((dx - g.X) / g.St), 0, g.Sx - drag.W * K), gy = Math.Clamp((int)MathF.Round((dy - g.Y) / g.St), 0, g.Sy - drag.H * K);
                     if (gx != drag.X || gy != drag.Y) Push(v, drag, gx, gy); App.Animate(.5); App.Changed(); return;
                 }
                 if (Ui.Move(x, y)) { App.P.Cursor(Ui.Hot == "" || Ui.Hot[0] == 'w' ? 0 : 1); App.Animate(); App.Changed(); }

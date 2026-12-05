@@ -243,12 +243,13 @@ sealed unsafe partial class Win
         var cover = new bool[now.Count]; var by = new string[now.Count];
         W32.EnumWindows((h, l) =>
         {
+            if (h == worker || W32.Class(h) == "Progman") return false;   // the windows go from the front: what lies under the desktop (a game behind "Show desktop") covers nothing
             if (!W32.IsWindowVisible(h) || W32.IsIconic(h) || h == panelWnd) return true; long ex = W32.GetWindowLongPtrW(h, -20); if ((ex & 0x20) != 0 || (ex & 0x8000080) == 0x8000080) return true;   // clicks go through it / a helper window
             if (W32.DwmGetWindowAttribute(h, 14, out int cl, 4) == 0 && cl != 0) return true; if (W32.DwmGetWindowAttribute(h, 9, out W32.RECT r, 16) != 0 && !W32.GetWindowRect(h, out r)) return true;
             for (int i = 0; i < now.Count; i++) if (!cover[i] && r.L <= now[i].WX + 2 && r.T <= now[i].WY + 2 && r.R >= now[i].WX + now[i].WW - 2 && r.B >= now[i].WY + now[i].WH - 2 && !Desk(W32.Class(h)) && W32.Class(h) is not ("Shell_TrayWnd" or "Windows.UI.Core.CoreWindow" or "XamlExplorerHostIslandWindow")) { cover[i] = true; by[i] = W32.Class(h); }
             return true;
         }, 0);
-        foreach (View v in views) { int i = now.FindIndex(n => n.Id == v.Id); bool c = i >= 0 && cover[i]; if (v.Covered && !c) v.Dirty = true; v.Covered = c; if (c) v.CoverBy = by[i]; }
+        foreach (View v in views) { int i = now.FindIndex(n => n.Id == v.Id); bool c = i >= 0 && cover[i]; if (v.Covered != c) Log.Add($"{v.Id} {(c ? "covered by " + by[i] : "open")}"); if (v.Covered && !c) v.Dirty = true; v.Covered = c; if (c) v.CoverBy = by[i]; }
         Fulls(views); return false;
     }
     public override bool Pointer(out int x, out int y) { bool ok = W32.GetCursorPos(out W32.POINT p); x = p.X; y = p.Y; return ok; }

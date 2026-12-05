@@ -87,6 +87,18 @@ sealed unsafe class Canvas
         float w = 0; size *= K; foreach (Rune r in s.EnumerateRunes()) w += Font.Advance(r.Value, weight, size) + track * K;
         return (w - (s.Length > 0 ? track * K : 0)) / K;
     }
+    /// <summary>"tabular" digits: every digit takes the width of the widest one, so a clock does not move when 1 turns into 8</summary>
+    public float DigitW(float size, int weight) { float m = 0; for (char ch = '0'; ch <= '9'; ch++) m = MathF.Max(m, Font.Advance(ch, weight, size * K) / K); return m; }
+    public float MeasureT(string s, float size, int weight = 1, float track = 0)
+    {
+        float dw = DigitW(size, weight), w = 0; foreach (char ch in s) w += (char.IsDigit(ch) ? dw : Measure(ch.ToString(), size, weight)) + track; return s.Length > 0 ? w - track : 0;
+    }
+    public float TextT(string s, float x, float y, float size, uint c, int weight = 1, int align = 0, float track = 0, uint c2 = 0)
+    {
+        float dw = DigitW(size, weight), w = MeasureT(s, size, weight, track), px = x - (align == 1 ? w / 2 : align == 2 ? w : 0);
+        foreach (char ch in s) { float cw = char.IsDigit(ch) ? dw : Measure(ch.ToString(), size, weight); Text(ch.ToString(), px + cw / 2, y, size, c, weight, 1, 0, 0, c2); px += cw + track; }
+        return w;
+    }
     /// <summary>y is the line the letters stand on. align: 0 left, 1 centre, 2 right of x. max: the longest width, a longer text ends with "…"</summary>
     public float Text(string s, float x, float y, float size, uint c, int weight = 1, int align = 0, float max = 0, float track = 0, uint c2 = 0)
     {

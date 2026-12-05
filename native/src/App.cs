@@ -136,7 +136,7 @@ sealed unsafe class App
         if (!v.QueryOn) return; int r; GL.GetQueryObjectiv(v.Query, GL.QUERY_AVAILABLE, &r); if (r == 0) return;
         GL.GetQueryObjectiv(v.Query, GL.QUERY_RESULT, &r); v.QueryOn = false; float ms = r / 1e6f; v.GpuMs = v.GpuMs == 0 ? ms : v.GpuMs * .75f + ms * .25f;
         if (now - v.QAt < 2 || v.Frames < 30) return;
-        float k = MathF.Sqrt(MathF.Max(250f / C.Fps, 2.2f) / MathF.Max(.01f, v.GpuMs)), q = k < .95f ? MathF.Max(.4f, v.Q * MathF.Max(.85f, k)) : k > 1.2f ? MathF.Min(1, v.Q * 1.05f) : v.Q;
-        if (MathF.Abs(q - v.Q) > .01f) { v.Q = q; v.GpuMs = 0; v.QAt = now; }
+        float k = MathF.Sqrt(MathF.Max(250f / C.Fps, 2.2f) / MathF.Max(.01f, v.GpuMs)), q = k < .85f ? MathF.Max(.4f, v.Q * MathF.Max(.85f, k)) : k > 1.3f && now - v.QAt > 20 ? MathF.Min(1, v.Q * 1.08f) : v.Q;   // wide band + slow climb: a game behind made it jump up and down every 2-3 s (the picture twitched)
+        if (MathF.Abs(q - v.Q) > .01f) { Log.Add($"{v.Id} quality {v.Q:0.00} -> {q:0.00} (gpu {v.GpuMs:0.0} ms)"); v.Q = q; v.GpuMs = 0; v.QAt = now; }
     }
 }

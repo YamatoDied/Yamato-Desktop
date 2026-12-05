@@ -42,6 +42,8 @@ sealed class Clock : Widget
 {
     public Clock() { Key = "clock"; Ua = "Годинник"; En = "Clock"; Card = false; Sizes = new[] { (4, 1), (3, 1), (2, 1), (4, 2) }; }
     public override bool Live(Config c, Data d, int s) => c.Sec || s == 0;
+    /// <summary>the size is worked out from the widest time of this shape ("12:34" -> "00:00"), so it does not grow and shrink with the time</summary>
+    static string Wide(string s) => new string(Array.ConvertAll(s.ToCharArray(), ch => char.IsDigit(ch) ? '0' : ch));
     public override void Draw(in Draw d)
     {
         DateTime t = DateTime.Now; Config cf = d.App.C; string s = Time(cf, t); if (cf.Sec) s += t.Second.ToString(":00"); string date = DateText(cf.En, t); Canvas c = d.C; float x = d.W / 2;
@@ -49,20 +51,20 @@ sealed class Clock : Widget
         {
             case 1:   // iOS lock screen: the date above, a heavy white time
             {
-                float w1 = c.Measure(s, 100, 3, -3) / 100, size = MathF.Min(d.W * .94f / w1, d.H * (d.Bh == 1 ? .84f : .7f)), cap = size * c.Font.Face(3).CapH, ds = MathF.Max(13, MathF.Min(size * .16f, 28)), y = (d.H + cap + ds * 1.5f) / 2, dy = y - cap - ds;
+                float w1 = c.MeasureT(Wide(s), 100, 3, -3) / 100, size = MathF.Min(d.W * .94f / w1, d.H * (d.Bh == 1 ? .84f : .7f)), cap = size * c.Font.Face(3).CapH, ds = MathF.Max(13, MathF.Min(size * .16f, 28)), y = (d.H + cap + ds * 1.5f) / 2, dy = y - cap - ds;
                 c.Text(date, x, dy + 1.5f, ds, 0x48000000, 2, 1, d.W); c.Text(date, x, dy, ds, 0xEEFFFFFF, 2, 1, d.W);
-                c.Text(s, x, y + 3, size, 0x30000000, 3, 1, 0, -size * .03f); c.Text(s, x, y, size, 0xF4FFFFFF, 3, 1, 0, -size * .03f); return;
+                c.TextT(s, x, y + 3, size, 0x30000000, 3, 1, -size * .03f); c.TextT(s, x, y, size, 0xF4FFFFFF, 3, 1, -size * .03f); return;
             }
             case 2:   // Pixel: hours in the light accent, minutes white; two lines when the widget is tall
             {
                 int col = s.IndexOf(':'); string hh = s.Substring(0, col), mm = s.Substring(col + 1); uint ha = Col.Mix(d.A, Col.White, .15f);
                 if (d.Bh > 1)
                 {
-                    float w1 = MathF.Max(c.Measure(hh, 100, 2), c.Measure(mm, 100, 2)) / 100, size = MathF.Min(d.W * .9f / w1, d.H * .43f), cap = size * c.Font.Face(2).CapH, gap = size * .12f, y1 = (d.H - cap * 2 - gap) / 2 + cap - 6;
-                    c.Text(hh, x, y1, size, ha, 2, 1); c.Text(mm, x, y1 + cap + gap, size, 0xF4FFFFFF, 2, 1); c.Text(date, x, y1 + cap * 2 + gap + MathF.Max(18, size * .2f), MathF.Max(13, size * .12f), 0xD8FFFFFF, 1, 1, d.W); return;
+                    float w1 = c.MeasureT("00", 100, 2) / 100, size = MathF.Min(d.W * .9f / w1, d.H * .43f), cap = size * c.Font.Face(2).CapH, gap = size * .12f, y1 = (d.H - cap * 2 - gap) / 2 + cap - 6;
+                    c.TextT(hh, x, y1, size, ha, 2, 1); c.TextT(mm, x, y1 + cap + gap, size, 0xF4FFFFFF, 2, 1); c.Text(date, x, y1 + cap * 2 + gap + MathF.Max(18, size * .2f), MathF.Max(13, size * .12f), 0xD8FFFFFF, 1, 1, d.W); return;
                 }
-                float w2 = c.Measure(s, 100, 2) / 100, sz = MathF.Min(d.W * .92f / w2, d.H * .7f), cp = sz * c.Font.Face(2).CapH, ds = MathF.Max(13, MathF.Min(sz * .17f, 26)), yy = (d.H + cp - ds * 1.6f) / 2, x0 = x - c.Measure(s, sz, 2) / 2;
-                c.Text(hh, x0, yy, sz, ha, 2); c.Text(":" + mm, x0 + c.Measure(hh, sz, 2), yy, sz, 0xF4FFFFFF, 2); c.Text(date, x, yy + ds * 1.7f, ds, 0xD8FFFFFF, 1, 1, d.W); return;
+                float w2 = c.MeasureT(Wide(s), 100, 2) / 100, sz = MathF.Min(d.W * .92f / w2, d.H * .7f), cp = sz * c.Font.Face(2).CapH, ds = MathF.Max(13, MathF.Min(sz * .17f, 26)), yy = (d.H + cp - ds * 1.6f) / 2, x0 = x - c.MeasureT(s, sz, 2) / 2;
+                c.TextT(hh, x0, yy, sz, ha, 2); c.TextT(":" + mm, x0 + c.MeasureT(hh, sz, 2), yy, sz, 0xF4FFFFFF, 2); c.Text(date, x, yy + ds * 1.7f, ds, 0xD8FFFFFF, 1, 1, d.W); return;
             }
             case 3:   // Nothing: dot-matrix time, the date in spaced capitals after a red dot
             {
@@ -72,10 +74,10 @@ sealed class Clock : Widget
             }
         }
         {
-            float w1 = c.Measure(s, 100, 2) / 100, size = MathF.Min(d.W * .96f / w1, d.H * (d.Bh == 1 ? .86f : .72f)), cap = size * c.Font.Face(2).CapH, ds = MathF.Max(13, MathF.Min(size * .17f, 30)), y = (d.H + cap + ds * 1.4f) / 2;
+            float w1 = c.MeasureT(Wide(s), 100, 2) / 100, size = MathF.Min(d.W * .96f / w1, d.H * (d.Bh == 1 ? .86f : .72f)), cap = size * c.Font.Face(2).CapH, ds = MathF.Max(13, MathF.Min(size * .17f, 30)), y = (d.H + cap + ds * 1.4f) / 2;
             float dy = y - cap - ds * .9f;
             c.Text(date, x, dy + 1.5f, ds, 0x50000000, 2, 1, d.W); c.Text(date, x, dy, ds, 0xE8FFFFFF, 2, 1, d.W);
-            c.Text(s, x, y + 3, size, 0x38000000, 2, 1, 0, -size * .02f); c.Text(s, x, y, size, 0xFAFFFFFF, 2, 1, 0, -size * .02f, Col.A(Col.Mix(d.A, Col.White, .55f), .92f));
+            c.TextT(s, x, y + 3, size, 0x38000000, 2, 1, -size * .02f); c.TextT(s, x, y, size, 0xFAFFFFFF, 2, 1, -size * .02f, Col.A(Col.Mix(d.A, Col.White, .55f), .92f));
         }
     }
 }
@@ -132,15 +134,13 @@ sealed class Cal : Widget
 
 sealed class Now : Widget
 {
-    public Now() { Key = "now"; Ua = "Зараз грає"; En = "Now playing"; Sizes = new[] { (2, 1), (1, 1), (2, 2) }; }
+    public Now() { Key = "now"; Ua = "Плеєр"; En = "Player"; Sizes = new[] { (2, 1), (1, 1), (2, 2) }; }
     public override bool Live(Config c, Data d, int s) => d.Playing;
     public override void Draw(in Draw d)
     {
-        Canvas c = d.C; Data m = d.Data; float p = Pad(d), s = d.S; uint art = m.Art(); string title = m.Title;
-        if (string.IsNullOrEmpty(title))
-        {
-            c.Icon(Ico.Music, d.W / 2 - 17 * s, d.H / 2 - 32 * s, 34 * s, 0x90FFFFFF); c.Text(d.T("Нічого не грає", "Nothing is playing"), d.W / 2, d.H / 2 + 26 * s, 14 * s, 0xB0FFFFFF, 1, 1, d.W - p * 2); return;
-        }
+        // a player that is always a player: with nothing playing it keeps its buttons (play wakes the last program that played) and says what to do
+        Canvas c = d.C; Data m = d.Data; float p = Pad(d), s = d.S; uint art = m.Art(); bool none = string.IsNullOrEmpty(m.Title);
+        string title = none ? d.T("Нічого не грає", "Nothing is playing") : m.Title, artist = none ? d.T("Увімкни музику будь-де, кнопки тут", "Play music anywhere, control it here") : m.Artist;
         float prog = m.Len > 0 ? (float)(m.PosNow / m.Len) : 0; Data dt = m;
         void Cover(float x, float y, float sz, float r) { if (art != 0) c.Image(art, x, y, sz, sz, r); else { c.Grad(x, y, sz, sz, r, 0x50FFFFFF, 0x20FFFFFF, 90); c.Icon(Ico.Music, x + sz * .3f, y + sz * .3f, sz * .4f, 0xB0FFFFFF); } }
         void Bar(in Draw q, float x, float y, float w)
@@ -151,18 +151,30 @@ sealed class Now : Widget
         if (d.Bw == 1)
         {
             if (art != 0) { c.Image(art, 0, 0, d.W, d.H, d.S * 172 * .17f); c.Grad(0, 0, d.W, d.H, d.S * 172 * .17f, 0x20000000, 0xD0000000, 90); }
-            d.Btn("nowp", play, d.W - p - 16 * s, p + 16 * s, 18 * s, () => dt.Cmd("play"), true); c.Text(title, p, d.H - p - 20 * s, 15 * s, Col.White, 2, 0, d.W - p * 2); c.Text(m.Artist, p, d.H - p - 1 * s, 12.5f * s, 0xC0FFFFFF, 1, 0, d.W - p * 2); return;
+            else c.Icon(Ico.Music, p, p, 22 * s, 0x90FFFFFF);
+            d.Btn("nowp", play, d.W - p - 16 * s, p + 16 * s, 18 * s, () => dt.Cmd("play"), true); c.Text(title, p, d.H - p - 20 * s, 15 * s, Col.White, 2, 0, d.W - p * 2); c.Text(none ? d.T("Плеєр", "Player") : artist, p, d.H - p - 1 * s, 12.5f * s, 0xC0FFFFFF, 1, 0, d.W - p * 2);
+            if (!none) Bar(d, p, d.H - p * .45f, d.W - p * 2);
+            return;
         }
         if (d.Bh == 1)
         {
-            float a = d.H - p * 2, x = p + a + 16 * s, w = d.W - x - p; Cover(p, p, a, 16 * s); c.Text(title, x, p + 20 * s, 17 * s, Col.White, 2, 0, w); c.Text(m.Artist, x, p + 41 * s, 13.5f * s, 0xB8FFFFFF, 1, 0, w); Bar(d, x, p + 64 * s, w);
+            float a = d.H - p * 2, x = p + a + 16 * s, w = d.W - x - p; Cover(p, p, a, 16 * s); c.Text(title, x, p + 20 * s, 17 * s, none ? 0xC8FFFFFF : Col.White, 2, 0, w); c.Text(artist, x, p + 41 * s, 13.5f * s, 0xB8FFFFFF, 1, 0, w); Bar(d, x, p + 64 * s, w);
+            if (m.Len > 0) { c.Text(Span(m.PosNow), x, p + 82 * s, 11 * s, 0x90FFFFFF, 1); c.Text(Span(m.Len), x + w, p + 82 * s, 11 * s, 0x90FFFFFF, 1, 2); }
             float cx = x + w / 2, cy = d.H - p - 22 * s; d.Btn("nowa", Ico.Prev, cx - 52 * s, cy, 17 * s, () => dt.Cmd("prev")); d.Btn("nowp", play, cx, cy, 22 * s, () => dt.Cmd("play"), true); d.Btn("nown", Ico.Next, cx + 52 * s, cy, 17 * s, () => dt.Cmd("next"));
         }
         else
         {
-            float a = d.H - p * 2 - 128 * s, x = (d.W - a) / 2, y = p + a, w = d.W - p * 2; Cover(x, p, a, 20 * s); c.Text(title, d.W / 2, y + 30 * s, 19 * s, Col.White, 2, 1, w); c.Text(m.Artist, d.W / 2, y + 51 * s, 14 * s, 0xB8FFFFFF, 1, 1, w); Bar(d, p, y + 70 * s, w);
+            TaskSys ts = d.App.Desk.Shell.Tasks; bool vol = ts != null && ts.Vol >= 0;   // the system volume under the buttons, when the dock's sound data is there
+            float a = d.H - p * 2 - (vol ? 160 : 128) * s, x = (d.W - a) / 2, y = p + a, w = d.W - p * 2; Cover(x, p, a, 20 * s); c.Text(title, d.W / 2, y + 30 * s, 19 * s, none ? 0xC8FFFFFF : Col.White, 2, 1, w); c.Text(artist, d.W / 2, y + 51 * s, 14 * s, 0xB8FFFFFF, 1, 1, w); Bar(d, p, y + 70 * s, w);
             if (m.Len > 0) { c.Text(Span(m.PosNow), p, y + 88 * s, 11.5f * s, 0x90FFFFFF, 1); c.Text(Span(m.Len), d.W - p, y + 88 * s, 11.5f * s, 0x90FFFFFF, 1, 2); }
-            float cx = d.W / 2, cy = d.H - p - 20 * s; d.Btn("nowa", Ico.Prev, cx - 60 * s, cy, 19 * s, () => dt.Cmd("prev")); d.Btn("nowp", play, cx, cy, 25 * s, () => dt.Cmd("play"), true); d.Btn("nown", Ico.Next, cx + 60 * s, cy, 19 * s, () => dt.Cmd("next"));
+            float cx = d.W / 2, cy = d.H - p - (vol ? 52 : 20) * s; d.Btn("nowa", Ico.Prev, cx - 60 * s, cy, 19 * s, () => dt.Cmd("prev")); d.Btn("nowp", play, cx, cy, 25 * s, () => dt.Cmd("play"), true); d.Btn("nown", Ico.Next, cx + 60 * s, cy, 19 * s, () => dt.Cmd("next"));
+            if (vol)
+            {
+                float vy = d.H - p - 8 * s, vx = p + 26 * s, vw = w - 26 * s, v = ts.Mute ? 0 : Math.Clamp(ts.Vol, 0, 1); App app = d.App;
+                c.Icon(ts.Mute || v == 0 ? Ico.Mute : Ico.Vol, p - 2 * s, vy - 9 * s, 18 * s, 0xB0FFFFFF);
+                float h = d.Ui.Button(c, "nowvol", vx - 6 * s, vy - 10 * s, vw + 12 * s, 20 * s, null, (fx, fy) => { ts.SetVol(Math.Clamp((fx * (vw + 12 * s) - 6 * s) / vw, 0, 1)); if (ts.Mute) ts.SetMute(false); app.Changed(); }), t = 4 * s + h * 2 * s;
+                c.Rect(vx, vy - t / 2, vw, t, t / 2, 0x30FFFFFF); c.Rect(vx, vy - t / 2, MathF.Max(t, vw * v), t, t / 2, Col.Mix(d.A, Col.White, .5f));
+            }
         }
     }
 }
@@ -174,11 +186,15 @@ sealed class Pc : Widget
     public override void Draw(in Draw d)
     {
         Canvas c = d.C; Data m = d.Data; float p = Pad(d), s = d.S; uint a2 = Col.Mix(d.A, Col.White, .35f), b2 = Col.Mix(d.B, Col.White, .35f), g = 0xFF7CE7B4; string P(float v) => v < 0 ? "–" : ((int)(v * 100 + .5f)).ToString();
-        var all = new (string n, float v, uint a, uint b)[] { (d.T("ЦП", "CPU"), m.Cpu, d.A, a2), (d.T("Відео", "GPU"), m.Gpu, d.B, b2), (d.T("Пам’ять", "RAM"), m.Ram, g, 0xFFB9F5DA), (d.T("Диск", "Disk"), m.Disk, 0xFFFFC46B, 0xFFFFE2B4) };
+        var all = new (string n, float v, uint a, uint b)[] { (d.T("ЦП", "CPU"), m.Cpu, d.A, a2), (d.T("Відео", "GPU"), m.Gpu, d.B, b2), (d.Bw == 1 ? d.T("ОЗП", "RAM") : d.T("Пам’ять", "RAM"), m.Ram, g, 0xFFB9F5DA), (d.T("Диск", "Disk"), m.Disk, 0xFFFFC46B, 0xFFFFE2B4) };
         if (d.Bw == 1)
         {
             float cx = d.W / 2, cy = d.H / 2 - 6 * s; for (int i = 0; i < 3; i++) d.Ring(cx, cy, (58 - i * 15) * s, 10.5f * s, all[i].v, all[i].a, all[i].b);
-            for (int i = 0; i < 3; i++) { float x = d.W * (.2f + i * .3f); string t = P(all[i].v); float w = c.Measure(t, 12 * s, 2); c.Dot(x - w / 2 - 6 * s, d.H - 13 * s, 3 * s, all[i].a); c.Text(t, x, d.H - 9 * s, 12 * s, 0xD8FFFFFF, 2, 1); }
+            for (int i = 0; i < 3; i++)   // each ring says what it is: "ЦП 37" in the ring's colour, not a bare number
+            {
+                float x = d.W * (.19f + i * .31f), fs = 10.5f * s; string n = all[i].n, t = P(all[i].v); float wn = c.Measure(n, fs, 1), w = wn + 4 * s + c.Measure(t, fs, 2), x0 = x - w / 2;
+                c.Text(n, x0, d.H - 9 * s, fs, Col.A(Col.Mix(all[i].a, Col.White, .45f), .95f), 1); c.Text(t, x0 + wn + 4 * s, d.H - 9 * s, fs, Col.White, 2);
+            }
             return;
         }
         if (d.Bh == 1)

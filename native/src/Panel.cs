@@ -259,6 +259,9 @@ sealed class Panel
             Switch("dwins", T("Відкриті програми в доку", "Open programs in the dock"), "", C.DockWins, () => { C.DockWins = !C.DockWins; S(); }, ref y);
             Switch("dmag", T("Збільшувати під мишею", "Grow under the mouse"), "", C.DockMag, () => { C.DockMag = !C.DockMag; S(); }, ref y);
             Slide("dsz", T("Розмір іконок", "Icon size"), (C.DockSize - 32) / 40f, C.DockSize + " px", v => C.DockSize = 32 + (int)MathF.Round(v * 20) * 2, ref y);
+            void Lk(int n) { C.DockLook = n; S(); }
+            Pick("dlk", T("Вигляд", "Look"), new (string, bool, Action)[] { (T("Як шпалери", "Wallpaper"), C.DockLook == 0, () => Lk(0)), (T("Кольори віджетів", "Widget colours"), C.DockLook == 1, () => Lk(1)), (T("Темний", "Dark"), C.DockLook == 2, () => Lk(2)), (T("Без фону", "No background"), C.DockLook == 3, () => Lk(3)) }, ref y);
+            if (C.DockLook != 3) Slide("dclr", T("Прозорість", "See-through"), C.DockClear / 100f, C.DockClear + "%", v => C.DockClear = (int)MathF.Round(v * 20) * 5, ref y);
             Switch("dhb", T("Сховати панель завдань Windows", "Hide the Windows taskbar"), T("повернеться, коли Yamato вимкнеться", "it comes back when Yamato is turned off"), C.HideBar, () => { C.HideBar = !C.HideBar; S(); }, ref y);
         }
         Switch("dhi", T("Сховати іконки робочого столу", "Hide the desktop icons"), "", C.HideIcons, () => { C.HideIcons = !C.HideIcons; S(); }, ref y);

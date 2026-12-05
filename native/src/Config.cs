@@ -33,10 +33,11 @@ sealed class Config
     public string Html = ""; public bool HtmlAuto;   // the web version this program took over: its exe (to give the desktop back) and whether it started with Windows
     // the dock and the top bar (Shell.cs): on / off, hide the dock until the mouse comes, show open programs, grow under the mouse, icon size; hide the Windows taskbar / the desktop icons; Seeded = the first programs were pinned
     public bool DockOn = true, BarOn, DockAuto, DockWins = true, DockMag = true, HideBar, HideIcons, Seeded; public int DockSize = 46; public readonly List<Pin> Pins = new();
+    public int DockLook, DockClear = 55;   // the look of the dock: 0 the wallpaper's colours, 1 the widget colours, 2 dark, 3 no background; how much of the wallpaper shows through (0-100)
     public int Style;   // the widget style: 0 Yamato glass, 1 iOS, 2 Pixel, 3 Nothing (Look.cs)
     public readonly List<Prof> Profs = new(); public string ProfCur = "", ProfBack = "";   // the profile that is on; where an automatic switch goes back to
     string file; bool fresh; public bool Fresh => fresh;
-    const int Ver = 3;   // 1: made only by the first tests, built again from state.json. 2: places in whole blocks (now in steps of Desk.K per block)
+    const int Ver = 4;   // 1: made only by the first tests, built again from state.json. 2: places in whole blocks. 3: in half blocks. 4: in steps of Desk.K per block
 
     static bool B(JsonNode n, bool d) { try { return n == null ? d : n.GetValueKind() == JsonValueKind.True || n.GetValueKind() != JsonValueKind.False && n.GetValueKind() == JsonValueKind.Number && (double)n != 0; } catch (Exception) { return d; } }
     static int I(JsonNode n, int d, int lo, int hi) { try { return n == null ? d : Math.Clamp((int)(double)n, lo, hi); } catch (Exception) { return d; } }
@@ -50,7 +51,7 @@ sealed class Config
         int ver = o == null ? 0 : I(o["v"], 1, 0, 99);
         if (ver < 2) { fresh = true; Import(Read(Path.Combine(dir, "state.json")), dir); Dock(null, dir); return; }
         Dock(o["dock"] as JsonObject, dir);
-        int bk = ver < 3 ? Desk.K : 1;   // version 2 counted the places in whole blocks
+        int bk = ver < 3 ? Desk.K : ver < 4 ? Desk.K / 2 : 1;   // version 2 counted the places in whole blocks, version 3 in half blocks
         En = S(o["lang"], "uk") == "en"; Scene = Scenes.Find(S(o["scene"], "glass")).Key; Own = S(o["own"], ""); Fit = I(o["fit"], 0, 0, 2); Fps = I(o["fps"], 240, 15, 240); Dim = I(o["dim"], 0, 0, 80); Eco = B(o["eco"], true); H12 = B(o["h12"], false); Sec = B(o["sec"], false);
         Music = B(o["music"], true); Glow = B(o["glow"], true); Sync = B(o["sync"], true); Locked = B(o["lock"], false); Palette = S(o["pal"], "scene"); C1 = Col.Hex(S(o["c1"], ""), C1); C2 = Col.Hex(S(o["c2"], ""), C2); Note = S(o["note"], "");
         if (o["mon"] is JsonObject m) foreach (var k in m) MonScene[k.Key] = Scenes.Find(S(k.Value, "glass")).Key;
@@ -61,7 +62,7 @@ sealed class Config
         {
             var f = new Prof { Id = S(p["id"], ""), Name = S(p["n"], "?"), Ico = S(p["ic"], "home"), Tp = S(p["tp"], ""), Scene = S(p["sc"], "glass"), Own = S(p["own"], ""), Pal = S(p["pal"], "scene"), Fit = I(p["fit"], 0, 0, 2), Style = I(p["st"], 0, 0, 3), Dim = I(p["dim"], 0, 0, 80),
                 C1 = Col.Hex(S(p["c1"], ""), C1), C2 = Col.Hex(S(p["c2"], ""), C2), Glow = B(p["gl"], true), Game = B(p["g"], false), Lock = B(p["lk"], false) };
-            if (p["w"] is JsonArray pw) f.Places = PlacesOf(pw, 1);
+            if (p["w"] is JsonArray pw) f.Places = PlacesOf(pw, ver < 4 ? Desk.K / 2 : 1);
             if (p["ap"] is JsonArray ap) foreach (JsonNode a in ap) if (a is JsonArray qa && qa.Count >= 2 && S(qa[0], "") != "") f.Apps.Add((S(qa[0], "").ToLowerInvariant(), S(qa[1], "")));
             Profs.Add(f);
         }
@@ -77,7 +78,7 @@ sealed class Config
         var l = new List<Place>();
         foreach (JsonNode n in w)
         {
-            if (n is not JsonObject p) continue; var q = new Place { Key = S(p["k"], ""), Mon = S(p["m"], ""), X = I(p["x"], 0, 0, 240) * bk, Y = I(p["y"], 0, 0, 160) * bk, W = I(p["w"], 1, 1, 4), H = I(p["h"], 1, 1, 4) };
+            if (n is not JsonObject p) continue; var q = new Place { Key = S(p["k"], ""), Mon = S(p["m"], ""), X = I(p["x"], 0, 0, 480) * bk, Y = I(p["y"], 0, 0, 320) * bk, W = I(p["w"], 1, 1, 4), H = I(p["h"], 1, 1, 4) };
             if (p["s"] is JsonArray s)
             {
                 q.Stk = new(); foreach (JsonNode k in s) { string t = S(k, ""); if (t != "" && t != "stack" && !q.Stk.Contains(t)) q.Stk.Add(t); }
@@ -105,7 +106,7 @@ sealed class Config
     {
         if (d != null)
         {
-            DockOn = B(d["on"], true); BarOn = B(d["bar"], false); DockAuto = B(d["auto"], false); DockWins = B(d["wins"], true); DockMag = B(d["mag"], true); HideBar = B(d["hb"], false); HideIcons = B(d["hi"], false); Seeded = B(d["seeded"], false); DockSize = I(d["size"], 46, 32, 72);
+            DockOn = B(d["on"], true); BarOn = B(d["bar"], false); DockAuto = B(d["auto"], false); DockWins = B(d["wins"], true); DockMag = B(d["mag"], true); HideBar = B(d["hb"], false); HideIcons = B(d["hi"], false); Seeded = B(d["seeded"], false); DockSize = I(d["size"], 46, 32, 72); DockLook = I(d["look"], 0, 0, 3); DockClear = I(d["clear"], 55, 0, 100);
             if (d["pins"] is JsonArray a) foreach (JsonNode n in a) { if (n is JsonArray p && p.Count >= 3) Pins.Add(new Pin { Id = S(p[0], ""), Name = S(p[1], ""), Path = S(p[2], "") }); else if (S(n, "") is string s && s.StartsWith('@')) Pins.Add(new Pin { Id = s }); }
             return;
         }
@@ -175,7 +176,7 @@ sealed class Config
         var q = new JsonArray(); for (int i = 0; i < Tasks.Count; i++) q.Add((JsonNode)JsonValue.Create((Done[i] ? "+" : "-") + Tasks[i]));
         var rem = new JsonArray(); foreach (Rem r in Rems) rem.Add((JsonNode)new JsonArray(r.T, r.D, r.Done));
         var pins = new JsonArray(); foreach (Pin p in Pins) pins.Add(p.Sys ? (JsonNode)JsonValue.Create(p.Id) : new JsonArray(p.Id, p.Name, p.Path));
-        var dock = new JsonObject { ["on"] = DockOn, ["bar"] = BarOn, ["auto"] = DockAuto, ["wins"] = DockWins, ["mag"] = DockMag, ["hb"] = HideBar, ["hi"] = HideIcons, ["seeded"] = Seeded, ["size"] = DockSize, ["pins"] = pins };
+        var dock = new JsonObject { ["on"] = DockOn, ["bar"] = BarOn, ["auto"] = DockAuto, ["wins"] = DockWins, ["mag"] = DockMag, ["hb"] = HideBar, ["hi"] = HideIcons, ["seeded"] = Seeded, ["size"] = DockSize, ["look"] = DockLook, ["clear"] = DockClear, ["pins"] = pins };
         var o = new JsonObject
         {
             ["v"] = Ver, ["html"] = Html, ["htmlAuto"] = HtmlAuto, ["lang"] = En ? "en" : "uk", ["scene"] = Scene, ["own"] = Own, ["fit"] = Fit, ["fps"] = Fps, ["dim"] = Dim, ["eco"] = Eco, ["h12"] = H12, ["sec"] = Sec, ["music"] = Music, ["glow"] = Glow, ["sync"] = Sync, ["lock"] = Locked, ["pal"] = Palette,

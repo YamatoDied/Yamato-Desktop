@@ -205,7 +205,7 @@ sealed class Shell
         float px = (W - tw) / 2 - P, pw = tw + P * 2, r = MathF.Min(24, Pill * .36f);
         if (n > 0 && hideK < .99f)
         {
-            c.Shadow(px, top + 6, pw, Pill, r, 22, 0x50000000); c.Glass(px, top, pw, Pill, r, Col.A(a, .22f), Col.A(b, .2f), .34f); c.Line(px, top, pw, Pill, r, 1, 0x26FFFFFF);
+            Back(v, c, px, top, pw, Pill, r, a, b);
             float x = px + P; string hot = At(mx, my)?.Key ?? "";
             for (int i = 0; i < n; i++)
             {
@@ -241,6 +241,23 @@ sealed class Shell
         else if (pop != "" && popV == v) { rg.AddRange(popR); rg.AddRange(new[] { popR[0], popR[1] + popR[3] - 2, popR[2], top - popR[1] - popR[3] + 4 }); }
         if (drag != "") rg.AddRange(new[] { 0f, 0f, W, H });
         app.P.Shape(v, rg.ToArray()); app.P.Thumbs(v, th);
+    }
+    /// <summary>the pill of the dock in the look the user chose; its glass is always the blurred wallpaper under it, the look says how much colour and shade goes over it</summary>
+    void Back(View v, Canvas c, float x, float y, float w, float h, float r, uint a, uint b)
+    {
+        float k = 1 - C.DockClear / 100f;   // 0 = clear, 1 = solid
+        switch (C.DockLook)
+        {
+            case 0:   // the wallpaper's own colours (not the widget colours): the dock looks like a piece of the wallpaper
+            {
+                string key = app.SceneOf(v.Mon); var d = Scenes.Find(key); uint wa = key == "own" ? C.C1 : d.Accent, wb = key == "own" ? C.C2 : d.Accent2;
+                c.Shadow(x, y + 6, w, h, r, 22, Col.A(0xFF000000, .16f + k * .22f)); c.Glass(x, y, w, h, r, Col.A(wa, .1f + k * .18f), Col.A(wb, .08f + k * .16f), .04f + k * .34f, .06f);
+                c.Line(x, y, w, h, r, 1, Col.A(Col.Mix(wa, Col.White, .6f), .22f + k * .1f)); break;
+            }
+            case 1: c.Shadow(x, y + 6, w, h, r, 22, 0x50000000); c.Glass(x, y, w, h, r, Col.A(a, .22f), Col.A(b, .2f), .12f + k * .4f); c.Line(x, y, w, h, r, 1, 0x26FFFFFF); break;
+            case 2: c.Shadow(x, y + 6, w, h, r, 22, 0x60000000); c.Glass(x, y, w, h, r, 0x0CFFFFFF, 0x06FFFFFF, .4f + k * .5f); c.Line(x, y, w, h, r, 1, 0x1CFFFFFF); break;
+            // 3: no background, only the icons
+        }
     }
     void Icon(Canvas c, Item it, float x, float y, float z, uint a, uint b)
     {
