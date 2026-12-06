@@ -27,7 +27,7 @@ sealed class Data
         if (needAct && !act) Usage.Pause(); needAct = act;   // counted only while the widget is on the desktop (also while the monitor is covered: that is when the programs are used)
         if (!th.IsAlive && (pc || now || bat || wx || act || FrontNeed)) try { th.Start(); } catch (ThreadStateException) { }
         if (wakeUp) wake.Set();
-        sys.Music(app.C.Music && !s && !(app.Battery && app.C.Eco)); TickTimer();
+        sys.Music((app.C.WallMusic || app.C.VizStyle > 0 || app.Views.Exists(v => Scenes.Find(app.SceneOf(v)).Key is "dots" or "eq")) && !s && !(app.Battery && app.C.Eco));   // it listens only when something uses the sound: the spectrum, a visualizer scene, or the wish that wallpapers move TickTimer();
     }
     void Work()
     {

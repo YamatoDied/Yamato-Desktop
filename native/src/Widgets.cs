@@ -306,6 +306,44 @@ sealed class Now : Widget
         }
         t.Launch("shell:AppsFolder\\" + src);
     }
+    public override (float w, float h) PeekSize(in Draw d)
+    {
+        TaskSys ts = d.App.Desk.Shell.Tasks; if (ts == null) return (0, 0);
+        return (360, 120 + Math.Min(6, ts.Mix.Count) * 46 + Math.Min(4, ts.Outs.Count) * 34 + 14);
+    }
+    /// <summary>the volume mixer: all sound, then every program that makes sound with its own slider, then where the sound plays</summary>
+    public override void Peek(in Draw d)
+    {
+        TaskSys ts = d.App.Desk.Shell.Tasks; if (ts == null) return; ts.ScanMix(); App app = d.App; Canvas c = d.C; float s = d.S, p = 20 * s, w = d.W - p * 2, W = d.W; Ui ui = d.Ui; uint acc = d.A;
+        c.Text(d.T("Мікшер звуку", "Volume mixer"), p, p + 18 * s, 18 * s, Col.White, 2);
+        void Line(string id, string name, float v, bool mute, Action<float> set, Action<bool> mu, float y, bool big)
+        {
+            float x = p + 30 * s, sw = W - x - p - 44 * s, vv = mute ? 0 : Math.Clamp(v, 0, 1);
+            ui.Button(c, "mx" + id + "m", p - 4 * s, y - 2 * s, 28 * s, 28 * s, () => mu(!mute));
+            c.Icon(mute || vv == 0 ? Ico.Mute : Ico.Vol, p, y + 2 * s, 20 * s, mute ? 0x80FFFFFF : 0xE0FFFFFF);
+            c.Text(name, x, y + 6 * s, (big ? 14 : 13) * s, Col.White, big ? 2 : 1, 0, sw + 40 * s);
+            float h = ui.Button(c, "mx" + id, x - 6 * s, y + 12 * s, sw + 12 * s, 20 * s, null, (fx, fy) => { set(Math.Clamp((fx * (sw + 12 * s) - 6 * s) / sw, 0, 1)); app.Changed(); }), t = 4 * s + h * 2 * s, cy = y + 22 * s;
+            c.Rect(x, cy - t / 2, sw, t, t / 2, 0x30FFFFFF); c.Rect(x, cy - t / 2, MathF.Max(t, sw * vv), t, t / 2, Col.Mix(acc, Col.White, .5f));
+            c.Text(((int)(vv * 100 + .5f)).ToString(), W - p, y + 26 * s, 12.5f * s, 0xB0FFFFFF, 1, 2);
+        }
+        float yy = p + 34 * s;
+        if (ts.Vol >= 0) Line("all", d.T("Усі звуки", "Everything"), ts.Vol, ts.Mute, v => { ts.SetVol(v); if (ts.Mute) ts.SetMute(false); }, m => ts.SetMute(m), yy, true);
+        yy += 46 * s; var mix = ts.Mix; int n = Math.Min(6, mix.Count);
+        for (int i = 0; i < n; i++)
+        {
+            TMix x = mix[i]; TMix xx = x; Line("a" + i, x.Sys ? d.T("Звуки Windows", "Windows sounds") : x.Name, x.Vol, x.Mute, v => ts.SetMix(xx.Id, v, false), m => ts.SetMix(xx.Id, xx.Vol, m), yy, false); yy += 46 * s;
+        }
+        if (n == 0) { c.Text(d.T("Зараз ніщо не грає", "Nothing makes sound now"), p, yy + 14 * s, 12.5f * s, 0x90FFFFFF, 1); yy += 30 * s; }
+        if (ts.Outs.Count > 1)
+        {
+            c.Text(d.T("Звук іде на", "Sound plays on"), p, yy + 14 * s, 12 * s, 0x90FFFFFF, 1); yy += 22 * s;
+            for (int i = 0; i < ts.Outs.Count && i < 4; i++)
+            {
+                TOut o = ts.Outs[i]; float h = d.Ui.Button(c, "mxo" + i, p, yy, w, 30 * s, () => ts.UseOut(o.Id));
+                c.Rect(p, yy, w, 30 * s, 15 * s, Col.A(Col.White, (o.Def ? .2f : .07f) + h * .1f)); c.Text(o.Name, p + 14 * s, yy + 20 * s, 12.5f * s, Col.White, o.Def ? 2 : 1, 0, w - 28 * s); yy += 34 * s;
+            }
+        }
+    }
     public override void Draw(in Draw d)
     {
         // a player that is always a player: with nothing playing it keeps its buttons (play wakes the last program that played) and says what to do

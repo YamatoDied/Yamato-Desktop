@@ -71,7 +71,7 @@ sealed class Panel
         c.Glass(-2, -2, PW + 4, PH + 4, 14, Col.A(A, .14f), Col.A(B, .12f), .66f); c.Rect(0, 0, 216, PH, 0, 0x26000000);
         c.Text("Yamato", 26, 46, 23, Col.White, 3); c.Text("Core", 26 + c.Measure("Yamato ", 23, 3), 46, 23, Col.Mix(A, Col.White, .3f), 0);
         // the settings first, then a quiet heading and the user's own notes (they are things, not settings)
-        var menu = new (string id, string ico, string n)[] { ("wall", Ico.Picture, T("Шпалери", "Wallpapers")), ("wid", Ico.Grid, T("Віджети", "Widgets")), ("clock", Ico.Clock, T("Годинник", "Clock")), ("look", Ico.Drop, T("Стиль і кольори", "Style and colours")), ("prof", Ico.User, T("Профілі", "Profiles")), ("dock", Ico.Dock, T("Док і панель", "Dock and top bar")), ("sys", Ico.Gear, T("Система", "System")),
+        var menu = new (string id, string ico, string n)[] { ("wall", Ico.Picture, T("Шпалери", "Wallpapers")), ("wid", Ico.Grid, T("Віджети", "Widgets")), ("clock", Ico.Clock, T("Годинник", "Clock")), ("look", Ico.Drop, T("Стиль і кольори", "Style and colours")), ("prof", Ico.User, T("Профілі", "Profiles")), ("dock", Ico.Dock, T("Док і панель", "Dock and top bar")), ("viz", Ico.Music, T("Звук і візуалізація", "Sound and visualisation")), ("sys",Ico.Gear, T("Система", "System")),
             ("tasks", Ico.Check, T("Задачі", "Tasks")), ("rem", Ico.Bell, T("Нагадування", "Reminders")), ("note", Ico.Pen, T("Нотатка", "Note")) }; float y = 72;
         for (int i = 0; i < menu.Length; i++)
         {
@@ -79,7 +79,7 @@ sealed class Panel
             string id = m.id; bool on = id == page; float h = ui.Button(c, "p" + id, 14, y, 188, 40, () => Go(id)); c.Rect(14, y, 188, 40, 14, on ? Col.A(A, .32f) : Col.A(Col.White, h * .1f));
             c.Icon(m.ico, 28, y + 10, 20, on ? Col.White : 0xB8FFFFFF); c.Text(m.n, 60, y + 26, 14.5f, on ? Col.White : 0xD0FFFFFF, on ? 2 : 1, 0, 136); y += 44;
         }
-        c.Dx = 216; c.Clip(0, 66, PW - 216, PH - 66); float end = page switch { "wall" => Wall(), "wid" => Wid(), "clock" => ClockPage(), "look" => Look(), "prof" => ProfPage(), "dock" => DockPage(), "sys" => SysPage(), "tasks" => TaskPage(), "rem" => RemPage(), _ => NotePage() }; maxScroll = MathF.Max(0, end + scroll - PH + 24); if (scrollTo > maxScroll) scrollTo = maxScroll;
+        c.Dx = 216; c.Clip(0, 66, PW - 216, PH - 66); float end = page switch { "wall" => Wall(), "wid" => Wid(), "clock" => ClockPage(), "look" => Look(), "prof" => ProfPage(), "dock" => DockPage(), "sys" => SysPage(), "viz" => VizPage(), "tasks" => TaskPage(), "rem" => RemPage(), _ => NotePage() }; maxScroll = MathF.Max(0, end + scroll - PH + 24); if (scrollTo > maxScroll) scrollTo = maxScroll;
         c.NoClip(); c.Dx = 0; string title = Array.Find(menu, m => m.id == page).n; c.Text(title, 244, 46, 22, Col.White, 2);
         float q = ui.Button(c, "close", PW - 52, 20, 34, 34, Close); c.Dot(PW - 35, 37, 17, Col.A(Col.White, .08f + q * .2f)); c.Icon(Ico.Close, PW - 44, 28, 18, Col.White);
     }
@@ -342,7 +342,7 @@ sealed class Panel
             c.Rect(X0, y, WW, 40, 13, 0x10FFFFFF); c.Text(p.Sys ? Shell.SysName(C, id) : p.Name, X0 + 16, y + 25, 14, Col.White, 1, 0, WW - 80);
             float q = ui.Button(c, "dp" + i, X0 + WW - 42, y + 3, 34, 34, () => { sh.Unpin(id); View.Dirty = true; }); c.Icon(Ico.Trash, X0 + WW - 34, y + 11, 18, Col.A(Col.White, .4f + q * .6f)); y += 46;
         }
-        foreach (string s in new[] { "@add", "@hide", "@set" }) if (!sh.Pinned(s)) { string id = s; float q = ui.Button(c, "ds" + s, X0, y, WW, 40, () => { sh.PinSys(id); View.Dirty = true; }); c.Rect(X0, y, WW, 40, 13, Col.A(Col.White, .05f + q * .06f)); c.Icon(Ico.Plus, X0 + 14, y + 11, 18, 0xC0FFFFFF); c.Text(Shell.SysName(C, id), X0 + 42, y + 25, 14, 0xD0FFFFFF, 1); y += 46; }
+        foreach (string s in new[] { "@add", "@hide", "@desk", "@set" }) if (!sh.Pinned(s)) { string id = s; float q = ui.Button(c, "ds" + s, X0, y, WW, 40, () => { sh.PinSys(id); View.Dirty = true; }); c.Rect(X0, y, WW, 40, 13, Col.A(Col.White, .05f + q * .06f)); c.Icon(Ico.Plus, X0 + 14, y + 11, 18, 0xC0FFFFFF); c.Text(Shell.SysName(C, id), X0 + 42, y + 25, 14, 0xD0FFFFFF, 1); y += 46; }
         y += 8; Head(T("Додати програму", "Add a program"), ref y); Field(y, 48, T("Назва програми, далі Enter", "The name of a program, then Enter")); y += 58;
         if (t.Apps.Count == 0 && !askedApps) { askedApps = true; t.Ask("apps"); }
         found.Clear(); string f = text.Trim();
@@ -355,16 +355,30 @@ sealed class Panel
         if (f != "" && found.Count == 0) { c.Text(t.Apps.Count == 0 ? T("Список програм ще читається…", "The list of programs is being read…") : T("Нічого не знайдено", "Nothing found"), X0 + 4, y + 16, 13, 0x90FFFFFF, 1); y += 30; }
         return y;
     }
+    float VizPage()
+    {
+        float y = 70 - scroll;
+        (string, bool, Action)[] P(string[] ua, string[] en, Func<int> cur, Action<int> set) { string[] n = C.En ? en : ua; var l = new (string, bool, Action)[n.Length]; for (int i = 0; i < n.Length; i++) { int q = i; l[i] = (n[i], cur() == q, () => { set(q); app.Save(); }); } return l; }
+        Switch("wmus", T("Шпалери реагують на музику", "Wallpapers react to music"), T("вимкнено: шпалери спокійні. «Крапки» й «Еквалайзер» грають завжди", "off: wallpapers stay calm. “Dots” and “Equalizer” always play"), C.WallMusic, () => { C.WallMusic = !C.WallMusic; app.Save(); }, ref y);
+        Pick("viz", T("Спектр на екрані", "Spectrum on the screen"), P(Viz.Ua, Viz.En, () => C.VizStyle, q => C.VizStyle = q), ref y);
+        if (C.VizStyle > 0)
+        {
+            Pick("vizp", T("Де", "Where"), P(Viz.PosUa, Viz.PosEn, () => C.VizPos, q => C.VizPos = q), ref y);
+            Pick("vizc", T("Кольори", "Colours"), P(Viz.ColUa, Viz.ColEn, () => C.VizCol, q => C.VizCol = q), ref y);
+            Switch("vizm", T("Бас посередині", "Bass in the middle"), T("вимкнено: зліва направо від низьких до високих", "off: left to right, low to high"), C.VizMirror, () => { C.VizMirror = !C.VizMirror; app.Save(); }, ref y);
+            Slide("vizh", T("Висота", "Height"), (C.VizH - 8) / 52f, C.VizH + "%", v => C.VizH = 8 + (int)MathF.Round(v * 52), ref y);
+            Slide("vizn", T("Кількість смужок", "Number of bars"), (C.VizCount - 16) / 144f, C.VizCount.ToString(), v => C.VizCount = 16 + (int)MathF.Round(v * 144), ref y);
+            Slide("vizg", T("Чутливість", "Sensitivity"), (C.VizGain - 30) / 220f, C.VizGain + "%", v => C.VizGain = 30 + (int)MathF.Round(v * 220), ref y);
+            Slide("viza", T("Прозорість", "Opacity"), (C.VizAlpha - 20) / 80f, C.VizAlpha + "%", v => C.VizAlpha = 20 + (int)MathF.Round(v * 80), ref y);
+        }
+        return y;
+    }
     float SysPage()
     {
         float y = 70 - scroll; void F(int n) { C.Fps = n; app.Save(); }
         Pick("lang", T("Мова", "Language"), new (string, bool, Action)[] { ("Українська", !C.En, () => { C.En = false; app.Save(); }), ("English", C.En, () => { C.En = true; app.Save(); }) }, ref y);
         Pick("fps", T("Кадрів на секунду", "Frames a second"), new (string, bool, Action)[] { ("30", C.Fps == 30, () => F(30)), ("60", C.Fps == 60, () => F(60)), ("120", C.Fps == 120, () => F(120)), (T("Як екран", "As the screen"), C.Fps == 240, () => F(240)) }, ref y);
         Switch("eco", T("Економія на батареї", "Save the battery"), T("30 кадрів і без музики, коли ноутбук не заряджається", "30 frames and no music while the laptop is not charging"), C.Eco, () => { C.Eco = !C.Eco; app.Save(); }, ref y);
-        Switch("mus", T("Шпалери рухаються під музику", "The wallpaper moves with the music"), T("лише те, що грає в колонках, не мікрофон", "only what the speakers play, not the microphone"), C.Music, () => { C.Music = !C.Music; app.Save(); }, ref y);
-        { string[] vn = C.En ? Viz.En : Viz.Ua; var vl = new (string, bool, Action)[vn.Length]; for (int i = 0; i < vn.Length; i++) { int q = i; vl[i] = (vn[i], C.VizStyle == q, () => { C.VizStyle = q; app.Save(); }); }
-          Pick("viz", T("Спектр звуку знизу екрана", "Sound spectrum along the bottom"), vl, ref y);
-          if (C.VizStyle > 0) Slide("vizh", T("Висота спектра", "Spectrum height"), (C.VizH - 8) / 52f, C.VizH + "%", v => C.VizH = 8 + (int)MathF.Round(v * 52), ref y); }
         Switch("auto", T("Запускати разом із системою", "Start with the system"), "", app.P.Autostart, () => { app.P.Autostart = !app.P.Autostart; View.Dirty = true; }, ref y);
         if (app.Views.Count > 1)
         {

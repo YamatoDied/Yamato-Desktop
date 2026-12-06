@@ -42,6 +42,13 @@ static unsafe class Scenes
         new() { Key = "synth", Id = "g2synth", Ua = "Нічна траса", En = "Night drive", Accent = 0xFFFF4FB8, Accent2 = 0xFFFFCF5A },
         new() { Key = "lava", Id = "g2lava", Ua = "Лава-лампа", En = "Lava lamp", Accent = 0xFFFF5A6A, Accent2 = 0xFFFFB03A },
         new() { Key = "dots", Id = "g2dots", Ua = "Крапки під музику", En = "Dot pulse", Q = 1, Accent = 0xFFFF2B2B, Accent2 = 0xFFFFFFFF },
+        // new (2026-12-06): only the order of the list matters to old settings (a scene is saved by its key), so they go at the end
+        new() { Key = "mesh", Id = "mesh", Ua = "Градієнтна сітка", En = "Mesh gradient", Q = .7f, Accent = 0xFFFF4773, Accent2 = 0xFF5973FF },
+        new() { Key = "eq", Id = "eq", Ua = "Еквалайзер", En = "Equalizer", Q = .8f, Accent = 0xFFFF3870, Accent2 = 0xFF4D80FF },
+        new() { Key = "ridges", Id = "ridges", Ua = "Гори в тумані", En = "Misty ridges", Q = .6f, Accent = 0xFFFF8557, Accent2 = 0xFF6F8FD6 },
+        new() { Key = "clouds", Id = "clouds", Ua = "Хмари на світанку", En = "Sunrise clouds", Q = .5f, Accent = 0xFFFFA070, Accent2 = 0xFF7B8DD8 },
+        new() { Key = "warp", Id = "warp", Ua = "Політ крізь зорі", En = "Star flight", Q = .8f, Accent = 0xFF9C7BFF, Accent2 = 0xFF5CB0FF },
+        new() { Key = "crystal", Id = "crystal", Ua = "Кристали", En = "Crystals", Q = .7f, Accent = 0xFF7A8CFF, Accent2 = 0xFFE63DB3 },
     };
     public static Def Find(string key) { foreach (Def d in All) if (d.Key == key || d.Id == key) return d; return All[0]; }
 
@@ -85,24 +92,34 @@ static unsafe class Scenes
     static Prog Get(string key)
     {
         if (progs.TryGetValue(key, out Prog r)) return r;
+        // a scene that does not compile on this card must not stop the program: it shows "Colour glass" instead (its own copy of the program) and says why in core.log
+        try { return progs[key] = Make(key); }
+        catch (Exception e) when (key != "glass") { Log.Add("scene " + key + " does not compile: " + e.Message.Replace('\n', ' ')); return progs[key] = Make("glass"); }
+    }
+    static Prog Make(string key)
+    {
+        Prog r;
         if (!src.TryGetValue(key, out string s)) throw new Exception("no such scene: " + key);
         s = grade + Regex.Replace(s.Replace("gl_FragCoord", "ydFC"), @"void\s+main\s*\(\s*\)", "void sceneMain()") + gradeMain;
         s = "#version 330 core\nout vec4 ydOut;\n" + (head + s).Replace("gl_FragColor", "ydOut").Replace("texture2D(", "texture(");
         r = new Prog { P = GL.Program(VS, s) }; GL.UseProgram(r.P); int L(string n) => GL.Loc(r.P, n);
         r.R = L("R"); r.T = L("T"); r.M = L("M"); r.D = L("D"); r.A = L("A"); r.G1 = L("G1"); r.G2 = L("G2"); r.GQ = L("GQ"); GL.Uniform1i(L("S"), 0); GL.Uniform1i(L("N"), 1);
-        return progs[key] = r;
+        return r;
     }
     /// <summary>the scenes that are not shown any more give their program back</summary>
     public static void Keep(HashSet<string> used) { foreach (string k in new List<string>(progs.Keys)) if (!used.Contains(k)) { GL.DeleteProgram(progs[k].P); progs.Remove(k); } }
 
     /// <summary>the base pace of every living wallpaper (the user's wish 2026-12-05: livelier, not slow); the speed slider multiplies it</summary>
     public const double Pace = 1.6;
+    public static bool Reacts;   // Config.WallMusic, set by the program every frame
     public static void Draw(string key, int w, int h, double time, float mx, float my, float day, in Tune t)
     {
         Prog p = Get(key); GL.UseProgram(p.P); GL.BindVertexArray(vao);
-        for (int i = 0; i < 16; i++) specB[i] = (byte)(Math.Clamp(Music.Bars[i], 0, 1) * 255);
+        // the wallpapers stay calm unless the user wants them to move with the music; the scenes that ARE a visualizer (dots, equalizer) always do
+        bool hear = Reacts || Find(key).Key is "dots" or "eq"; float k = hear ? 1 : 0;
+        for (int i = 0; i < 16; i++) specB[i] = (byte)(Math.Clamp(Music.Bars[i] * k, 0, 1) * 255);
         GL.Bind(0, spec); GL.PixelStorei(GL.UNPACK_ALIGNMENT, 1); fixed (byte* b = specB) GL.TexSubImage2D(GL.TEXTURE_2D, 0, 0, 0, 16, 1, GL.RED, GL.UBYTE, b);
-        GL.Bind(1, noise); GL.Uniform2f(p.R, w, h); GL.Uniform1f(p.T, (float)(time % 14400 * t.Speed * Pace)); GL.Uniform2f(p.M, mx, my); GL.Uniform1f(p.D, day); GL.Uniform4f(p.A, Music.Lv, Music.B, Music.M, Music.H);
+        GL.Bind(1, noise); GL.Uniform2f(p.R, w, h); GL.Uniform1f(p.T, (float)(time % 14400 * t.Speed * Pace)); GL.Uniform2f(p.M, mx, my); GL.Uniform1f(p.D, day); GL.Uniform4f(p.A, Music.Lv * k, Music.B * k, Music.M * k, Music.H * k);
         void C(int l, uint c) => GL.Uniform3f(l, (c >> 16 & 255) / 255f, (c >> 8 & 255) / 255f, (c & 255) / 255f);
         C(p.G1, t.C1); C(p.G2, t.C2); GL.Uniform4f(p.GQ, t.Tint, t.Sat, t.Bright, t.Zoom); GL.DrawArrays(GL.TRIANGLES, 0, 3);
     }

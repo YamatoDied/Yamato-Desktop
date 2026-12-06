@@ -24,6 +24,7 @@ sealed unsafe class WinTasks : TaskSys
         [DllImport(U, CharSet = CharSet.Unicode)] public static extern int GetWindowTextW(nint h, char* s, int n);
         [DllImport(U)] public static extern bool ShowWindowAsync(nint h, int c);
         [DllImport(U)] public static extern void keybd_event(byte vk, byte scan, uint f, nint x);
+        [DllImport(U)] public static extern bool AllowSetForegroundWindow(int pid);
         [DllImport(U)] public static extern int GetKeyboardLayoutList(int n, nint* l);
         [DllImport(U)] public static extern nint GetKeyboardLayout(uint th);
         [DllImport(U)] public static extern bool GetGUIThreadInfo(uint th, ref GTI g);
@@ -41,7 +42,7 @@ sealed unsafe class WinTasks : TaskSys
     }
     readonly Win win; Thread th; readonly AutoResetEvent wake = new(false); readonly ConcurrentQueue<Action> jobs = new();
     readonly ConcurrentQueue<(string key, string path)> want = new(); readonly ConcurrentQueue<(string key, Pix p)> done = new(); readonly HashSet<string> asked = new();
-    volatile bool askApps, askSnd, askNet, askWins;
+    volatile bool askApps, askSnd, askNet, askWins, raising; long launchAt, trayUntil; HashSet<nint> before = new();
     readonly string custom; readonly uint me = (uint)Environment.ProcessId;
     public WinTasks(Win w) { win = w; custom = Path.Combine(w.DataDir, "apps-custom.txt"); }
 
@@ -60,15 +61,20 @@ sealed unsafe class WinTasks : TaskSys
             try
             {
                 long now = Environment.TickCount64; bool any = Live || Sound;
-                if (hideBar) Tray(true);   // Explorer shows its taskbar again after some events (restart, Win+T, a display change)
+                if (hideBar && now > trayUntil) Tray(true);   // Explorer shows its taskbar again after some events (restart, Win+T, a display change); not while the hidden icons are shown on request
                 if (askApps || any && (Apps.Count == 0 || now - appsAt > 120000)) { askApps = false; LoadApps(); appsAt = now; }
-                if (Live || askWins) { askWins = false; Scan(); }
+                if (Live || askWins || raising) { askWins = false; Scan(); }
+                if (raising)   // a program was just started from the dock: its new window comes to the front (a started program otherwise opens behind the one that is open now)
+                {
+                    if (now - launchAt > 12000) raising = false;
+                    else foreach (TWin w in Wins) if (!before.Contains(w.H) && !w.Min) { raising = false; Do("show", w.H); break; }
+                }
                 if (Sound || askSnd) { if (askSnd || now - sndAt > 2500) { askSnd = false; Snd(); sndAt = now; } Layouts(); }
                 if (Sound && (askNet || now - netAt > 10000)) { askNet = false; NetNow(); netAt = now; }
                 for (int i = 0; i < 6 && want.TryDequeue(out var q); i++) { Pix p = null; try { p = IconOf(q.path, 128); } catch (Exception) { } done.Enqueue((q.key, p)); Fresh = true; }
             }
             catch (Exception e) { if (errors++ < 8) Log.Add("tasks: " + e.Message); }
-            wake.WaitOne(!want.IsEmpty || !jobs.IsEmpty ? 0 : Live || Sound ? 280 : 3000);
+            wake.WaitOne(!want.IsEmpty || !jobs.IsEmpty ? 0 : Live || Sound || raising ? 280 : 3000);
         }
     }
     void Job(Action a) { jobs.Enqueue(a); wake.Set(); }
@@ -140,6 +146,7 @@ sealed unsafe class WinTasks : TaskSys
 
     public override void Do(string a, nint h)
     {
+        if (a == "desk") { Keys(0x5B, 0x44); return; }   // Win + D: every window goes away, again = they come back
         if (h == 0 || !W32.IsWindow(h)) return;
         if (a == "min") N.ShowWindowAsync(h, 6);
         else if (a == "close") W32.PostMessageW(h, 0x112, 0xF060, 0);   // SC_CLOSE: the program asks about unsaved work as usual
@@ -151,10 +158,15 @@ sealed unsafe class WinTasks : TaskSys
     {
         try
         {
+            var seen = new HashSet<nint>(); foreach (TWin w in Wins) seen.Add(w.H); before = seen; launchAt = Environment.TickCount64; raising = true; N.AllowSetForegroundWindow(-1); wake.Set();   // ASFW_ANY: the new program may take the front
             string ex = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe");
             using var p = Process.Start(new ProcessStartInfo(ex, path.Equals(ex, StringComparison.OrdinalIgnoreCase) ? "" : "\"" + path + "\"") { UseShellExecute = false });
         }
-        catch (Exception e) { Log.Add("start: " + e.Message); }
+        catch (Exception e)
+        {
+            Log.Add("start: " + e.Message);
+            try { using var q = Process.Start(new ProcessStartInfo(path) { UseShellExecute = true }); } catch (Exception e2) { Log.Add("start 2: " + e2.Message); }
+        }
     }
 
     /* ------------------------------------------------ the programs of the list ------------------------------------------------ */
@@ -344,6 +356,78 @@ sealed unsafe class WinTasks : TaskSys
         finally { Com.Free(ref vol); Com.Free(ref def); Com.Free(ref en); volBusy = false; }
     }
     public override void SetVol(float v) { Vol = Math.Clamp(v, 0, 1); volBusy = true; lock (jobs) volTo = Vol; if (v > 0 && Mute) { Mute = false; lock (jobs) muteTo = 0; } Job(VolJob); }
+    /* ------------------------------------------------ the volume mixer: one line for every program that makes sound (IAudioSessionManager2 of the default device) ------------------------------------------------ */
+    const string SessMgrIid = "77AA99A0-1BD6-484F-8BC7-2C654C9A9B6F", Ctl2Iid = "BFB7FF88-7239-4FC9-8FA2-07C950BE9C6D", SimpleVolIid = "87CE5498-68D6-44E5-9215-6DA47EF883D8";
+    /// <summary>calls f for every session of the default device that is not expired: its volume object, its process, is it the system sounds, is it playing now</summary>
+    static void EachSession(Action<nint, uint, bool, bool> f)
+    {
+        nint en = Com.New(EnumCls, EnumIid), def = 0, mgr = 0, se = 0; if (en == 0) return;
+        try
+        {
+            def = Default(en); mgr = Act(def, SessMgrIid); if (mgr == 0) return;
+            if (((delegate* unmanaged<nint, nint*, int>)Com.Fn(mgr, 5))(mgr, &se) < 0 || se == 0) return;
+            int n = 0; ((delegate* unmanaged<nint, int*, int>)Com.Fn(se, 3))(se, &n);
+            for (int i = 0; i < n && i < 48; i++)
+            {
+                nint sc = 0, c2 = 0, sv = 0;
+                try
+                {
+                    if (((delegate* unmanaged<nint, int, nint*, int>)Com.Fn(se, 4))(se, i, &sc) < 0 || sc == 0) continue;
+                    int state = 0; ((delegate* unmanaged<nint, int*, int>)Com.Fn(sc, 3))(sc, &state); if (state == 2) continue;   // 0 inactive, 1 active, 2 expired
+                    c2 = Com.Query(sc, Ctl2Iid); sv = Com.Query(sc, SimpleVolIid); if (c2 == 0 || sv == 0) continue;
+                    uint pid = 0; ((delegate* unmanaged<nint, uint*, int>)Com.Fn(c2, 14))(c2, &pid);
+                    bool sys = ((delegate* unmanaged<nint, int>)Com.Fn(c2, 15))(c2) == 0;   // IsSystemSoundsSession: S_OK = yes
+                    f(sv, pid, sys, state == 1);
+                }
+                finally { Com.Free(ref sv); Com.Free(ref c2); Com.Free(ref sc); }
+            }
+        }
+        finally { Com.Free(ref se); Com.Free(ref mgr); Com.Free(ref def); Com.Free(ref en); }
+    }
+    static string ProcName(uint pid)
+    {
+        try { using var p = Process.GetProcessById((int)pid); string n = p.ProcessName; return n.Length > 0 ? char.ToUpperInvariant(n[0]) + n.Substring(1) : ""; } catch (Exception) { return ""; }
+    }
+    long mixAt; volatile bool mixBusy;
+    public override void ScanMix()
+    {
+        long now = Environment.TickCount64; if (mixBusy || now - mixAt < 1000) return; mixBusy = true; mixAt = now;
+        Job(() =>
+        {
+            try
+            {
+                var by = new Dictionary<string, TMix>(); var l = new List<TMix>();
+                EachSession((sv, pid, sys, act) =>
+                {
+                    float v = 1; int m = 0; ((delegate* unmanaged<nint, float*, int>)Com.Fn(sv, 4))(sv, &v); ((delegate* unmanaged<nint, int*, int>)Com.Fn(sv, 6))(sv, &m);
+                    string name = sys ? "" : ProcName(pid); if (!sys && name == "") return;
+                    string key = sys ? "sys" : name;
+                    if (by.TryGetValue(key, out TMix x)) { x.Id += "," + pid; x.Vol = Math.Max(x.Vol, v); x.Mute &= m != 0; x.Active |= act; }   // a browser: all its sessions are one line
+                    else { x = new TMix { Id = sys ? "sys" : pid.ToString(), Name = name, Vol = v, Mute = m != 0, Sys = sys, Active = act }; by[key] = x; l.Add(x); }
+                });
+                l.Sort((a, b) => a.Active != b.Active ? (a.Active ? -1 : 1) : string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase)); Mix = l; Fresh = true;
+            }
+            catch (Exception e) { Log.Add("mixer: " + e.Message); }
+            mixBusy = false;
+        });
+    }
+    public override void SetMix(string id, float vol, bool mute)
+    {
+        foreach (TMix x in Mix) if (x.Id == id) { x.Vol = vol; x.Mute = mute; }   // the slider follows the hand at once
+        Job(() =>
+        {
+            try
+            {
+                var pids = new HashSet<uint>(); foreach (string s in id.Split(',')) if (uint.TryParse(s, out uint u)) pids.Add(u);
+                EachSession((sv, pid, sys, act) =>
+                {
+                    if (!(id == "sys" ? sys : !sys && pids.Contains(pid))) return;
+                    ((delegate* unmanaged<nint, float, Guid*, int>)Com.Fn(sv, 3))(sv, Math.Clamp(vol, 0, 1), null); ((delegate* unmanaged<nint, int, Guid*, int>)Com.Fn(sv, 5))(sv, mute ? 1 : 0, null);
+                });
+            }
+            catch (Exception e) { Log.Add("mixer set: " + e.Message); }
+        });
+    }
     public override void SetMute(bool m) { Mute = m; volBusy = true; lock (jobs) muteTo = m ? 1 : 0; Job(VolJob); }
     public override void UseOut(string id)
     {
@@ -396,9 +480,40 @@ sealed unsafe class WinTasks : TaskSys
     public override void Open(string what)
     {
         if (what == "notif") { Keys(0x5B, 0x4E); return; }   // Win + N
+        if (what == "tray") { trayUntil = Environment.TickCount64 + 10000; Job(() => { Tray(false); Thread.Sleep(200); Keys(0x5B, 0x42); }); return; }   // the hidden icons: the taskbar shows for 10 s, Win + B opens the "^" list
         if (what == "start") { N.keybd_event(0x5B, 0, 1, 0); N.keybd_event(0x5B, 0, 3, 0); return; }   // the Start menu of Windows (injected: our keyboard hook lets it through)
         string u = what switch { "sound" => "ms-settings:sound", "net" => "ms-settings:network", "nets" => "ms-availablenetworks:", "bt" => "ms-settings:bluetooth", "power" => "ms-settings:batterysaver", "lang" => "ms-settings:regionlanguage", "date" => "ms-settings:dateandtime", _ => null };
         if (u != null) try { using var p = Process.Start(new ProcessStartInfo(u) { UseShellExecute = true }); } catch (Exception e) { Log.Add("open " + what + ": " + e.Message); }
+    }
+    /* ------------------------------------------------ Wi-Fi: the networks around, one click connects (netsh; the names are read as UTF-8) ------------------------------------------------ */
+    static string Netsh(string args)
+    {
+        var psi = new ProcessStartInfo("cmd.exe", "/c chcp 65001>nul & netsh " + args) { UseShellExecute = false, RedirectStandardOutput = true, CreateNoWindow = true, StandardOutputEncoding = Encoding.UTF8 };
+        using var p = Process.Start(psi); string o = p.StandardOutput.ReadToEnd(); p.WaitForExit(8000); return o;
+    }
+    static List<TNet> ReadNets()
+    {
+        string cur = ""; foreach (string ln in Netsh("wlan show interfaces").Split('\n')) { var m = Regex.Match(ln, @"^\s*SSID\s*:\s*(.+?)\s*$"); if (m.Success) { cur = m.Groups[1].Value; break; } }
+        var known = new HashSet<string>(); foreach (string ln in Netsh("wlan show profiles").Split('\n')) { int i = ln.IndexOf(" : ", StringComparison.Ordinal); if (i > 0 && ln.Length > i + 3) { string n = ln.Substring(i + 3).Trim(); if (n != "") known.Add(n); } }
+        var sig = new Dictionary<string, int>(); string at = "";
+        foreach (string ln in Netsh("wlan show networks mode=bssid").Split('\n'))
+        {
+            var m = Regex.Match(ln, @"^\s*SSID\s+\d+\s*:\s*(.*?)\s*$"); if (m.Success) { at = m.Groups[1].Value; if (at != "" && !sig.ContainsKey(at)) sig[at] = 0; continue; }
+            var s = Regex.Match(ln, @":\s*(\d+)\s*%"); if (s.Success && at != "") sig[at] = Math.Max(sig[at], int.Parse(s.Groups[1].Value));
+        }
+        if (cur != "" && !sig.ContainsKey(cur)) sig[cur] = 100;
+        var l = new List<TNet>(); foreach (var kv in sig) l.Add(new TNet { Name = kv.Key, Sig = kv.Value, Cur = kv.Key == cur, Known = known.Contains(kv.Key) });
+        l.Sort((a, b) => a.Cur != b.Cur ? (a.Cur ? -1 : 1) : b.Sig.CompareTo(a.Sig)); if (l.Count > 14) l.RemoveRange(14, l.Count - 14); return l;
+    }
+    public override void ScanNets()
+    {
+        if (NetsBusy) return; NetsBusy = true; Fresh = true;
+        ThreadPool.QueueUserWorkItem(_ => { try { Nets = ReadNets(); } catch (Exception e) { Log.Add("wifi: " + e.Message); } NetsBusy = false; Fresh = true; Ask("net"); });
+    }
+    public override void Connect(string name)
+    {
+        if (name == "" || name.Contains('"')) return;
+        ThreadPool.QueueUserWorkItem(_ => { try { Netsh("wlan connect name=\"" + name + "\""); Thread.Sleep(2500); Nets = ReadNets(); } catch (Exception e) { Log.Add("wifi connect: " + e.Message); } Fresh = true; Ask("net"); });
     }
     static void Keys(byte mod, byte vk) { N.keybd_event(mod, 0, 1, 0); N.keybd_event(vk, 0, 0, 0); N.keybd_event(vk, 0, 2, 0); N.keybd_event(mod, 0, 3, 0); }
 

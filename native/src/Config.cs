@@ -32,9 +32,10 @@ sealed class Config
     public double WLat = double.NaN, WLon = double.NaN; public string WCity = ""; public bool WF;   // the weather place (NaN = by the IP address) and Fahrenheit
     public string Html = ""; public bool HtmlAuto;   // the web version this program took over: its exe (to give the desktop back) and whether it started with Windows
     // the dock and the top bar (Shell.cs): on / off, hide the dock until the mouse comes, show open programs, grow under the mouse, icon size; hide the Windows taskbar / the desktop icons; Seeded = the first programs were pinned
-    public bool DockOn = true, BarOn, DockAuto, DockWins = true, DockMag = true, HideBar, HideIcons, Seeded; public int DockSize = 46; public readonly List<Pin> Pins = new();
+    public bool DockOn = true, BarOn, DockAuto, DockWins = true, DockMag = true, HideBar, HideIcons, Seeded, DeskSeeded; public int DockSize = 46; public readonly List<Pin> Pins = new();
     public int DockLook, DockClear = 55;   // the look of the dock: 0 the wallpaper's colours, 1 the widget colours, 2 dark, 3 no background; how much of the wallpaper shows through (0-100)
     public int Style;   // the widget style: 0 Yamato glass, 1 iOS, 2 Pixel, 3 Nothing (Look.cs)
+    public int VizPos, VizCol, VizCount = 64, VizGain = 100, VizAlpha = 90; public bool VizMirror = true, WallMusic;   // where (0 bottom, 1 top, 2 middle), colour (0 wallpaper, 1 widgets, 2 rainbow, 3 white), bars, sensitivity %, opacity %, bass in the middle; WallMusic: the wallpapers themselves move with the music (off by default: only the visualizer scenes and the spectrum do)
     public int VizStyle = 1, VizH = 24;   // the spectrum along the bottom edge: 0 off, 1 bars, 2 round, 3 LED, 4 wave; its height in % of the screen (Viz.cs)
     public int ClockLook, Zoom = 100; public bool Titles;   // the design of the big clock (0 = as the widget style, Clock.Looks), the size of the widgets in % of the usual, names under the widgets
     public readonly List<Prof> Profs = new(); public string ProfCur = "", ProfBack = "";   // the profile that is on; where an automatic switch goes back to
@@ -59,7 +60,7 @@ sealed class Config
         if (o["mon"] is JsonObject m) foreach (var k in m) MonScene[k.Key] = Scenes.Find(S(k.Value, "glass")).Key;
         if (o["tune"] is JsonObject t) foreach (var k in t) if (k.Value is JsonArray a && a.Count >= 4) MonTune(k.Key, a);
         if (o["w"] is JsonArray w) Places.AddRange(PlacesOf(w, bk));
-        Style = I(o["style"], 0, 0, 3); ClockLook = I(o["clk"], 0, 0, 20); Zoom = I(o["zoom"], 100, 80, 125); Titles = B(o["titles"], false); VizStyle = I(o["viz"], 1, 0, 4); VizH = I(o["vizh"], 24, 8, 60); ProfCur = S(o["pcur"], ""); ProfBack = S(o["pback"], "");
+        Style = I(o["style"], 0, 0, 3); ClockLook = I(o["clk"], 0, 0, 20); Zoom = I(o["zoom"], 100, 80, 125); Titles = B(o["titles"], false); VizStyle = I(o["viz"], 1, 0, 4); VizH = I(o["vizh"], 24, 8, 60); VizPos = I(o["vizp"], 0, 0, 2); VizCol = I(o["vizc"], 0, 0, 3); VizCount = I(o["vizn"], 64, 24, 120); VizGain = I(o["vizg"], 100, 50, 200); VizAlpha = I(o["viza"], 90, 30, 100); VizMirror = B(o["vizm"], true); WallMusic = B(o["wmusic"], false); ProfCur = S(o["pcur"], ""); ProfBack = S(o["pback"], "");
         if (o["prof"] is JsonArray pl) foreach (JsonNode n in pl) if (n is JsonObject p && S(p["id"], "") != "")
         {
             var f = new Prof { Id = S(p["id"], ""), Name = S(p["n"], "?"), Ico = S(p["ic"], "home"), Tp = S(p["tp"], ""), Scene = S(p["sc"], "glass"), Own = S(p["own"], ""), Pal = S(p["pal"], "scene"), Fit = I(p["fit"], 0, 0, 2), Style = I(p["st"], 0, 0, 3), Dim = I(p["dim"], 0, 0, 80),
@@ -108,7 +109,7 @@ sealed class Config
     {
         if (d != null)
         {
-            DockOn = B(d["on"], true); BarOn = B(d["bar"], false); DockAuto = B(d["auto"], false); DockWins = B(d["wins"], true); DockMag = B(d["mag"], true); HideBar = B(d["hb"], false); HideIcons = B(d["hi"], false); Seeded = B(d["seeded"], false); DockSize = I(d["size"], 46, 32, 72); DockLook = I(d["look"], 0, 0, 3); DockClear = I(d["clear"], 55, 0, 100);
+            DockOn = B(d["on"], true); BarOn = B(d["bar"], false); DockAuto = B(d["auto"], false); DockWins = B(d["wins"], true); DockMag = B(d["mag"], true); HideBar = B(d["hb"], false); HideIcons = B(d["hi"], false); Seeded = B(d["seeded"], false); DeskSeeded = B(d["dsk"], false); DockSize = I(d["size"], 46, 32, 72); DockLook = I(d["look"], 0, 0, 3); DockClear = I(d["clear"], 55, 0, 100);
             if (d["pins"] is JsonArray a) foreach (JsonNode n in a) { if (n is JsonArray p && p.Count >= 3) { var pin = new Pin { Id = S(p[0], ""), Name = S(p[1], ""), Path = S(p[2], "") }; if (pin.Folder) { pin.Kids = new(); if (p.Count >= 4 && p[3] is JsonArray ks) foreach (JsonNode kn in ks) if (kn is JsonArray kp && kp.Count >= 3) pin.Kids.Add(new Pin { Id = S(kp[0], ""), Name = S(kp[1], ""), Path = S(kp[2], "") }); } Pins.Add(pin); } else if (S(n, "") is string s && s.StartsWith('@')) Pins.Add(new Pin { Id = s }); }
             return;
         }
@@ -178,12 +179,12 @@ sealed class Config
         var q = new JsonArray(); for (int i = 0; i < Tasks.Count; i++) q.Add((JsonNode)JsonValue.Create((Done[i] ? "+" : "-") + Tasks[i]));
         var rem = new JsonArray(); foreach (Rem r in Rems) rem.Add((JsonNode)new JsonArray(r.T, r.D, r.Done));
         var pins = new JsonArray(); foreach (Pin p in Pins) { if (p.Sys) pins.Add(JsonValue.Create(p.Id)); else if (p.Folder) { var ks = new JsonArray(); foreach (Pin k in p.Kids ?? new()) ks.Add((JsonNode)new JsonArray(k.Id, k.Name, k.Path)); pins.Add((JsonNode)new JsonArray((JsonNode)p.Id, p.Name, p.Path, ks)); } else pins.Add(new JsonArray(p.Id, p.Name, p.Path)); }
-        var dock = new JsonObject { ["on"] = DockOn, ["bar"] = BarOn, ["auto"] = DockAuto, ["wins"] = DockWins, ["mag"] = DockMag, ["hb"] = HideBar, ["hi"] = HideIcons, ["seeded"] = Seeded, ["size"] = DockSize, ["look"] = DockLook, ["clear"] = DockClear, ["pins"] = pins };
+        var dock = new JsonObject { ["on"] = DockOn, ["bar"] = BarOn, ["auto"] = DockAuto, ["wins"] = DockWins, ["mag"] = DockMag, ["hb"] = HideBar, ["hi"] = HideIcons, ["seeded"] = Seeded, ["dsk"] = DeskSeeded, ["size"] = DockSize, ["look"] = DockLook, ["clear"] = DockClear, ["pins"] = pins };
         var o = new JsonObject
         {
             ["v"] = Ver, ["html"] = Html, ["htmlAuto"] = HtmlAuto, ["lang"] = En ? "en" : "uk", ["scene"] = Scene, ["own"] = Own, ["fit"] = Fit, ["fps"] = Fps, ["dim"] = Dim, ["eco"] = Eco, ["h12"] = H12, ["sec"] = Sec, ["music"] = Music, ["glow"] = Glow, ["sync"] = Sync, ["lock"] = Locked, ["pal"] = Palette,
             ["c1"] = "#" + (C1 & 0xFFFFFF).ToString("x6"), ["c2"] = "#" + (C2 & 0xFFFFFF).ToString("x6"), ["note"] = Note, ["mon"] = mon, ["tune"] = tune, ["w"] = w, ["tasks"] = q, ["rem"] = rem, ["wx"] = wxo, ["dock"] = dock,
-            ["style"] = Style, ["clk"] = ClockLook, ["zoom"] = Zoom, ["titles"] = Titles, ["viz"] = VizStyle, ["vizh"] = VizH, ["prof"] = prof, ["pcur"] = ProfCur, ["pback"] = ProfBack
+            ["style"] = Style, ["clk"] = ClockLook, ["zoom"] = Zoom, ["titles"] = Titles, ["viz"] = VizStyle, ["vizh"] = VizH, ["vizp"] = VizPos, ["vizc"] = VizCol, ["vizn"] = VizCount, ["vizg"] = VizGain, ["viza"] = VizAlpha, ["vizm"] = VizMirror, ["wmusic"] = WallMusic, ["prof"] = prof, ["pcur"] = ProfCur, ["pback"] = ProfBack
         };
         try { string t = file + ".tmp"; File.WriteAllText(t, o.ToJsonString()); if (File.Exists(file)) File.Copy(file, file + ".bak", true); File.Move(t, file, true); fresh = false; }
         catch (Exception e) { Log.Add("settings not saved: " + e.Message); }

@@ -106,6 +106,7 @@ sealed class Shell
         var apps = T.Apps; if (apps.Count == 0) return; bool ch = false;
         foreach (Pin p in C.Pins) if (!p.Sys && p.Path == "") { TApp a = apps.Find(x => x.Id == p.Id); if (a != null) { p.Name = a.Name; p.Path = a.Path; ch = true; } }
         if (!C.Seeded) { Seed(apps); ch = true; }
+        if (!C.DeskSeeded) { C.DeskSeeded = true; ch = true; if (!C.Pins.Exists(p => p.Id == "@desk")) { int at = C.Pins.FindIndex(p => p.Id == "@add"); C.Pins.Insert(at >= 0 ? at : C.Pins.Count, new Pin { Id = "@desk" }); } }   // the "show the desktop" button comes once; whoever removes it keeps it removed
         if (ch) { PushPins(); app.Save(); }
     }
     void Seed(List<TApp> apps)
@@ -135,8 +136,8 @@ sealed class Shell
         if (T.Groups.TryGetValue(it.Key.Substring(2), out TGroup g)) foreach (string k in g.Pins) { ap = T.Apps.Find(x => x.Id == k); if (ap != null) break; }
         Insert(ap != null ? new Pin { Id = ap.Id, Name = ap.Name, Path = ap.Path } : new Pin { Id = T.AddPath(it.Path, it.Name), Name = it.Name, Path = it.Path }, at);
     }
-    public static string SysName(Config c, string id) => id switch { "@add" => c.T("Додати програму", "Add a program"), "@hide" => c.T("Сховати панель Windows та іконки", "Hide the Windows taskbar and icons"), "@set" => c.T("Налаштування", "Settings"), _ => id };
-    static string SysIco(string id) => id switch { "@add" => Ico.Plus, "@hide" => Ico.Eye, _ => Ico.Gear };
+    public static string SysName(Config c, string id) => id switch { "@add" => c.T("Додати програму", "Add a program"), "@hide" => c.T("Сховати панель Windows та іконки", "Hide the Windows taskbar and icons"), "@set" => c.T("Налаштування", "Settings"), "@desk" => c.T("Показати стіл (сховати всі вікна)", "Show the desktop (hide all windows)"), _ => id };
+    static string SysIco(string id) => id switch { "@add" => Ico.Plus, "@hide" => Ico.Eye, "@desk" => Ico.Screen, _ => Ico.Gear };
 
     /* ------------------------------------------------ the dock ------------------------------------------------ */
     sealed class Item { public string Key = "", Name = "", Path = ""; public int Kind; public bool Fold; public readonly List<TWin> W = new(); public float X, Y, Sz, Cx, Bx; public bool Act => W.Exists(w => w.Act); }   // Kind 0 pinned, 1 only open, 2 a part of the dock
@@ -149,7 +150,7 @@ sealed class Shell
         foreach (Pin p in C.Pins)
         {
             if (p.Id == "@run") { run = l.Count; continue; }
-            if (p.Sys) { if (p.Id is "@add" or "@hide" or "@set") l.Add(new Item { Key = p.Id, Name = SysName(C, p.Id), Kind = 2 }); continue; }
+            if (p.Sys) { if (p.Id is "@add" or "@hide" or "@set" or "@desk") l.Add(new Item { Key = p.Id, Name = SysName(C, p.Id), Kind = 2 }); continue; }
             if (p.Folder) { l.Add(new Item { Key = p.Id, Name = p.Name, Fold = true }); continue; }   // a folder: its programs open from a list
             if (p.Path == "") continue;
             var it = new Item { Key = p.Id, Name = p.Name, Path = p.Path }; l.Add(it); pins.Add(it);
@@ -343,7 +344,7 @@ sealed class Shell
             case Ev.Up:
                 if (x < 0 && n == 1) { pressed = false; pressIt = null; drag = ""; break; }   // the system took the mouse away
                 if (drag != "") Drop(x, y);
-                else if (pressed) { if (pressIt != null && At(x, y)?.Key == pressIt.Key) Click(pressIt); }
+                else if (pressed) { if (pressIt != null && MathF.Abs(x - pressX) + MathF.Abs(y - pressY) <= 12) Click(pressIt); }   // the icon moves under the pointer while it grows: a click is a press and release near the same spot
                 else ui.Release(x, y);
                 pressed = false; pressIt = null; drag = ""; break;
             case Ev.Right: { Item it = At(x, y); if (it != null) OpenPop(v, "menu", it.Key, 0, 0); else if (!InPop(x, y)) OpenPop(v, "menu", "", 0, 0); break; }
@@ -360,6 +361,7 @@ sealed class Shell
         {
             case "@add": desk.Panel.Show("dock"); return;
             case "@set": desk.Panel.Show(); return;
+            case "@desk": T.Do("desk", 0); return;
             case "@hide": { bool on = !(T.Hidden("bar") || T.Hidden("icons")); C.HideBar = on; C.HideIcons = on; app.Save(); Sync(); return; }
         }
         if (it.Fold) { OpenPop(Dock, "fold", it.Key, 0, 0); return; }
@@ -402,6 +404,7 @@ sealed class Shell
         if (pop != "" && popV != v) ClosePop();
         pop = kind; popV = v; popKey = key; popAx = ax; popAy = ay; calM = 0; app.P.Watch(v); v.Dirty = true; app.Animate();
         if (kind == "snd") T.Ask("snd");
+        if (kind == "net") T.ScanNets();
         if (kind == "apps") { query = ""; sel = 0; row = 0; lit = false; app.P.Keys(v); if (T.Apps.Count == 0) T.Ask("apps"); Files.Warm(); }
     }
     void ClosePop()
@@ -652,7 +655,9 @@ sealed class Shell
         r = Btn(v, c, ui, "bell", "", Ico.Bell, r, 1, true, () => T.Open("notif"));
         if (T.Bat >= 0) r = Btn(v, c, ui, "bat", T.Bat + "%", T.BatAc ? Ico.Bolt : Ico.Battery, r, 1, true, () => T.Open("power"));
         r = Btn(v, c, ui, "snd", "", T.Mute || T.Vol == 0 ? Ico.Mute : Ico.Vol, r, 1, true, null);
-        r = Btn(v, c, ui, "net", "", T.Net == 2 ? Ico.Wifi : T.Net == 1 ? Ico.Lan : Ico.NoNet, r, 1, true, () => T.Open("nets"));
+        r = Btn(v, c, ui, "net", "", T.Net == 2 ? Ico.Wifi : T.Net == 1 ? Ico.Lan : Ico.NoNet, r, 1, true, null);   // the menu: Wi-Fi networks, one click connects
+        r = Btn(v, c, ui, "bt", "", Ico.Bt, r, 1, true, () => T.Open("bt"));        // Bluetooth settings of Windows
+        r = Btn(v, c, ui, "tray", "", Ico.Up, r, 1, true, () => T.Open("tray"));    // the hidden icons of the Windows taskbar (it shows for 10 s)
         var langs = T.Langs; if (langs.Count > 1 && T.Lang >= 0 && T.Lang < langs.Count) Btn(v, c, ui, "lang", langs[T.Lang].Code, null, r, 2, true, null);
         if (pop != "" && popV == v) Menu(v, c, ui, a, b);
         var rg = new List<float> { 0, 0, W, BH }; if (pop != "" && popV == v) rg.AddRange(popR); app.P.Shape(v, rg.ToArray());
@@ -668,7 +673,7 @@ sealed class Shell
         if (t != "") c.Text(t, tx, BH / 2 + 5, 13.5f, Col.White, weight);
         return right ? x - 2 : x + tw + 2;
     }
-    static float Width(string id) => id switch { "snd" => 310, "cal" => 290, "cc" => 300, "np" => 300, _ => 240 };
+    static float Width(string id) => id switch { "snd" => 310, "cal" => 290, "cc" => 300, "np" => 300, "net" => 330, _ => 240 };
     List<Row> BarRows(string kind)
     {
         var l = new List<Row>();
@@ -680,6 +685,7 @@ sealed class Shell
                     foreach (Prof p in C.Profs) { Prof q = p; l.Add(new Row { T = p.Name, On = p.Id == C.ProfCur, F = () => desk.Prof.Go(q) }); }
                     l.Add(new Row { T = L("Профілі…", "Profiles…"), F = () => desk.Panel.Show("prof") }); l.Add(new Row { Sep = true });
                 }
+                l.Add(new Row { T = L("Показати стіл (сховати всі вікна)", "Show the desktop (hide all windows)"), F = () => T.Do("desk", 0) });
                 l.Add(new Row { T = L("Пошук…   Alt+Пробіл", "Search…   Alt+Space"), F = ToggleApps });
                 l.Add(new Row { T = L("Налаштування Yamato", "Yamato settings"), F = () => desk.Panel.Show() }); l.Add(new Row { T = L("Шпалери…", "Wallpapers…"), F = () => desk.Panel.Show("wall") });
                 l.Add(new Row { T = L("Віджети…", "Widgets…"), F = () => desk.Panel.Show("wid") }); l.Add(new Row { T = L("Док і бар…", "Dock and bar…"), F = () => desk.Panel.Show("dock") }); l.Add(new Row { Sep = true });
@@ -708,15 +714,35 @@ sealed class Shell
             {
                 l.Add(new Row { T = L("Центр керування", "Control centre") });
                 l.Add(new Row { T = L("Наступні шпалери", "Next wallpaper"), F = () => desk.Command("next") });
-                l.Add(new Row { T = L("Шпалери рухаються під музику", "Wallpaper moves with the music"), On = C.Music, Keep = true, F = () => { C.Music = !C.Music; app.Save(); } });
-                l.Add(new Row { T = L("Спектр звуку знизу", "Sound spectrum at the bottom"), On = C.VizStyle > 0, Keep = true, F = () => { C.VizStyle = C.VizStyle > 0 ? 0 : 1; app.Save(); } });
+                l.Add(new Row { T = L("Шпалери реагують на музику", "Wallpapers react to music"), On = C.WallMusic, Keep = true, F = () => { C.WallMusic = !C.WallMusic; app.Save(); } });
+                l.Add(new Row { T = L("Спектр звуку", "Sound spectrum"), On = C.VizStyle > 0, Keep = true, F = () => { C.VizStyle = C.VizStyle > 0 ? 0 : 1; app.Save(); } });
+                l.Add(new Row { T = L("Налаштування звуку й спектра…", "Sound and spectrum settings…"), F = () => desk.Panel.Show("viz") });
                 l.Add(new Row { T = L("Закріпити віджети", "Lock the widgets"), On = C.Locked, Keep = true, F = () => { C.Locked = !C.Locked; app.Save(); } });
                 l.Add(new Row { T = L("Назви під віджетами", "Names under the widgets"), On = C.Titles, Keep = true, F = () => { C.Titles = !C.Titles; app.Save(); } });
                 l.Add(new Row { T = L("Сховати іконки робочого столу", "Hide the desktop icons"), On = C.HideIcons, Keep = true, F = () => { C.HideIcons = !C.HideIcons; app.Save(); Sync(); } });
                 l.Add(new Row { Sep = true });
-                l.Add(new Row { T = L("Звук…", "Sound…"), F = () => T.Open("sound") }); l.Add(new Row { T = L("Мережі…", "Networks…"), F = () => T.Open("nets") });
+                l.Add(new Row { T = L("Показати стіл (сховати всі вікна)", "Show the desktop (hide all windows)"), F = () => T.Do("desk", 0) });
+                l.Add(new Row { T = L("Приховані піктограми панелі Windows", "Hidden icons of the Windows taskbar"), F = () => T.Open("tray") });
+                l.Add(new Row { T = L("Bluetooth…", "Bluetooth…"), F = () => T.Open("bt") }); l.Add(new Row { T = L("Живлення і заряд…", "Power and charging…"), F = () => T.Open("power") });
+                l.Add(new Row { T = L("Звук…", "Sound…"), F = () => T.Open("sound") }); l.Add(new Row { T = L("Мережі Windows…", "Windows networks…"), F = () => T.Open("nets") });
                 l.Add(new Row { Sep = true });
                 l.Add(new Row { T = L("Налаштування Yamato…", "Yamato settings…"), F = () => desk.Panel.Show() });
+                break;
+            }
+            case "net":
+            {
+                string now = T.Net == 2 ? L("Wi-Fi підключено", "Wi-Fi connected") : T.Net == 1 ? L("Кабель підключено", "Cable connected") : L("Немає мережі", "No network");
+                l.Add(new Row { T = now });
+                var nets = T.Nets;
+                if (nets.Count == 0) l.Add(new Row { T = T.NetsBusy ? L("Шукаю мережі…", "Looking for networks…") : L("Wi-Fi мереж не знайдено", "No Wi-Fi networks found") });
+                foreach (TNet n in nets)
+                {
+                    TNet q = n; string t = n.Name + "   " + n.Sig + " %" + (n.Cur ? "" : n.Known ? "" : L("   · потрібен пароль", "   · needs a password"));
+                    l.Add(new Row { T = t, On = n.Cur, Keep = !n.Cur && n.Known, F = n.Cur ? () => { } : n.Known ? () => T.Connect(q.Name) : () => T.Open("nets") });
+                }
+                l.Add(new Row { T = L("Оновити список", "Refresh the list"), Keep = true, F = () => T.ScanNets() });
+                l.Add(new Row { Sep = true });
+                l.Add(new Row { T = L("Налаштування мережі…", "Network settings…"), F = () => T.Open("net") });
                 break;
             }
             case "np":
