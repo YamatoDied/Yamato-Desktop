@@ -369,7 +369,8 @@ sealed class Shell
         if (it.W.Count == 1) { TWin w = it.W[0]; T.Do(w.Act ? "min" : "show", w.H); return; }
         OpenPop(Dock, "prev", it.Key, 0, 0);
     }
-    void Launch(Item it) { if (it.Path == "") return; T.Launch(it.Path); bounce[it.Key] = app.Now; app.Animate(1.3); }
+    void Run(string path) { AppUse.Bump(path); T.Launch(path); }
+    void Launch(Item it) { if (it.Path == "") return; Run(it.Path); bounce[it.Key] = app.Now; app.Animate(1.3); }
     /// <summary>the pin under the pointer moves to where the pointer is (base places: the growing icons do not count)</summary>
     void Reorder(float x)
     {
@@ -451,7 +452,7 @@ sealed class Shell
         else if (it != null && it.Fold)
         {
             Pin f = C.Pins.Find(p => p.Id == it.Key);
-            if (f?.Kids != null) foreach (Pin k in f.Kids) { Pin q = k; l.Add(new Row { T = k.Name, F = () => { if (q.Path != "") { T.Launch(q.Path); app.Animate(1.3); } } }); }
+            if (f?.Kids != null) foreach (Pin k in f.Kids) { Pin q = k; l.Add(new Row { T = k.Name, F = () => { if (q.Path != "") { Run(q.Path); app.Animate(1.3); } } }); }
             if (f?.Kids == null || f.Kids.Count == 0) l.Add(new Row { T = L("Папка порожня: відкрий меню іконки програми в доці", "Empty: open the menu of a program in the dock") });
             l.Add(new Row { Sep = true }); if (f != null) l.Add(new Row { T = L("Розформувати папку", "Unfold the folder"), F = () => Unfold(f) });
             l.Add(new Row { Sep = true });
@@ -493,7 +494,7 @@ sealed class Shell
     public void ToggleApps() { View h = Home; if (h == null) return; if (pop == "apps") ClosePop(); else OpenPop(h, "apps", "", 0, 0); }
     List<TApp> Found()
     {
-        var all = T.Apps; string s = all.GetHashCode() + "|" + all.Count + "|" + query; if (s == foundSig) return found; foundSig = s;
+        var all = T.Apps; string s = all.GetHashCode() + "|" + all.Count + "|" + query + "|" + AppUse.Ver; if (s == foundSig) return found; foundSig = s;
         string q = query.Trim(); var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase); var l = new List<(int rank, TApp a)>();
         foreach (TApp a in all)
         {
@@ -501,11 +502,12 @@ sealed class Shell
             if (q != "") { int i = a.Name.IndexOf(q, StringComparison.OrdinalIgnoreCase); if (i < 0) continue; r = i == 0 ? 0 : a.Name[i - 1] == ' ' ? 1 : 2; }
             l.Add((r, a));
         }
-        l.Sort((x, y) => x.rank != y.rank ? x.rank - y.rank : string.Compare(x.a.Name, y.a.Name, StringComparison.CurrentCultureIgnoreCase));
+        // what you use comes first (often and lately), then the rest by the alphabet; with a word typed the best match wins, then the same order
+        l.Sort((x, y) => { if (x.rank != y.rank) return x.rank - y.rank; float sx = AppUse.Score(x.a.Path), sy = AppUse.Score(y.a.Path); if (sx != sy) return sy.CompareTo(sx); return string.Compare(x.a.Name, y.a.Name, StringComparison.CurrentCultureIgnoreCase); });
         found = l.ConvertAll(x => x.a); return found;
     }
     uint AppTex(TApp a) { if (tex.TryGetValue(a.Id, out uint t)) return t; if (a.Path != "") T.Want(a.Id, a.Path); return 0; }
-    void Start(TApp a) { ClosePop(); T.Launch(a.Path); if (Pinned(a.Id)) { bounce[a.Id] = app.Now; app.Animate(1.3); } }
+    void Start(TApp a) { ClosePop(); Run(a.Path); if (Pinned(a.Id)) { bounce[a.Id] = app.Now; app.Animate(1.3); } }
 
     /* ------------------------------------------------ the search: with a word typed the list shows everything that fits (Alt+Space opens it too) ------------------------------------------------ */
     sealed class Hit { public string T = "", Sub = "", Ico = global::Yamato.Ico.Grid; public TApp App; public Action F; public bool Keep; }
