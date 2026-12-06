@@ -320,7 +320,7 @@ sealed class Panel
         float y = 70 - scroll; Shell sh = desk.Shell; TaskSys t = sh.Tasks; void S() { app.Save(); View.Dirty = true; }
         if (t == null && OperatingSystem.IsWindows()) { sh.Sync(); t = sh.Tasks; }
         if (t == null) { c.Text(T("Док і верхній бар поки є лише у Windows-версії.", "The dock and the top bar are in the Windows version only for now."), X0 + 2, y + 16, 13.5f, 0xC0FFFFFF, 1, 0, WW); return y + 40; }
-        Switch("don", T("Док", "Dock"), T("програми й відкриті вікна внизу екрана, поверх вікон", "programs and open windows at the bottom, over the windows"), C.DockOn, () => { C.DockOn = !C.DockOn; S(); }, ref y);
+        Switch("don", T("Док (експериментально)", "Dock (experimental)"), T("програми й відкриті вікна внизу екрана, поверх вікон; може працювати не скрізь", "programs and open windows at the bottom, over the windows; may not work everywhere"), C.DockOn, () => { C.DockOn = !C.DockOn; S(); }, ref y);
         Switch("bon", T("Верхня панель", "Top bar"), T("меню, звук, мережа, мова, годинник з календарем", "menus, sound, network, language, the clock with a calendar"), C.BarOn, () => { C.BarOn = !C.BarOn; S(); }, ref y);
         if (C.DockOn)
         {
@@ -331,7 +331,7 @@ sealed class Panel
             void Lk(int n) { C.DockLook = n; S(); }
             Pick("dlk", T("Фон доку", "Dock background"), new (string, bool, Action)[] { (T("Як шпалери", "Wallpaper"), C.DockLook == 0, () => Lk(0)), (T("Кольори віджетів", "Widget colours"), C.DockLook == 1, () => Lk(1)), (T("Темний", "Dark"), C.DockLook == 2, () => Lk(2)), (T("Без фону", "No background"), C.DockLook == 3, () => Lk(3)) }, ref y);
             if (C.DockLook != 3) Slide("dclr", T("Прозорість", "See-through"), C.DockClear / 100f, C.DockClear + "%", v => C.DockClear = (int)MathF.Round(v * 20) * 5, ref y);
-            Switch("dhb", T("Сховати панель завдань Windows", "Hide the Windows taskbar"), T("повернеться, коли Yamato вимкнеться", "it comes back when Yamato is turned off"), C.HideBar, () => { C.HideBar = !C.HideBar; S(); }, ref y);
+            Switch("dhb", T("Сховати панель завдань Windows (експериментально)", "Hide the Windows taskbar (experimental)"), T("повернеться, коли Yamato вимкнеться", "it comes back when Yamato is turned off"), C.HideBar, () => { C.HideBar = !C.HideBar; S(); }, ref y);
         }
         Switch("dhi", T("Сховати іконки робочого столу", "Hide the desktop icons"), "", C.HideIcons, () => { C.HideIcons = !C.HideIcons; S(); }, ref y);
         if (!C.DockOn) return y;

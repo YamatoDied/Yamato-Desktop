@@ -32,7 +32,7 @@ sealed class Config
     public double WLat = double.NaN, WLon = double.NaN; public string WCity = ""; public bool WF;   // the weather place (NaN = by the IP address) and Fahrenheit
     public string Html = ""; public bool HtmlAuto;   // the web version this program took over: its exe (to give the desktop back) and whether it started with Windows
     // the dock and the top bar (Shell.cs): on / off, hide the dock until the mouse comes, show open programs, grow under the mouse, icon size; hide the Windows taskbar / the desktop icons; Seeded = the first programs were pinned
-    public bool DockOn = true, BarOn, DockAuto, DockWins = true, DockMag = true, HideBar, HideIcons, Seeded, DeskSeeded; public int DockSize = 46; public readonly List<Pin> Pins = new();
+    public bool DockOn, BarOn, DockAuto, DockWins = true, DockMag = true, HideBar, HideIcons, Seeded, DeskSeeded; public int DockSize = 46; public readonly List<Pin> Pins = new();
     public int DockLook, DockClear = 55;   // the look of the dock: 0 the wallpaper's colours, 1 the widget colours, 2 dark, 3 no background; how much of the wallpaper shows through (0-100)
     public int Style;   // the widget style: 0 Yamato glass, 1 iOS, 2 Pixel, 3 Nothing (Look.cs)
     public int VizPos, VizCol, VizCount = 64, VizGain = 100, VizAlpha = 90; public bool VizMirror = true, WallMusic;   // where (0 bottom, 1 top, 2 middle), colour (0 wallpaper, 1 widgets, 2 rainbow, 3 white), bars, sensitivity %, opacity %, bass in the middle; WallMusic: the wallpapers themselves move with the music (off by default: only the visualizer scenes and the spectrum do)
@@ -112,13 +112,13 @@ sealed class Config
     {
         if (d != null)
         {
-            DockOn = B(d["on"], true); BarOn = B(d["bar"], false); DockAuto = B(d["auto"], false); DockWins = B(d["wins"], true); DockMag = B(d["mag"], true); HideBar = B(d["hb"], false); HideIcons = B(d["hi"], false); Seeded = B(d["seeded"], false); DeskSeeded = B(d["dsk"], false); ToolsSeeded = B(d["tls"], false); if (d["dirs"] is JsonArray da) foreach (JsonNode dn in da) if (S(dn, "") is string dp && dp != "") Dirs.Add(dp); DockSize = I(d["size"], 46, 32, 72); DockLook = I(d["look"], 0, 0, 3); DockClear = I(d["clear"], 55, 0, 100);
+            DockOn = B(d["on"], false); BarOn = B(d["bar"], false); DockAuto = B(d["auto"], false); DockWins = B(d["wins"], true); DockMag = B(d["mag"], true); HideBar = B(d["hb"], false); HideIcons = B(d["hi"], false); Seeded = B(d["seeded"], false); DeskSeeded = B(d["dsk"], false); ToolsSeeded = B(d["tls"], false); if (d["dirs"] is JsonArray da) foreach (JsonNode dn in da) if (S(dn, "") is string dp && dp != "") Dirs.Add(dp); DockSize = I(d["size"], 46, 32, 72); DockLook = I(d["look"], 0, 0, 3); DockClear = I(d["clear"], 55, 0, 100);
             if (d["pins"] is JsonArray a) foreach (JsonNode n in a) { if (n is JsonArray p && p.Count >= 3) { var pin = new Pin { Id = S(p[0], ""), Name = S(p[1], ""), Path = S(p[2], "") }; if (pin.Folder) { pin.Kids = new(); if (p.Count >= 4 && p[3] is JsonArray ks) foreach (JsonNode kn in ks) if (kn is JsonArray kp && kp.Count >= 3) pin.Kids.Add(new Pin { Id = S(kp[0], ""), Name = S(kp[1], ""), Path = S(kp[2], "") }); } Pins.Add(pin); } else if (S(n, "") is string s && s.StartsWith('@')) Pins.Add(new Pin { Id = s }); }
             return;
         }
         try
         {
-            if (Read(Path.Combine(dir, "state.json")) is JsonObject s && s["pn"] is JsonObject pn) { DockOn = S(pn["f"], "dock") == "dock"; BarOn = B(pn["b"], false); DockAuto = B(pn["a"], false); DockWins = B(pn["w"], true); }
+            if (Read(Path.Combine(dir, "state.json")) is JsonObject s && s["pn"] is JsonObject pn) { DockOn = false;   // experimental: off until the user turns it on BarOn = B(pn["b"], false); DockAuto = B(pn["a"], false); DockWins = B(pn["w"], true); }
             if (Read(Path.Combine(dir, "dock.json")) is JsonObject k && k["pins"] is JsonArray l)
             {
                 foreach (JsonNode n in l) { string id = S(n, ""); if (id == "@cc") id = "@set"; if (id == "" || id == "@edit" || Pins.Exists(p => p.Id == id)) continue; Pins.Add(new Pin { Id = id }); }   // names and paths come with the list of programs
