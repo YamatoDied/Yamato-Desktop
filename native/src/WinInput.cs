@@ -12,6 +12,10 @@ static unsafe partial class W32
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] public struct OFN { public int Size; public nint Own, Inst; public char* Filter; public nint cf; public uint mc, fi; public char* File; public uint Max; public nint ft; public uint mft; public nint dir, title; public uint Flags; public ushort fo, fe; public nint def, data, hook, tmpl, res; public uint r2, ex; }
     [DllImport("shell32.dll")] public static extern bool Shell_NotifyIconW(uint m, ref NID d);
     [DllImport("comdlg32.dll")] public static extern bool GetOpenFileNameW(ref OFN o);
+    [StructLayout(LayoutKind.Sequential)] public struct BROWSEINFO { public nint Owner, Root; public char* Display; public char* Title; public uint Flags; public nint Fn, Lp; public int Image; }
+    [DllImport("shell32.dll")] public static extern nint SHBrowseForFolderW(ref BROWSEINFO b);
+    [DllImport("shell32.dll")] public static extern bool SHGetPathFromIDListW(nint pidl, char* path);
+    [DllImport("ole32.dll")] public static extern void CoTaskMemFree(nint p);
     [DllImport(U)] public static extern nint LoadIconW(nint i, nint n);
     [DllImport(U)] public static extern nint CreatePopupMenu();
     [DllImport(U)] public static extern bool DestroyMenu(nint m);
@@ -280,6 +284,16 @@ sealed unsafe partial class Win
     {
         char* f = stackalloc char[1024]; f[0] = '\0'; fixed (char* flt = "Pictures, videos\0*.png;*.jpg;*.jpeg;*.webp;*.bmp;*.gif;*.heic;*.mp4;*.webm;*.mkv;*.mov;*.avi;*.m4v;*.wmv\0\0")
         { var o = new W32.OFN { Size = sizeof(W32.OFN), Own = panelWnd, Filter = flt, File = f, Max = 1024, Flags = 0x81808 }; return W32.GetOpenFileNameW(ref o) ? new string(f) : null; }
+    }
+    public override string PickFolder()
+    {
+        char* disp = stackalloc char[520], path = stackalloc char[520]; disp[0] = '\0'; path[0] = '\0';
+        fixed (char* title = "Choose a folder for the dock")
+        {
+            var b = new W32.BROWSEINFO { Display = disp, Title = title, Flags = 0x41 };   // BIF_RETURNONLYFSDIRS | BIF_NEWDIALOGSTYLE
+            nint pidl = W32.SHBrowseForFolderW(ref b); if (pidl == 0) return null;
+            bool ok = W32.SHGetPathFromIDListW(pidl, path); W32.CoTaskMemFree(pidl); return ok ? new string(path) : null;
+        }
     }
     public override string Clipboard() { if (!W32.OpenClipboard(helper)) return null; try { nint h = W32.GetClipboardData(13); if (h == 0) return null; char* p = W32.GlobalLock(h); string s = p == null ? null : new string(p); W32.GlobalUnlock(h); return s; } finally { W32.CloseClipboard(); } }
     public override bool Single(string cmd)

@@ -154,6 +154,18 @@ sealed unsafe class WinTasks : TaskSys
         Ask("wins");
     }
     /// <summary>Explorer starts the program, not this one: a program started here would be its child</summary>
+    public override void Tool(string file, string args)
+    {
+        Job(() =>
+        {
+            try
+            {
+                var seen = new HashSet<nint>(); foreach (TWin w in Wins) seen.Add(w.H); before = seen; launchAt = Environment.TickCount64; raising = true; N.AllowSetForegroundWindow(-1); wake.Set();
+                using var p = Process.Start(new ProcessStartInfo(file, args ?? "") { UseShellExecute = true });
+            }
+            catch (Exception e) { Log.Add("tool " + file + ": " + e.Message); }
+        });
+    }
     public override void Launch(string path)
     {
         try

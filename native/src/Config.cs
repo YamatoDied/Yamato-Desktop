@@ -105,11 +105,14 @@ sealed class Config
         return w;
     }
     /// <summary>the dock: from core.json, or the first time from the web version (state.json "pn" and its pins in dock.json; the ids are the same)</summary>
+    /// <summary>the folders of the dock's "Folders" button (paths); the first run fills them with the usual ones</summary>
+    public readonly List<string> Dirs = new(); public bool ToolsSeeded;
+    JsonArray DirsJson() { var a = new JsonArray(); foreach (string s in Dirs) a.Add(JsonValue.Create(s)); return a; }
     void Dock(JsonObject d, string dir)
     {
         if (d != null)
         {
-            DockOn = B(d["on"], true); BarOn = B(d["bar"], false); DockAuto = B(d["auto"], false); DockWins = B(d["wins"], true); DockMag = B(d["mag"], true); HideBar = B(d["hb"], false); HideIcons = B(d["hi"], false); Seeded = B(d["seeded"], false); DeskSeeded = B(d["dsk"], false); DockSize = I(d["size"], 46, 32, 72); DockLook = I(d["look"], 0, 0, 3); DockClear = I(d["clear"], 55, 0, 100);
+            DockOn = B(d["on"], true); BarOn = B(d["bar"], false); DockAuto = B(d["auto"], false); DockWins = B(d["wins"], true); DockMag = B(d["mag"], true); HideBar = B(d["hb"], false); HideIcons = B(d["hi"], false); Seeded = B(d["seeded"], false); DeskSeeded = B(d["dsk"], false); ToolsSeeded = B(d["tls"], false); if (d["dirs"] is JsonArray da) foreach (JsonNode dn in da) if (S(dn, "") is string dp && dp != "") Dirs.Add(dp); DockSize = I(d["size"], 46, 32, 72); DockLook = I(d["look"], 0, 0, 3); DockClear = I(d["clear"], 55, 0, 100);
             if (d["pins"] is JsonArray a) foreach (JsonNode n in a) { if (n is JsonArray p && p.Count >= 3) { var pin = new Pin { Id = S(p[0], ""), Name = S(p[1], ""), Path = S(p[2], "") }; if (pin.Folder) { pin.Kids = new(); if (p.Count >= 4 && p[3] is JsonArray ks) foreach (JsonNode kn in ks) if (kn is JsonArray kp && kp.Count >= 3) pin.Kids.Add(new Pin { Id = S(kp[0], ""), Name = S(kp[1], ""), Path = S(kp[2], "") }); } Pins.Add(pin); } else if (S(n, "") is string s && s.StartsWith('@')) Pins.Add(new Pin { Id = s }); }
             return;
         }
@@ -179,7 +182,7 @@ sealed class Config
         var q = new JsonArray(); for (int i = 0; i < Tasks.Count; i++) q.Add((JsonNode)JsonValue.Create((Done[i] ? "+" : "-") + Tasks[i]));
         var rem = new JsonArray(); foreach (Rem r in Rems) rem.Add((JsonNode)new JsonArray(r.T, r.D, r.Done));
         var pins = new JsonArray(); foreach (Pin p in Pins) { if (p.Sys) pins.Add(JsonValue.Create(p.Id)); else if (p.Folder) { var ks = new JsonArray(); foreach (Pin k in p.Kids ?? new()) ks.Add((JsonNode)new JsonArray(k.Id, k.Name, k.Path)); pins.Add((JsonNode)new JsonArray((JsonNode)p.Id, p.Name, p.Path, ks)); } else pins.Add(new JsonArray(p.Id, p.Name, p.Path)); }
-        var dock = new JsonObject { ["on"] = DockOn, ["bar"] = BarOn, ["auto"] = DockAuto, ["wins"] = DockWins, ["mag"] = DockMag, ["hb"] = HideBar, ["hi"] = HideIcons, ["seeded"] = Seeded, ["dsk"] = DeskSeeded, ["size"] = DockSize, ["look"] = DockLook, ["clear"] = DockClear, ["pins"] = pins };
+        var dock = new JsonObject { ["on"] = DockOn, ["bar"] = BarOn, ["auto"] = DockAuto, ["wins"] = DockWins, ["mag"] = DockMag, ["hb"] = HideBar, ["hi"] = HideIcons, ["seeded"] = Seeded, ["dsk"] = DeskSeeded, ["tls"] = ToolsSeeded, ["dirs"] = DirsJson(), ["size"] = DockSize, ["look"] = DockLook, ["clear"] = DockClear, ["pins"] = pins };
         var o = new JsonObject
         {
             ["v"] = Ver, ["html"] = Html, ["htmlAuto"] = HtmlAuto, ["lang"] = En ? "en" : "uk", ["scene"] = Scene, ["own"] = Own, ["fit"] = Fit, ["fps"] = Fps, ["dim"] = Dim, ["eco"] = Eco, ["h12"] = H12, ["sec"] = Sec, ["music"] = Music, ["glow"] = Glow, ["sync"] = Sync, ["lock"] = Locked, ["pal"] = Palette,

@@ -107,7 +107,78 @@ sealed class Shell
         foreach (Pin p in C.Pins) if (!p.Sys && p.Path == "") { TApp a = apps.Find(x => x.Id == p.Id); if (a != null) { p.Name = a.Name; p.Path = a.Path; ch = true; } }
         if (!C.Seeded) { Seed(apps); ch = true; }
         if (!C.DeskSeeded) { C.DeskSeeded = true; ch = true; if (!C.Pins.Exists(p => p.Id == "@desk")) { int at = C.Pins.FindIndex(p => p.Id == "@add"); C.Pins.Insert(at >= 0 ? at : C.Pins.Count, new Pin { Id = "@desk" }); } }   // the "show the desktop" button comes once; whoever removes it keeps it removed
+        if (!C.ToolsSeeded)   // once: the buttons "Folders" and "Tools" join the dock (whoever removes them keeps them removed)
+        {
+            C.ToolsSeeded = true; ch = true; int at = C.Pins.FindIndex(p => p.Id == "@add"); if (at < 0) at = C.Pins.Count;
+            foreach (string s in new[] { "@dirs", "@tools" }) if (!C.Pins.Exists(p => p.Id == s)) C.Pins.Insert(at++, new Pin { Id = s });
+            if (C.Dirs.Count == 0) foreach (var f in new[] { Environment.SpecialFolder.DesktopDirectory, Environment.SpecialFolder.MyDocuments, Environment.SpecialFolder.MyPictures, Environment.SpecialFolder.MyVideos }) { string d = Environment.GetFolderPath(f); if (d != "") C.Dirs.Add(d); }
+            string dl = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads"); if (System.IO.Directory.Exists(dl)) C.Dirs.Insert(Math.Min(1, C.Dirs.Count), dl);
+        }
         if (ch) { PushPins(); app.Save(); }
+    }
+    /* ------------------------------------------------ "Folders": the folders of Windows you use, "Tools": what the Windows taskbar and Start menu keep ------------------------------------------------ */
+    volatile string pickedDir; bool pickingDir;
+    void AddDir()
+    {
+        if (pickingDir) return; pickingDir = true;
+        var t = new System.Threading.Thread(() => { try { pickedDir = app.P.PickFolder(); } catch (Exception e) { Log.Add("folder dialog: " + e.Message); } pickingDir = false; }) { IsBackground = true };
+        if (OperatingSystem.IsWindows()) t.SetApartmentState(System.Threading.ApartmentState.STA); t.Start();
+    }
+    public void TickDirs() { string f = pickedDir; if (f == null) return; pickedDir = null; if (f != "" && !C.Dirs.Exists(x => x.Equals(f, StringComparison.OrdinalIgnoreCase))) { C.Dirs.Add(f); app.Save(); Mark(); } }
+    static string DirName(string p) { string n = System.IO.Path.GetFileName(p.TrimEnd('\\', '/')); return n == "" ? p : n; }
+    void Tool(string f, string a = "") => T.Tool(f, a);
+    List<Row> DirRows()
+    {
+        var l = new List<Row>(); l.Add(new Row { T = L("Папки", "Folders") });
+        foreach (string d in C.Dirs) { string p = d; l.Add(new Row { T = DirName(p), F = () => T.Tool("explorer.exe", "\"" + p + "\"") }); }
+        if (C.Dirs.Count == 0) l.Add(new Row { T = L("Тут порожньо: додай першу папку", "Empty: add the first folder") });
+        l.Add(new Row { Sep = true });
+        l.Add(new Row { T = L("＋ Додати папку…", "＋ Add a folder…"), F = AddDir });
+        if (C.Dirs.Count > 0) l.Add(new Row { T = L("Прибрати папку…", "Remove a folder…"), Keep = true, F = () => OpenPop(popV, "dirdel", popKey, popAx, popAy) });
+        l.Add(new Row { T = L("Цей комп’ютер", "This PC"), F = () => T.Tool("explorer.exe", "shell:MyComputerFolder") });
+        return l;
+    }
+    List<Row> DirDelRows()
+    {
+        var l = new List<Row>(); l.Add(new Row { T = L("Яку папку прибрати зі списку?", "Which folder to remove from the list?") });
+        foreach (string d in C.Dirs.ToArray()) { string p = d; l.Add(new Row { T = "✕  " + DirName(p), F = () => { C.Dirs.Remove(p); app.Save(); Mark(); } }); }
+        l.Add(new Row { Sep = true }); l.Add(new Row { T = L("Назад", "Back"), Keep = true, F = () => OpenPop(popV, "dirs", popKey, popAx, popAy) });
+        return l;
+    }
+    List<Row> ToolRows()
+    {
+        var l = new List<Row>(); l.Add(new Row { T = L("Інструменти Windows", "Windows tools") });
+        l.Add(new Row { T = L("Диспетчер завдань", "Task Manager"), F = () => Tool("taskmgr.exe") });
+        l.Add(new Row { T = L("Налаштування Windows", "Windows Settings"), F = () => Tool("ms-settings:") });
+        l.Add(new Row { T = L("Панель керування", "Control Panel"), F = () => Tool("control.exe") });
+        l.Add(new Row { T = L("Термінал", "Terminal"), F = () => Tool("wt.exe") });
+        l.Add(new Row { T = L("Калькулятор", "Calculator"), F = () => Tool("calc.exe") });
+        l.Add(new Row { T = L("Знімок екрана", "Screenshot"), F = () => Tool("ms-screenclip:") });
+        l.Add(new Row { T = L("Виконати…", "Run…"), F = () => Tool("explorer.exe", "shell:::{2559a1f3-21d7-11d4-bdaf-00c04f60b9f0}") });
+        l.Add(new Row { Sep = true });
+        l.Add(new Row { T = L("Диспетчер пристроїв", "Device Manager"), F = () => Tool("devmgmt.msc") });
+        l.Add(new Row { T = L("Керування дисками", "Disk Management"), F = () => Tool("diskmgmt.msc") });
+        l.Add(new Row { T = L("Служби", "Services"), F = () => Tool("services.msc") });
+        l.Add(new Row { T = L("Перегляд подій", "Event Viewer"), F = () => Tool("eventvwr.msc") });
+        l.Add(new Row { T = L("Монітор ресурсів", "Resource Monitor"), F = () => Tool("resmon.exe") });
+        l.Add(new Row { Sep = true });
+        l.Add(new Row { T = L("Екран", "Display"), F = () => Tool("ms-settings:display") });
+        l.Add(new Row { T = L("Додатки та програми", "Apps"), F = () => Tool("ms-settings:appsfeatures") });
+        l.Add(new Row { T = L("Оновлення Windows", "Windows Update"), F = () => Tool("ms-settings:windowsupdate") });
+        l.Add(new Row { Sep = true });
+        l.Add(new Row { T = L("Заблокувати", "Lock"), F = () => Tool("rundll32.exe", "user32.dll,LockWorkStation") });
+        l.Add(new Row { T = L("Сон, перезавантаження, вимкнення…", "Sleep, restart, shut down…"), Keep = true, F = () => OpenPop(popV, "power2", popKey, popAx, popAy) });
+        return l;
+    }
+    List<Row> PowerRows()
+    {
+        var l = new List<Row>(); l.Add(new Row { T = L("Живлення ПК (одразу, без запитань)", "PC power (at once, no questions)") });
+        l.Add(new Row { T = L("Сон", "Sleep"), F = () => Tool("rundll32.exe", "powrprof.dll,SetSuspendState 0,1,0") });
+        l.Add(new Row { T = L("Вийти з акаунта", "Sign out"), F = () => Tool("shutdown.exe", "/l") });
+        l.Add(new Row { T = L("Перезавантажити", "Restart"), F = () => Tool("shutdown.exe", "/r /t 0") });
+        l.Add(new Row { T = L("Вимкнути", "Shut down"), F = () => Tool("shutdown.exe", "/s /t 0") });
+        l.Add(new Row { Sep = true }); l.Add(new Row { T = L("Назад", "Back"), Keep = true, F = () => OpenPop(popV, "tools", popKey, popAx, popAy) });
+        return l;
     }
     void Seed(List<TApp> apps)
     {
@@ -136,8 +207,8 @@ sealed class Shell
         if (T.Groups.TryGetValue(it.Key.Substring(2), out TGroup g)) foreach (string k in g.Pins) { ap = T.Apps.Find(x => x.Id == k); if (ap != null) break; }
         Insert(ap != null ? new Pin { Id = ap.Id, Name = ap.Name, Path = ap.Path } : new Pin { Id = T.AddPath(it.Path, it.Name), Name = it.Name, Path = it.Path }, at);
     }
-    public static string SysName(Config c, string id) => id switch { "@add" => c.T("Додати програму", "Add a program"), "@hide" => c.T("Сховати панель Windows та іконки", "Hide the Windows taskbar and icons"), "@set" => c.T("Налаштування", "Settings"), "@desk" => c.T("Показати стіл (сховати всі вікна)", "Show the desktop (hide all windows)"), _ => id };
-    static string SysIco(string id) => id switch { "@add" => Ico.Plus, "@hide" => Ico.Eye, "@desk" => Ico.Screen, _ => Ico.Gear };
+    public static string SysName(Config c, string id) => id switch { "@add" => c.T("Додати програму", "Add a program"), "@hide" => c.T("Сховати панель Windows та іконки", "Hide the Windows taskbar and icons"), "@set" => c.T("Налаштування", "Settings"), "@desk" => c.T("Показати стіл (сховати всі вікна)", "Show the desktop (hide all windows)"), "@dirs" => c.T("Папки", "Folders"), "@tools" => c.T("Інструменти Windows", "Windows tools"), _ => id };
+    static string SysIco(string id) => id switch { "@dirs" => Ico.Folder, "@tools" => Ico.Sliders, "@add" => Ico.Plus, "@hide" => Ico.Eye, "@desk" => Ico.Screen, _ => Ico.Gear };
 
     /* ------------------------------------------------ the dock ------------------------------------------------ */
     sealed class Item { public string Key = "", Name = "", Path = ""; public int Kind; public bool Fold; public readonly List<TWin> W = new(); public float X, Y, Sz, Cx, Bx; public bool Act => W.Exists(w => w.Act); }   // Kind 0 pinned, 1 only open, 2 a part of the dock
@@ -150,7 +221,7 @@ sealed class Shell
         foreach (Pin p in C.Pins)
         {
             if (p.Id == "@run") { run = l.Count; continue; }
-            if (p.Sys) { if (p.Id is "@add" or "@hide" or "@set" or "@desk") l.Add(new Item { Key = p.Id, Name = SysName(C, p.Id), Kind = 2 }); continue; }
+            if (p.Sys) { if (p.Id is "@add" or "@hide" or "@set" or "@desk" or "@dirs" or "@tools") l.Add(new Item { Key = p.Id, Name = SysName(C, p.Id), Kind = 2 }); continue; }
             if (p.Folder) { l.Add(new Item { Key = p.Id, Name = p.Name, Fold = true }); continue; }   // a folder: its programs open from a list
             if (p.Path == "") continue;
             var it = new Item { Key = p.Id, Name = p.Name, Path = p.Path }; l.Add(it); pins.Add(it);
@@ -362,6 +433,8 @@ sealed class Shell
             case "@add": desk.Panel.Show("dock"); return;
             case "@set": desk.Panel.Show(); return;
             case "@desk": T.Do("desk", 0); return;
+            case "@dirs": if (pop == "dirs" || pop == "dirdel") ClosePop(); else OpenPop(Dock, "dirs", it.Key, 0, 0); return;
+            case "@tools": if (pop == "tools" || pop == "power2") ClosePop(); else OpenPop(Dock, "tools", it.Key, 0, 0); return;
             case "@hide": { bool on = !(T.Hidden("bar") || T.Hidden("icons")); C.HideBar = on; C.HideIcons = on; app.Save(); Sync(); return; }
         }
         if (it.Fold) { OpenPop(Dock, "fold", it.Key, 0, 0); return; }
@@ -447,6 +520,7 @@ sealed class Shell
     }
     List<Row> ItemRows(Item it)
     {
+        if (pop is "dirs" or "dirdel" or "tools" or "power2") return BarRows(pop);
         var l = new List<Row>();
         if (it != null && it.Kind == 2) l.Add(new Row { T = L("Прибрати з дока", "Remove from the dock"), F = () => Unpin(it.Key) });
         else if (it != null && it.Fold)
@@ -646,7 +720,8 @@ sealed class Shell
         float x = 6;
         x = Btn(v, c, ui, "apps", "", Ico.Grid, x, 1, false, ToggleApps);
         x = Btn(v, c, ui, "brand", "Yamato", null, x, 3, false, null); x = Btn(v, c, ui, "app", front, null, x, 2, false, null);
-        x = Btn(v, c, ui, "wall", L("Шпалери", "Wallpapers"), null, x, 1, false, null); Btn(v, c, ui, "wid", L("Віджети", "Widgets"), null, x, 1, false, null);
+        x = Btn(v, c, ui, "wall", L("Шпалери", "Wallpapers"), null, x, 1, false, null); x = Btn(v, c, ui, "wid", L("Віджети", "Widgets"), null, x, 1, false, null);
+        x = Btn(v, c, ui, "dirs", L("Папки", "Folders"), null, x, 1, false, null); Btn(v, c, ui, "tools", L("Інструменти", "Tools"), null, x, 1, false, null);
         DateTime n = DateTime.Now; int dw = ((int)n.DayOfWeek + 6) % 7;
         string clock = C.En ? $"{Widget.Short(true, dw)} {MSE[n.Month - 1]} {n.Day}   {Widget.Time(C, n)}" : $"{Widget.Short(false, dw)} {n.Day} {MSU[n.Month - 1]}   {Widget.Time(C, n)}";
         float r = W - 8;
@@ -694,6 +769,10 @@ sealed class Shell
                 l.Add(new Row { T = L("Закріпити віджети", "Lock the widgets"), On = C.Locked, F = () => { C.Locked = !C.Locked; app.Save(); } });
                 l.Add(new Row { T = L("Сховати іконки робочого столу", "Hide the desktop icons"), On = C.HideIcons, F = () => { C.HideIcons = !C.HideIcons; app.Save(); Sync(); } });
                 l.Add(new Row { Sep = true }); l.Add(new Row { T = L("Вимкнути Yamato", "Turn Yamato off"), F = () => app.P.Quit = true }); break;
+            case "dirs": return DirRows();
+            case "dirdel": return DirDelRows();
+            case "tools": return ToolRows();
+            case "power2": return PowerRows();
             case "app":
             {
                 TWin act = T.Wins.Find(w => w.Act);

@@ -140,7 +140,7 @@ sealed class Panel
         if (picking) return; picking = true;
         var t = new Thread(() => { try { picked = app.P.PickPicture(); } catch (Exception e) { Log.Add("file dialog: " + e.Message); } picking = false; }) { IsBackground = true }; if (OperatingSystem.IsWindows()) t.SetApartmentState(ApartmentState.STA); t.Start();
     }
-    public void Tick() { string f = picked; if (f == null) return; picked = null; C.Own = f; C.Scene = "own"; app.Save(); if (View != null) View.Dirty = true; }
+    public void Tick() { app.Desk.Shell.TickDirs(); string f = picked; if (f == null) return; picked = null; C.Own = f; C.Scene = "own"; app.Save(); if (View != null) View.Dirty = true; }
 
     Ui pv; Ui Pv => pv ??= new Ui(app);   // the buttons of the small previews go here: nobody clicks them
     /// <summary>a widget drawn small, live, in the size bw x bh blocks, in the middle of x, y, w, h</summary>
@@ -342,7 +342,7 @@ sealed class Panel
             c.Rect(X0, y, WW, 40, 13, 0x10FFFFFF); c.Text(p.Sys ? Shell.SysName(C, id) : p.Name, X0 + 16, y + 25, 14, Col.White, 1, 0, WW - 80);
             float q = ui.Button(c, "dp" + i, X0 + WW - 42, y + 3, 34, 34, () => { sh.Unpin(id); View.Dirty = true; }); c.Icon(Ico.Trash, X0 + WW - 34, y + 11, 18, Col.A(Col.White, .4f + q * .6f)); y += 46;
         }
-        foreach (string s in new[] { "@add", "@hide", "@desk", "@set" }) if (!sh.Pinned(s)) { string id = s; float q = ui.Button(c, "ds" + s, X0, y, WW, 40, () => { sh.PinSys(id); View.Dirty = true; }); c.Rect(X0, y, WW, 40, 13, Col.A(Col.White, .05f + q * .06f)); c.Icon(Ico.Plus, X0 + 14, y + 11, 18, 0xC0FFFFFF); c.Text(Shell.SysName(C, id), X0 + 42, y + 25, 14, 0xD0FFFFFF, 1); y += 46; }
+        foreach (string s in new[] { "@add", "@hide", "@desk", "@dirs", "@tools", "@set" }) if (!sh.Pinned(s)) { string id = s; float q = ui.Button(c, "ds" + s, X0, y, WW, 40, () => { sh.PinSys(id); View.Dirty = true; }); c.Rect(X0, y, WW, 40, 13, Col.A(Col.White, .05f + q * .06f)); c.Icon(Ico.Plus, X0 + 14, y + 11, 18, 0xC0FFFFFF); c.Text(Shell.SysName(C, id), X0 + 42, y + 25, 14, 0xD0FFFFFF, 1); y += 46; }
         y += 8; Head(T("Додати програму", "Add a program"), ref y); Field(y, 48, T("Назва програми, далі Enter", "The name of a program, then Enter")); y += 58;
         if (t.Apps.Count == 0 && !askedApps) { askedApps = true; t.Ask("apps"); }
         found.Clear(); string f = text.Trim();

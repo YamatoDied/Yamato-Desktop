@@ -35,6 +35,7 @@ abstract class TaskSys
     public abstract void Ask(string what);              // "apps", "snd", "net", "wins": at once
     public abstract void Do(string a, nint h);          // "show", "min", "close"; "desk" (h = 0) = hide / show all windows (Win + D)
     public abstract void Launch(string path);
+    public virtual void Tool(string file, string args) { }   // a Windows tool (Task Manager, Settings page, power command): starts it directly
     public abstract void Want(string key, string path); // an icon: comes later through Take
     public abstract bool Take(out string key, out Pix p);
     public abstract void SetVol(float v);

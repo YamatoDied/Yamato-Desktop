@@ -53,6 +53,7 @@ abstract class Platform
     public virtual bool Autostart { get => false; set { } }
     public virtual bool OnBattery => false;
     public virtual string PickPicture() => null;
+    public virtual string PickFolder() => null;   // a folder dialog (Windows); null = cancelled
     public virtual void Dispose() { }
     public virtual void TakeOver(Config c) { }                          // the web version runs: it gives the desktop to this program
     public virtual bool GiveBack(Config c) => false;                    // back to the web version (true: it was started, this program quits)
