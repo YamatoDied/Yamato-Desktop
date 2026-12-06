@@ -203,7 +203,7 @@ static unsafe class Test
     }
     static int Shell(App app, View v, Target t, string dir)
     {
-        Config c = app.C; c.Pins.Clear(); var ft = new FakeTasks(); foreach (TApp a in ft.Apps.GetRange(0, 6)) c.Pins.Add(new Pin { Id = a.Id, Name = a.Name, Path = a.Path }); foreach (string s in new[] { "@run", "@add", "@set" }) c.Pins.Add(new Pin { Id = s });
+        Config c = app.C; c.Pins.Clear(); var ft = new FakeTasks(); foreach (TApp a in ft.Apps.GetRange(0, 3)) c.Pins.Add(new Pin { Id = a.Id, Name = a.Name, Path = a.Path }); c.Pins.Add(new Pin { Id = "#f:test", Name = "Folder 1", Kids = ft.Apps.GetRange(3, 3).ConvertAll(a => new Pin { Id = a.Id, Name = a.Name, Path = a.Path }) }); foreach (string s in new[] { "@run", "@add", "@set" }) c.Pins.Add(new Pin { Id = s });
         c.DockOn = c.BarOn = true; c.DockMag = true; c.DockSize = 52;
         float k = v.Scale; var dock = new View { Id = "dock", Kind = "dock", Over = true, Mon = v, Scale = k, W = v.W, H = (int)(560 * k) }; dock.Y = v.H - dock.H;
         var bar = new View { Id = "bar", Kind = "bar", Over = true, Mon = v, Scale = k, W = v.W, H = (int)(572 * k) };

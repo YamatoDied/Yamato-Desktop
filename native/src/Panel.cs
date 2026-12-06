@@ -362,6 +362,9 @@ sealed class Panel
         Pick("fps", T("Кадрів на секунду", "Frames a second"), new (string, bool, Action)[] { ("30", C.Fps == 30, () => F(30)), ("60", C.Fps == 60, () => F(60)), ("120", C.Fps == 120, () => F(120)), (T("Як екран", "As the screen"), C.Fps == 240, () => F(240)) }, ref y);
         Switch("eco", T("Економія на батареї", "Save the battery"), T("30 кадрів і без музики, коли ноутбук не заряджається", "30 frames and no music while the laptop is not charging"), C.Eco, () => { C.Eco = !C.Eco; app.Save(); }, ref y);
         Switch("mus", T("Шпалери рухаються під музику", "The wallpaper moves with the music"), T("лише те, що грає в колонках, не мікрофон", "only what the speakers play, not the microphone"), C.Music, () => { C.Music = !C.Music; app.Save(); }, ref y);
+        { string[] vn = C.En ? Viz.En : Viz.Ua; var vl = new (string, bool, Action)[vn.Length]; for (int i = 0; i < vn.Length; i++) { int q = i; vl[i] = (vn[i], C.VizStyle == q, () => { C.VizStyle = q; app.Save(); }); }
+          Pick("viz", T("Спектр звуку знизу екрана", "Sound spectrum along the bottom"), vl, ref y);
+          if (C.VizStyle > 0) Slide("vizh", T("Висота спектра", "Spectrum height"), (C.VizH - 8) / 52f, C.VizH + "%", v => C.VizH = 8 + (int)MathF.Round(v * 52), ref y); }
         Switch("auto", T("Запускати разом із системою", "Start with the system"), "", app.P.Autostart, () => { app.P.Autostart = !app.P.Autostart; View.Dirty = true; }, ref y);
         if (app.Views.Count > 1)
         {

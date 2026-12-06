@@ -366,28 +366,26 @@ sealed class Pc : Widget
     {
         Canvas c = d.C; Data m = d.Data; float p = Pad(d), s = d.S; uint a2 = Col.Mix(d.A, Col.White, .35f), b2 = Col.Mix(d.B, Col.White, .35f), g = 0xFF7CE7B4; string P(float v) => v < 0 ? "–" : ((int)(v * 100 + .5f)).ToString();
         var all = new (string n, float v, uint a, uint b)[] { (d.T("ЦП", "CPU"), m.Cpu, d.A, a2), (d.Bw == 1 ? d.T("Відео", "GPU") : d.T("Відеокарта", "GPU"), m.Gpu, d.B, b2), (d.Bw == 1 ? d.T("ОЗП", "RAM") : d.T("Пам’ять", "RAM"), m.Ram, g, 0xFFB9F5DA), (d.T("Диск", "Disk"), m.Disk, 0xFFFFC46B, 0xFFFFE2B4) };
-        if (d.Bw == 1)
+        // small sizes: plain meters, no rings: a name, a big number and a bar; the colour says it at a glance (calm = the widget colour, busy = yellow, too busy = red)
+        uint Hot(float v, uint ok) => v > .85f ? 0xFFFF6B6B : v > .65f ? 0xFFFFC857 : ok;
+        if (d.Bw == 1 || d.Bh == 1)
         {
-            float cx = d.W / 2, cy = d.H / 2 - 6 * s; for (int i = 0; i < 3; i++) d.Ring(cx, cy, (58 - i * 15) * s, 10.5f * s, all[i].v, all[i].a, all[i].b);
-            // each ring says what it is: a dot of the ring's colour, its name and the number (outer ring first), spread evenly over the width
-            float fs = 11 * s, dr = 3 * s, sp = 3 * s; var wi = new float[3]; float tot = 0;
-            for (int k = 0; k < 2; k++)
+            int n = d.Bw == 1 ? 3 : 4; float top = p * .85f, rh = (d.H - top * 2) / n;
+            for (int i = 0; i < n; i++)
             {
-                tot = 0; for (int i = 0; i < 3; i++) { wi[i] = dr * 2 + sp + c.Measure(all[i].n, fs, 1) + sp + c.Measure(P(all[i].v), fs, 2); tot += wi[i]; }
-                if (d.W - p * 1.2f - tot >= 16 * s) break; fs = 9.5f * s;
+                float y0 = top + i * rh, v = Math.Clamp(all[i].v, 0, 1), bh = 7 * s; uint cc = Hot(v, all[i].a);
+                if (d.Bw == 1)
+                {
+                    c.Text(all[i].n, p, y0 + rh * .42f, 12.5f * s, 0xC0FFFFFF, 2); c.Text(P(all[i].v) + " %", d.W - p, y0 + rh * .42f, 15 * s, Col.White, 2, 2);
+                    c.Rect(p, y0 + rh * .62f, d.W - p * 2, bh, bh / 2, 0x26FFFFFF); if (v > 0) c.Grad(p, y0 + rh * .62f, MathF.Max(bh, (d.W - p * 2) * v), bh, bh / 2, cc, Col.Mix(cc, Col.White, .35f), 0);
+                }
+                else
+                {
+                    float lw = 84 * s, vw = 52 * s, bx = p + lw, bw = d.W - p * 2 - lw - vw, cy = y0 + rh / 2;
+                    c.Text(all[i].n, p, cy + 4.5f * s, 13 * s, 0xD0FFFFFF, 2); c.Text(P(all[i].v) + " %", d.W - p, cy + 5 * s, 15 * s, Col.White, 2, 2);
+                    c.Rect(bx, cy - bh / 2, bw, bh, bh / 2, 0x26FFFFFF); if (v > 0) c.Grad(bx, cy - bh / 2, MathF.Max(bh, bw * v), bh, bh / 2, cc, Col.Mix(cc, Col.White, .35f), 0);
+                }
             }
-            float gap = (d.W - p * 1.2f - tot) / 2, lx = p * .6f;
-            for (int i = 0; i < 3; i++)
-            {
-                float x0 = lx; c.Dot(x0 + dr, d.H - 12.5f * s, dr, all[i].a); x0 += dr * 2 + sp;
-                c.Text(all[i].n, x0, d.H - 9 * s, fs, 0xB0FFFFFF, 1); x0 += c.Measure(all[i].n, fs, 1) + sp; c.Text(P(all[i].v), x0, d.H - 9 * s, fs, Col.White, 2);
-                lx += wi[i] + gap;
-            }
-            return;
-        }
-        if (d.Bh == 1)
-        {
-            for (int i = 0; i < 4; i++) { float cx = d.W * (i + .5f) / 4 + (1.5f - i) * 4 * s, cy = d.H / 2 - 12 * s; d.Ring(cx, cy, 33 * s, 7 * s, all[i].v, all[i].a, all[i].b); c.Text(P(all[i].v), cx, cy + 7 * s, 19 * s, Col.White, 2, 1); c.Text(all[i].n, cx, cy + 56 * s, 12.5f * s, 0xB0FFFFFF, 1, 1); }
             return;
         }
         void Chart(in Draw q, float y, string n, float v, float[] hist, int at, uint col, string extra)

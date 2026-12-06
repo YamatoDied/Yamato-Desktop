@@ -60,6 +60,7 @@ sealed unsafe class WinTasks : TaskSys
             try
             {
                 long now = Environment.TickCount64; bool any = Live || Sound;
+                if (hideBar) Tray(true);   // Explorer shows its taskbar again after some events (restart, Win+T, a display change)
                 if (askApps || any && (Apps.Count == 0 || now - appsAt > 120000)) { askApps = false; LoadApps(); appsAt = now; }
                 if (Live || askWins) { askWins = false; Scan(); }
                 if (Sound || askSnd) { if (askSnd || now - sndAt > 2500) { askSnd = false; Snd(); sndAt = now; } Layouts(); }
@@ -407,6 +408,15 @@ sealed unsafe class WinTasks : TaskSys
     static void Reg(string n, int v) { try { using var k = Registry.CurrentUser.CreateSubKey(KEY); if (v < 0) k.DeleteValue(n, false); else k.SetValue(n, v); } catch (Exception) { } }
     static int BarState() { var d = new W32.ABD { Cb = sizeof(W32.ABD), H = W32.FindWindowW("Shell_TrayWnd", null) }; return (int)W32.SHAppBarMessage(4, ref d); }
     static void BarState(int s) { var d = new W32.ABD { Cb = sizeof(W32.ABD), H = W32.FindWindowW("Shell_TrayWnd", null), Lp = s }; W32.SHAppBarMessage(10, ref d); }
+    /// <summary>the Windows taskbar windows (main + one per other monitor): hidden for real, so the mouse at the bottom edge does not slide them up over the dock (auto-hide alone does that)</summary>
+    static void Tray(bool hide)
+    {
+        foreach (string c in new[] { "Shell_TrayWnd", "Shell_SecondaryTrayWnd" })
+        {
+            nint w = 0;
+            while ((w = W32.FindWindowExW(0, w, c, null)) != 0) if (W32.IsWindowVisible(w) == hide) W32.ShowWindow(w, hide ? 0 : 8);   // 0 SW_HIDE, 8 SW_SHOWNA
+        }
+    }
     static nint IconList()
     {
         nint dv = W32.FindWindowExW(W32.FindWindowW("Progman", null), 0, "SHELLDLL_DefView", null), w = 0;
@@ -417,7 +427,7 @@ sealed unsafe class WinTasks : TaskSys
     public override bool Hidden(string what) => what == "bar" ? hideBar : hideIcons;
     public override void Hide(string what, bool on)
     {
-        if (what == "bar") { hideBar = on; Reg("HideTaskbar", on ? 1 : 0); if (on) { int s = BarState(); if ((s & 1) == 0) { Reg("TaskbarWas", s); BarState(s | 1); } } else PutBack("bar"); }
+        if (what == "bar") { hideBar = on; Reg("HideTaskbar", on ? 1 : 0); if (on) { int s = BarState(); if ((s & 1) == 0) { Reg("TaskbarWas", s); BarState(s | 1); } Tray(true); } else PutBack("bar"); }
         else { hideIcons = on; Reg("HideIcons", on ? 1 : 0); if (on) { nint l = IconList(); if (l != 0 && W32.IsWindowVisible(l)) { Reg("IconsWere", 1); W32.ShowWindow(l, 0); } } else PutBack("icons"); }
         if (on && !guard) { guard = true; try { using var p = Process.Start(new ProcessStartInfo(Environment.ProcessPath, "--guard " + Environment.ProcessId) { UseShellExecute = false }); } catch (Exception) { guard = false; } }
     }
@@ -426,7 +436,7 @@ sealed unsafe class WinTasks : TaskSys
     static void PutBack(string what)
     {
         if (what == "icons" && Reg("IconsWere") == 1) { nint l = IconList(); if (l != 0) { W32.ShowWindow(l, 5); Reg("IconsWere", -1); } }
-        if (what == "bar") { int s = Reg("TaskbarWas"); if (s >= 0) { BarState(s); Reg("TaskbarWas", -1); } }
+        if (what == "bar") { int s = Reg("TaskbarWas"); if (s >= 0) { BarState(s); Reg("TaskbarWas", -1); } Tray(false); }
     }
     public override void Restore() { PutBack("icons"); PutBack("bar"); }
     /// <summary>--guard pid: waits for the program to end; if no other copy took over, puts back what it hid</summary>

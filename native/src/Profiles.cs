@@ -70,7 +70,10 @@ sealed class Profiles
     public string Note(Prof p) => p.Id == C.ProfCur ? L("Увімкнено", "On") : p.Apps.Count > 0 ? L("Разом із ", "With ") + p.Apps[0].name + (p.Apps.Count > 1 ? " +" + (p.Apps.Count - 1) : "") : p.Game ? L("Разом із грою", "With a game") : L("Натисни, щоб увімкнути", "Click to switch on");
 
     /* ------------------------------------------------ switching by itself ------------------------------------------------ */
-    static readonly HashSet<string> notGames = new() { "chrome.exe", "msedge.exe", "firefox.exe", "opera.exe", "opera_gx.exe", "brave.exe", "vivaldi.exe", "yandex.exe", "vlc.exe", "mpv.exe", "mpc-hc64.exe", "mpc-be64.exe", "potplayermini64.exe", "wmplayer.exe", "video.ui.exe", "applicationframehost.exe", "powerpnt.exe", "explorer.exe", "yamatocore.exe" };
+    static readonly HashSet<string> notGames = new() { "chrome.exe", "msedge.exe", "firefox.exe", "opera.exe", "opera_gx.exe", "brave.exe", "vivaldi.exe", "yandex.exe", "vlc.exe", "mpv.exe", "mpc-hc64.exe", "mpc-be64.exe", "potplayermini64.exe", "wmplayer.exe", "video.ui.exe", "applicationframehost.exe", "powerpnt.exe", "explorer.exe", "yamatocore.exe",
+        // programs and system windows that can cover the whole screen but are not games (a full-screen chat or editor, the screenshot overlay, Start, search, the lock screen)
+        "claude.exe", "telegram.exe", "discord.exe", "code.exe", "cursor.exe", "devenv.exe", "windowsterminal.exe", "cmd.exe", "powershell.exe", "notepad.exe", "obs64.exe", "taskmgr.exe", "systemsettings.exe",
+        "snippingtool.exe", "screenclippinghost.exe", "shellexperiencehost.exe", "searchhost.exe", "startmenuexperiencehost.exe", "textinputhost.exe", "lockapp.exe", "dwm.exe", "sihost.exe" };
     string hot = "", want = ""; double wantAt; public bool Watch;   // Watch: the settings page of profiles is open (it lists the programs seen in front)
     public readonly List<(string exe, string name)> Seen = new();
     public void Tick()
@@ -84,6 +87,7 @@ sealed class Profiles
         // a rule starts at once, it ends after 12 s (Alt+Tab out of a game for a while changes nothing: every switch rebuilds the desktop)
         if (id != want) { want = id; wantAt = app.Now; }
         if (id == hot || id == "" && app.Now - wantAt < 12) return;
+        if (id != "" && m.Apps.Count == 0 && app.Now - wantAt < 3) return;   // "a game" is a guess (a full-screen program in front): it must stay in front for 3 s, a pop-up window must not change the desktop
         string was = hot; hot = id;
         if (id != "") { if (C.ProfCur != id) { string from = C.ProfBack != "" ? C.ProfBack : Home().Id; Go(m, true); C.ProfBack = from; app.Save(); } }
         else if (C.ProfBack != "" && C.ProfCur == was) { Prof b = Find(C.ProfBack); C.ProfBack = ""; if (b != null) Go(b, true); }

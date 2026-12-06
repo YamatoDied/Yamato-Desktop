@@ -248,6 +248,7 @@ sealed class Desk
         if (v == Panel.View) { Panel.Draw(c, ui); return; }
         if (Shell.Has(v)) { Shell.Draw(v, c, ui); return; }
         Grid g = GridOf(v); var (a, b) = Colors(v);
+        if (Viz.Draw(v, c, C, a, b)) v.Slide = true;   // the spectrum at the bottom edge, under everything; Slide keeps the frames coming while it moves
         for (int pass = 0; pass < 2; pass++)
         {
             foreach (Place p in C.Places) if (ViewOf(p) == v && (p == drag) == (pass == 1) && (p == drag || p.X >= 0 && p.Y >= 0 && p.X + p.W * K <= g.Sx && p.Y + p.H * K <= g.Sy)) One(v, c, g, p, a, b);

@@ -139,7 +139,7 @@ sealed class Shell
     static string SysIco(string id) => id switch { "@add" => Ico.Plus, "@hide" => Ico.Eye, _ => Ico.Gear };
 
     /* ------------------------------------------------ the dock ------------------------------------------------ */
-    sealed class Item { public string Key = "", Name = "", Path = ""; public int Kind; public readonly List<TWin> W = new(); public float X, Y, Sz, Cx, Bx; public bool Act => W.Exists(w => w.Act); }   // Kind 0 pinned, 1 only open, 2 a part of the dock
+    sealed class Item { public string Key = "", Name = "", Path = ""; public int Kind; public bool Fold; public readonly List<TWin> W = new(); public float X, Y, Sz, Cx, Bx; public bool Act => W.Exists(w => w.Act); }   // Kind 0 pinned, 1 only open, 2 a part of the dock
     List<Item> items = new(); readonly Dictionary<string, float> grow = new(); readonly Dictionary<string, double> bounce = new(); readonly Dictionary<string, uint> tex = new();
     float mx = -1, my = -1, hideK, hideTo, top, bottom; bool over, pressed; double leftAt; string drag = "", hoverKey = ""; double hoverAt; float pressX, pressY; Item pressIt;
 
@@ -150,6 +150,7 @@ sealed class Shell
         {
             if (p.Id == "@run") { run = l.Count; continue; }
             if (p.Sys) { if (p.Id is "@add" or "@hide" or "@set") l.Add(new Item { Key = p.Id, Name = SysName(C, p.Id), Kind = 2 }); continue; }
+            if (p.Folder) { l.Add(new Item { Key = p.Id, Name = p.Name, Fold = true }); continue; }   // a folder: its programs open from a list
             if (p.Path == "") continue;
             var it = new Item { Key = p.Id, Name = p.Name, Path = p.Path }; l.Add(it); pins.Add(it);
         }
@@ -273,10 +274,35 @@ sealed class Shell
             c.Line(x + o, y + o, d, d, d / 2, 1, on ? 0x50FFFFFFu : 0x2AFFFFFFu);
             c.Icon(SysIco(it.Key), x + z * .31f, y + z * .31f, z * .38f, on ? Col.White : 0xE6FFFFFFu); return;
         }
+        if (it.Fold) { FoldIcon(c, it, x, y, z, a, b); return; }
         uint t = Tex(it);
         if (t != 0) Img(c, it.Key, t, x, y, z);
         else { c.Grad(x + z * .04f, y + z * .04f, z * .92f, z * .92f, z * .24f, Col.Mix(a, 0xFF202634, .25f), Col.Mix(b, 0xFF202634, .4f), 60); c.Text(it.Name.Length > 0 ? it.Name.Substring(0, 1).ToUpperInvariant() : "?", x + z / 2, y + z * .67f, z * .44f, Col.White, 3, 1); }
     }
+    /// <summary>a folder of the dock (like macOS): a glass square with the first programs of it as small icons</summary>
+    void FoldIcon(Canvas c, Item it, float x, float y, float z, uint a, uint b)
+    {
+        Pin f = C.Pins.Find(p => p.Id == it.Key); float d = z * .92f, o = z * .04f;
+        c.Glass(x + o, y + o, d, d, z * .24f, Col.A(a, .38f), Col.A(b, .32f), .3f); c.Line(x + o, y + o, d, d, z * .24f, 1, 0x44FFFFFF);
+        if (f?.Kids == null || f.Kids.Count == 0) { c.Icon(Ico.Folder, x + z * .26f, y + z * .26f, z * .48f, 0xE6FFFFFF); return; }
+        float cell = z * .34f, gap = z * .07f, x0 = x + (z - cell * 2 - gap) / 2, y0 = y + (z - cell * 2 - gap) / 2;
+        for (int i = 0; i < 4 && i < f.Kids.Count; i++)
+        {
+            Pin k = f.Kids[i]; float cx = x0 + i % 2 * (cell + gap), cy = y0 + i / 2 * (cell + gap);
+            if (tex.TryGetValue(k.Id, out uint t) && t != 0) Img(c, k.Id, t, cx, cy, cell);
+            else { if (k.Path != "") T.Want(k.Id, k.Path); c.Rect(cx, cy, cell, cell, cell * .24f, 0x30FFFFFF); c.Text(k.Name.Length > 0 ? k.Name.Substring(0, 1).ToUpperInvariant() : "?", cx + cell / 2, cy + cell * .7f, cell * .5f, Col.White, 3, 1); }
+        }
+    }
+    /// <summary>a pinned program goes into a folder (f = null: a new folder takes its place in the dock)</summary>
+    void ToFolder(Item it, Pin f)
+    {
+        int i = C.Pins.FindIndex(p => p.Id == it.Key); if (i < 0 || C.Pins[i].Folder) return; Pin pin = C.Pins[i];
+        if (f == null) { int n = 1; while (C.Pins.Exists(p => p.Folder && p.Name == L("Папка ", "Folder ") + n)) n++; f = new Pin { Id = "#f:" + Guid.NewGuid().ToString("N").Substring(0, 6), Name = L("Папка ", "Folder ") + n, Kids = new() }; C.Pins[i] = f; }
+        else C.Pins.RemoveAt(i);
+        (f.Kids ??= new()).Add(pin); Changed();
+    }
+    /// <summary>the programs of a folder go back into the dock where the folder was</summary>
+    void Unfold(Pin f) { int i = C.Pins.IndexOf(f); if (i < 0) return; C.Pins.RemoveAt(i); int at = i; foreach (Pin k in f.Kids ?? new()) if (!C.Pins.Exists(p => p.Id == k.Id)) C.Pins.Insert(at++, k); Changed(); }
     void Tip(Canvas c, string t, float cx, float by, uint a, uint b)
     {
         float w = MathF.Min(c.Measure(t, 12.5f, 2), 320) + 22, x = cx - w / 2, y = by - 26;
@@ -336,6 +362,7 @@ sealed class Shell
             case "@set": desk.Panel.Show(); return;
             case "@hide": { bool on = !(T.Hidden("bar") || T.Hidden("icons")); C.HideBar = on; C.HideIcons = on; app.Save(); Sync(); return; }
         }
+        if (it.Fold) { OpenPop(Dock, "fold", it.Key, 0, 0); return; }
         if (it.W.Count == 0) { Launch(it); return; }
         if (it.W.Count == 1) { TWin w = it.W[0]; T.Do(w.Act ? "min" : "show", w.H); return; }
         OpenPop(Dock, "prev", it.Key, 0, 0);
@@ -418,12 +445,20 @@ sealed class Shell
     {
         var l = new List<Row>();
         if (it != null && it.Kind == 2) l.Add(new Row { T = L("Прибрати з дока", "Remove from the dock"), F = () => Unpin(it.Key) });
+        else if (it != null && it.Fold)
+        {
+            Pin f = C.Pins.Find(p => p.Id == it.Key);
+            if (f?.Kids != null) foreach (Pin k in f.Kids) { Pin q = k; l.Add(new Row { T = k.Name, F = () => { if (q.Path != "") { T.Launch(q.Path); app.Animate(1.3); } } }); }
+            if (f?.Kids == null || f.Kids.Count == 0) l.Add(new Row { T = L("Папка порожня: відкрий меню іконки програми в доці", "Empty: open the menu of a program in the dock") });
+            l.Add(new Row { Sep = true }); if (f != null) l.Add(new Row { T = L("Розформувати папку", "Unfold the folder"), F = () => Unfold(f) });
+            l.Add(new Row { Sep = true });
+        }
         else if (it != null)
         {
             for (int i = 0; i < it.W.Count && i < 8; i++) { nint h = it.W[i].H; l.Add(new Row { T = it.W[i].Title, On = it.W[i].Act, F = () => T.Do("show", h) }); }
             if (it.W.Count > 0) l.Add(new Row { Sep = true });
             if (it.Path != "") l.Add(new Row { T = it.W.Count > 0 ? L("Нове вікно", "New window") : L("Відкрити", "Open"), F = () => Launch(it) });
-            if (it.Kind == 0) l.Add(new Row { T = L("Відкріпити від дока", "Unpin from the dock"), F = () => Unpin(it.Key) });
+            if (it.Kind == 0) { l.Add(new Row { T = L("Відкріпити від дока", "Unpin from the dock"), F = () => Unpin(it.Key) }); l.Add(new Row { T = L("У нову папку", "Into a new folder"), F = () => ToFolder(it, null) }); foreach (Pin fp in C.Pins) if (fp.Folder) { Pin g = fp; l.Add(new Row { T = L("У папку «", "Into the folder «") + fp.Name + "»", F = () => ToFolder(it, g) }); } }
             else if (it.Path != "") l.Add(new Row { T = L("Закріпити в доку", "Keep in the dock"), F = () => PinRun(it, -1) });
             if (it.W.Count > 0) l.Add(new Row { T = it.W.Count > 1 ? L("Закрити всі вікна", "Close all windows") : L("Закрити вікно", "Close the window"), F = () => { foreach (TWin w in it.W) T.Do("close", w.H); } });
             l.Add(new Row { Sep = true });
@@ -611,6 +646,9 @@ sealed class Shell
         string clock = C.En ? $"{Widget.Short(true, dw)} {MSE[n.Month - 1]} {n.Day}   {Widget.Time(C, n)}" : $"{Widget.Short(false, dw)} {n.Day} {MSU[n.Month - 1]}   {Widget.Time(C, n)}";
         float r = W - 8;
         r = Btn(v, c, ui, "cal", clock, null, r, 2, true, null);
+        r = Btn(v, c, ui, "cc", "", Ico.Sliders, r, 1, true, null);          // the control centre (like macOS): quick switches
+        r = Btn(v, c, ui, "srch", "", Ico.Search, r, 1, true, ToggleApps);   // search (like Spotlight)
+        if (desk.Data.Title != "") r = Btn(v, c, ui, "np", "", Ico.Music, r, 1, true, null);   // what plays now: the buttons under it
         r = Btn(v, c, ui, "bell", "", Ico.Bell, r, 1, true, () => T.Open("notif"));
         if (T.Bat >= 0) r = Btn(v, c, ui, "bat", T.Bat + "%", T.BatAc ? Ico.Bolt : Ico.Battery, r, 1, true, () => T.Open("power"));
         r = Btn(v, c, ui, "snd", "", T.Mute || T.Vol == 0 ? Ico.Mute : Ico.Vol, r, 1, true, null);
@@ -630,7 +668,7 @@ sealed class Shell
         if (t != "") c.Text(t, tx, BH / 2 + 5, 13.5f, Col.White, weight);
         return right ? x - 2 : x + tw + 2;
     }
-    static float Width(string id) => id switch { "snd" => 310, "cal" => 290, _ => 240 };
+    static float Width(string id) => id switch { "snd" => 310, "cal" => 290, "cc" => 300, "np" => 300, _ => 240 };
     List<Row> BarRows(string kind)
     {
         var l = new List<Row>();
@@ -666,6 +704,29 @@ sealed class Shell
             case "wid":
                 foreach (Widget w in Widget.All) { string k = w.Key; l.Add(new Row { T = C.En ? w.En : w.Ua, On = desk.Has(k), Keep = true, F = () => desk.Toggle(k) }); }
                 break;
+            case "cc":
+            {
+                l.Add(new Row { T = L("Центр керування", "Control centre") });
+                l.Add(new Row { T = L("Наступні шпалери", "Next wallpaper"), F = () => desk.Command("next") });
+                l.Add(new Row { T = L("Шпалери рухаються під музику", "Wallpaper moves with the music"), On = C.Music, Keep = true, F = () => { C.Music = !C.Music; app.Save(); } });
+                l.Add(new Row { T = L("Спектр звуку знизу", "Sound spectrum at the bottom"), On = C.VizStyle > 0, Keep = true, F = () => { C.VizStyle = C.VizStyle > 0 ? 0 : 1; app.Save(); } });
+                l.Add(new Row { T = L("Закріпити віджети", "Lock the widgets"), On = C.Locked, Keep = true, F = () => { C.Locked = !C.Locked; app.Save(); } });
+                l.Add(new Row { T = L("Назви під віджетами", "Names under the widgets"), On = C.Titles, Keep = true, F = () => { C.Titles = !C.Titles; app.Save(); } });
+                l.Add(new Row { T = L("Сховати іконки робочого столу", "Hide the desktop icons"), On = C.HideIcons, Keep = true, F = () => { C.HideIcons = !C.HideIcons; app.Save(); Sync(); } });
+                l.Add(new Row { Sep = true });
+                l.Add(new Row { T = L("Звук…", "Sound…"), F = () => T.Open("sound") }); l.Add(new Row { T = L("Мережі…", "Networks…"), F = () => T.Open("nets") });
+                l.Add(new Row { Sep = true });
+                l.Add(new Row { T = L("Налаштування Yamato…", "Yamato settings…"), F = () => desk.Panel.Show() });
+                break;
+            }
+            case "np":
+            {
+                Data dt = desk.Data; l.Add(new Row { T = dt.Title + (dt.Artist != "" ? " — " + dt.Artist : "") });
+                l.Add(new Row { T = L("Попередній", "Previous"), Keep = true, F = () => dt.Cmd("prev") });
+                l.Add(new Row { T = dt.Playing ? L("Пауза", "Pause") : L("Грати", "Play"), Keep = true, F = () => dt.Cmd("play") });
+                l.Add(new Row { T = L("Наступний", "Next"), Keep = true, F = () => dt.Cmd("next") });
+                break;
+            }
             case "lang":
             {
                 var langs = T.Langs; for (int i = 0; i < langs.Count; i++) { int n = i; l.Add(new Row { T = langs[i].Name, On = i == T.Lang, F = () => T.UseLang(n) }); }
