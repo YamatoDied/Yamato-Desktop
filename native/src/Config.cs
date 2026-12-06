@@ -118,7 +118,7 @@ sealed class Config
         }
         try
         {
-            if (Read(Path.Combine(dir, "state.json")) is JsonObject s && s["pn"] is JsonObject pn) { DockOn = false;   // experimental: off until the user turns it on BarOn = B(pn["b"], false); DockAuto = B(pn["a"], false); DockWins = B(pn["w"], true); }
+            if (Read(Path.Combine(dir, "state.json")) is JsonObject s && s["pn"] is JsonObject pn) { DockOn = false; BarOn = B(pn["b"], false); DockAuto = B(pn["a"], false); DockWins = B(pn["w"], true); }
             if (Read(Path.Combine(dir, "dock.json")) is JsonObject k && k["pins"] is JsonArray l)
             {
                 foreach (JsonNode n in l) { string id = S(n, ""); if (id == "@cc") id = "@set"; if (id == "" || id == "@edit" || Pins.Exists(p => p.Id == id)) continue; Pins.Add(new Pin { Id = id }); }   // names and paths come with the list of programs
