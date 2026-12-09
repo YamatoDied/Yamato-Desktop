@@ -552,11 +552,59 @@ sealed unsafe class WinTasks : TaskSys
     }
     bool hideBar, hideIcons, guard;
     public override bool Hidden(string what) => what == "bar" ? hideBar : hideIcons;
+    public void EnsureGuard()
+    {
+        if (guard || string.IsNullOrEmpty(Environment.ProcessPath)) return;
+        guard = true;
+        try { using var p = Process.Start(new ProcessStartInfo(Environment.ProcessPath, "--guard " + Environment.ProcessId) { UseShellExecute = false, CreateNoWindow = true }); }
+        catch (Exception) { guard = false; }
+    }
+    public static void RecordAppBar(nint hwnd, bool add)
+    {
+        if (hwnd == 0) return;
+        try
+        {
+            using var k = Registry.CurrentUser.CreateSubKey(KEY);
+            string cur = k?.GetValue("AppBars") as string ?? "";
+            var list = new List<string>(cur.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+            string s = hwnd.ToInt64().ToString();
+            if (add) { if (!list.Contains(s)) list.Add(s); }
+            else list.RemoveAll(x => x == s);
+            if (list.Count == 0) k?.DeleteValue("AppBars", false); else k?.SetValue("AppBars", string.Join(",", list));
+        }
+        catch (Exception) { }
+    }
+    static void ClearAppBars()
+    {
+        try
+        {
+            using var k = Registry.CurrentUser.OpenSubKey(KEY, true);
+            string cur = k?.GetValue("AppBars") as string ?? "";
+            if (cur == "") return;
+            bool any = false;
+            foreach (string s in cur.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            {
+                if (long.TryParse(s, out long raw) && raw != 0)
+                {
+                    var d = new W32.ABD { Cb = sizeof(W32.ABD), H = (nint)raw };
+                    W32.SHAppBarMessage(1, ref d);
+                    any = true;
+                }
+            }
+            k?.DeleteValue("AppBars", false);
+            if (any)
+            {
+                nint tray = W32.FindWindowW("Shell_TrayWnd", null);
+                if (tray != 0) W32.SendMessageTimeoutW(tray, 0x001A, 0x002F, 0, 2, 500, out _);
+            }
+        }
+        catch (Exception) { }
+    }
     public override void Hide(string what, bool on)
     {
         if (what == "bar") { hideBar = on; Reg("HideTaskbar", on ? 1 : 0); if (on) { int s = BarState(); if ((s & 1) == 0) { Reg("TaskbarWas", s); BarState(s | 1); } Tray(true); } else PutBack("bar"); }
         else { hideIcons = on; Reg("HideIcons", on ? 1 : 0); if (on) { nint l = IconList(); if (l != 0 && W32.IsWindowVisible(l)) { Reg("IconsWere", 1); W32.ShowWindow(l, 0); } } else PutBack("icons"); }
-        if (on && !guard) { guard = true; try { using var p = Process.Start(new ProcessStartInfo(Environment.ProcessPath, "--guard " + Environment.ProcessId) { UseShellExecute = false }); } catch (Exception) { guard = false; } }
+        if (on) EnsureGuard();
     }
     /// <summary>Explorer was started again: the icons are back</summary>
     public void Keep() { if (hideIcons) { nint l = IconList(); if (l != 0 && W32.IsWindowVisible(l)) W32.ShowWindow(l, 0); } }
@@ -565,12 +613,16 @@ sealed unsafe class WinTasks : TaskSys
         if (what == "icons" && Reg("IconsWere") == 1) { nint l = IconList(); if (l != 0) { W32.ShowWindow(l, 5); Reg("IconsWere", -1); } }
         if (what == "bar") { int s = Reg("TaskbarWas"); if (s >= 0) { BarState(s); Reg("TaskbarWas", -1); } Tray(false); }
     }
-    public override void Restore() { PutBack("icons"); PutBack("bar"); }
-    /// <summary>--guard pid: waits for the program to end; if no other copy took over, puts back what it hid</summary>
+    public static void RestoreAll() { ClearAppBars(); PutBack("icons"); PutBack("bar"); }
+    public override void Restore() => RestoreAll();
+    /// <summary>--guard pid: waits for the program to end; if no other copy took over, puts back what it hid and removes orphaned AppBars</summary>
     public static int Guard(int pid)
     {
-        try { Process.GetProcessById(pid).WaitForExit(); } catch (Exception) { }
-        Thread.Sleep(4000); if (W32.FindWindowW("YamatoCoreWnd", "Yamato Core") != 0) return 0;
-        PutBack("icons"); PutBack("bar"); return 0;
+        if (pid <= 0) { RestoreAll(); return 0; }
+        try { using var proc = Process.GetProcessById(pid); proc.WaitForExit(); } catch (Exception) { }
+        Thread.Sleep(4000);
+        nint w = W32.FindWindowW("YamatoCoreWnd", "Yamato Core");
+        if (w != 0) { W32.GetWindowThreadProcessId(w, out uint ownerPid); if (ownerPid != 0 && ownerPid != (uint)pid) return 0; }
+        RestoreAll(); return 0;
     }
 }

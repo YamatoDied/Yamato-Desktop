@@ -36,12 +36,20 @@ static unsafe partial class W32
     [DllImport(K)] public static extern bool ReadProcessMemory(nint p, nint a, void* b, nint n, nint* r);
     [DllImport(K)] public static extern bool CloseHandle(nint h);
     [DllImport("dwmapi.dll")] public static extern int DwmSetWindowAttribute(nint h, int a, ref int v, int n);
+    [DllImport(U, SetLastError = true)] public static extern bool RegisterHotKey(nint hWnd, int id, uint fsModifiers, uint vk);
+    [DllImport(U)] public static extern bool UnregisterHotKey(nint hWnd, int id);
+    [DllImport("wtsapi32.dll")] public static extern bool WTSRegisterSessionNotification(nint hWnd, uint dwFlags);
+    [DllImport("wtsapi32.dll")] public static extern bool WTSUnRegisterSessionNotification(nint hWnd);
 }
 
 /// <summary>Windows: the mouse over the widgets (they lie behind the desktop icons, so Windows gives the mouse to the desktop), the tray icon, the settings window</summary>
 sealed unsafe partial class Win
 {
-    readonly Queue<(View v, Ev e, float x, float y, int n)> queue = new(); List<View> live = new(); W32.HookProc hookProc; nint hook, pad; uint taskbar; Thread th; int cursor; volatile int padKind;
+    readonly Queue<(View v, Ev e, float x, float y, int n)> queue = new(); List<View> live = new(); W32.HookProc hookProc; nint hook, pad; uint taskbar, hookTid; Thread th; int cursor; volatile int padKind;
+    volatile bool suspended, sessionLocked, displayDirty, wtsReg; int gpuRecoveries; long lastGpuRecovery;
+    public override bool Paused => suspended || sessionLocked;
+    public override bool NeedsReset => displayDirty || dx.DeviceLost;
+    public override void AcknowledgeReset() { displayDirty = false; }
     void Add(View v, Ev e, float x, float y, int n)
     {
         lock (queue) { if (e == Ev.Move && queue.Count > 0 && queue.Peek().e == Ev.Move && queue.Count == 1) queue.Clear(); queue.Enqueue((v, e, x, y, n)); if (queue.Count > 1) return; }
@@ -52,12 +60,16 @@ sealed unsafe partial class Win
     void StartInput(nint inst)
     {
         taskbar = W32.RegisterWindowMessageW("TaskbarCreated"); Tray(0);
+        try { wtsReg = W32.WTSRegisterSessionNotification(helper, 0); } catch (Exception) { wtsReg = false; }
+        if (SafeMode) return;
         th = new Thread(() =>
         {
+            hookTid = W32.GetCurrentThreadId();
             hookProc = Hook; hook = W32.SetWindowsHookExW(14, hookProc, W32.GetModuleHandleW(null), 0); if (hook == 0) { Log.Add("no mouse hook"); return; }
             keyProc = KeyHook; khook = W32.SetWindowsHookExW(13, keyProc, W32.GetModuleHandleW(null), 0); if (khook == 0) Log.Add("no keyboard hook");
             pad = W32.CreateWindowExW(0x8080088, "YamatoCoreWnd", "", POPUP, -500, -500, 64, 64, 0, 0, inst, 0); W32.SetLayeredWindowAttributes(pad, 0, 1, 2);   // an invisible window under the pointer: gives Windows the hand cursor
             while (W32.GetMessageW(out W32.MSG m, 0, 0, 0) > 0) W32.DispatchMessageW(ref m);
+            if (pad != 0) { W32.DestroyWindow(pad); pad = 0; }
         }) { IsBackground = true, Name = "mouse" }; th.Start();
         new Thread(Icons) { IsBackground = true, Name = "icons" }.Start();
     }
@@ -85,8 +97,61 @@ sealed unsafe partial class Win
     [DllImport("user32.dll")] static extern int ToUnicodeEx(uint vk, uint scan, byte* state, char* buf, int n, uint flags, nint hkl);
     [DllImport("user32.dll")] static extern void keybd_event(byte vk, byte scan, uint f, nint x);
     W32.HookProc keyProc; nint khook; volatile View winKeyV, keysV; bool winHeld, winOther, altSpace;
+    volatile bool winKeyOptIn, altSpaceOptIn;
+    const int HK_PALETTE = 1, HK_QUICKPANEL = 2, HK_EDIT = 3; bool regPalette, regQuickPanel, regEdit; string palSpec = "", qpSpec = "";
     public override void WinKey(View v) => winKeyV = v;
     public override bool FullFront() => FullInFront();
+    public override void SetHotkeys(bool winKey, bool altSpace, string palette, string quickPanel)
+    {
+        winKeyOptIn = winKey; altSpaceOptIn = altSpace;
+        if (helper == 0) return;
+        if (regPalette) { W32.UnregisterHotKey(helper, HK_PALETTE); regPalette = false; }
+        if (regQuickPanel) { W32.UnregisterHotKey(helper, HK_QUICKPANEL); regQuickPanel = false; }
+        if (regEdit) { W32.UnregisterHotKey(helper, HK_EDIT); regEdit = false; }
+        palSpec = palette ?? ""; qpSpec = quickPanel ?? "";
+        PaletteError = QuickPanelError = "";
+        if (SafeMode) return;
+        regPalette = RegisterNamedHotkey(HK_PALETTE, palSpec, out PaletteError);
+        regQuickPanel = RegisterNamedHotkey(HK_QUICKPANEL, qpSpec, out QuickPanelError);
+        regEdit = RegisterNamedHotkey(HK_EDIT, "Ctrl+Alt+E", out _);
+    }
+    bool RegisterNamedHotkey(int id, string spec, out string error)
+    {
+        error = ""; if (string.IsNullOrWhiteSpace(spec)) return false;
+        if (!ParseHotkey(spec, out uint mod, out uint vk)) { error = "invalid"; Log.Add($"hotkey {spec} invalid"); return false; }
+        if (W32.RegisterHotKey(helper, id, mod | 0x4000, vk)) return true;
+        int err = Marshal.GetLastPInvokeError();
+        error = err == 1409 ? "conflict" : "error:" + err;
+        Log.Add($"hotkey {spec} conflict ({error})");
+        return false;
+    }
+    public override bool TestHotkey(string spec)
+    {
+        if (!ParseHotkey(spec, out uint mod, out uint vk)) return false;
+        if (regPalette && string.Equals(spec?.Trim(), palSpec.Trim(), StringComparison.OrdinalIgnoreCase)) return true;
+        if (regQuickPanel && string.Equals(spec?.Trim(), qpSpec.Trim(), StringComparison.OrdinalIgnoreCase)) return true;
+        nint w = helper;
+        if (!W32.RegisterHotKey(w, 99, mod | 0x4000, vk)) return false;
+        W32.UnregisterHotKey(w, 99);
+        return true;
+    }
+    public static bool ParseHotkey(string spec, out uint mod, out uint vk)
+    {
+        mod = 0; vk = 0; if (string.IsNullOrWhiteSpace(spec)) return false;
+        foreach (string raw in spec.Split('+', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            string p = raw.ToUpperInvariant();
+            if (p is "CTRL" or "CONTROL") mod |= 2;
+            else if (p == "ALT") mod |= 1;
+            else if (p == "SHIFT") mod |= 4;
+            else if (p == "WIN") mod |= 8;
+            else if (p.Length == 1 && p[0] is >= 'A' and <= 'Z') vk = p[0];
+            else if (p.Length == 1 && p[0] is >= '0' and <= '9') vk = p[0];
+            else if (p.Length >= 2 && p[0] == 'F' && int.TryParse(p.AsSpan(1), out int fn) && fn is >= 1 and <= 12) vk = (uint)(0x6F + fn);
+            else vk = p switch { "SPACE" => 0x20, "TAB" => 0x09, "ENTER" or "RETURN" => 0x0D, "ESC" or "ESCAPE" => 0x1B, "LEFT" => 0x25, "UP" => 0x26, "RIGHT" => 0x27, "DOWN" => 0x28, _ => 0 };
+        }
+        return mod != 0 && vk != 0;
+    }
     /// <summary>the window in front fills its whole monitor (a game, also a borderless one, a film): the Windows key is the system's there.
     /// Checked at the moment of the key itself: the "fullscreen" state of the monitor comes late or never for borderless games, and our list over a game made it stutter</summary>
     static bool FullInFront()
@@ -111,26 +176,33 @@ sealed unsafe partial class Win
         bool down = m is 0x100 or 0x104, up = m is 0x101 or 0x105; uint vk = k->Vk;
         if (vk is 0x5B or 0x5C)
         {
+            if (!winKeyOptIn) { winHeld = winOther = false; return false; }
             if (down) { if (!winHeld) { winHeld = true; winOther = false; } return false; }
             if (!up) return false;
             bool alone = winHeld && !winOther; winHeld = false; View v = winKeyV;
-            if (!alone || v == null || GetAsyncKeyState(0x11) < 0 || GetAsyncKeyState(0x12) < 0 || GetAsyncKeyState(0x10) < 0 || FullInFront()) return false;
+            if (!alone || SafeMode || GetAsyncKeyState(0x11) < 0 || GetAsyncKeyState(0x12) < 0 || GetAsyncKeyState(0x10) < 0 || FullInFront()) return false;
             // a key between the Win key down and up keeps the Start menu shut (and with it the hidden Windows taskbar); then the Win key goes up as our own key
             keybd_event(0xE8, 0, 0, 0); keybd_event(0xE8, 0, 2, 0); keybd_event((byte)vk, 0, 1 | 2, 0);
-            Add(v, Ev.Key, 0, 0, 100); return true;
+            if (v != null) Add(v, Ev.Key, 0, 0, 100); else W32.PostMessageW(helper, 0x8002, 3, 0);
+            return true;
         }
         if (winHeld) { if (down) winOther = true; return false; }
-        // Alt+Space: the search of Yamato (only while the dock or the bar is shown: not in a game). A mask key keeps the program in front from opening its window menu when Alt goes up
+        // Alt+Space: opt-in search of Yamato (never in a game). A mask key keeps the program in front from opening its window menu when Alt goes up
         if (vk == 0x20 && up && altSpace && (k->Flags & 0x20) == 0) { altSpace = false; return true; }
-        if (vk == 0x20 && (k->Flags & 0x20) != 0 && winKeyV != null && GetAsyncKeyState(0x11) >= 0 && GetAsyncKeyState(0x10) >= 0 && (altSpace || !FullInFront()))
+        if (altSpaceOptIn && !SafeMode && vk == 0x20 && (k->Flags & 0x20) != 0 && GetAsyncKeyState(0x11) >= 0 && GetAsyncKeyState(0x10) >= 0 && (altSpace || !FullInFront()))
         {
-            if (down && !altSpace) { altSpace = true; keybd_event(0xE8, 0, 0, 0); keybd_event(0xE8, 0, 2, 0); Add(winKeyV, Ev.Key, 0, 0, 101); }
+            if (down && !altSpace)
+            {
+                altSpace = true; keybd_event(0xE8, 0, 0, 0); keybd_event(0xE8, 0, 2, 0);
+                W32.PostMessageW(helper, 0x8002, 3, 0);
+            }
             if (up) altSpace = false;
             return true;
         }
         View kv = keysV; if (kv == null || !down && !up) return false;
+        if (kv.Kind == "qp" && vk != 0x1B) return false;   // Quick Panel only captures Esc; keep regular typing free for active apps
         if (GetAsyncKeyState(0x11) < 0 || GetAsyncKeyState(0x12) < 0) return false;   // Ctrl / Alt shortcuts stay the program's
-        int key = vk switch { 0x1B => 6, 0x25 => 1, 0x27 => 2, 0x26 => 7, 0x28 => 8, 0x24 => 3, 0x23 => 4, 0x21 => 9, 0x22 => 10, _ => 0 };
+        int key = vk switch { 0x1B => 6, 0x09 => 11, 0x25 => 1, 0x27 => 2, 0x26 => 7, 0x28 => 8, 0x24 => 3, 0x23 => 4, 0x2E => 5, 0x21 => 9, 0x22 => 10, _ => 0 };
         int ch = vk switch { 0x0D => 13, 0x08 => 8, _ => 0 };
         if (key == 0 && ch == 0 && vk is >= 0x20 and < 0x70 or >= 0xBA and <= 0xE2)
         {
@@ -178,7 +250,7 @@ sealed unsafe partial class Win
     {
         while (!Quit)
         {
-            try { if (live.Exists(v => !v.Covered)) icons = Scan(); } catch (Exception) { }
+            try { if (!Paused && live.Exists(v => !v.Covered) && !FullInFront()) icons = Scan(); } catch (Exception) { }
             Thread.Sleep(1500);
         }
     }
@@ -219,8 +291,31 @@ sealed unsafe partial class Win
         if (h == pad) { if (m == 0x20) { W32.SetCursor(Shape(padKind)); r = 1; return true; } if (m == 0x21) { r = 3; return true; } return false; }
         if (h == helper)
         {
-            if (m == 0x8002) { Command(w == 1 ? "quit" : w == 2 ? "next" : "panel"); return true; }
-            if (m == 0x8003 && (l & 0xFFFF) is 0x202 or 0x400) { Command("panel"); return true; }
+            if (m == 0x0312)
+            {
+                if (!SafeMode && !FullInFront())
+                {
+                    if ((int)w == HK_PALETTE) Command("palette");
+                    else if ((int)w == HK_QUICKPANEL) Command("quickpanel");
+                    else if ((int)w == HK_EDIT) Command("edit");
+                }
+                return true;
+            }
+            if (m == 0x0218)
+            {
+                if (w == 0x0004) { suspended = true; Log.Add("system suspend: pausing rendering & audio"); }
+                else if (w is 0x0007 or 0x0012) { suspended = false; displayDirty = true; Log.Add("system resume: scheduling monitor rebuild"); }
+                r = 1; return true;
+            }
+            if (m == 0x02B1)
+            {
+                if (w == 0x7) { sessionLocked = true; Log.Add("session locked: pausing rendering"); }
+                else if (w == 0x8) { sessionLocked = false; displayDirty = true; Log.Add("session unlocked: resuming"); }
+                return true;
+            }
+            if (m == 0x007E || (m == 0x001A && w == 0x002F)) { displayDirty = true; return false; }
+            if (m == 0x8002) { Command(w == 1 ? "quit" : w == 2 ? "next" : w == 3 ? "palette" : w == 4 ? "quickpanel" : w == 5 ? "edit" : w == 6 ? "clean" : "panel"); return true; }
+            if (m == 0x8003 && (l & 0xFFFF) is 0x202 or 0x400) { Command("quickpanel"); return true; }
             if (m == 0x8003 && (l & 0xFFFF) is 0x205 or 0x7B) { Menu(); return true; }
             if (m == taskbar && taskbar != 0) { Tray(0); BarsAgain(); return false; }
             if (m == 0x11) { Quit = true; r = 1; return true; }
@@ -245,20 +340,46 @@ sealed unsafe partial class Win
     }
     W32.NID Nid() { var d = new W32.NID { Size = sizeof(W32.NID), Wnd = helper, Id = 1, Flags = 7, Msg = 0x8003, Icon = W32.LoadIconW(W32.GetModuleHandleW(null), 32512) }; if (d.Icon == 0) d.Icon = W32.LoadIconW(0, 32512); "Yamato Core".AsSpan().CopyTo(new Span<char>(d.Tip, 128)); return d; }
     void Tray(uint what) { W32.NID d = Nid(); if (!W32.Shell_NotifyIconW(what, ref d) && what == 0) Log.Add("the tray icon was not added"); }
-    public Func<string, string, string> Word = (a, b) => a; public Func<bool> Locked = () => false;
+    public Func<string, string, string> Word = (a, b) => a; public Func<bool> Locked = () => false, Clean = () => false, Editing = () => false;
     void Menu()
     {
-        nint m = W32.CreatePopupMenu(); W32.AppendMenuW(m, 0, 1, Word("Налаштування", "Settings")); W32.AppendMenuW(m, 0, 2, Word("Наступні шпалери", "Next wallpaper")); W32.AppendMenuW(m, Locked() ? 8u : 0, 3, Word("Закріпити віджети", "Lock the widgets"));
+        nint m = W32.CreatePopupMenu();
+        W32.AppendMenuW(m, 0, 9, Word("Центр керування", "Control Center"));
+        W32.AppendMenuW(m, 0, 10, Word("Палітра команд (Ctrl+Alt+Y)", "Command Palette (Ctrl+Alt+Y)"));
+        W32.AppendMenuW(m, 0x800, 0, null);
+        W32.AppendMenuW(m, 0, 1, Word("Налаштування", "Settings")); W32.AppendMenuW(m, 0, 2, Word("Наступні шпалери", "Next wallpaper"));
+        W32.AppendMenuW(m, Editing() ? 8u : 0, 7, Word("Редагувати стіл", "Edit desktop"));
+        W32.AppendMenuW(m, Clean() ? 8u : 0, 8, Word("Чистий стіл (сховати віджети)", "Clean desktop (hide widgets)"));
+        W32.AppendMenuW(m, Locked() ? 8u : 0, 3, Word("Закріпити віджети", "Lock the widgets"));
         W32.AppendMenuW(m, Autostart ? 8u : 0, 5, Word("Запускати разом із Windows", "Start with Windows")); W32.AppendMenuW(m, 0x800, 0, null); W32.AppendMenuW(m, 0, 6, Word("Повернути HTML-версію", "Back to the web version")); W32.AppendMenuW(m, 0, 4, Word("Вийти", "Exit"));
-        W32.GetCursorPos(out W32.POINT p); W32.SetForegroundWindow(helper); int n = W32.TrackPopupMenu(m, 0x100, p.X, p.Y, 0, helper, 0); W32.DestroyMenu(m); if (n > 0) Command(n switch { 1 => "panel", 2 => "next", 3 => "lock", 5 => "auto", 6 => "web", _ => "quit" });
+        W32.GetCursorPos(out W32.POINT p); W32.SetForegroundWindow(helper); int n = W32.TrackPopupMenu(m, 0x100, p.X, p.Y, 0, helper, 0); W32.DestroyMenu(m); if (n > 0) Command(n switch { 9 => "quickpanel", 10 => "palette", 1 => "panel", 2 => "next", 3 => "lock", 5 => "auto", 6 => "web", 7 => "edit", 8 => "clean", _ => "quit" });
     }
 
     /* ------------------------------------------------ twice a second ------------------------------------------------ */
     string sig = ""; int wait;
     public override bool Check(List<View> views)
     {
-        live = new List<View>(views); var now = Monitors(); string s = string.Join("|", now.ConvertAll(v => v.Id + v.X + "," + v.Y + "," + v.W + "," + v.H + "," + v.Scale)); if (sig == "") sig = s;
-        bool lost = views.Count == 0 || views.Exists(v => v.Wnd == 0 || !W32.IsWindow(v.Wnd)) || worker == 0 || !W32.IsWindow(worker) || !W32.IsWindowVisible(worker); if (s != sig) { sig = s; wait = 0; return true; }
+        if (Paused) return false;
+        if (dx.DeviceLost)
+        {
+            long nowMs = Environment.TickCount64;
+            if (nowMs - lastGpuRecovery > 60000) gpuRecoveries = 0;
+            if (gpuRecoveries < 2 && nowMs - lastGpuRecovery >= 2000)
+            {
+                lastGpuRecovery = nowMs; gpuRecoveries++;
+                Log.Add($"GPU recovery #{gpuRecoveries}: rebuilding DXGI/D3D11 presenter");
+                if (helperDc != 0 && rc != 0) W32.wglMakeCurrent(helperDc, rc);
+                foreach (Dx.Chain ch in chains.Values) dx.Free(ch);
+                chains.Clear();
+                dx.Stop();
+                bool ok = dx.Start(n => W32.wglGetProcAddress(n));
+                Log.Add(ok ? "GPU recovery: DXGI presenter restarted" : "GPU recovery failed: fallback OpenGL window");
+                displayDirty = false; sig = ""; return true;
+            }
+        }
+        live = new List<View>(views); var now = Monitors(); string s = MonitorSig(now); if (sig == "") sig = s;
+        bool lost = views.Count == 0 || views.Exists(v => v.Wnd == 0 || !W32.IsWindow(v.Wnd)) || worker == 0 || !W32.IsWindow(worker) || !W32.IsWindowVisible(worker);
+        if (displayDirty || s != sig) { displayDirty = false; sig = s; wait = 0; return true; }
         if (lost && --wait < 0) { wait = 4; worker = 0; return true; }   // Explorer built the desktop again (it was restarted, a theme was changed)
         var cover = new bool[now.Count]; var by = new string[now.Count];
         W32.EnumWindows((h, l) =>
@@ -298,7 +419,25 @@ sealed unsafe partial class Win
     public override string Clipboard() { if (!W32.OpenClipboard(helper)) return null; try { nint h = W32.GetClipboardData(13); if (h == 0) return null; char* p = W32.GlobalLock(h); string s = p == null ? null : new string(p); W32.GlobalUnlock(h); return s; } finally { W32.CloseClipboard(); } }
     public override bool Single(string cmd)
     {
-        nint h = W32.FindWindowW("YamatoCoreWnd", "Yamato Core"); if (h == 0) return true; W32.PostMessageW(h, 0x8002, cmd == "quit" ? 1 : cmd == "next" ? 2 : 0, 0); return false;
+        nint h = W32.FindWindowW("YamatoCoreWnd", "Yamato Core"); if (h == 0) return true; W32.PostMessageW(h, 0x8002, cmd == "quit" ? 1 : cmd == "next" ? 2 : cmd == "edit" ? 5 : cmd == "clean" ? 6 : 0, 0); return false;
     }
-    public override void Dispose() { if (chains.Count == 0) dx.Stop(); Tray(2); if (hook != 0) W32.UnhookWindowsHookEx(hook); if (khook != 0) W32.UnhookWindowsHookEx(khook); if (worker != 0) W32.SendMessageTimeoutW(progman, 0x052C, 0, 0, 0, 200, out _); }
+    public override void Dispose()
+    {
+        if (regPalette) { W32.UnregisterHotKey(helper, HK_PALETTE); regPalette = false; }
+        if (regQuickPanel) { W32.UnregisterHotKey(helper, HK_QUICKPANEL); regQuickPanel = false; }
+        if (regEdit) { W32.UnregisterHotKey(helper, HK_EDIT); regEdit = false; }
+        if (wtsReg && helper != 0) { try { W32.WTSUnRegisterSessionNotification(helper); } catch (Exception) { } wtsReg = false; }
+        if (helperDc != 0 && rc != 0) W32.wglMakeCurrent(helperDc, rc);
+        foreach (Dx.Chain ch in chains.Values) dx.Free(ch);
+        chains.Clear();
+        dx.Stop();
+        Tray(2);
+        if (hook != 0) { W32.UnhookWindowsHookEx(hook); hook = 0; }
+        if (khook != 0) { W32.UnhookWindowsHookEx(khook); khook = 0; }
+        if (hookTid != 0) { W32.PostThreadMessageW(hookTid, 0x0012, 0, 0); hookTid = 0; }
+        if (timer != 0) { W32.CloseHandle(timer); timer = 0; }
+        if (rc != 0) { W32.wglMakeCurrent(0, 0); W32.wglDeleteContext(rc); rc = 0; }
+        if (helper != 0) { if (helperDc != 0) { W32.ReleaseDC(helper, helperDc); helperDc = 0; } W32.DestroyWindow(helper); helper = 0; }
+        if (worker != 0) W32.SendMessageTimeoutW(progman, 0x052C, 0, 0, 0, 200, out _);
+    }
 }

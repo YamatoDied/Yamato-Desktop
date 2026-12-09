@@ -1,10 +1,12 @@
-﻿; Yamato Desktop - installer (Inno Setup 6). Build it with Build.bat setup (it also rebuilds YamatoDesktop.exe).
+﻿; Yamato Desktop 2.0 - installer (Inno Setup 6). Build with native\build.bat setup (or build-native.bat setup).
 #define AppName "Yamato Desktop"
-#define AppVersion "Release 1.5"
-#define AppVersionNum "1.5"   ; only the number N of "YD Release N" (used in the file name)
-#define AppVersionInfo "1.5.0.0"   ; N padded to four numbers (Windows file properties)
-#define AppExe "YamatoDesktop.exe"
+#define AppVersion "2.0.0"
+#define AppVersionNum "2.0"
+#define AppVersionInfo "2.0.0.0"
+#define AppExe "YamatoCore.exe"
+#define LegacyExe "YamatoDesktop.exe"
 #define Src ".."
+#define StagingDir "..\native\out\staging\win-x64"
 
 [Setup]
 AppId={{F9A3C2D1-7E4B-4F5A-9B8C-1D2E3F4A5B6C}
@@ -23,8 +25,8 @@ DisableProgramGroupPage=yes
 DisableReadyPage=no
 PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=dialog
-OutputDir={#Src}\extras
-OutputBaseFilename=YamatoDesktop-Release-{#AppVersionNum}-Setup
+OutputDir={#Src}\native\out\staging
+OutputBaseFilename=YamatoDesktop-{#AppVersionNum}-Setup
 #ifexist "..\extras\icon.ico"
 SetupIconFile=..\extras\icon.ico
 #endif
@@ -35,7 +37,6 @@ MinVersion=10.0
 ArchitecturesInstallIn64BitMode=x64compatible
 UninstallDisplayIcon={app}\{#AppExe}
 UninstallDisplayName={#AppName}
-AppMutex=YamatoDesktopHostSingleInstance
 CloseApplications=force
 RestartApplications=no
 LanguageDetectionMethod=uilanguage
@@ -47,8 +48,6 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 [CustomMessages]
 ukrainian.TaskAutostart=Запускати Yamato Desktop разом із Windows
 english.TaskAutostart=Start Yamato Desktop with Windows
-ukrainian.NoBrowser=Не знайдено Microsoft Edge або Google Chrome. Yamato Desktop показує шпалери через один із них. Встановити все одно?
-english.NoBrowser=Neither Microsoft Edge nor Google Chrome was found. Yamato Desktop shows the wallpaper through one of them. Install anyway?
 ukrainian.AskSettings=Видалити також збережені налаштування, шпалери й прогрес?
 english.AskSettings=Also delete the saved settings, wallpapers and progress?
 ukrainian.RunApp=Запустити Yamato Desktop
@@ -59,24 +58,21 @@ Name: "autostart"; Description: "{cm:TaskAutostart}"
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; Flags: unchecked
 
 [Files]
-; YamatoHost.cs and Build.bat MUST be installed: the "UPDATE" button (GitHub) rebuilds the exe from them
-Source: "{#Src}\{#AppExe}"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#Src}\YamatoHost.cs"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#Src}\Build.bat"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#StagingDir}\{#AppExe}"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#Src}\README.txt"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#Src}\app\*"; DestDir: "{app}\app"; Excludes: "\data\*"; Flags: ignoreversion recursesubdirs createallsubdirs
-; the logo: the update button runs Build.bat inside the installed folder, and Build.bat takes the exe icon from here
-#ifexist "..\extras\icon.ico"
-Source: "{#Src}\extras\icon.ico"; DestDir: "{app}\extras"; Flags: ignoreversion
-#endif
+Source: "{#Src}\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 
 [InstallDelete]
-; old page files are replaced as a whole (a file that no longer exists in this version must not stay)
-Type: filesandordirs; Name: "{app}\app\*"
-; a miner left by an older version (xmrig.exe, its logs and config) is removed on update; this version has no mining at all
+; Clean up legacy 1.4/1.5 web host files on upgrade (user data in %LOCALAPPDATA%\YamatoDesktop is preserved)
+Type: files; Name: "{app}\{#LegacyExe}"
+Type: files; Name: "{app}\YamatoHost.cs"
+Type: files; Name: "{app}\Build.bat"
+Type: filesandordirs; Name: "{app}\app"
 Type: filesandordirs; Name: "{app}\mining"
 Type: files; Name: "{app}\extras\get-xmrig.ps1"
 Type: files; Name: "{app}\extras\installed.flag"
+Type: files; Name: "{app}\extras\icon.ico"
+Type: dirifempty; Name: "{app}\extras"
 
 [Icons]
 Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"; WorkingDir: "{app}"
@@ -84,45 +80,51 @@ Name: "{autoprograms}\{#AppName} - README"; Filename: "{app}\README.txt"
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; WorkingDir: "{app}"; Tasks: desktopicon
 
 [Registry]
-Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "YamatoDesktop"; ValueData: """{app}\{#AppExe}"""; Flags: uninsdeletevalue; Tasks: autostart
-Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueName: "YamatoDesktop"; Flags: deletevalue; Tasks: not autostart
+; Clean up legacy autostart entry when upgrading from 1.4/1.5
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueName: "YamatoDesktop"; Flags: deletevalue
+; Native Yamato Core autostart entry
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "YamatoCore"; ValueData: """{app}\{#AppExe}"""; Flags: uninsdeletevalue; Tasks: autostart
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueName: "YamatoCore"; Flags: deletevalue; Tasks: not autostart
 
 [Run]
 Filename: "{app}\{#AppExe}"; Description: "{cm:RunApp}"; WorkingDir: "{app}"; Flags: nowait postinstall skipifsilent
 
 [UninstallRun]
-Filename: "taskkill"; Parameters: "/f /t /im {#AppExe}"; Flags: runhidden; RunOnceId: "KillYD"
+Filename: "{app}\{#AppExe}"; Parameters: "--quit"; Flags: runhidden; RunOnceId: "QuitYC"
+Filename: "taskkill"; Parameters: "/f /t /im {#AppExe}"; Flags: runhidden; RunOnceId: "KillYC"
+Filename: "{app}\{#AppExe}"; Parameters: "--guard 0"; Flags: runhidden; RunOnceId: "RestoreShellYC"
 
 [Code]
-function BrowserFound(): Boolean;
-var pf, pf86, la: String;
-begin
-  pf := ExpandConstant('{commonpf64}'); pf86 := ExpandConstant('{commonpf32}'); la := ExpandConstant('{localappdata}');
-  Result := FileExists(pf86 + '\Microsoft\Edge\Application\msedge.exe') or FileExists(pf + '\Microsoft\Edge\Application\msedge.exe')
-         or FileExists(pf + '\Google\Chrome\Application\chrome.exe') or FileExists(pf86 + '\Google\Chrome\Application\chrome.exe')
-         or FileExists(la + '\Google\Chrome\Application\chrome.exe');
-end;
-
-function InitializeSetup(): Boolean;
-begin
-  Result := True;
-  if (not WizardSilent) and (not BrowserFound()) then
-    Result := MsgBox(CustomMessage('NoBrowser'), mbConfirmation, MB_YESNO) = IDYES;
-end;
-
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var rc: Integer;
 begin
-  { the running program (and its browser window) must not hold the files }
+  { Gracefully stop native core if running, then clean up any remaining processes (native or legacy 1.4/1.5) }
+  if FileExists(ExpandConstant('{app}\{#AppExe}')) then begin
+    Exec(ExpandConstant('{app}\{#AppExe}'), '--quit', '', SW_HIDE, ewWaitUntilTerminated, rc);
+    Sleep(600);
+  end;
   Exec('taskkill', '/f /t /im {#AppExe}', '', SW_HIDE, ewWaitUntilTerminated, rc);
-  Sleep(600);
+  Exec('taskkill', '/f /t /im {#LegacyExe}', '', SW_HIDE, ewWaitUntilTerminated, rc);
+  Sleep(400);
   Result := '';
+end;
+
+procedure RestoreShellRegistryFlags();
+begin
+  if RegKeyExists(HKEY_CURRENT_USER, 'Software\YamatoDesktop') then begin
+    RegWriteDWordValue(HKEY_CURRENT_USER, 'Software\YamatoDesktop', 'HideTaskbar', 0);
+    RegWriteDWordValue(HKEY_CURRENT_USER, 'Software\YamatoDesktop', 'HideIcons', 0);
+    RegDeleteValue(HKEY_CURRENT_USER, 'Software\YamatoDesktop', 'IconsWere');
+    RegDeleteValue(HKEY_CURRENT_USER, 'Software\YamatoDesktop', 'TaskbarWas');
+    RegDeleteValue(HKEY_CURRENT_USER, 'Software\YamatoDesktop', 'AppBars');
+  end;
 end;
 
 procedure CurUninstallStepChanged(S: TUninstallStep);
 var d: String;
 begin
   if S = usPostUninstall then begin
+    RestoreShellRegistryFlags();
     d := ExpandConstant('{localappdata}\YamatoDesktop');
     if DirExists(d) and (not UninstallSilent) then
       if MsgBox(CustomMessage('AskSettings'), mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES then

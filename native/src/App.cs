@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.IO;
 
 namespace Yamato;
 
@@ -8,15 +9,31 @@ namespace Yamato;
 sealed unsafe class App
 {
     public readonly Platform P; public readonly Config C = new(); public List<View> Views = new(); public Atlas Font; public Desk Desk; public readonly Stopwatch Clock = Stopwatch.StartNew();
-    public double Now => Clock.Elapsed.TotalSeconds; double lastStep, checkAt, animTo, saveAt, mouseAt = -100; public Picture Own; public bool Battery, NoSave, Report, KeepWeb;
+    public double Now => Clock.Elapsed.TotalSeconds; double lastStep, checkAt, animTo, saveAt, mouseAt = -100; public Picture Own; public bool Battery, NoSave, Report, KeepWeb, SafeMode, AutoSafe, BgPaused; public string BootLockPath, LogDir; bool bootCleared; byte[] lumScratch;
     public App(Platform p) { P = p; }
+    void ClearBootLock() { if (bootCleared || string.IsNullOrEmpty(BootLockPath)) return; bootCleared = true; try { if (File.Exists(BootLockPath)) File.Delete(BootLockPath); } catch (Exception) { } }
+    public static (bool safe, bool autoSafe, int nextCount) EvalBootLock(bool cliSafe, int prevCrashes) =>
+        (!cliSafe && prevCrashes >= 2) ? (true, true, prevCrashes + 1) : (cliSafe, false, prevCrashes + 1);
+    public int EffectiveFps(View v, bool anim)
+    {
+        if (P.Paused) return 0;
+        int top = SafeMode ? 30 : anim ? Math.Max(60, C.Fps) : C.Fps;
+        if (Battery && C.Eco) top = Math.Min(top, anim ? 60 : 30);
+        if (Game && !v.Over) top = Math.Min(top, anim ? 60 : 30);
+        return Math.Min(top, Math.Max(30, v.Hz));
+    }
 
     public bool Start(bool hidden)
     {
-        Log.Open(P.DataDir); if (!P.Start(hidden)) return false;
+        if (!string.IsNullOrEmpty(LogDir)) Log.Open(LogDir);
+        else if (!hidden) Log.Open(P.DataDir);
+        if (SafeMode) Log.Add(AutoSafe ? "Safe Mode enabled automatically after repeated startup crashes" : "Safe Mode enabled (--safe)");
+        if (!P.Start(hidden)) return false;
         Scenes.Init(); Post.Init(); Canvas.Init(); C.Load(P.DataDir); Usage.Use(P.DataDir); AppUse.Load(P.DataDir); Font = new Atlas(P.Fonts(out List<string> spare), spare); Font.Init();
-        Own = new Picture(); Desk = new Desk(this); P.Input = Desk.Input; P.Hit = Desk.Hit; P.Command = Desk.Command; if (P is Win w) { w.Word = C.T; w.Locked = () => C.Locked; }
-        if (!hidden && !KeepWeb)
+        Own = new Picture(); Desk = new Desk(this); P.Input = Desk.Input; P.Hit = Desk.Hit; P.Command = Desk.Command; if (P is Win w) { w.Word = C.T; w.Locked = () => C.Locked; w.Clean = () => C.CleanDesktop; w.Editing = () => Desk.EditMode; }
+        if (SafeMode) P.Tasks()?.Restore();
+        P.SetHotkeys(C.WinKeyOptIn, C.AltSpaceOptIn, C.PaletteHotkey, C.QuickPanelHotkey);
+        if (!hidden && !KeepWeb && !SafeMode)
         {
             string was = C.Html; bool auto = C.HtmlAuto; P.TakeOver(C);
             if (C.Fresh && !Report) { P.Autostart = true; Log.Add("starts with Windows now"); }   // the first real start: this program replaces the web version
@@ -31,18 +48,27 @@ sealed unsafe class App
         Desk.Arrange(); Desk.Shell.Sync(); Log.Add("monitors: " + string.Join(", ", Views.ConvertAll(v => $"{v.Id} {v.W}x{v.H} {v.Hz} Hz x{v.Scale}")));
     }
     /// <summary>something moves for a moment: draw full speed until then</summary>
-    public void Animate(double sec = .35) => animTo = Math.Max(animTo, Now + sec);
-    public void Changed() { foreach (View v in Views) v.Dirty = true; if (Desk?.Panel.View != null) Desk.Panel.View.Dirty = true; if (Desk?.Shell.Dock != null) Desk.Shell.Dock.Dirty = true; if (Desk?.Shell.Bar != null) Desk.Shell.Bar.Dirty = true; }
+    public void Animate(double sec = .35) => animTo = Math.Max(animTo, Now + (C.ReducedMotion ? Math.Min(sec, .10) : sec));
+    public void Changed() { foreach (View v in Views) v.Dirty = true; if (Desk?.Panel.View != null) Desk.Panel.View.Dirty = true; if (Desk?.Shell.Dock != null) Desk.Shell.Dock.Dirty = true; if (Desk?.Shell.Bar != null) Desk.Shell.Bar.Dirty = true; if (Desk?.Shell.Center != null) Desk.Shell.Center.Dirty = true; }
     public void Save() { if (!NoSave) saveAt = Now + .8; Changed(); }
     public string SceneOf(View v) => !v.Main && !C.Sync && C.MonScene.TryGetValue(v.Id, out string s) ? s : C.Scene;
 
-    readonly List<View> all = new(); int lastX, lastY; public bool Game;
+    readonly List<View> all = new(); int lastX, lastY; public bool Game; bool wasPaused;
     public void Run()
     {
         Monitors();
+        if (!C.Onboarded && !SafeMode && !Report && !NoSave) { Desk.Panel.StartOnboarding(true); Desk.Panel.Show(); }
         while (!P.Quit)
         {
             double now = Now, next = now + .5;
+            if (!bootCleared && now >= 60.0) { ClearBootLock(); Log.Add("boot.lock cleared after 60 s"); }
+            if (P.Paused)
+            {
+                if (!wasPaused) { wasPaused = true; Desk.Data.SetPaused(true); }
+                P.Pump(400); continue;
+            }
+            if (wasPaused) { wasPaused = false; lastStep = now; Desk.Data.SetPaused(false); Changed(); }
+            if (P.NeedsReset) { P.AcknowledgeReset(); Monitors(); }
             if (now - checkAt > .5) { checkAt = now; Battery = P.OnBattery; if (P.Check(Views)) Monitors(); Desk.Tick(); bool g = P.FullFront(); if (g != Game) { Game = g; Log.Add(g ? "a fullscreen program in front: the other monitors 30 FPS" : "no fullscreen program in front"); } }
             if (saveAt > 0 && now > saveAt) { saveAt = 0; C.Save(); }
             float dt = (float)Math.Min(.1, now - lastStep); lastStep = now; Scenes.Reacts = C.WallMusic; Music.Step(dt); Desk.Step(dt);
@@ -52,10 +78,10 @@ sealed unsafe class App
             {
                 if (v.Dc == 0 || v.Covered && v.Frames > 0) continue;   // one frame even under a window: when it goes away the desktop is ours at once
                 bool anim = now < animTo || Desk.Moving(v);
-                bool live = !v.Over && (SceneOf(v) != "own" || Own.Pending || v.OwnGen != Own.Gen);   // own film: only when a new frame came; the dock and the bar only when something changed
-                int top = anim ? Math.Max(60, C.Fps) : C.Fps; if (Battery && C.Eco) top = Math.Min(top, anim ? 60 : 30);
-                if (Game && !v.Over) top = Math.Min(top, anim ? 60 : 30);   // a game in front: the wallpaper of the other monitor leaves the graphics card to the game
-                double gap = 1.0 / Math.Min(top, Math.Max(30, v.Hz)), due = v.Last + gap;
+                bool isPanel = v == Desk.Panel.View;
+                bool live = !v.Over && !isPanel && !BgPaused && (SceneOf(v) != "own" || Own.Pending || v.OwnGen != Own.Gen);   // own film: only when a new frame came; panel/dock/bar/center draw when Dirty or animating
+                int fps = EffectiveFps(v, anim); if (fps <= 0) continue;
+                double gap = 1.0 / fps, due = v.Last + gap;
                 if (!live && !anim && !v.Dirty) continue;
                 if (now < due - .0006) { next = Math.Min(next, due); continue; }
                 v.Last = now - due > gap ? now : due; P.Current(v); if (v.Over) FrameOver(v, P.Fb(v)); else Frame(v, now, live, P.Fb(v));
@@ -66,12 +92,13 @@ sealed unsafe class App
             P.Pump(Math.Max(0, (next - Now) * 1000));
         }
         if (saveAt > 0) C.Save();
+        ClearBootLock();
         if (Report)
         {
             using var me = Process.GetCurrentProcess(); Log.Add($"report: {Now:0.0} s, private {me.PrivateMemorySize64 >> 20} MB, working set {me.WorkingSet64 >> 20} MB, threads {me.Threads.Count}; widgets got: moves {Desk.Seen[0]}, presses {Desk.Seen[1]}, releases {Desk.Seen[2]}, right clicks {Desk.Seen[3]}, wheel {Desk.Seen[4]}, leaves {Desk.Seen[5]}");
             foreach (View v in Views) Log.Add($"report {v.Id} {v.W}x{v.H} main {v.Main}: frames {v.Frames}, covered now {v.Covered} (last by {v.CoverBy}), quality {v.Q:0.00}, gpu {v.GpuMs:0.00} ms; {P.Where(v)}; screen check: {(v.Seen == "" ? "not done" : v.Seen)}");
         }
-        Desk.Shell.End(); Desk.Panel.Close(); Desk.Data.Stop(); foreach (View v in Views) { P.Current(v); P.Close(v); }
+        Desk.Shell.End(); Desk.Panel.Close(); Desk.Data.Stop(); foreach (View v in Views) { P.Current(v); v.Free(); P.Close(v); }
         P.Dispose();
     }
     static readonly float[] probeX = { .3f, .5f, .7f }, probeY = { .3f, .6f, .85f };
@@ -98,11 +125,24 @@ sealed unsafe class App
 
     public void Frame(View v, double now, bool live, uint target = 0)
     {
-        string key = SceneOf(v);
+        if (v == Desk.Panel.View)
+        {
+            v.Frames++; bool pRedo = v.Dirty || Desk.Moving(v); v.Dirty = false;
+            if (pRedo) { for (int i = 0; i < 2; i++) { int g = Font.Gen; v.Canvas.Begin(Font, v.Scale); Desk.Draw(v, v.Canvas); if (g == Font.Gen) break; } }
+            View m = Views.Count > 0 ? Views[0] : null;
+            bool skip = SafeMode || C.LiteGlass;
+            uint pBack = m != null ? (!skip && m.Blur[1].Tex != 0 ? m.Blur[1].Tex : m.Scene.Tex) : 0;
+            uint pSharp = m != null ? m.Scene.Tex : 0;
+            GL.BindFramebuffer(GL.FRAMEBUFFER, target); GL.Viewport(0, 0, v.W, v.H);
+            GL.ClearColor(0.051f, 0.067f, 0.094f, 1f); GL.Clear(GL.COLOR_BIT);
+            v.Canvas.Draw(v.W, v.H, pBack, 0, 0, 0, 0, pSharp);
+            return;
+        }
+        string key = SafeMode ? "glass" : SceneOf(v);
         float tx = v.Mx, ty = v.My; double wall = (DateTime.UtcNow - DateTime.UnixEpoch).TotalSeconds;
         { double k = wall % 14400; tx = .5f + MathF.Sin((float)k * .31f) * .22f + MathF.Sin((float)k * .113f) * .08f; ty = .5f + MathF.Sin((float)k * .23f + 1) * .14f; }   // the user's wish (2026-12-05): the wallpaper never follows the cursor, it moves by itself
         float s = (float)Math.Min(1, (now - smAt) * 2.5); if (v == Views[0] || Views[0].Covered) { smx += (tx - smx) * s; smy += (ty - smy) * s; smAt = now; }
-        if (live || !v.SceneOk || key == "own")
+        if (live || !v.SceneOk || !BgPaused && key == "own")
         {
             if (key == "own" && Own.Ready(C.Own)) { v.Scene.Fit(v.W, v.H); v.Scene.Use(); Post.Picture(Own.Tex, Own.W, Own.H, v.W, v.H, C.Fit, true, 1); v.OwnGen = Own.Gen; }
             else
@@ -112,7 +152,7 @@ sealed unsafe class App
                 if (!v.SceneOk || v.Frames % 60 == 0 || v.SW == 0) { v.SW = Math.Max(64, (int)(v.W * q)); v.SH = Math.Max(36, (int)(v.H * q)); }   // the size changes at most once a second
                 Tune t = C.Tunes.TryGetValue(d.Key, out Tune u) ? u : Tune.Def; bool probe = !v.QueryOn && v.Frames % 8 == 0;
                 if (probe) { if (v.Query == 0) { uint id; GL.GenQueries(1, &id); v.Query = id; } GL.BeginQuery(GL.TIME_ELAPSED, v.Query); }
-                DateTime n = DateTime.Now; Scenes.Render(d.Key, v.Hdr, v.Glow, v.Scene, v.SW, v.SH, wall, smx, smy, (float)(n.TimeOfDay.TotalHours / 24), t);
+                DateTime n = DateTime.Now; Scenes.Render(d.Key, v.Hdr, v.Glow, v.Scene, v.SW, v.SH, wall, smx, smy, (float)(n.TimeOfDay.TotalHours / 24), t, !SafeMode);
                 if (probe) { GL.EndQuery(GL.TIME_ELAPSED); v.QueryOn = true; }
                 Quality(v, now);
             }
@@ -120,16 +160,19 @@ sealed unsafe class App
         }
         v.Frames++; bool redo = v.Dirty || Desk.Moving(v); v.Dirty = false;
         if (redo) { for (int i = 0; i < 2; i++) { int g = Font.Gen; v.Canvas.Begin(Font, v.Scale); Desk.Draw(v, v.Canvas); if (g == Font.Gen) break; } }   // the letters were thrown out of the texture on the way: once more
-        if (v.Canvas.N > 0 || Desk.Shell.Over(v)) Post.Blur(v.Scene, v.Blur, v.W, v.H);   // the dock and the bar take their glass from here too
-        if (v.Canvas.N > 0 && now - v.LumAt > 2 && v.Blur[3].Fb != 0) ReadLum(v, now);
-        GL.BindFramebuffer(GL.FRAMEBUFFER, target); GL.Viewport(0, 0, v.W, v.H); Post.Copy(v.Scene.Tex, v.W, v.H, C.Dim / 100f); v.Canvas.Draw(v.W, v.H, v.Blur[1].Tex, 0, 0, 0, 0, v.Scene.Tex);
+        bool skipBlur = SafeMode || C.LiteGlass;
+        if (!skipBlur && (v.Canvas.N > 0 || Desk.Shell.Over(v))) Post.Blur(v.Scene, v.Blur, v.W, v.H);   // the dock and the bar take their glass from here too
+        if (!skipBlur && v.Canvas.N > 0 && now - v.LumAt > 2 && v.Blur[3].Fb != 0) ReadLum(v, now);
+        uint back = !skipBlur && v.Blur[1].Tex != 0 ? v.Blur[1].Tex : v.Scene.Tex;
+        GL.BindFramebuffer(GL.FRAMEBUFFER, target); GL.Viewport(0, 0, v.W, v.H); Post.Copy(v.Scene.Tex, v.W, v.H, C.Dim / 100f); v.Canvas.Draw(v.W, v.H, back, 0, 0, 0, 0, v.Scene.Tex);
     }
     /// <summary>the brightness of the wallpaper for the widgets without a card (the big clock): the smallest blurred copy is only ~60 x 34 pixels</summary>
     void ReadLum(View v, double now)
     {
-        v.LumAt = now; Target t = v.Blur[3]; int n = t.W * t.H; if (n <= 0 || n > 40000) return; var px = new byte[n * 4];
-        GL.BindFramebuffer(GL.FRAMEBUFFER, t.Fb); fixed (byte* p = px) GL.ReadPixels(0, 0, t.W, t.H, GL.RGBA, GL.UBYTE, p);
-        var l = v.Lum != null && v.Lum.Length == n ? v.Lum : new byte[n]; for (int i = 0; i < n; i++) l[i] = (byte)Math.Min(255, px[i * 4] * .2126f + px[i * 4 + 1] * .7152f + px[i * 4 + 2] * .0722f);
+        v.LumAt = now; Target t = v.Blur[3]; int n = t.W * t.H; if (n <= 0 || n > 40000) return; int need = n * 4;
+        if (lumScratch == null || lumScratch.Length < need) lumScratch = new byte[need];
+        GL.BindFramebuffer(GL.FRAMEBUFFER, t.Fb); fixed (byte* p = lumScratch) GL.ReadPixels(0, 0, t.W, t.H, GL.RGBA, GL.UBYTE, p);
+        var l = v.Lum != null && v.Lum.Length == n ? v.Lum : new byte[n]; for (int i = 0; i < n; i++) l[i] = (byte)Math.Min(255, lumScratch[i * 4] * .2126f + lumScratch[i * 4 + 1] * .7152f + lumScratch[i * 4 + 2] * .0722f);
         v.Lum = l; v.LumW = t.W; v.LumH = t.H;
     }
     /// <summary>a window over everything (the dock, the bar): see-through, its glass is the blurred wallpaper of its monitor under it</summary>
@@ -138,7 +181,8 @@ sealed unsafe class App
         v.Frames++; v.Dirty = false;
         for (int i = 0; i < 2; i++) { int g = Font.Gen; v.Canvas.Begin(Font, v.Scale); Desk.Draw(v, v.Canvas); if (g == Font.Gen) break; }
         GL.BindFramebuffer(GL.FRAMEBUFFER, target); if (tx >= 0) GL.Viewport(tx, ty, v.W, v.H); else { GL.Viewport(0, 0, v.W, v.H); GL.ClearColor(0, 0, 0, 0); GL.Clear(0x4000); }
-        View m = v.Mon; v.Canvas.Draw(v.W, v.H, m.Blur[1].Tex, v.X - m.X, v.Y - m.Y, m.W, m.H);
+        View m = v.Mon; uint back = !(SafeMode || C.LiteGlass) && m.Blur[1].Tex != 0 ? m.Blur[1].Tex : m.Scene.Tex;
+        v.Canvas.Draw(v.W, v.H, back, v.X - m.X, v.Y - m.Y, m.W, m.H);
     }
     /// <summary>the graphics card says how long the scene took; a frame may take a quarter of its time (at least 2.2 ms: a fast screen must not shrink a good card's picture), else the picture gets a little smaller</summary>
     void Quality(View v, double now)

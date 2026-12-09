@@ -8,12 +8,16 @@ namespace Yamato;
 sealed class Shell
 {
     readonly App app; readonly Desk desk; readonly Config C; TaskSys T; bool none;   // none: this system cannot show windows over everything
-    public View Dock, Bar;
-    public Shell(App a, Desk d) { app = a; desk = d; C = a.C; }
+    public View Dock, Bar, Center;
+    public readonly QuickPanel Quick; public readonly CommandPalette Palette;
+    public Shell(App a, Desk d) { app = a; desk = d; C = a.C; Quick = new QuickPanel(a, d, this); Palette = new CommandPalette(a, d, this); }
     string L(string uk, string en) => C.T(uk, en);
-    public bool Has(View v) => v != null && (v == Dock || v == Bar);
-    public bool Over(View m) => Dock != null && Dock.Mon == m && Dock.Shown || Bar != null && Bar.Mon == m && Bar.Shown;
-    public void Add(List<View> l) { if (Dock != null && Dock.Shown) l.Add(Dock); if (Bar != null && Bar.Shown) l.Add(Bar); }
+    public bool Has(View v) => v != null && (v == Dock || v == Bar || v == Center);
+    public bool Over(View m) => Dock != null && Dock.Mon == m && Dock.Shown || Bar != null && Bar.Mon == m && Bar.Shown || Center != null && Center.Mon == m && Center.Shown;
+    public void Add(List<View> l) { if (Dock != null && Dock.Shown) l.Add(Dock); if (Bar != null && Bar.Shown) l.Add(Bar); if (Center != null && Center.Shown) l.Add(Center); }
+    public bool IsQuickOpen => Center != null && Center.Shown && Center.Kind == "qp";
+    public bool IsPaletteOpen => Center != null && Center.Shown && Center.Kind == "pal";
+    public bool CenterMoving => Center != null && Center.Shown && (Center.Kind == "qp" ? Quick.Moving : Palette.Moving);
     public TaskSys Tasks => T;
 
     const float P = 9, G = 8, B = 8, BH = 32, RH = 30;   // dock: padding of the pill, gap, margin under it; bar height; menu row
@@ -28,6 +32,7 @@ sealed class Shell
     /// <summary>twice a second and after the monitors changed: the windows the settings want</summary>
     public void Sync()
     {
+        if (app.SafeMode) { Close(); return; }
         View m = app.Views.Find(v => v.Main) ?? (app.Views.Count > 0 ? app.Views[0] : null);
         string s = m == null ? "" : $"{m.Id}|{m.X}|{m.Y}|{m.W}|{m.H}|{m.Scale}|{C.DockOn}|{C.BarOn}|{C.DockAuto}|{C.DockSize}";
         if (s != sig)
@@ -39,6 +44,8 @@ sealed class Shell
             T.Start(); PushPins(); Full();
         }
         if (T == null) return;
+        bool snd = Bar != null && Bar.Shown || IsQuickOpen;
+        if (T.Sound != snd) T.Sound = snd;
         bool hb = Dock != null && C.HideBar; if (T.Hidden("bar") != hb) T.Hide("bar", hb); if (T.Hidden("icons") != C.HideIcons) T.Hide("icons", C.HideIcons);
     }
     View Open(string kind, View m)
@@ -52,8 +59,53 @@ sealed class Shell
     public void Close()
     {
         ClosePop();
+        CloseCenter();
         foreach (View v in new[] { Dock, Bar }) if (v != null) { app.P.Thumbs(v, new()); app.P.Current(v); v.Free(); app.P.Close(v); }
         Dock = Bar = null; if (T != null) { T.Live = false; T.Sound = false; } app.P.WinKey(null);
+    }
+    public void ToggleQuickPanel() { if (IsQuickOpen) CloseCenter(); else OpenCenter("qp"); }
+    public void TogglePalette() { if (IsPaletteOpen) CloseCenter(); else OpenCenter("pal"); }
+    public void OpenCenter(string kind)
+    {
+        if (app.SafeMode || none) { desk.Panel.Show(); return; }
+        View m = app.Views.Find(v => v.Main) ?? (app.Views.Count > 0 ? app.Views[0] : null);
+        if (m == null || m.Full) return;
+        ClosePop();
+        if (T == null)
+        {
+            T = app.P.Tasks();
+            if (T == null) { none = true; desk.Panel.Show(); return; }
+            T.Start();
+            PushPins();
+        }
+        CloseCenter();
+        var (vx, vy, vw, vh) = kind == "pal" ? CommandPalette.PlaceView(m) : QuickPanel.PlaceView(m);
+        var v = new View { Id = "center-" + kind, Kind = kind, Mon = m, Scale = m.Scale, Hz = m.Hz, X = vx, Y = vy, W = vw, H = vh, Main = false };
+        if (!app.P.OpenOver(v)) { desk.Panel.Show(); return; }
+        Center = v;
+        if (kind == "pal") Palette.Open(); else Quick.Open();
+        T.Sound = Bar != null && Bar.Shown || kind == "qp";
+        app.P.Show(v, true);
+        app.P.Watch(v);
+        app.P.Keys(v);
+        v.Dirty = true; v.Frames = 0;
+        app.Changed();
+        app.Animate(.25);
+    }
+    public void CloseCenter()
+    {
+        if (Center == null) return;
+        View v = Center;
+        Center = null;
+        Quick.Reset();
+        if (pop == "") app.P.Watch(null);
+        if (pop != "apps") app.P.Keys(null);
+        if (T != null) T.Sound = Bar != null && Bar.Shown;
+        if (v.Dc != 0) { app.P.Thumbs(v, new()); app.P.Current(v); v.Free(); app.P.Close(v); }
+        else app.P.Close(v);
+        cornerAt = 0; cornerFired = false;
+        app.Changed();
+        app.Animate(.2);
     }
     /// <summary>where the Windows key and the list of programs go: the dock, else the bar (none while a program fills the monitor: a game keeps its Start menu)</summary>
     View Home => Dock != null && Dock.Shown ? Dock : Bar != null && Bar.Shown ? Bar : null;
@@ -67,13 +119,14 @@ sealed class Shell
             if (v == null) continue; bool on = !v.Mon.Full;
             if (on != v.Shown) { if (!on && popV == v) ClosePop(); app.P.Show(v, on); v.Dirty = true; v.Frames = 0; }
         }
-        if (T != null) { T.Live = Dock != null && Dock.Shown; T.Sound = Bar != null && Bar.Shown; }
+        if (Center != null && Center.Shown && Center.Mon.Full) CloseCenter();
+        if (T != null) { T.Live = Dock != null && Dock.Shown; T.Sound = Bar != null && Bar.Shown || IsQuickOpen; }
         app.P.WinKey(Home); app.Changed();
     }
     bool repos; double reposAt;
     /// <summary>the work area moved: placed again (at most once a second: two app bars tell each other)</summary>
     public void Repos() { if (!repos) { repos = true; reposAt = app.Now + .3; } }
-    void Mark() { if (Dock != null) Dock.Dirty = true; if (Bar != null) Bar.Dirty = true; }
+    void Mark() { if (Dock != null) Dock.Dirty = true; if (Bar != null) Bar.Dirty = true; if (Center != null) Center.Dirty = true; }
 
     int minute = -1;
     public void Tick()
@@ -81,13 +134,29 @@ sealed class Shell
         Sync(); if (T == null) return;
         if (T.Fresh) { T.Fresh = false; Fill(); Mark(); if (desk.Panel.View != null) desk.Panel.View.Dirty = true; }
         int mm = DateTime.Now.Minute; if (mm != minute) { minute = mm; if (Bar != null) Bar.Dirty = true; }
-        if (pop == "apps" && popV != null && Files.Gen != filesGen) { filesGen = Files.Gen; popV.Dirty = true; }   // the files were read: the results get them
+        if ((pop == "apps" && popV != null || IsPaletteOpen) && Files.Gen != filesGen)
+        {
+            filesGen = Files.Gen;
+            if (popV != null) popV.Dirty = true;
+            if (Center != null) { Palette.Invalidate(); Center.Dirty = true; }
+        }
     }
-    int filesGen;
+    int filesGen; double cornerAt; bool cornerFired;
     public void Step(float dt)
     {
         if (T == null) return;
         if (repos && app.Now > reposAt) { repos = false; reposAt = app.Now + 1; foreach (View v in new[] { Dock, Bar }) if (v != null && v.Shown) app.P.Place(v); }
+        if (C.CornerTrigger && !app.SafeMode && !none && pop == "" && !IsQuickOpen && !IsPaletteOpen && app.P.Pointer(out int cpx, out int cpy))
+        {
+            View cm = app.Views.Find(v => v.Main) ?? (app.Views.Count > 0 ? app.Views[0] : null);
+            if (cm != null && !cm.Full)
+            {
+                bool hot = cpx >= cm.X + cm.W - 6 && cpx < cm.X + cm.W && cpy >= cm.Y + cm.H - 6 && cpy < cm.Y + cm.H;
+                if (hot) { if (cornerAt == 0) cornerAt = app.Now; else if (!cornerFired && app.Now - cornerAt >= .28) { cornerFired = true; OpenCenter("qp"); } }
+                else if (cpx < cm.X + cm.W - 14 || cpy < cm.Y + cm.H - 14) { cornerAt = 0; cornerFired = false; }
+            }
+        }
+        else if (!C.CornerTrigger) { cornerAt = 0; cornerFired = false; }
         if (Dock == null || !Dock.Shown) return;
         if (hoverKey != "" && !pressed && drag == "" && pop == "" && app.Now - hoverAt > .5) OpenPop(Dock, "prev", hoverKey, 0, 0);
         float to = 0;
@@ -257,6 +326,8 @@ sealed class Shell
         var (k, sq) = fit.TryGetValue(key, out var f) ? f : (1, false); float s = z * k, o = (z - s) / 2;
         c.Image(t, x + o, y + o, s, s, sq ? s * .225f : 0);
     }
+    internal void UploadIcons() => Upload();
+    internal void DrawAppIcon(Canvas c, string key, uint t, float x, float y, float z) => Img(c, key, t, x, y, z);
     static float Bell(float t) => MathF.Abs(t) >= 1 ? 0 : (MathF.Cos(t * MathF.PI) + 1) / 2;
     static bool Sep(List<Item> l, int i) => i > 0 && l[i].Kind != l[i - 1].Kind;
 
@@ -566,10 +637,15 @@ sealed class Shell
     /* ------------------------------------------------ the list of programs (the Windows key, the first button of the bar): type to find, Enter starts ------------------------------------------------ */
     string query = ""; int sel, row; List<TApp> found = new(); string foundSig = "";
     public void ToggleApps() { View h = Home; if (h == null) return; if (pop == "apps") ClosePop(); else OpenPop(h, "apps", "", 0, 0); }
-    List<TApp> Found()
+    internal List<TApp> FoundApps(string customQuery) => RankApps(customQuery);
+    List<TApp> Found() => RankApps(query);
+    List<TApp> RankApps(string rawQuery)
     {
-        var all = T.Apps; string s = all.GetHashCode() + "|" + all.Count + "|" + query + "|" + AppUse.Ver; if (s == foundSig) return found; foundSig = s;
-        string q = query.Trim(); var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase); var l = new List<(int rank, TApp a)>();
+        if (T == null) return new List<TApp>();
+        var all = T.Apps; bool useCache = ReferenceEquals(rawQuery, query);
+        string s = all.GetHashCode() + "|" + all.Count + "|" + rawQuery + "|" + AppUse.Ver;
+        if (useCache && s == foundSig) return found;
+        string q = (rawQuery ?? "").Trim(); var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase); var l = new List<(int rank, TApp a)>();
         foreach (TApp a in all)
         {
             if (a.Name == "" || !seen.Add(a.Name)) continue; int r = 0;
@@ -578,15 +654,18 @@ sealed class Shell
         }
         // what you use comes first (often and lately), then the rest by the alphabet; with a word typed the best match wins, then the same order
         l.Sort((x, y) => { if (x.rank != y.rank) return x.rank - y.rank; float sx = AppUse.Score(x.a.Path), sy = AppUse.Score(y.a.Path); if (sx != sy) return sy.CompareTo(sx); return string.Compare(x.a.Name, y.a.Name, StringComparison.CurrentCultureIgnoreCase); });
-        found = l.ConvertAll(x => x.a); return found;
+        var ranked = l.ConvertAll(x => x.a);
+        if (useCache) { foundSig = s; found = ranked; }
+        return ranked;
     }
-    uint AppTex(TApp a) { if (tex.TryGetValue(a.Id, out uint t)) return t; if (a.Path != "") T.Want(a.Id, a.Path); return 0; }
+    internal uint AppTex(TApp a) { if (T == null) return 0; if (tex.TryGetValue(a.Id, out uint t)) return t; if (a.Path != "") T.Want(a.Id, a.Path); return 0; }
+    internal void RunApp(string path) => Run(path);
     void Start(TApp a) { ClosePop(); Run(a.Path); if (Pinned(a.Id)) { bounce[a.Id] = app.Now; app.Animate(1.3); } }
 
     /* ------------------------------------------------ the search: with a word typed the list shows everything that fits (Alt+Space opens it too) ------------------------------------------------ */
     sealed class Hit { public string T = "", Sub = "", Ico = global::Yamato.Ico.Grid; public TApp App; public Action F; public bool Keep; }
     List<Hit> hits = new(); string hitSig = ""; const float HR = 46; const int HN = 7;
-    static bool Fits(string name, string q, out int rank)
+    internal static bool Fits(string name, string q, out int rank)
     {
         rank = 9; int i = name.IndexOf(q, StringComparison.CurrentCultureIgnoreCase); if (i < 0) return false;
         rank = i == 0 ? 0 : char.IsLetterOrDigit(name[i - 1]) ? 2 : 1; return true;
@@ -606,6 +685,8 @@ sealed class Shell
         foreach (var d in Scenes.All) { string k = d.Key; Add(C.En ? d.En : d.Ua, L("шпалери", "wallpaper") + " " + d.Key, new Hit { T = C.En ? d.En : d.Ua, Sub = C.Scene == k ? L("Шпалери · зараз", "Wallpaper · now") : L("Шпалери", "Wallpaper"), Ico = Ico.Picture, Keep = true, F = () => { C.Scene = k; app.Save(); app.Animate(); hitSig = ""; } }); }
         foreach (Widget w in Widget.All) { string k = w.Key; bool on = desk.Has(k); Add(C.En ? w.En : w.Ua, L("віджет", "widget"), new Hit { T = C.En ? w.En : w.Ua, Sub = on ? L("Віджет · на столі, Enter прибере", "Widget · on the desktop, Enter removes") : L("Віджет · Enter додасть", "Widget · Enter adds"), Ico = w.Icon, Keep = true, F = () => { desk.Toggle(k); hitSig = ""; } }); }
         for (int i = 0; i < 4; i++) { int s = i; Add(L("Стиль віджетів ", "Widget style ") + Look.Ua[i], L("вигляд", "look"), new Hit { T = L("Стиль віджетів: ", "Widget style: ") + Look.Ua[i], Sub = C.Style == i ? L("Вигляд · зараз", "Look · now") : L("Вигляд", "Look"), Ico = Ico.Drop, Keep = true, F = () => { C.Style = s; app.Save(); app.Animate(.6); hitSig = ""; } }); }
+        Add(L("Редагувати стіл", "Edit desktop"), "edit", new Hit { T = L("Редагувати стіл", "Edit desktop"), Sub = L("Дія", "Action"), Ico = Ico.Pen, F = () => { ClosePop(); desk.Command("edit"); } });
+        Add(L("Чистий стіл", "Clean desktop"), "clean hide", new Hit { T = C.CleanDesktop ? L("Показати віджети", "Show widgets") : L("Чистий стіл (сховати віджети)", "Clean desktop (hide widgets)"), Sub = L("Дія", "Action"), Ico = Ico.Eye, Keep = true, F = () => { desk.Command("clean"); hitSig = ""; } });
         Add(L("Наступні шпалери", "Next wallpaper"), "next", new Hit { T = L("Наступні шпалери", "Next wallpaper"), Sub = L("Дія", "Action"), Ico = Ico.Next, Keep = true, F = () => { desk.Command("next"); hitSig = ""; } });
         Add(L("Закріпити віджети", "Lock the widgets"), "lock", new Hit { T = C.Locked ? L("Відкріпити віджети", "Unlock the widgets") : L("Закріпити віджети", "Lock the widgets"), Sub = L("Дія", "Action"), Ico = Ico.Check, Keep = true, F = () => { C.Locked = !C.Locked; app.Save(); hitSig = ""; } });
         Add(L("Вимкнути Yamato", "Turn Yamato off"), "quit exit", new Hit { T = L("Вимкнути Yamato", "Turn Yamato off"), Sub = L("Дія", "Action"), Ico = Ico.Close, F = () => app.P.Quit = true });
@@ -615,11 +696,12 @@ sealed class Shell
         return hits = l;
     }
     /// <summary>the pages of the settings the search knows, with more words that lead to them</summary>
-    static readonly (string id, string ico, string ua, string en, string keys)[] Pages =
+    internal static readonly (string id, string ico, string ua, string en, string keys)[] Pages =
     {
         ("wall", Ico.Picture, "Шпалери", "Wallpapers", "wallpaper шпалери фон картинка відео video background"), ("wid", Ico.Grid, "Віджети", "Widgets", "widgets віджети додати add"),
-        ("look", Ico.Drop, "Вигляд", "Look", "look style стиль колір colour color iOS Pixel Nothing годинник clock"), ("prof", Ico.User, "Профілі", "Profiles", "profiles профілі робота ігри музика work games music"),
-        ("dock", Ico.Dock, "Док і панель", "Dock and bar", "dock bar док бар панель taskbar"), ("sys", Ico.Gear, "Система", "System", "system система мова language fps автозапуск"),
+        ("clock", Ico.Clock, "Годинник", "Clock", "clock годинник шрифт час font"), ("look", Ico.Drop, "Вигляд", "Look", "look style стиль колір colour color iOS Pixel Nothing"),
+        ("prof", Ico.User, "Профілі", "Profiles", "profiles профілі робота ігри музика work games music"), ("dock", Ico.Dock, "Док і панель", "Dock and bar", "dock bar док бар панель taskbar"),
+        ("viz", Ico.Music, "Звук і візуалізація", "Sound & visuals", "viz sound music spectrum звук візуалізація спектр"), ("sys", Ico.Gear, "Система", "System", "system система мова language fps автозапуск"),
         ("tasks", Ico.Check, "Задачі", "Tasks", "tasks задачі todo справи"), ("rem", Ico.Bell, "Нагадування", "Reminders", "reminders нагадування"), ("note", Ico.Pen, "Нотатка", "Note", "note нотатка"),
     };
     void Results(Canvas c, Ui ui, List<Hit> l, float x, float y, float w, uint a)
@@ -766,6 +848,8 @@ sealed class Shell
                 l.Add(new Row { T = L("Пошук…   Alt+Пробіл", "Search…   Alt+Space"), F = ToggleApps });
                 l.Add(new Row { T = L("Налаштування Yamato", "Yamato settings"), F = () => desk.Panel.Show() }); l.Add(new Row { T = L("Шпалери…", "Wallpapers…"), F = () => desk.Panel.Show("wall") });
                 l.Add(new Row { T = L("Віджети…", "Widgets…"), F = () => desk.Panel.Show("wid") }); l.Add(new Row { T = L("Док і бар…", "Dock and bar…"), F = () => desk.Panel.Show("dock") }); l.Add(new Row { Sep = true });
+                l.Add(new Row { T = L("Редагувати стіл", "Edit desktop"), On = desk.EditMode, F = () => desk.Command("edit") });
+                l.Add(new Row { T = L("Чистий стіл (сховати віджети)", "Clean desktop (hide widgets)"), On = C.CleanDesktop, F = () => desk.Command("clean") });
                 l.Add(new Row { T = L("Закріпити віджети", "Lock the widgets"), On = C.Locked, F = () => { C.Locked = !C.Locked; app.Save(); } });
                 l.Add(new Row { T = L("Сховати іконки робочого столу", "Hide the desktop icons"), On = C.HideIcons, F = () => { C.HideIcons = !C.HideIcons; app.Save(); Sync(); } });
                 l.Add(new Row { Sep = true }); l.Add(new Row { T = L("Вимкнути Yamato", "Turn Yamato off"), F = () => app.P.Quit = true }); break;
@@ -798,6 +882,8 @@ sealed class Shell
                 l.Add(new Row { T = L("Шпалери реагують на музику", "Wallpapers react to music"), On = C.WallMusic, Keep = true, F = () => { C.WallMusic = !C.WallMusic; app.Save(); } });
                 l.Add(new Row { T = L("Спектр звуку", "Sound spectrum"), On = C.VizStyle > 0, Keep = true, F = () => { C.VizStyle = C.VizStyle > 0 ? 0 : 1; app.Save(); } });
                 l.Add(new Row { T = L("Налаштування звуку й спектра…", "Sound and spectrum settings…"), F = () => desk.Panel.Show("viz") });
+                l.Add(new Row { T = L("Редагувати стіл", "Edit desktop"), On = desk.EditMode, F = () => desk.Command("edit") });
+                l.Add(new Row { T = L("Чистий стіл (сховати віджети)", "Clean desktop (hide widgets)"), On = C.CleanDesktop, Keep = true, F = () => desk.Command("clean") });
                 l.Add(new Row { T = L("Закріпити віджети", "Lock the widgets"), On = C.Locked, Keep = true, F = () => { C.Locked = !C.Locked; app.Save(); } });
                 l.Add(new Row { T = L("Назви під віджетами", "Names under the widgets"), On = C.Titles, Keep = true, F = () => { C.Titles = !C.Titles; app.Save(); } });
                 l.Add(new Row { T = L("Сховати іконки робочого столу", "Hide the desktop icons"), On = C.HideIcons, Keep = true, F = () => { C.HideIcons = !C.HideIcons; app.Save(); Sync(); } });
@@ -903,14 +989,24 @@ sealed class Shell
 
     /// <summary>tests: made-up data and views that are not windows; a menu open, the mouse somewhere</summary>
     public void Fake(TaskSys t, View dock, View bar) { T = t; Dock = dock; Bar = bar; none = true; }
+    public void FakeCenter(TaskSys t, View center, bool palette = false, string q = "", int selection = 0)
+    {
+        T = t; Center = center;
+        if (Center != null) { Center.Shown = true; Center.Kind = palette ? "pal" : "qp"; if (palette) Palette.SetPose(q, selection, true); else Quick.Open(true); }
+    }
     public void Pose(string kind, View v, string key, float x, float y) { pop = ""; popV = null; if (kind != "") OpenPop(v, kind, key, v == Bar ? x : 0, v == Bar ? BH + 6 : 0); if (kind == "apps") { query = key; popKey = ""; } mx = x; my = y; over = v == Dock && x >= 0; hoverKey = ""; }
 
     /* ------------------------------------------------ from Desk ------------------------------------------------ */
-    public void Draw(View v, Canvas c, Ui ui) { if (T == null) return; if (v == Dock) DrawDock(v, c, ui); else DrawBar(v, c, ui); }
+    public void Draw(View v, Canvas c, Ui ui)
+    {
+        if (v == Center) { if (v.Kind == "pal") Palette.Draw(v, c, ui); else Quick.Draw(v, c, ui); return; }
+        if (T == null) return; if (v == Dock) DrawDock(v, c, ui); else if (v == Bar) DrawBar(v, c, ui);
+    }
     public void Input(View v, Ui ui, Ev e, float x, float y, int n)
     {
+        if (v == Center) { if (v.Kind == "pal") Palette.Input(v, ui, e, x, y, n); else Quick.Input(v, ui, e, x, y, n); if (Center != null) Center.Dirty = true; app.Animate(); return; }
         if (T == null) return;
-        if (e == Ev.Key && n is 100 or 101) { ToggleApps(); return; }   // the Windows key alone, Alt+Space
+        if (e == Ev.Key && n is 100 or 101) { if (n == 101) TogglePalette(); else ToggleApps(); return; }
         if (e is Ev.Key or Ev.Char) { if (pop == "apps") { AppsKey(e, n); if (popV != null) popV.Dirty = true; app.Animate(); } return; }
         if (e == Ev.Wheel && pop == "apps" && popV == v && InPop(x, y)) { if (query.Trim() != "") sel = Math.Max(0, sel - n); else row -= n; v.Dirty = true; app.Animate(); return; }
         if (e == Ev.Down && pop != "" && popV != v) ClosePop();

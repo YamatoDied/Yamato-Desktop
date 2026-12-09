@@ -10,6 +10,7 @@ namespace Yamato;
 sealed class Place
 {
     public string Key, Mon = ""; public int X, Y, W = 1, H = 1; public List<string> Stk; public int At; public bool Auto = true; public string Smart = "";
+    public double SmartAt = -100; public bool SmartHold;
     public string Shown => Stk != null && Stk.Count > 0 ? Stk[Math.Clamp(At, 0, Stk.Count - 1)] : Key;
     public bool Holds(string k) => Key == k || Stk != null && Stk.Contains(k);
     public Place Copy() => new() { Key = Key, Mon = Mon, X = X, Y = Y, W = W, H = H, Stk = Stk == null ? null : new List<string>(Stk), At = At, Auto = Auto };
@@ -38,9 +39,13 @@ sealed class Config
     public int VizPos, VizCol, VizCount = 64, VizGain = 100, VizAlpha = 90; public bool VizMirror = true, WallMusic;   // where (0 bottom, 1 top, 2 middle), colour (0 wallpaper, 1 widgets, 2 rainbow, 3 white), bars, sensitivity %, opacity %, bass in the middle; WallMusic: the wallpapers themselves move with the music (off by default: only the visualizer scenes and the spectrum do)
     public int VizStyle = 1, VizH = 24;   // the spectrum along the bottom edge: 0 off, 1 bars, 2 round, 3 LED, 4 wave; its height in % of the screen (Viz.cs)
     public int ClockLook, Zoom = 100; public bool Titles;   // the design of the big clock (0 = as the widget style, Clock.Looks), the size of the widgets in % of the usual, names under the widgets
+    public bool Onboarded, SimpleMode = true, LiteGlass, ReducedMotion, CleanDesktop, IpGeoConsent;
+    public bool WinKeyOptIn, AltSpaceOptIn, CornerTrigger; public string PaletteHotkey = "Ctrl+Alt+Y", QuickPanelHotkey = "";
+    public bool ConfigRecoveredFromBackup, ReadFailedWithoutBackup;
     public readonly List<Prof> Profs = new(); public string ProfCur = "", ProfBack = "";   // the profile that is on; where an automatic switch goes back to
     string file; bool fresh; public bool Fresh => fresh;
-    const int Ver = 4;   // 1: made only by the first tests, built again from state.json. 2: places in whole blocks. 3: in half blocks. 4: in steps of Desk.K per block
+    int loadedVer;
+    const int Ver = 5;   // 1: state.json. 2: whole blocks. 3: half blocks. 4: Desk.K steps. 5: Yamato 2.0 schema + safe defaults
 
     static bool B(JsonNode n, bool d) { try { return n == null ? d : n.GetValueKind() == JsonValueKind.True || n.GetValueKind() != JsonValueKind.False && n.GetValueKind() == JsonValueKind.Number && (double)n != 0; } catch (Exception) { return d; } }
     static int I(JsonNode n, int d, int lo, int hi) { try { return n == null ? d : Math.Clamp((int)(double)n, lo, hi); } catch (Exception) { return d; } }
@@ -49,10 +54,32 @@ sealed class Config
 
     public void Load(string dir)
     {
-        file = Path.Combine(dir, "core.json"); JsonObject o = Read(file) ?? Read(file + ".bak");
+        file = Path.Combine(dir, "core.json");
+        ConfigRecoveredFromBackup = false; ReadFailedWithoutBackup = false;
+        bool mainExists = File.Exists(file);
+        JsonObject o = Read(file);
+        if (mainExists && o == null)
+        {
+            try
+            {
+                string corrupt = Path.Combine(dir, $"core.corrupt-{DateTime.UtcNow:yyyyMMddHHmmss}.json");
+                if (File.Exists(corrupt)) corrupt = Path.Combine(dir, $"core.corrupt-{DateTime.UtcNow:yyyyMMddHHmmssfff}.json");
+                File.Copy(file, corrupt, false);
+            }
+            catch (Exception) { }
+            o = Read(file + ".bak");
+            if (o != null) { ConfigRecoveredFromBackup = true; Log.Add("core.json corrupt, recovered from core.json.bak"); }
+            else { ReadFailedWithoutBackup = true; Log.Add("core.json corrupt and no valid backup; refusing silent overwrite"); return; }
+        }
+        else if (!mainExists)
+        {
+            o = Read(file + ".bak");
+            if (o != null) { ConfigRecoveredFromBackup = true; Log.Add("core.json missing, recovered from core.json.bak"); }
+        }
         if (o != null) { Html = S(o["html"], ""); HtmlAuto = B(o["htmlAuto"], false); }
         int ver = o == null ? 0 : I(o["v"], 1, 0, 99);
-        if (ver < 2) { fresh = true; Import(Read(Path.Combine(dir, "state.json")), dir); Dock(null, dir); return; }
+        loadedVer = ver;
+        if (ver < 2) { fresh = true; Import(Read(Path.Combine(dir, "state.json")), dir); Dock(null, dir); DockOn = false; BarOn = false; Onboarded = false; IpGeoConsent = false; WinKeyOptIn = false; AltSpaceOptIn = false; CornerTrigger = false; PaletteHotkey = "Ctrl+Alt+Y"; return; }
         Dock(o["dock"] as JsonObject, dir);
         int bk = ver < 3 ? Desk.K : ver < 4 ? Desk.K / 2 : 1;   // version 2 counted the places in whole blocks, version 3 in half blocks
         En = S(o["lang"], "uk") == "en"; Scene = Scenes.Find(S(o["scene"], "glass")).Key; Own = S(o["own"], ""); Fit = I(o["fit"], 0, 0, 2); Fps = I(o["fps"], 240, 15, 240); Dim = I(o["dim"], 0, 0, 80); Eco = B(o["eco"], true); H12 = B(o["h12"], false); Sec = B(o["sec"], false);
@@ -60,7 +87,24 @@ sealed class Config
         if (o["mon"] is JsonObject m) foreach (var k in m) MonScene[k.Key] = Scenes.Find(S(k.Value, "glass")).Key;
         if (o["tune"] is JsonObject t) foreach (var k in t) if (k.Value is JsonArray a && a.Count >= 4) MonTune(k.Key, a);
         if (o["w"] is JsonArray w) Places.AddRange(PlacesOf(w, bk));
-        Style = I(o["style"], 0, 0, 3); ClockLook = I(o["clk"], 0, 0, 20); Zoom = I(o["zoom"], 100, 80, 125); Titles = B(o["titles"], false); VizStyle = I(o["viz"], 1, 0, 4); VizH = I(o["vizh"], 24, 8, 60); VizPos = I(o["vizp"], 0, 0, 2); VizCol = I(o["vizc"], 0, 0, 3); VizCount = I(o["vizn"], 64, 24, 120); VizGain = I(o["vizg"], 100, 50, 200); VizAlpha = I(o["viza"], 90, 30, 100); VizMirror = B(o["vizm"], true); WallMusic = B(o["wmusic"], false); ProfCur = S(o["pcur"], ""); ProfBack = S(o["pback"], "");
+        Style = I(o["style"], 0, 0, 3); ClockLook = I(o["clk"], 0, 0, 20); Zoom = I(o["zoom"], 100, 80, 125); Titles = B(o["titles"], false); VizStyle = I(o["viz"], 1, 0, 4); VizH = I(o["vizh"], 24, 8, 60); VizPos = I(o["vizp"], 0, 0, 2); VizCol = I(o["vizc"], 0, 0, 3); VizCount = I(o["vizn"], 64, 16, 160); VizGain = I(o["vizg"], 100, 30, 250); VizAlpha = I(o["viza"], 90, 20, 100); VizMirror = B(o["vizm"], true); WallMusic = B(o["wmusic"], false); ProfCur = S(o["pcur"], ""); ProfBack = S(o["pback"], "");
+        if (ver < 5)
+        {
+            Onboarded = true; SimpleMode = true; LiteGlass = false; ReducedMotion = false; CleanDesktop = false;
+            IpGeoConsent = false; WinKeyOptIn = false; AltSpaceOptIn = false; CornerTrigger = false;
+            PaletteHotkey = "Ctrl+Alt+Y"; QuickPanelHotkey = "";
+        }
+        else
+        {
+            Onboarded = B(o["onboarded"], false); SimpleMode = B(o["simple"], true); LiteGlass = B(o["lite"], false); ReducedMotion = B(o["rmotion"], false); CleanDesktop = B(o["clean"], false); IpGeoConsent = B(o["ipgeo"], false);
+            var hk = o["hk"] as JsonObject;
+            PaletteHotkey = S(hk?["pal"] ?? o["hk.pal"], "Ctrl+Alt+Y");
+            QuickPanelHotkey = S(hk?["qp"] ?? o["hk.qp"], "");
+            WinKeyOptIn = B(hk?["win"] ?? o["hk.win"], false);
+            AltSpaceOptIn = B(hk?["altsp"] ?? o["hk.altsp"], false);
+            var qp = o["qp"] as JsonObject;
+            CornerTrigger = B(qp?["corner"] ?? o["qp.corner"], false);
+        }
         if (o["prof"] is JsonArray pl) foreach (JsonNode n in pl) if (n is JsonObject p && S(p["id"], "") != "")
         {
             var f = new Prof { Id = S(p["id"], ""), Name = S(p["n"], "?"), Ico = S(p["ic"], "home"), Tp = S(p["tp"], ""), Scene = S(p["sc"], "glass"), Own = S(p["own"], ""), Pal = S(p["pal"], "scene"), Fit = I(p["fit"], 0, 0, 2), Style = I(p["st"], 0, 0, 3), Dim = I(p["dim"], 0, 0, 80),
@@ -107,7 +151,7 @@ sealed class Config
     /// <summary>the dock: from core.json, or the first time from the web version (state.json "pn" and its pins in dock.json; the ids are the same)</summary>
     /// <summary>the folders of the dock's "Folders" button (paths); the first run fills them with the usual ones</summary>
     public readonly List<string> Dirs = new(); public bool ToolsSeeded;
-    JsonArray DirsJson() { var a = new JsonArray(); foreach (string s in Dirs) a.Add(JsonValue.Create(s)); return a; }
+    JsonArray DirsJson() { var a = new JsonArray(); foreach (string s in Dirs) a.Add((JsonNode)JsonValue.Create(s)); return a; }
     void Dock(JsonObject d, string dir)
     {
         if (d != null)
@@ -118,7 +162,7 @@ sealed class Config
         }
         try
         {
-            if (Read(Path.Combine(dir, "state.json")) is JsonObject s && s["pn"] is JsonObject pn) { DockOn = false; BarOn = B(pn["b"], false); DockAuto = B(pn["a"], false); DockWins = B(pn["w"], true); }
+            if (Read(Path.Combine(dir, "state.json")) is JsonObject s && s["pn"] is JsonObject pn) { DockOn = false; BarOn = false; DockAuto = B(pn["a"], false); DockWins = B(pn["w"], true); }
             if (Read(Path.Combine(dir, "dock.json")) is JsonObject k && k["pins"] is JsonArray l)
             {
                 foreach (JsonNode n in l) { string id = S(n, ""); if (id == "@cc") id = "@set"; if (id == "" || id == "@edit" || Pins.Exists(p => p.Id == id)) continue; Pins.Add(new Pin { Id = id }); }   // names and paths come with the list of programs
@@ -139,8 +183,9 @@ sealed class Config
         try
         {
             En = S(s["uiLang"], "UA") == "EN"; if (s["clk"] is JsonObject c) H12 = B(c["h12"], false);
-            int i = I(s["scene"], -1, -1, 9999) - FirstGl; string[] ids = { "aurora", "liquid", "synth", "nebula", "ocean", "dots", "blackhole", "silk", "lava", "rain", "glass", "dunes", "bokeh", "waves" };
-            if (i >= 0 && i < ids.Length) Scene = ids[i];
+            string[] ids = { "aurora", "liquid", "synth", "nebula", "ocean", "dots", "blackhole", "silk", "lava", "rain", "glass", "dunes", "bokeh", "waves" };
+            if (s["scene"] != null && s["scene"].GetValueKind() == JsonValueKind.String) Scene = Scenes.Find(S(s["scene"], "glass")).Key;
+            else { int i = I(s["scene"], -1, -1, 9999) - FirstGl; if (i >= 0 && i < ids.Length) Scene = ids[i]; }
             if (s["wg"] is JsonObject g && I(g["m"], 0, 0, 9) == 2) { C1 = Col.Hex(S(g["c1"], ""), C1); C2 = Col.Hex(S(g["c2"], ""), C2); Palette = "two"; }
             if (s["gt"] is JsonObject gt && gt["s"] is JsonObject ts) foreach (var k in ts) if (k.Value is JsonObject v)
                 Tunes[Scenes.Find(k.Key).Key] = new Tune { Speed = I(v["sp"], 100, 0, 300) / 100f, Zoom = 1, Sat = I(v["sat"], 100, 0, 200) / 100f, Bright = I(v["br"], 100, 20, 160) / 100f, C1 = Col.White, C2 = Col.White };
@@ -169,6 +214,18 @@ sealed class Config
 
     public void Save()
     {
+        if (ReadFailedWithoutBackup || string.IsNullOrEmpty(file)) return;
+        try
+        {
+            if (loadedVer >= 2 && loadedVer < Ver && File.Exists(file))
+            {
+                string dir = Path.GetDirectoryName(file) ?? ".";
+                string bak = Path.Combine(dir, $"core.backup-v{loadedVer}.json");
+                if (!File.Exists(bak)) File.Copy(file, bak, false);
+                loadedVer = Ver;
+            }
+        }
+        catch (Exception e) { Log.Add("backup before upgrade: " + e.Message); }
         var mon = new JsonObject(); foreach (var k in MonScene) mon[k.Key] = k.Value;
         var tune = new JsonObject(); foreach (var k in Tunes) tune[k.Key] = new JsonArray((int)(k.Value.Speed * 100 + .5f), (int)(k.Value.Zoom * 100 + .5f), (int)(k.Value.Sat * 100 + .5f), (int)(k.Value.Bright * 100 + .5f));
         var w = PlacesJson(Places);
@@ -181,16 +238,64 @@ sealed class Config
         var wxo = new JsonObject { ["city"] = WCity, ["unit"] = WF ? "F" : "C" }; if (!double.IsNaN(WLat)) { wxo["lat"] = WLat; wxo["lon"] = WLon; }
         var q = new JsonArray(); for (int i = 0; i < Tasks.Count; i++) q.Add((JsonNode)JsonValue.Create((Done[i] ? "+" : "-") + Tasks[i]));
         var rem = new JsonArray(); foreach (Rem r in Rems) rem.Add((JsonNode)new JsonArray(r.T, r.D, r.Done));
-        var pins = new JsonArray(); foreach (Pin p in Pins) { if (p.Sys) pins.Add(JsonValue.Create(p.Id)); else if (p.Folder) { var ks = new JsonArray(); foreach (Pin k in p.Kids ?? new()) ks.Add((JsonNode)new JsonArray(k.Id, k.Name, k.Path)); pins.Add((JsonNode)new JsonArray((JsonNode)p.Id, p.Name, p.Path, ks)); } else pins.Add(new JsonArray(p.Id, p.Name, p.Path)); }
+        var pins = new JsonArray(); foreach (Pin p in Pins) { if (p.Sys) pins.Add((JsonNode)JsonValue.Create(p.Id)); else if (p.Folder) { var ks = new JsonArray(); foreach (Pin k in p.Kids ?? new()) ks.Add((JsonNode)new JsonArray(k.Id, k.Name, k.Path)); pins.Add((JsonNode)new JsonArray((JsonNode)p.Id, p.Name, p.Path, ks)); } else pins.Add((JsonNode)new JsonArray(p.Id, p.Name, p.Path)); }
         var dock = new JsonObject { ["on"] = DockOn, ["bar"] = BarOn, ["auto"] = DockAuto, ["wins"] = DockWins, ["mag"] = DockMag, ["hb"] = HideBar, ["hi"] = HideIcons, ["seeded"] = Seeded, ["dsk"] = DeskSeeded, ["tls"] = ToolsSeeded, ["dirs"] = DirsJson(), ["size"] = DockSize, ["look"] = DockLook, ["clear"] = DockClear, ["pins"] = pins };
+        var hk = new JsonObject { ["pal"] = PaletteHotkey, ["qp"] = QuickPanelHotkey, ["win"] = WinKeyOptIn, ["altsp"] = AltSpaceOptIn };
+        var qp = new JsonObject { ["corner"] = CornerTrigger };
         var o = new JsonObject
         {
-            ["v"] = Ver, ["html"] = Html, ["htmlAuto"] = HtmlAuto, ["lang"] = En ? "en" : "uk", ["scene"] = Scene, ["own"] = Own, ["fit"] = Fit, ["fps"] = Fps, ["dim"] = Dim, ["eco"] = Eco, ["h12"] = H12, ["sec"] = Sec, ["music"] = Music, ["glow"] = Glow, ["sync"] = Sync, ["lock"] = Locked, ["pal"] = Palette,
-            ["c1"] = "#" + (C1 & 0xFFFFFF).ToString("x6"), ["c2"] = "#" + (C2 & 0xFFFFFF).ToString("x6"), ["note"] = Note, ["mon"] = mon, ["tune"] = tune, ["w"] = w, ["tasks"] = q, ["rem"] = rem, ["wx"] = wxo, ["dock"] = dock,
+            ["v"] = Ver, ["onboarded"] = Onboarded, ["simple"] = SimpleMode, ["lite"] = LiteGlass, ["rmotion"] = ReducedMotion, ["clean"] = CleanDesktop, ["ipgeo"] = IpGeoConsent,
+            ["html"] = Html, ["htmlAuto"] = HtmlAuto, ["lang"] = En ? "en" : "uk", ["scene"] = Scene, ["own"] = Own, ["fit"] = Fit, ["fps"] = Fps, ["dim"] = Dim, ["eco"] = Eco, ["h12"] = H12, ["sec"] = Sec, ["music"] = Music, ["glow"] = Glow, ["sync"] = Sync, ["lock"] = Locked, ["pal"] = Palette,
+            ["c1"] = "#" + (C1 & 0xFFFFFF).ToString("x6"), ["c2"] = "#" + (C2 & 0xFFFFFF).ToString("x6"), ["note"] = Note, ["mon"] = mon, ["tune"] = tune, ["w"] = w, ["tasks"] = q, ["rem"] = rem, ["wx"] = wxo, ["dock"] = dock, ["hk"] = hk, ["qp"] = qp,
             ["style"] = Style, ["clk"] = ClockLook, ["zoom"] = Zoom, ["titles"] = Titles, ["viz"] = VizStyle, ["vizh"] = VizH, ["vizp"] = VizPos, ["vizc"] = VizCol, ["vizn"] = VizCount, ["vizg"] = VizGain, ["viza"] = VizAlpha, ["vizm"] = VizMirror, ["wmusic"] = WallMusic, ["prof"] = prof, ["pcur"] = ProfCur, ["pback"] = ProfBack
         };
-        try { string t = file + ".tmp"; File.WriteAllText(t, o.ToJsonString()); if (File.Exists(file)) File.Copy(file, file + ".bak", true); File.Move(t, file, true); fresh = false; }
+        try
+        {
+            string t = file + ".tmp";
+            using (var fs = new FileStream(t, FileMode.Create, FileAccess.Write, FileShare.None))
+            using (var sw = new StreamWriter(fs, System.Text.Encoding.UTF8)) { sw.Write(o.ToJsonString()); sw.Flush(); fs.Flush(true); }
+            if (File.Exists(file)) File.Copy(file, file + ".bak", true);
+            File.Move(t, file, true);
+            fresh = false;
+        }
         catch (Exception e) { Log.Add("settings not saved: " + e.Message); }
     }
     public string T(string uk, string en) => En ? en : uk;
+
+    public static bool DetectDefaultEn()
+    {
+        try
+        {
+            string iso = System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName;
+            return !string.Equals(iso, "uk", StringComparison.OrdinalIgnoreCase);
+        }
+        catch (Exception) { return false; }
+    }
+
+    public string BackupInfo()
+    {
+        if (string.IsNullOrEmpty(file)) return "";
+        string bak = file + ".bak";
+        if (!File.Exists(bak)) return "";
+        try { return File.GetLastWriteTime(bak).ToString("yyyy-MM-dd HH:mm"); }
+        catch (Exception) { return ""; }
+    }
+
+    public void ResetDefaults()
+    {
+        Scene = "glass"; Own = ""; Fit = 0; Palette = "scene"; Dim = 0;
+        C1 = 0xFF7C5CFF; C2 = 0xFFFF4F9A;
+        Fps = 240; Eco = true; Glow = true; Sync = true; Music = true; H12 = false; Sec = false; Locked = false;
+        Style = 0; ClockLook = 0; Zoom = 100; Titles = false;
+        VizStyle = 1; VizH = 24; VizPos = 0; VizCol = 0; VizCount = 64; VizGain = 100; VizAlpha = 90; VizMirror = true; WallMusic = false;
+        SimpleMode = true; LiteGlass = false; ReducedMotion = false; CleanDesktop = false;
+        IpGeoConsent = false; WCity = ""; WLat = double.NaN; WLon = double.NaN; WF = false;
+        DockOn = false; BarOn = false; DockAuto = false; DockWins = true; DockMag = true; DockSize = 46; DockLook = 0; DockClear = 55;
+        HideBar = false; HideIcons = false;
+        WinKeyOptIn = false; AltSpaceOptIn = false; CornerTrigger = false;
+        PaletteHotkey = "Ctrl+Alt+Y"; QuickPanelHotkey = "";
+        Places.Clear(); Profs.Clear(); ProfCur = ""; ProfBack = "";
+        MonScene.Clear(); Tunes.Clear();
+        Onboarded = true; ConfigRecoveredFromBackup = false;
+    }
 }

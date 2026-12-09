@@ -10,10 +10,11 @@ sealed class Dev { public string N = "", Icon = Ico.Dot; public int P = -1; publ
 /// <summary>What the widgets show. One quiet thread asks the system, and only for the widgets that are on the desktop.</summary>
 sealed class Data
 {
-    public volatile bool Fresh; readonly App app; readonly Sys sys; readonly Thread th; volatile bool needPc, needNow, needBat, needAct, sleep; readonly AutoResetEvent wake = new(false);
+    public volatile bool Fresh; readonly App app; readonly Sys sys; readonly Thread th; volatile bool needPc, needNow, needBat, needAct, sleep, stopping, paused; readonly AutoResetEvent wake = new(false);
+    public bool IsPaused => paused;
     public float Cpu = -1, Gpu = -1, Ram, Disk; public double RamGb, RamAll, DiskGb, DiskAll; public int CpuT, GpuT, HistAt; public readonly float[] CpuH = new float[40], GpuH = new float[40];
     public volatile List<Dev> Bats = new();
-    public volatile Wx Wx; public volatile bool WxFail; volatile bool needWx; long wxNext; double ipLat = double.NaN, ipLon; string ipCity = "", wxSig = "";
+    public volatile Wx Wx; public volatile bool WxFail; long wxUpdated; public DateTime WxUpdated { get { long t = Volatile.Read(ref wxUpdated); return t == 0 ? default : new DateTime(t); } } volatile bool needWx; long wxNext; double ipLat = double.NaN, ipLon; string ipCity = "", wxSig = "";
     public string Title = "", Artist = "", Source = ""; public bool Playing; public volatile uint ArtA, ArtB;   // Source: the program that plays (its app id); ArtA / ArtB: the colours of the cover (0 = none)
     public double Len, Pos; public long PosAt; volatile Pix art; uint tex; bool noArt; string artKey = "";
 
@@ -27,13 +28,16 @@ sealed class Data
         if (needAct && !act) Usage.Pause(); needAct = act;   // counted only while the widget is on the desktop (also while the monitor is covered: that is when the programs are used)
         if (!th.IsAlive && (pc || now || bat || wx || act || FrontNeed)) try { th.Start(); } catch (ThreadStateException) { }
         if (wakeUp) wake.Set();
-        sys.Music((app.C.WallMusic || app.C.VizStyle > 0 || app.Views.Exists(v => Scenes.Find(app.SceneOf(v)).Key is "dots" or "eq")) && !s && !(app.Battery && app.C.Eco));   // it listens only when something uses the sound: the spectrum, a visualizer scene, or the wish that wallpapers move TickTimer();
+        sys.Music((app.C.WallMusic || app.C.VizStyle > 0 || app.Views.Exists(v => Scenes.Find(app.SceneOf(v)).Key is "dots" or "eq")) && !s && !(app.Battery && app.C.Eco));   // it listens only when something uses the sound: the spectrum, a visualizer scene, or the wish that wallpapers move
+        TickTimer();
     }
+    public void SetPaused(bool p) { if (paused == p) return; paused = p; if (p) sys.Music(false); else wake.Set(); }
     void Work()
     {
         int n = 0; long actAt = 0, frontAt = 0; sys.Begin();
-        while (true)
+        while (!stopping)
         {
+            if (paused) { wake.WaitOne(2000); continue; }
             try
             {
                 if (needAct && Environment.TickCount64 - actAt >= 2900) { actAt = Environment.TickCount64; Activity(); }
@@ -59,12 +63,17 @@ sealed class Data
     /// <summary>the weather every 30 minutes (after a failure again in 5), at once when the place or the unit changes. Only while the widget is on the desktop</summary>
     void Weather()
     {
-        Config c = app.C; string sig = c.WLat + "|" + c.WLon + "|" + c.WF; if (sig != wxSig) { wxSig = sig; wxNext = 0; }
+        Config c = app.C; string sig = c.WLat + "|" + c.WLon + "|" + c.WF + "|" + c.IpGeoConsent; if (sig != wxSig) { wxSig = sig; wxNext = 0; }
         if (Environment.TickCount64 < wxNext) return; wxNext = Environment.TickCount64 + 5 * 60000;
         double lat = c.WLat, lon = c.WLon; string city = c.WCity;
-        if (double.IsNaN(lat) || double.IsNaN(lon)) { if (double.IsNaN(ipLat)) (ipLat, ipLon, ipCity) = Yamato.Wx.Locate(); lat = ipLat; lon = ipLon; city = ipCity; }
+        if (double.IsNaN(lat) || double.IsNaN(lon))
+        {
+            if (!c.IpGeoConsent) { Wx = null; WxFail = false; Fresh = true; return; }
+            if (double.IsNaN(ipLat)) (ipLat, ipLon, ipCity) = Yamato.Wx.Locate();
+            lat = ipLat; lon = ipLon; city = ipCity;
+        }
         if (double.IsNaN(lat)) { WxFail = true; Fresh = true; return; }
-        try { Wx = Yamato.Wx.Fetch(lat, lon, city, c.WF); WxFail = false; wxNext = Environment.TickCount64 + 30 * 60000; }
+        try { Wx = Yamato.Wx.Fetch(lat, lon, city, c.WF); WxFail = false; Volatile.Write(ref wxUpdated, DateTime.Now.Ticks); wxNext = Environment.TickCount64 + 30 * 60000; }
         catch (Exception e) { WxFail = true; Log.Add("weather: " + e.Message); }
         Fresh = true;
     }
@@ -114,13 +123,14 @@ sealed class Data
         if (timerEnd != 0 && TimerLeft <= 0) { timerEnd = 0; timerRest = TimerAll; TimerRing = true; ringAt = Environment.TickCount64; Fresh = true; }
         if (TimerRing && Environment.TickCount64 - ringAt < 8000) sys.Beep();
     }
-    public void Stop() => sys.Music(false);
+    public void Stop() { stopping = true; sys.Music(false); wake.Set(); sys.Dispose(); }
 }
 
 /// <summary>asks the operating system. Everything but Music, Cmd, Seek and Beep is called from the data thread</summary>
 abstract class Sys
 {
     public virtual void Begin() { }
+    public virtual void Dispose() { }
     public abstract void Load(Data d);
     public abstract void Media(Data d);
     public abstract void Cmd(string c);

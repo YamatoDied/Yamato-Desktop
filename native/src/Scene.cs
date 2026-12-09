@@ -19,7 +19,7 @@ static class Music
 }
 
 /// <summary>how the user tuned a scene (the same settings as on the web page: state.gt)</summary>
-struct Tune { public float Speed, Zoom, Sat, Bright, Tint; public uint C1, C2; public static Tune Def => new() { Speed = 1, Zoom = 1, Sat = 1, Bright = 1, C1 = Col.White, C2 = Col.White }; }
+struct Tune { public float Speed, Zoom, Sat, Bright, Tint; public uint C1, C2; public static Tune Def => new() { Speed = 1, Zoom = 1, Sat = 1, Bright = 1, Tint = 0, C1 = Col.White, C2 = Col.White }; }
 
 /// <summary>The living wallpapers: the fragment shaders of app/gl2.js, run by the graphics driver without a browser.</summary>
 static unsafe class Scenes
@@ -129,11 +129,12 @@ static unsafe class Scenes
     /// <summary>a still picture (small pictures in the settings, tests): shared work pictures</summary>
     public static void Render(string key, Target dst, int w, int h, double time, float mx, float my, float day, in Tune t) => Render(key, sHdr, sGlow, dst, w, h, time, mx, my, day, t);
     /// <summary>a whole picture of a scene into dst (w x h): a native scene goes through hdr, the glow and the tone curve</summary>
-    public static void Render(string key, Target hdr, Target[] glow, Target dst, int w, int h, double time, float mx, float my, float day, in Tune t)
+    public static void Render(string key, Target hdr, Target[] glow, Target dst, int w, int h, double time, float mx, float my, float day, in Tune t, bool bloom = true)
     {
         if (!Hdr(key)) { dst.Fit(w, h); dst.Use(); Draw(key, w, h, time, mx, my, day, t); return; }
         hdr.Fit(w, h); hdr.Use(); Draw(key, w, h, time, mx, my, day, t);
-        Post.Bloom(hdr, glow); dst.Fit(w, h); dst.Use(); Post.Resolve(hdr.Tex, glow[0].Tex, w, h, (float)(time % 64));
+        if (bloom) Post.Bloom(hdr, glow);
+        dst.Fit(w, h); dst.Use(); Post.Resolve(hdr.Tex, bloom ? glow[0].Tex : 0, w, h, (float)(time % 64));
     }
 }
 
@@ -188,7 +189,7 @@ static unsafe class Post
     /// <summary>hdr + glow through the tone curve into the bound target (w x h); f: a changing number for the dither</summary>
     public static void Resolve(uint hdr, uint glow, int w, int h, float f)
     {
-        GL.UseProgram(res); GL.Uniform4f(resO, 1f / w, 1f / h, .085f, 0); GL.Uniform1f(resF, f); GL.Bind(1, glow); GL.Bind(0, hdr); Scenes.FullScreen();
+        GL.UseProgram(res); GL.Uniform4f(resO, 1f / w, 1f / h, glow == 0 ? 0f : .085f, 0); GL.Uniform1f(resF, f); GL.Bind(1, glow); GL.Bind(0, hdr); Scenes.FullScreen();
     }
     public static void Blur(Target from, Target[] t, int w, int h)
     {

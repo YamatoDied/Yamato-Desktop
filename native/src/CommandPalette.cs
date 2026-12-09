@@ -1,0 +1,447 @@
+using System;
+using System.Collections.Generic;
+
+namespace Yamato;
+
+/// <summary>Command Palette (580x470 dp, Material L2): independent launcher for commands, math, profiles, apps, and files.</summary>
+sealed class CommandPalette
+{
+    public const float Width = 580, Height = 470, Pad = 24;
+    const float RowH = 42, RowGap = 2, HeadH = 24, ListTop = 76, ListH = Height - ListTop - 38;
+
+    readonly App app; readonly Desk desk; readonly Shell shell; Config C => app.C;
+    double openAt = -100;
+    string query = "", builtSig = "";
+    int sel;
+    float scroll;
+
+    sealed class Entry
+    {
+        public int Group;
+        public string GroupUa = "", GroupEn = "";
+        public string Title = "", Sub = "", Ico = global::Yamato.Ico.Grid, Hint = "";
+        public TApp App;
+        public Action Run;
+        public bool Keep;
+    }
+
+    readonly struct VisualRow
+    {
+        public readonly bool IsHeader;
+        public readonly string Header;
+        public readonly int ItemIndex;
+        public readonly float Y, H;
+        public VisualRow(string header, float y) { IsHeader = true; Header = header; ItemIndex = -1; Y = y; H = HeadH; }
+        public VisualRow(int idx, float y) { IsHeader = false; Header = ""; ItemIndex = idx; Y = y; H = RowH; }
+    }
+
+    List<Entry> items = new();
+    List<VisualRow> visual = new();
+    float contentH;
+
+    public string Query => query;
+    public int Sel => sel;
+    public int HitCount => items.Count;
+    public bool Moving { get; private set; }
+    internal string HitTitle(int i) => i >= 0 && i < items.Count ? items[i].Title : "";
+    internal int HitGroup(int i) => i >= 0 && i < items.Count ? items[i].Group : -1;
+    internal void EnsureBuilt() => Build();
+
+    public CommandPalette(App a, Desk d, Shell s) { app = a; desk = d; shell = s; }
+
+    string L(string uk, string en) => C.T(uk, en);
+
+    public void Open(bool instant = false)
+    {
+        openAt = instant ? app.Now - 1 : app.Now;
+        query = "";
+        sel = 0;
+        scroll = 0;
+        builtSig = "";
+        if (shell.Tasks != null && shell.Tasks.Apps.Count == 0) shell.Tasks.Ask("apps");
+        Files.Warm();
+        Build();
+    }
+
+    public void SetPose(string q, int selected = 0, bool instant = true)
+    {
+        openAt = instant ? app.Now - 1 : app.Now;
+        query = q ?? "";
+        builtSig = "";
+        Build();
+        sel = items.Count > 0 ? Math.Clamp(selected, 0, items.Count - 1) : 0;
+        EnsureVisible();
+    }
+
+    public void Invalidate() => builtSig = "";
+
+    public static (int x, int y, int w, int h) PlaceView(View m)
+    {
+        float sc = m.Scale > 0 ? m.Scale : 1;
+        int vw = (int)MathF.Ceiling((Width + Pad * 2) * sc);
+        int vh = (int)MathF.Ceiling((Height + Pad * 2) * sc);
+        int padPx = (int)MathF.Round(Pad * sc);
+        int wx = m.WW > 0 ? m.WX : m.X, wy = m.WW > 0 ? m.WY : m.Y, ww = m.WW > 0 ? m.WW : m.W, wh = m.WH > 0 ? m.WH : m.H;
+        int cardH = (int)MathF.Round(Height * sc);
+        int cx = wx + (ww - (int)MathF.Round(Width * sc)) / 2;
+        int cy = wy + (int)MathF.Round(MathF.Max(24 * sc, (wh - cardH) * .22f));
+        int vx = Math.Clamp(cx - padPx, m.X, Math.Max(m.X, m.X + m.W - vw));
+        int vy = Math.Clamp(cy - padPx, m.Y, Math.Max(m.Y, m.Y + m.H - vh));
+        return (vx, vy, vw, vh);
+    }
+
+    void Build()
+    {
+        TaskSys T = shell.Tasks;
+        string q = query.Trim();
+        string sig = $"{T?.Apps.Count ?? 0}|{q}|{Files.Gen}|{AppUse.Ver}|{C.Profs.Count}|{C.Scene}|{C.Places.Count}|{C.ProfCur}|{C.CleanDesktop}|{app.BgPaused}|{desk.EditMode}|{C.En}";
+        if (sig == builtSig) return;
+        builtSig = sig;
+
+        var list = new List<Entry>();
+        if (q == "")
+        {
+            list.Add(new Entry { Group = 0, GroupUa = "ШВИДКІ ДІЇ", GroupEn = "QUICK ACTIONS", Title = L("Редагувати стіл", "Edit desktop"), Sub = L("Перетягування та розмір віджетів", "Move & resize widgets"), Ico = Ico.Pen, Hint = L("Дія", "Action"), Run = () => desk.Command("edit") });
+            list.Add(new Entry { Group = 0, GroupUa = "ШВИДКІ ДІЇ", GroupEn = "QUICK ACTIONS", Title = C.CleanDesktop ? L("Показати віджети", "Show widgets") : L("Чистий стіл (сховати віджети)", "Clean desktop (hide widgets)"), Sub = C.CleanDesktop ? L("Повернути віджети на стіл", "Restore desktop widgets") : L("Тимчасово очистити екран", "Temporarily hide widgets"), Ico = Ico.Eye, Hint = L("Дія", "Action"), Run = () => desk.Command("clean") });
+            list.Add(new Entry { Group = 0, GroupUa = "ШВИДКІ ДІЇ", GroupEn = "QUICK ACTIONS", Title = L("Наступні шпалери", "Next wallpaper"), Sub = L("Перемкнути активну сцену", "Cycle active scene"), Ico = Ico.Next, Hint = L("Шпалери", "Wallpaper"), Keep = true, Run = () => { desk.Command("next"); Invalidate(); } });
+            list.Add(new Entry { Group = 0, GroupUa = "ШВИДКІ ДІЇ", GroupEn = "QUICK ACTIONS", Title = L("Центр керування", "Control Center"), Sub = L("Профілі, медіа та швидкі перемикачі", "Profiles, media & quick toggles"), Ico = Ico.Sliders, Hint = L("Панель", "Panel"), Keep = true, Run = () => shell.OpenCenter("qp") });
+
+            int n = 0;
+            foreach (TApp ap in shell.FoundApps(""))
+            {
+                if (n++ >= 4) break;
+                TApp target = ap;
+                list.Add(new Entry { Group = 3, GroupUa = "ЧАСТІ ПРОГРАМИ", GroupEn = "FREQUENT APPS", Title = ap.Name, Sub = L("Запустити програму", "Launch application"), App = ap, Hint = L("Програма", "App"), Run = () => shell.RunApp(target.Path) });
+            }
+        }
+        else
+        {
+            // 1) Math calculator
+            if (q.IndexOfAny("0123456789".ToCharArray()) >= 0 && (q.IndexOfAny(new[] { '+', '*', '/', '×', '÷', '−', '%', '^' }) >= 0 || q.IndexOf('-', 1) >= 0))
+            {
+                double r = Calc.Eval(q);
+                if (!double.IsNaN(r) && !double.IsInfinity(r))
+                {
+                    string s = Calc.Nice(r);
+                    list.Add(new Entry
+                    {
+                        Group = 1, GroupUa = "ОБЧИСЛЕННЯ", GroupEn = "CALCULATOR",
+                        Title = "= " + s,
+                        Sub = L("Enter — продовжити обчислення з цим числом", "Enter to continue calculating from result"),
+                        Ico = Ico.Sum, Hint = "Calc", Keep = true,
+                        Run = () => { query = s.Replace(" ", "").Replace('−', '-'); sel = 0; scroll = 0; Invalidate(); }
+                    });
+                }
+            }
+
+            // 2) Commands, profiles & settings
+            var cmds = new List<(int rank, Entry e)>();
+            void TryCmd(string name, string keys, Entry e)
+            {
+                if (Shell.Fits(name, q, out int r) || Shell.Fits(keys, q, out r) && r <= 1 && (r += 3) > 0) cmds.Add((r, e));
+            }
+            const string gu = "КОМАНДИ Й НАЛАШТУВАННЯ", ge = "COMMANDS & SETTINGS";
+            TryCmd(L("Центр керування", "Control Center"), "quick panel control center швидкі центр", new Entry { Group = 2, GroupUa = gu, GroupEn = ge, Title = L("Центр керування", "Control Center"), Sub = L("Швидкі дії, профілі й медіа", "Quick actions, profiles & media"), Ico = Ico.Sliders, Hint = "QP", Keep = true, Run = () => shell.OpenCenter("qp") });
+            TryCmd(L("Редагувати стіл", "Edit desktop"), "edit редагувати сітка", new Entry { Group = 2, GroupUa = gu, GroupEn = ge, Title = L("Редагувати стіл", "Edit desktop"), Sub = L("Режим перетягування віджетів", "Widget move & resize mode"), Ico = Ico.Pen, Hint = "Ctrl+Alt+E", Run = () => desk.Command("edit") });
+            TryCmd(L("Чистий стіл", "Clean desktop"), "clean hide чистий сховати віджети", new Entry { Group = 2, GroupUa = gu, GroupEn = ge, Title = C.CleanDesktop ? L("Показати віджети", "Show widgets") : L("Чистий стіл (сховати віджети)", "Clean desktop (hide widgets)"), Sub = L("Швидке приховування віджетів", "Quickly hide or restore widgets"), Ico = Ico.Eye, Hint = L("Дія", "Action"), Keep = true, Run = () => { desk.Command("clean"); Invalidate(); } });
+            TryCmd(L("Наступні шпалери", "Next wallpaper"), "next wallpaper наступні шпалери", new Entry { Group = 2, GroupUa = gu, GroupEn = ge, Title = L("Наступні шпалери", "Next wallpaper"), Sub = L("Перемкнути на наступну сцену", "Cycle to the next scene"), Ico = Ico.Next, Hint = L("Дія", "Action"), Keep = true, Run = () => { desk.Command("next"); Invalidate(); } });
+            TryCmd(app.BgPaused ? L("Відновити фон", "Resume background") : L("Пауза фону", "Pause background"), "pause resume wallpaper gpu пауза фон", new Entry { Group = 2, GroupUa = gu, GroupEn = ge, Title = app.BgPaused ? L("Відновити живий фон", "Resume live background") : L("Пауза живого фону", "Pause live background"), Sub = L("Заощадити ресурси відеокарти", "Reduce GPU wallpaper load"), Ico = app.BgPaused ? Ico.Play : Ico.Pause, Hint = L("Дія", "Action"), Keep = true, Run = () => { desk.Command("pausebg"); Invalidate(); } });
+            TryCmd(L("Закріпити віджети", "Lock widgets"), "lock віджети замок", new Entry { Group = 2, GroupUa = gu, GroupEn = ge, Title = C.Locked ? L("Відкріпити віджети", "Unlock widgets") : L("Закріпити віджети", "Lock widgets"), Sub = L("Блокувати випадкове перетягування", "Prevent accidental moves"), Ico = Ico.Lock, Hint = L("Дія", "Action"), Keep = true, Run = () => { desk.Command("lock"); Invalidate(); } });
+            TryCmd(L("Утримати автоперемикання профілів", "Hold profile auto-switch"), "auto hold profile утримати профіль", new Entry { Group = 2, GroupUa = gu, GroupEn = ge, Title = desk.Prof.AutoHold ? L("Увімкнути автопрофілі", "Resume auto profiles") : L("Утримати поточний профіль", "Hold current profile"), Sub = L("Керування правилами профілів", "Pause or resume auto rules"), Ico = Ico.User, Hint = L("Профіль", "Profile"), Keep = true, Run = () => { desk.Prof.ToggleAutoHold(); Invalidate(); } });
+            TryCmd(L("Налаштування Yamato", "Yamato Settings"), "settings config налаштування параметри", new Entry { Group = 2, GroupUa = gu, GroupEn = ge, Title = L("Відкрити налаштування", "Open Settings"), Sub = L("Усі параметри Yamato Desktop", "All Yamato Desktop settings"), Ico = Ico.Gear, Hint = L("Вікно", "Window"), Run = () => desk.Panel.Show() });
+            TryCmd(L("Вимкнути Yamato", "Quit Yamato"), "quit exit вихід закрити", new Entry { Group = 2, GroupUa = gu, GroupEn = ge, Title = L("Вийти з Yamato", "Quit Yamato"), Sub = L("Завершити роботу процесу", "Exit Yamato Desktop"), Ico = Ico.Close, Hint = L("Вихід", "Quit"), Run = () => app.P.Quit = true });
+
+            foreach (var qitem in desk.Prof.QuickItems())
+            {
+                var qi = qitem;
+                TryCmd(qi.Name, L("профіль", "profile") + " " + qi.Name, new Entry
+                {
+                    Group = 2, GroupUa = gu, GroupEn = ge, Title = qi.Name,
+                    Sub = qi.Active ? L("Активний профіль", "Active profile") : L("Перемкнути профіль", "Switch desktop profile"),
+                    Ico = qi.Icon, Hint = L("Профіль", "Profile"),
+                    Run = () => { if (qi.Existing != null) desk.Prof.Go(qi.Existing); else desk.Prof.FromTpl(qi.TplId); }
+                });
+            }
+            foreach (var (id, ico, ua, en, keys) in Shell.Pages)
+            {
+                string pid = id;
+                TryCmd(L(ua, en), keys, new Entry { Group = 2, GroupUa = gu, GroupEn = ge, Title = L(ua, en), Sub = L("Сторінка налаштувань", "Settings page"), Ico = ico, Hint = L("Розділ", "Page"), Run = () => desk.Panel.Show(pid) });
+            }
+            foreach (var d in Scenes.All)
+            {
+                string k = d.Key;
+                TryCmd(C.En ? d.En : d.Ua, L("шпалери", "wallpaper") + " " + d.Key, new Entry { Group = 2, GroupUa = gu, GroupEn = ge, Title = C.En ? d.En : d.Ua, Sub = C.Scene == k ? L("Активні шпалери", "Active wallpaper") : L("Застосувати шпалери", "Apply wallpaper"), Ico = Ico.Picture, Hint = L("Сцена", "Scene"), Keep = true, Run = () => { C.Scene = k; app.Save(); app.Animate(); Invalidate(); } });
+            }
+            foreach (Widget w in Widget.All)
+            {
+                string wk = w.Key; bool on = desk.Has(wk);
+                TryCmd(C.En ? w.En : w.Ua, L("віджет", "widget") + " " + wk, new Entry { Group = 2, GroupUa = gu, GroupEn = ge, Title = C.En ? w.En : w.Ua, Sub = on ? L("На столі · Enter прибере", "On desktop · Enter removes") : L("Немає · Enter додасть", "Enter to add widget"), Ico = w.Icon, Hint = L("Віджет", "Widget"), Keep = true, Run = () => { desk.Toggle(wk); Invalidate(); } });
+            }
+
+            cmds.Sort((x, y) => x.rank - y.rank);
+            int maxCmd = shell.FoundApps(q).Count == 0 ? 10 : 6;
+            for (int i = 0; i < cmds.Count && i < maxCmd; i++) list.Add(cmds[i].e);
+
+            // 3) Apps ranked by AppUse
+            var apps = shell.FoundApps(q);
+            for (int i = 0; i < apps.Count && i < 6; i++)
+            {
+                TApp ap = apps[i];
+                list.Add(new Entry { Group = 3, GroupUa = "ПРОГРАМИ", GroupEn = "APPLICATIONS", Title = ap.Name, Sub = L("Програма Windows", "Application"), App = ap, Hint = L("Запуск", "Launch"), Run = () => shell.RunApp(ap.Path) });
+            }
+
+            // 4) Files from Files.Find
+            foreach (var f in Files.Find(q, 6))
+            {
+                string path = f.p;
+                list.Add(new Entry { Group = 4, GroupUa = "ФАЙЛИ", GroupEn = "FILES", Title = f.n, Sub = f.where, Ico = f.dir ? Ico.Folder : Ico.File, Hint = f.dir ? L("Папка", "Folder") : L("Файл", "File"), Run = () => T?.Launch(path) });
+            }
+        }
+
+        items = list;
+        sel = items.Count > 0 ? Math.Clamp(sel, 0, items.Count - 1) : 0;
+
+        var rows = new List<VisualRow>();
+        float y = 0;
+        int curGroup = -1;
+        for (int i = 0; i < items.Count; i++)
+        {
+            if (items[i].Group != curGroup)
+            {
+                curGroup = items[i].Group;
+                if (rows.Count > 0) y += 4;
+                rows.Add(new VisualRow(L(items[i].GroupUa, items[i].GroupEn), y));
+                y += HeadH;
+            }
+            rows.Add(new VisualRow(i, y));
+            y += RowH + RowGap;
+        }
+        visual = rows;
+        contentH = y;
+        EnsureVisible();
+    }
+
+    void EnsureVisible()
+    {
+        if (items.Count == 0) { scroll = 0; return; }
+        foreach (VisualRow r in visual)
+        {
+            if (r.IsHeader || r.ItemIndex != sel) continue;
+            float topPad = r.ItemIndex == 0 ? 0 : HeadH;
+            if (r.Y - topPad < scroll) scroll = MathF.Max(0, r.Y - topPad);
+            else if (r.Y + r.H > scroll + ListH) scroll = MathF.Max(0, r.Y + r.H - ListH);
+            break;
+        }
+        float maxScroll = MathF.Max(0, contentH - ListH);
+        scroll = Math.Clamp(scroll, 0, maxScroll);
+    }
+
+    public void Draw(View v, Canvas c, Ui ui)
+    {
+        shell.UploadIcons();
+        Build();
+
+        var (a, b) = desk.Colors(v.Mon);
+        double dur = C.ReducedMotion ? .08 : .14;
+        float k = Math.Clamp((float)((app.Now - openAt) / dur), 0, 1);
+        float e = 1 - (1 - k) * (1 - k);
+        Moving = k < 1;
+        if (Moving) v.Slide = true;
+
+        float px = Pad, py = Pad + (C.ReducedMotion ? 0 : (1 - e) * 10);
+        c.Alpha = e;
+        Theme.SurfaceL2(c, px, py, Width, Height, Theme.RadiusOverlay, a, b, C.LiteGlass, C.Glow);
+        ui.Button(c, "cpsheet", px, py, Width, Height, null);
+
+        // Search input box (46 dp)
+        float fx = px + 16, fy = py + 16, fw = Width - 32, fh = 46;
+        c.Rect(fx, fy, fw, fh, Theme.RadiusPanel, Theme.BgBase);
+        c.Line(fx, fy, fw, fh, Theme.RadiusPanel, 1.2f, Theme.BorderFocus);
+        c.Icon(Ico.Search, fx + 14, fy + 14, 18, Theme.AccentCyan);
+
+        string hkText = string.IsNullOrWhiteSpace(C.PaletteHotkey) ? "Ctrl+Alt+Y" : C.PaletteHotkey;
+        float badgeW = query == "" ? c.Measure(hkText, 11, 2) + 18 : 26;
+        float bx = fx + fw - badgeW - 10;
+        float maxText = bx - (fx + 44) - 8;
+
+        if (query == "")
+        {
+            c.Rect(fx + 43, fy + 13, 2, 20, 1, Theme.AccentCyan);
+            c.Text(L("Пошук команд, програм, файлів або 2+2*5…", "Search commands, apps, files, or 2+2*5…"), fx + 48, fy + 28, 14.5f, Theme.InkMuted, 1, 0, maxText);
+            c.Rect(bx, fy + 11, badgeW, 24, 6, Theme.BgSurfaceCard);
+            c.Line(bx, fy + 11, badgeW, 24, 6, 1, Theme.BorderHairline);
+            c.Text(hkText, bx + badgeW / 2, fy + 27, 11, Theme.InkSecondary, 2, 1);
+        }
+        else
+        {
+            float tw = c.Text(query, fx + 44, fy + 28, 14.5f, Theme.InkPrimary, 2, 0, maxText);
+            c.Rect(fx + 45 + MathF.Min(tw, maxText), fy + 13, 2, 20, 1, Theme.AccentCyan);
+            float chv = ui.Button(c, "cpclr", bx - 2, fy + 9, 28, 28, () => { query = ""; sel = 0; scroll = 0; Invalidate(); });
+            c.Dot(bx + 12, fy + 23, 12, Col.A(Theme.BgSurfaceHover, .6f + chv * .4f));
+            c.Icon(Ico.Close, bx + 5, fy + 16, 14, Theme.InkSecondary);
+        }
+
+        c.Rect(px + 16, py + 70, Width - 32, 1, .5f, Theme.BorderHairline);
+
+        // Grouped results viewport
+        float lx = px + 14, ly = py + ListTop, lw = Width - 28;
+        c.Clip(lx, ly, lw, ListH);
+        if (items.Count == 0)
+        {
+            c.Text(L("Нічого не знайдено", "Nothing found"), px + Width / 2, ly + ListH * .44f, 15, Theme.InkPrimary, 2, 1);
+            c.Text(L("Спробуйте команду, ім'я програми чи вираз (18*4)", "Try a command, app name, or expression (18*4)"), px + Width / 2, ly + ListH * .54f, 12, Theme.InkMuted, 1, 1);
+        }
+        else
+        {
+            foreach (VisualRow r in visual)
+            {
+                float ry = ly + r.Y - scroll;
+                if (ry + r.H < ly || ry > ly + ListH) continue;
+                if (r.IsHeader)
+                {
+                    c.Text(r.Header, lx + 8, ry + 16, 10.5f, Theme.InkMuted, 2, 0, lw - 16, 1.0f);
+                    continue;
+                }
+                int idx = r.ItemIndex;
+                Entry it = items[idx];
+                bool selected = idx == sel;
+                float hv = ui.Button(c, "cp" + idx, lx, ry, lw - 6, RowH, () => Activate(idx));
+                if (selected || hv > 0)
+                {
+                    c.Rect(lx, ry, lw - 6, RowH, Theme.RadiusRow, selected ? Theme.AccentCyanSoft : Theme.BgSurfaceHover);
+                    if (selected) c.Line(lx, ry, lw - 6, RowH, Theme.RadiusRow, 1, Theme.AccentCyan);
+                }
+
+                if (it.App != null)
+                {
+                    uint tex = shell.AppTex(it.App);
+                    if (tex != 0) shell.DrawAppIcon(c, it.App.Id, tex, lx + 8, ry + 6, 30);
+                    else
+                    {
+                        c.Grad(lx + 8, ry + 6, 30, 30, 8, Col.Mix(a, Theme.BgBase, .3f), Theme.BgSurfaceCard, 60);
+                        c.Text(it.Title.Substring(0, 1).ToUpperInvariant(), lx + 23, ry + 26, 14, Theme.InkPrimary, 3, 1);
+                    }
+                }
+                else
+                {
+                    c.Rect(lx + 8, ry + 6, 30, 30, 8, selected ? Col.A(Theme.AccentCyan, .24f) : Theme.BgSurfaceSubtle);
+                    c.Icon(it.Ico, lx + 15, ry + 13, 16, selected ? Theme.AccentCyan : Theme.InkSecondary);
+                }
+
+                float hintW = it.Hint != "" ? Math.Clamp(c.Measure(it.Hint, 10.5f, 2) + 16, 40, 96) : 0;
+                float titleW = lw - 60 - (hintW > 0 ? hintW + 12 : 12);
+                c.Text(it.Title, lx + 48, ry + 19, 13.5f, Theme.InkPrimary, selected ? 2 : 1, 0, titleW);
+                c.Text(it.Sub, lx + 48, ry + 34, 11.2f, Theme.InkSecondary, 1, 0, titleW);
+                if (hintW > 0)
+                {
+                    float hx = lx + lw - 12 - hintW;
+                    c.Rect(hx, ry + 10, hintW, 22, 6, selected ? Col.A(Theme.AccentCyan, .2f) : Theme.BgSurfaceCard);
+                    c.Text(it.Hint, hx + hintW / 2, ry + 25, 10.5f, selected ? Theme.AccentCyan : Theme.InkMuted, 2, 1, hintW - 8);
+                }
+            }
+        }
+        c.NoClip();
+
+        // Scroll indicator
+        if (contentH > ListH)
+        {
+            float th = MathF.Max(28, ListH * (ListH / contentH));
+            float ty = ly + (ListH - th) * (scroll / (contentH - ListH));
+            c.Rect(px + Width - 10, ly, 3, ListH, 1.5f, Theme.BorderHairline);
+            c.Rect(px + Width - 10, ty, 3, th, 1.5f, Theme.AccentCyan);
+        }
+
+        // Footer
+        float fty = py + Height - 36;
+        c.Rect(px + 16, fty, Width - 32, 1, .5f, Theme.BorderHairline);
+        string left = items.Count + " " + L("результатів", "results") + (Files.Busy ? L(" · індексація…", " · scanning files…") : "");
+        c.Text(left, px + 18, fty + 22, 11.2f, Theme.InkMuted, 1, 0, 210);
+        c.Text(L("↑↓ вибір · Tab секція · Enter запуск · Esc закрити", "↑↓ pick · Tab section · Enter run · Esc close"), px + Width - 18, fty + 22, 11.2f, Theme.InkMuted, 1, 2, 340);
+
+        c.Alpha = 1;
+        app.P.Shape(v, new[] { Pad, Pad, Width, Height });
+    }
+
+    void JumpSection()
+    {
+        if (items.Count <= 1) return;
+        int curGroup = items[sel].Group;
+        for (int step = 1; step <= items.Count; step++)
+        {
+            int idx = (sel + step) % items.Count;
+            if (items[idx].Group != curGroup)
+            {
+                sel = idx;
+                EnsureVisible();
+                return;
+            }
+        }
+    }
+
+    void Activate(int idx)
+    {
+        if (idx < 0 || idx >= items.Count) return;
+        sel = idx;
+        Entry hit = items[idx];
+        if (!hit.Keep) shell.CloseCenter();
+        hit.Run?.Invoke();
+    }
+
+    public void Input(View v, Ui ui, Ev e, float x, float y, int n)
+    {
+        switch (e)
+        {
+            case Ev.Char:
+                if (n == 8)
+                {
+                    if (query.Length > 0) query = query.Substring(0, query.Length - 1);
+                    sel = 0; scroll = 0; Invalidate();
+                }
+                else if (n == 13)
+                {
+                    Build();
+                    if (items.Count > 0) Activate(sel);
+                }
+                else if (n >= 32 && query.Length < 80)
+                {
+                    query += (char)n;
+                    sel = 0; scroll = 0; Invalidate();
+                }
+                break;
+
+            case Ev.Key:
+                Build();
+                switch (n)
+                {
+                    case 6: shell.CloseCenter(); return;
+                    case 11: JumpSection(); break;
+                    case 7: if (items.Count > 0) { sel = Math.Clamp(sel - 1, 0, items.Count - 1); EnsureVisible(); } break;
+                    case 8: if (items.Count > 0) { sel = Math.Clamp(sel + 1, 0, items.Count - 1); EnsureVisible(); } break;
+                    case 3: sel = 0; EnsureVisible(); break;
+                    case 4: sel = Math.Max(0, items.Count - 1); EnsureVisible(); break;
+                    case 9: if (items.Count > 0) { sel = Math.Max(0, sel - 6); EnsureVisible(); } break;
+                    case 10: if (items.Count > 0) { sel = Math.Min(items.Count - 1, sel + 6); EnsureVisible(); } break;
+                }
+                break;
+
+            case Ev.Leave:
+                if (n == 2) shell.CloseCenter();
+                else ui.Leave();
+                break;
+            case Ev.Move:
+                ui.Move(x, y);
+                app.P.Cursor(ui.Hot != "" && ui.Hot != "cpsheet" ? 1 : 0);
+                break;
+            case Ev.Down:
+                ui.Press(x, y);
+                break;
+            case Ev.Up:
+                ui.Release(x, y);
+                break;
+            case Ev.Wheel:
+                if (contentH > ListH)
+                    scroll = Math.Clamp(scroll - n * 36, 0, MathF.Max(0, contentH - ListH));
+                break;
+        }
+    }
+}

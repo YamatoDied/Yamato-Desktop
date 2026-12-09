@@ -1,0 +1,226 @@
+# Yamato Desktop 2.0 — Поточний статус проєкту (`CURRENT_STATUS_2.0`)
+
+**Останнє оновлення:** 2026-12-09  
+**Активна гілка:** `yamato-2.0`  
+**Поточна фаза:** **Stage 9 (Linux stabilization: код, скрипти, офлайн L0 `linux-x64` та 84/84 L1, чесна документація) — ЗАВЕРШЕНО (у межах Windows-хоста; живий Linux L4 очікує реальну Linux-сесію)** + **перезібрано Windows staging RC1 (`native/out/staging/`)**. Очікується підтвердження власника щодо запуску L4-перевірки на реальній Linux-машині/VM або фіксації/публікації RC1.
+
+---
+
+## 1. Завершені етапи
+
+- **Stage 0 — Технічний аудит і baseline:** **ЗАВЕРШЕНО**  
+  - Звіти: [AI_AUDIT_2.0.md](AI_AUDIT_2.0.md), [FEATURE_STATUS_2.0.md](FEATURE_STATUS_2.0.md), [TEST_BASELINE_2.0.md](TEST_BASELINE_2.0.md).
+- **Stage 1 — Product Vision, Design System, UX & 1:1 Concept Screens:** **ЗАВЕРШЕНО ТА ПОГОДЖЕНО**  
+  - Документи: [PRODUCT_VISION_2.0.md](PRODUCT_VISION_2.0.md), [DESIGN_SYSTEM_2.0.md](DESIGN_SYSTEM_2.0.md), [UX_FLOWS_2.0.md](UX_FLOWS_2.0.md), [CONCEPT_SCREENS_2.0.md](CONCEPT_SCREENS_2.0.md), [IMPLEMENTATION_MAPPING_2.0.md](IMPLEMENTATION_MAPPING_2.0.md).  
+  - Макети 1:1: [concept-desktop.svg](concepts/concept-desktop.svg), [concept-command-center.svg](concepts/concept-command-center.svg), [concept-settings.svg](concepts/concept-settings.svg).
+- **Stage 2 — Release & Config Foundation:** **ЗАВЕРШЕНО** (специфікації: [CONFIG_MIGRATION_2.0.md](CONFIG_MIGRATION_2.0.md), [BUILD_AND_RELEASE_2.0.md](BUILD_AND_RELEASE_2.0.md)).
+  - **Крок 2.1 (Безпека Shell, Safe Mode, `--guard`):**
+    - У [WinInput.cs](../native/src/WinInput.cs) перехоплення клавіші `Win` (`0x5B/0x5C`) і `Alt+Space` вимкнені за замовчуванням (`WinKeyOptIn = false`, `AltSpaceOptIn = false`); додано реєстрацію та перевірку конфліктів глобальних хоткеїв (`RegisterHotKey` для `Ctrl+Alt+Y` і Quick Panel), блокування у повноекранному режимі (`FullInFront()`), а в `--safe` глобальні хуки миші/клавіатури не запускаються.
+    - У [Program.cs](../native/src/Program.cs), [App.cs](../native/src/App.cs), [Scene.cs](../native/src/Scene.cs), [Shell.cs](../native/src/Shell.cs), [Desk.cs](../native/src/Desk.cs) реалізовано `--safe` (без хуків, без Dock/Top Bar, без `Post.Blur` та `Bloom`, обмеження `30 FPS`) і crash-marker `boot.lock` (автоматичний перехід у Safe Mode після `>= 2` підряд падінь на старті; зняття після 60 с стабільної роботи або при чистому виході).
+    - У [WinTasks.cs](../native/src/WinTasks.cs) та [WinOver.cs](../native/src/WinOver.cs) посилено `--guard <pid>`: фіксація активних AppBar у реєстрі (`AppBars`), автоматичний запуск `--guard` при приховуванні панелі/іконок або створенні AppBar, зняття завислих AppBar (`SHAppBarMessage(ABM_REMOVE)`) і відновлення taskbar/іконок при аварійному завершенні.
+  - **Крок 2.2 (`Config.cs` v5, міграції, бекапи, `IL2026`):**
+    - У [Config.cs](../native/src/Config.cs) схему переведено на `Ver = 5` із новими полями (`Onboarded`, `SimpleMode`, `LiteGlass`, `ReducedMotion`, `CleanDesktop`, `IpGeoConsent = false`, `PaletteHotkey = "Ctrl+Alt+Y"`, `QuickPanelHotkey`, `WinKeyOptIn = false`, `AltSpaceOptIn = false`, `CornerTrigger = false`).
+    - У [Data.cs](../native/src/Data.cs) примусово заборонено IP-геолокацію без `IpGeoConsent == true`.
+    - Реалізовано `core.backup-v{old}.json` перед першим збереженням після апгрейду, карантин битого `core.json` (`core.corrupt-*`) + fallback на `.bak`, захист `ReadFailedWithoutBackup`, атомарний запис `.tmp` з `Flush(true)`, узгоджені межі `VizCount` (`16..160`), `VizGain` (`30..250`), `VizAlpha` (`20..100`).
+    - Повністю прибрано `IL2026` у `Config.cs` та додано L1 self-test `--test-config` у [Test.cs](../native/src/Test.cs).
+  - **Крок 2.3 (Дефекти аудиту, ізоляція логів, попередження компіляції):**
+    - У [WinSys.cs](../native/src/WinSys.cs) і [Test.cs](../native/src/Test.cs) виправлено `WinSys.Front()` для порожнього фокусу (`GetForegroundWindow() == 0`) та екрана блокування без хибного `exit 1` у `--sys`.
+    - Ізольовано логи `--text`, `--test-config`, `--shot`, `--desk`, `--sys` від робочого `%LOCALAPPDATA%\YamatoDesktop\core.log` ([App.cs](../native/src/App.cs), [Test.cs](../native/src/Test.cs), [Program.cs](../native/src/Program.cs) з UTF-8 виводом).
+    - Усунуто `CS0649` / `CS0414` у [Scene.cs](../native/src/Scene.cs), [Panel.cs](../native/src/Panel.cs) і [Wayland.cs](../native/src/Wayland.cs).
+  - **Крок 2.4 (Канонічна збірка, staging та інсталятор):**
+    - Вирівняно версії `2.0.0.0` у [native/app.manifest](../native/app.manifest) і [native/YamatoCore.csproj](../native/YamatoCore.csproj).
+    - Оновлено [native/build.bat](../native/build.bat) під staging-вихід `native/out/staging/win-x64` із підтримкою `--skip-tests` та `setup`; додано кореневу точку входу [build-native.bat](../build-native.bat); архівні legacy-скрипти перенесено в `extras/legacy/` із deprecation-заглушкою в [Build.bat](../Build.bat).
+    - Оновлено [extras/Build-Installer.iss](../extras/Build-Installer.iss) під `YamatoCore.exe` (UA/EN, без вимоги Edge/Chrome, upgrade поверх 1.4/1.5 зі збереженням даних користувача, відновлення Windows Shell при uninstall).
+  - **Фактичні результати перевірок (2026-12-08):**
+    - `cmd /c build-native.bat` → `exit 0` (`native/out/staging/win-x64/YamatoCore.exe`, `ProductVersion 2.0.0+...`, `FileVersion 2.0.0.0`); **0 помилок**, **0 `IL2026`**, **0 `CS0649`**, **0 `CS0414`**.
+    - `--text` → `exit 0` (10/10 `OK`).
+    - `--test-config` → `exit 0` (11/11 `OK`: `state.json`, `v2`, `v3`, `v4`, `core.backup-v*`, `Viz*` межі, карантин і fallback з `.bak`).
+    - `--shot "%TEMP%\yamato-core-test"` → `exit 0` (усі 21 сцена `OK`, без помилок).
+    - `--sys` → `exit 0` (`in front 1 ms: the desktop`, `OK`).
+    - `--desk "%TEMP%\yamato-stage2-desk"` → `exit 0` (`gl error 0, layout problems 0`).
+    - Робочий `%LOCALAPPDATA%\YamatoDesktop\core.log` не змінювався (`log_unchanged=True`).
+    - Наявність Inno Setup 6 (`ISCC.exe`): знайдено (`iscc_found=True`); тестовий staging-інсталятор не збирався й не публікувався без дозволу власника. Живе середовище та L4/L5 інсталятор/uninstall/crash-тести ще не запускалися.
+- **Stage 3 — Design System у коді:** **ЗАВЕРШЕНО** (специфікації: [DESIGN_SYSTEM_2.0.md](DESIGN_SYSTEM_2.0.md), [CONCEPT_SCREENS_2.0.md](CONCEPT_SCREENS_2.0.md), [IMPLEMENTATION_MAPPING_2.0.md](IMPLEMENTATION_MAPPING_2.0.md)).
+  - **Крок 3.1 (`Theme.cs`):**
+    - Створено [Theme.cs](../native/src/Theme.cs) із `PaletteTheme` / `Theme.Cur` (`GraphiteDark` як базова палітра `Yamato Graphite` під майбутню світлу тему): поверхні `BgVoid..BgSurfacePressed`, акценти `AccentCyan`/`AccentViolet` + `AdaptiveAccent` і `InkOn`, текст/контури `InkPrimary..BorderFocus`, статуси `StatusOk`/`StatusWarn`/`StatusError`, відступи `Sp1..Sp8`, радіуси `RadiusWidget` (`20`, `WidgetRadius`), `RadiusOverlay` (`16`), `RadiusPanel` (`12`), `RadiusRow` (`10`), `RadiusCard` (`8`), та ролі типографіки `TypeHero..TypeMicro`.
+  - **Крок 3.2 (Графітове тонування скла та `Lite Glass`):**
+    - У [Canvas.cs](../native/src/Canvas.cs) додано опційний параметр `uint tint = 0` у `Canvas.Glass(...)` та змішування тону в шейдері `Canvas.FS` (`k == 4`), що дає холодний графіт (`#10151F`) без додаткових draw-викликів.
+    - У [Theme.cs](../native/src/Theme.cs) реалізовано `SurfaceL1` (L1 `Matte Canvas Glass` із кутовим сяйвом `<= 14%`, `1 px` `BorderHairline` та fallback-градієнтом `#D8111620 -> #CC0D121A` для `LiteGlass`) і `SurfaceL2` (L2 `Command Surface` для `Peek`, `Toast`, `Menu`).
+    - У [Look.cs](../native/src/Look.cs) оновлено `Style = 0` (`Yamato Graphite`, `Round(0) = 0.116f`, `Ink` через `AdaptiveAccent`, `Card` із `liteGlass`), збережено пресети сумісності `1..3` (`iOS`, `Pixel`, `Nothing`) із підтримкою `liteGlass`.
+    - У [App.cs](../native/src/App.cs) при `C.LiteGlass || SafeMode` пропускається `Post.Blur` і у `Canvas.Draw(...)` / `FrameOver(...)` передається `v.Scene.Tex` замість `Blur[1].Tex`.
+  - **Крок 3.3 (`Reduced Motion` та уніфікація контролів):**
+    - У [Ui.cs](../native/src/Ui.cs), [App.cs](../native/src/App.cs), [Desk.cs](../native/src/Desk.cs) і [Panel.cs](../native/src/Panel.cs) реалізовано `C.ReducedMotion`: миттєві переходи hover/press у `Ui.Step`, без зсуву у `PeekDraw`/`Toast`, прискорені переміщення по сітці (`dt * 28`) та перемикання стеків (`dt * 26`), миттєвий скрол у `Panel`, скорочений `App.Animate`. Додано іконки `Ico.Lock` та `Ico.Warn`.
+    - У [Theme.cs](../native/src/Theme.cs) реалізовано уніфіковані 7-станові контролі (`Head`, `Button`, `Row`, `Chip`, `Switch`, `Pick`, `Slide`, `EmptyState`, `ErrorState`).
+    - У [Panel.cs](../native/src/Panel.cs) переведено фон вікна (`BgBase`), бічну панель (`BgVoid`, індикатор `3×20 dp` + `AccentCyanSoft`), поле вводу та базові контролі (`Head`, `Switch`, `Pick`, `Slide`, `Chip`, `Button`) на токени `Theme`.
+    - У [native/build.bat](../native/build.bat) виправлено CRLF-переноси рядків (усунуто помилку `goto :after_tests` при `--skip-tests`); у [Program.cs](../native/src/Program.cs) і [Test.cs](../native/src/Test.cs) додано `--lite` для перевірки `--desk` у режимі `LiteGlass + ReducedMotion`.
+  - **Фактичні результати перевірок (2026-12-08):**
+    - `cmd /c build-native.bat` → `exit 0` (`native/out/staging/win-x64/YamatoCore.exe`); **0 помилок**, **0 `IL2026`**, **0 `CS0649`**, **0 `CS0414`**.
+    - `--text` → `exit 0` (10/10 `OK`).
+    - `--test-config` → `exit 0` (11/11 `OK`).
+    - `--shot "%TEMP%\yamato-core-test"` → `exit 0` (усі 21 сцена `OK`).
+    - `--sys` → `exit 0` (`in front 2 ms: the desktop`, `OK`).
+    - `--desk "%TEMP%\yamato-stage3-desk"` → `exit 0` (`gl error 0, layout problems 0`).
+    - `--desk "%TEMP%\yamato-stage3-desk-lite" --lite` (`LiteGlass = true`, `ReducedMotion = true`) → `exit 0` (`gl error 0, layout problems 0`).
+    - Візуально перевірено згенеровані скріншоти (`desk0.png`, `yamato-stage3-desk-lite/desk0.png`, `panel-look.png`, `more-wx.png`).
+    - Робочий `%LOCALAPPDATA%\YamatoDesktop\core.log` не змінювався (`log_unchanged=True`).
+- **Stage 4 — Desktop Canvas і віджети:** **ЗАВЕРШЕНО (L1–L3)** (специфікації: [UX_FLOWS_2.0.md](UX_FLOWS_2.0.md), [DESIGN_SYSTEM_2.0.md](DESIGN_SYSTEM_2.0.md), [CONCEPT_SCREENS_2.0.md](CONCEPT_SCREENS_2.0.md), [IMPLEMENTATION_MAPPING_2.0.md](IMPLEMENTATION_MAPPING_2.0.md)).
+  - **Крок 4.1 (`Normal` / `Edit Mode`, динамічний `Bottom` + `WorkArea`, `Clean Desktop`):**
+    - У [Desk.cs](../native/src/Desk.cs) замінено фіксований `Bottom = 84` на `BottomOf(dockOn)` (`26 dp` без Dock / `84 dp` з Dock) та додано врахування `WorkArea` (`WX, WY, WW, WH`) у `GridOf(v, dockOn)` і `Toast(...)`.
+    - Розділено **Normal Mode** і **Edit Mode** (`editMode`, `SetEditMode`, `Tidy`, `DrawEditBar`, `DrawEditPicker`): у Normal Mode випадковий drag вимкнений; в Edit Mode показується сітка блоків, рамки віджетів, кнопки видалення (з 6 с Undo-пігулкою) й ресайз за кутову ручку (клік перемикає розміри, drag показує preview блоків), верхня панель (`Додати віджет` / `Вирівняти` / `Готово`) та 3-колонковий швидкий пікер.
+    - Реалізовано `CleanDesktop` (`SetCleanDesktop`, команда `"clean"`): приховує віджети й зупиняє зайвий polling без видалення `C.Places`. Інтегровано команди `"edit"` / `"clean"` у [WinInput.cs](../native/src/WinInput.cs) (меню трею та глобальний хоткей `Ctrl+Alt+E`), [App.cs](../native/src/App.cs), [Panel.cs](../native/src/Panel.cs) і [Shell.cs](../native/src/Shell.cs).
+  - **Крок 4.2 (Cooldown у Smart Stacks, виправлення таймера та `--test-desk`):**
+    - У [Data.cs](../native/src/Data.cs) виправлено виклик `TickTimer()` (був випадково закоментований) та додано потокобезпечний `WxUpdated`.
+    - У [Config.cs](../native/src/Config.cs) і [Desk.cs](../native/src/Desk.cs) додано `StackCooldown = 15.0` с, детермінований вибір `SmartWant`/`StepSmart` (`timer > rem > now > wx`), ручну паузу автовибору `SmartHold` при прокрутці колесом та візуальні індикатори `Auto`/`Locked` у `Desk.Stack` та контекстному меню стопки.
+    - У [Test.cs](../native/src/Test.cs), [Program.cs](../native/src/Program.cs) і [native/build.bat](../native/build.bat) додано L1 self-test `--test-desk` (19 перевірок без OpenGL).
+  - **Крок 4.3 (Ручне місто в `Weather` та уніфікація 14 віджетів):**
+    - У [Weather.cs](../native/src/Weather.cs) і [Panel.cs](../native/src/Panel.cs) реалізовано пошук міста через Open-Meteo Geocoding API за явним запитом (`GeoCity`, `ParseGeo`, `SearchCity`, `wid:wx` пошук і скидання, перемикач `IpGeoConsent` вимкнений за замовчуванням) і чесні 3 стани (`Місто не вибрано` / `Погода недоступна` / `Оновлюю прогноз…`).
+    - У [Widgets.cs](../native/src/Widgets.cs), [Widgets2.cs](../native/src/Widgets2.cs), [Weather.cs](../native/src/Weather.cs) і [Activity.cs](../native/src/Activity.cs) уніфіковано падінги (`16 dp` для `1×1`, `20 dp` для більших), семантичні токени `Theme`, `Draw.Empty` / `Draw.Error`, `TextT` для динамічних чисел, чесне `–` для недоступного датчика в `Pc`, обробку `Помилка`/`Error` в `Calc` та `Empty`-стан для `Act`.
+  - **Крок 4.4 (Розширені headless-перевірки Stage 4):**
+    - У [Test.cs](../native/src/Test.cs) додано візуальні сценарії `stage4-edit.png`, `stage4-edit-picker.png`, `stage4-clean.png`, `stage4-en.png`, `stage4-empty-en.png`, `stage4-dpi150.png`, `stage4-dpi200.png`.
+  - **Фактичні результати перевірок (2026-12-09):**
+    - `cmd /c "C:\Users\yamat\Desktop\YamatoDesktop\build-native.bat"` → `exit 0` (`native/out/staging/win-x64/YamatoCore.exe`); **0 помилок**, **0 `IL2026`**, **0 `CS0649`**, **0 `CS0414`**.
+    - `--text` → `exit 0` (10/10 `OK`).
+    - `--test-config` → `exit 0` (11/11 `OK`).
+    - `--test-desk` → `exit 0` (19/19 `OK`).
+    - `--shot "%TEMP%\yamato-core-test"` → `exit 0` (усі 21 сцена `error 0`, `OK`).
+    - `--sys` → `exit 0` (`OK`).
+    - `--desk "%TEMP%\yamato-stage4-desk"` → `exit 0` (`gl error 0, layout problems 0`).
+    - `--desk "%TEMP%\yamato-stage4-desk-lite" --lite` → `exit 0` (`gl error 0, layout problems 0`).
+    - Візуально перевірено PNG (`desk0.png`, `desk2.png`, `stage4-edit.png`, `stage4-edit-picker.png`, `stage4-clean.png`, `stage4-en.png`, `stage4-dpi150.png`, `more-wx.png`, `stack-0.png`, `panel-wid-wx.png` та `--lite` скріншоти); робочий `%LOCALAPPDATA%\YamatoDesktop\core.log` не змінювався (`Length = 81396`, `2026-12-08 20:05:39 UTC`).
+    - Примітка: L4 жива взаємодія мишею/клавіатурою на реальному Windows Desktop для Edit Mode / Clean Desktop / `Ctrl+Alt+E` та живий мережевий виклик Open-Meteo Geocoding API ще не запускалися.
+- **Stage 5 — Command Center (`QuickPanel`, `CommandPalette`, декомпозиція `Shell.cs`):** **ЗАВЕРШЕНО (L1–L3)** (специфікації: [UX_FLOWS_2.0.md](UX_FLOWS_2.0.md), [DESIGN_SYSTEM_2.0.md](DESIGN_SYSTEM_2.0.md), [CONCEPT_SCREENS_2.0.md](CONCEPT_SCREENS_2.0.md), [IMPLEMENTATION_MAPPING_2.0.md](IMPLEMENTATION_MAPPING_2.0.md)).
+  - **Крок 5.1 (Декомпозиція `Shell.cs` і незалежність від Dock / Top Bar):**
+    - У [Shell.cs](../native/src/Shell.cs) виділено самостійне overlay-вікно `Center` та окремі компоненти `Quick` ([QuickPanel.cs](../native/src/QuickPanel.cs)) і `Palette` ([CommandPalette.cs](../native/src/CommandPalette.cs)), які відкриваються незалежно від `DockOn` і `BarOn` (`DockOn = false`, `BarOn = false` залишаються вимкненими за замовчуванням).
+    - У [App.cs](../native/src/App.cs) та [Desk.cs](../native/src/Desk.cs) додано `BgPaused`, брудний перерахунок `Shell.Center`, оновлення медіа-ключа `"now"` за відкритої Quick Panel та обробку команд `"quickpanel"`, `"palette"`, `"pausebg"`.
+  - **Крок 5.2 (`QuickPanel`, `Profiles` і системний трей):**
+    - У [Profiles.cs](../native/src/Profiles.cs) додано `AutoHold`, фіксацію причини автоперемикання (`LastAuto`, `LastReason`), `StatusText()` і `QuickItems()` для 2×2 контекстних профілів.
+    - Створено [QuickPanel.cs](../native/src/QuickPanel.cs) (`380×560 dp` + `24 dp` поле тіні на базі `Theme.SurfaceL2`): шапка (статус профілю + `AutoHold` + переходи в Command Palette і Settings), 2×2 контекстні профілі, 2×2 дії столу (`Редагувати стіл`, `Сховати/Показати віджети`, `Наступні шпалери`, `Пауза фону`), SMTC міні-картка медіа + майстер-гучність і вбудований вибір аудіовиходу (`T.Outs`), підвал зі статусом монітора/режиму і посиланням у Налаштування.
+    - У [WinInput.cs](../native/src/WinInput.cs) лівий клік іконки трею відкриває `"quickpanel"` (з fallback на `Panel.Show()` у `--safe`), додано пункти трею `Центр керування` і `Палітра команд (Ctrl+Alt+Y)`; опційний кутовий тригер (`CornerTrigger = false` за замовчуванням) активується лише при явному ввімкненні після `0.28 с` утримання курсора.
+  - **Крок 5.3 (`CommandPalette` і глобальні хоткеї):**
+    - Створено [CommandPalette.cs](../native/src/CommandPalette.cs) (`580×470 dp` + `24 dp` поле тіні на базі `Theme.SurfaceL2`): фокусне поле пошуку `46 dp` (бейджик `Ctrl+Alt+Y`, кирилиця, миттєвий калькулятор `Calc.Eval`), порожній запит (4 швидкі дії + 4 часті програми), групована видача (`Обчислення`, `Команди й налаштування`, `Програми` з рейтингом `AppUse`, `Файли` з `Files.Find`) та повна клавіатурна навігація (`↑`/`↓`, `Tab` перехід між секціями, `Home`/`End`, `PgUp`/`PgDn`, `Enter`, `Esc`).
+    - У [WinInput.cs](../native/src/WinInput.cs) додано `Tab` (`0x09 -> 11`), фільтрацію клавіатури для Quick Panel (перехоплює лише `Esc`) та незалежний запуск `Ctrl+Alt+Y` (`Alt+Space` і `Win` залишаються `false` opt-in та вимкнені у `SafeMode` і `FullInFront()`).
+  - **Крок 5.4 (Headless L1–L3 тести Command Center):**
+    - У [Test.cs](../native/src/Test.cs), [Program.cs](../native/src/Program.cs) і [native/build.bat](../native/build.bat) додано `--test-shell` (14 перевірок `FakeOverPlatform`: незалежність від Dock/Bar, геометрія `380×560` / `580×470`, `Esc`, `SafeMode` fallback, порожня палітра 4+4, `Down`/`Tab`/`Home`/`Enter`, калькулятор `= 84,15`, click outside, `pausebg`, `AutoHold`, opt-in `CornerTrigger`) і 5 візуальних рендерів у `--desk`: `stage5-quickpanel.png`, `stage5-quickpanel-en.png`, `stage5-palette-empty.png`, `stage5-palette-search.png`, `stage5-palette-calc.png`.
+  - **Фактичні результати перевірок (2026-12-09):**
+    - `cmd /c "native\build.bat"` → `exit 0` (`native/out/staging/win-x64/YamatoCore.exe`); **0 помилок**, **0 `IL2026`**, **0 `CS0649`**, **0 `CS0414`**.
+    - `--text` → `exit 0` (10/10 `OK`).
+    - `--test-config` → `exit 0` (11/11 `OK`).
+    - `--test-desk` → `exit 0` (19/19 `OK`).
+    - `--test-shell` → `exit 0` (14/14 `OK`).
+    - `--shot "%TEMP%\yamato-core-test"` → `exit 0` (усі 21 сцена `error 0`, `OK`).
+    - `--sys` → `exit 0` (`OK`).
+    - `--desk "%TEMP%\yamato-stage5-desk"` → `exit 0` (`gl error 0, layout problems 0`).
+    - `--desk "%TEMP%\yamato-stage5-desk-lite" --lite` → `exit 0` (`gl error 0, layout problems 0`).
+    - Візуально перевірено PNG (`stage5-quickpanel.png`, `stage5-quickpanel-en.png`, `stage5-palette-empty.png`, `stage5-palette-search.png`, `stage5-palette-calc.png`, `shell-idle.png` та `--lite` скріншоти); робочий `%LOCALAPPDATA%\YamatoDesktop\core.log` не змінювався (`Length = 81396`, `2026-12-08 20:05:39 UTC`), `native/build.bat` зберіг `CRLF` (`LF = 0`).
+    - Примітка: L4 жива взаємодія глобальних хоткеїв/трею/кутового тригера на реальному Windows Desktop і живий аудіо/SMTC-перемикач на реальних пристроях ще не запускалися.
+- **Stage 6 — Settings, 2-кроковий Onboarding і Профілі (L1–L3):** **ЗАВЕРШЕНО**
+  - **Крок 6.1 (`Config`, `Profiles` і базова структура `Panel`):**
+    - У [Config.cs](../native/src/Config.cs) додано `DetectDefaultEn()`, `BackupInfo()` та `ResetDefaults()` (збереження безпечних дефолтів: `DockOn = false`, `BarOn = false`, `WinKeyOptIn = false`, `AltSpaceOptIn = false`, `CornerTrigger = false`, `IpGeoConsent = false`).
+    - У [Profiles.cs](../native/src/Profiles.cs) додано `SwitchEvent`, журнал перемикань `History` та глибоке копіювання `Duplicate(Prof)` із фіксацією ручних/автоперемикань у `Go(...)`.
+    - [Panel.cs](../native/src/Panel.cs) переведено на `sealed partial class Panel` (`940×640 dp`, токени `Theme.cs`, стартова сторінка `"home"`), оновлено навігацію (`Головна`, `Шпалери`, `Віджети`, `Вигляд` із підвкладками `Стиль і кольори` / `Годинник` / `Звук і спектр`, `Профілі`, `Керування і панелі`, `Система` та групою `МОЇ ЗАПИСИ`, нижній індикатор `v5 · Graphite` / `Lite` / `Safe Mode`), додано вбудований пошук по налаштуваннях (`SearchCatalog` / `SearchSettings` / `SearchResultsPage` з навігацією `↑`/`↓`/`Enter`/`Esc` і підсвіткою цільового параметра) та перемикач режимів `Простий / Експерт` (`C.SimpleMode`).
+  - **Крок 6.2 (`PanelHome` — Головна, Керування, Профілі, Система):**
+    - Створено [PanelHome.cs](../native/src/PanelHome.cs): банери `SafeMode` / recovery з `core.json.bak` / помилки читання, статус-картка `HomePage()` з 3 швидкими пресетами (`Баланс`, `Продуктивність`, `Чистий стіл`), ключовими перемикачами (`Запускати разом із Windows`, `Lite Glass`, `Reduced Motion`, приватність погоди) і безпечним скиданням; оновлено `ControlsPage()` (блочний вибір хоткеїв `Command Palette` і `Quick Panel` через `PickBlock`, індикація конфліктів, `CornerTrigger`, Експерт-опції `Alt+Space` / `Win` / `Top Bar`, опційний `Dock`); оновлено `ProfPage()` (`AutoHold`, `Duplicate`, журнал `History`).
+  - **Крок 6.3 (2-кроковий Onboarding і автостарт):**
+    - Створено [Onboarding.cs](../native/src/Onboarding.cs) (`StartOnboarding`, `NextOnboardStep`, `SetOnboardPreset`, `CompleteOnboarding`, `SkipOnboarding`): Крок 1 — мова (`Українська` / `English` з автовизначенням) і гарантії першого запуску; Крок 2 — вибір стартового пресета, `Lite Glass`, ручний вибір міста погоди (`Київ`, `Львів`, `Одеса`, `London` + пошук) із **строго вимкненим `IpGeoConsent = false`** за замовчуванням.
+    - У [App.cs](../native/src/App.cs) додано автоматичне відкриття Onboarding при реальному запуску (`!C.Onboarded && !SafeMode && !Report && !NoSave`).
+  - **Крок 6.4 (L1–L3 тести та візуальний аудит):**
+    - У [Test.cs](../native/src/Test.cs), [Program.cs](../native/src/Program.cs) і [native/build.bat](../native/build.bat) додано `--test-panel` (13 перевірок `FakeOverPlatform`: стартова сторінка `Home` + `SimpleMode`, пошук UA/EN/хоткеїв, `ApplyPreset(0..2)`, Onboarding крок 1→2 з `IpGeoConsent == false`, `CompleteOnboarding`, `SkipOnboarding`, `ApplyHotkeys`, `Profiles.Duplicate`, запис у `History`, `Config.ResetDefaults`) та 6 сценаріїв візуального рендеру (`stage6-home.png`, `stage6-home-en.png`, `stage6-search.png`, `stage6-controls-expert.png`, `stage6-onboard-1.png`, `stage6-onboard-2.png`).
+    - Виправлено 4 дефекти, виявлені при первинному візуальному аудиті PNG (очищення `searchText` у `Go(...)`, ширина заголовка в шапці `Panel.cs`, динамічна кнопка `"Редагувати стіл"` на `Home`, окремі 2-рядкові блоки `PickBlock` для хоткеїв у `ControlsPage`, висота картки приватності в `Onboarding`).
+  - **Фактичні результати перевірок (2026-12-09):**
+    - `cmd /c "native\build.bat"` → `exit 0` (`native/out/staging/win-x64/YamatoCore.exe`); **0 помилок**, **0 попереджень поза CA1416** (`IL2026`, `CS0649`, `CS0414` = 0).
+    - `--text` → `exit 0` (10/10 `OK`).
+    - `--test-config` → `exit 0` (11/11 `OK`).
+    - `--test-desk` → `exit 0` (19/19 `OK`).
+    - `--test-shell` → `exit 0` (14/14 `OK`).
+    - `--test-panel` → `exit 0` (13/13 `OK`).
+    - `--shot "%TEMP%\yamato-core-test"` → `exit 0` (усі 21 сцена `error 0`, `OK`).
+    - `--sys` → `exit 0` (`OK`).
+    - `--desk "%TEMP%\yamato-stage6-desk"` → `exit 0` (`gl error 0, layout problems 0`; desktop `376/404 MB`, panel `307/338 MB`).
+    - `--desk "%TEMP%\yamato-stage6-desk-lite" --lite` → `exit 0` (`gl error 0, layout problems 0`; desktop `351/380 MB`, panel `284/315 MB`).
+    - Повторно візуально перевірено виправлені PNG (`stage6-home.png`, `panel-dock.png`, `stage6-controls-expert.png`, `stage6-onboard-2.png` та `--lite` `stage6-home.png`) — накладань/обрізань немає; робочий `%LOCALAPPDATA%\YamatoDesktop\core.log` не змінювався (`Length = 81396`, `2026-12-08 20:05:39 UTC`), `native/build.bat` зберіг `CRLF` (`LF_ONLY=0`).
+    - Примітка: L4 жива взаємодія в реальній Windows-сесії (реальне перше відкриття Onboarding, інтерактивний вибір хоткеїв/міста, системний трей) і профілювання релізного контуру належать до **Stage 7**.
+- **Stage 7 — Надійність, продуктивність і сумісність (L1–L3 + документація):** **ЗАВЕРШЕНО**
+  - **Крок 7.1 (Життєвий цикл, Sleep/Wake, Lock/Unlock і відновлення після GPU reset):**
+    - У [Platform.cs](../native/src/Platform.cs) додано `Paused`, `NeedsReset`, `AcknowledgeReset()` та `MonitorSig(List<View>)` (фіксація розширення, частоти `Hz`, масштабу DPI, `Main`, `WorkArea`).
+    - У [WinPresent.cs](../native/src/WinPresent.cs) додано виявлення `Dx.DeviceLost` (`wglDXLockObjectsNV` 3 збої поспіль та DXGI `DXGI_ERROR_DEVICE_REMOVED`/`RESET`/`HUNG`).
+    - У [WinInput.cs](../native/src/WinInput.cs) додано обробку `WM_POWERBROADCAST` (сон/пробудження), `WM_WTSSESSION_CHANGE` через `WTSRegisterSessionNotification` (Lock/Unlock Windows), `WM_DISPLAYCHANGE` і `SPI_SETWORKAREA`, пропуск `Icons()` при `Paused`/`FullInFront()`, rate-limited відновлення DXGI у `Check()` (макс. 2 перезапуски за 60 с із паузою ≥2 с і fallback на OpenGL) та повне звільнення ресурсів (`DestroyWindow(pad)` на thread-власнику, `CloseHandle(timer)`, `wglDeleteContext`, `WTSUnRegisterSessionNotification`) у `Dispose()`.
+  - **Крок 7.2 (Оптимізація пам’яті, рендеру і frame pacing):**
+    - У [App.cs](../native/src/App.cs) додано `EvalBootLock`, `EffectiveFps`, перевикористовуваний буфер `lumScratch`, режим паузи у `Run()` (`P.Pump(400)`, `Data.SetPaused(true)`), негайну реакцію на `P.NeedsReset`, виклик `v.Free()` при завершенні, а також усунено зайві HDR/Glow/Blur витрати для вікна налаштувань `Desk.Panel.View` (перемальовка лише по `Dirty`/анімації з використанням розмитої текстури `Views[0]`).
+    - У [Data.cs](../native/src/Data.cs) і [WinSys.cs](../native/src/WinSys.cs) додано зупинку/паузу опитування датчиків, `pdhBuf` для усунення постійних алокацій PDH та `PdhCloseQuery`/`Com.Free` у `Dispose()`.
+  - **Крок 7.3 (Приватна діагностика без персональних даних):**
+    - Створено [Diagnostics.cs](../native/src/Diagnostics.cs): `Scrub` (маскування `%USERPROFILE%`, `%LOCALAPPDATA%`, шляхів `C:\Users\<name>\` і `/home/<name>/`, імені користувача/хоста із захистом слова `"Yamato"`), `BuildSnapshot` (виключно технічні прапори та телеметрія без `Note`, `Tasks`, `Rems`, `WCity`, `Own`, `Pins`, `Usage`), `WriteReport` (ротація до 5 файлів + `crash-latest.txt`).
+    - У [Program.cs](../native/src/Program.cs) підключено краш-репорти + негайне `WinTasks.RestoreAll()` у `UnhandledException`, `TaskScheduler.UnobservedTaskException` та CLI `--test-rel` / `--bench`.
+    - У [PanelHome.cs](../native/src/PanelHome.cs) і [Panel.cs](../native/src/Panel.cs) додано кнопку `Зберегти діагностику` у `SysPage` і запис у `SearchCatalog`.
+  - **Крок 7.4 (Тести `--test-rel`, бенчмарки `--bench` та документація):**
+    - У [Test.cs](../native/src/Test.cs) і [native/build.bat](../native/build.bat) додано `--test-rel` (10 перевірок L1) і `--bench` / `--bench --lite` (9 сценаріїв профілювання включно з 400-кадровим soak і контролем steady-state пам’яті).
+    - Створено [PERFORMANCE_REPORT_2.0.md](PERFORMANCE_REPORT_2.0.md), [TEST_PLAN_2.0.md](TEST_PLAN_2.0.md), [KNOWN_ISSUES_2.0.md](KNOWN_ISSUES_2.0.md).
+  - **Фактичні результати перевірок (2026-12-09):**
+    - `cmd /c "native\build.bat"` → `exit 0` (**0 помилок**, **0 попереджень поза `CA1416`**, `IL2026`/`CS0649`/`CS0414` = 0).
+    - `--text` (10/10 `OK`), `--test-config` (11/11 `OK`), `--test-desk` (19/19 `OK`), `--test-shell` (14/14 `OK`), `--test-panel` (13/13 `OK`), `--test-rel` (10/10 `OK`).
+    - `--shot "%TEMP%\yamato-core-test"` → `exit 0` (усі 21 сцена `error 0`, `OK`).
+    - `--sys` → `exit 0`, `OK`.
+    - `--desk "%TEMP%\yamato-stage7-desk"` → `exit 0`, `gl error 0, layout problems 0` (`desktop 329/358 MB`, `panel 267/298 MB`).
+    - `--desk "%TEMP%\yamato-stage7-desk-lite" --lite` → `exit 0`, `gl error 0, layout problems 0` (`desktop 352/382 MB`, `panel 252/283 MB`).
+    - `--bench` (Full Graphite, Intel Iris Xe): `Clean 15.10/18.98 ms`, `Typical 13.80/16.48 ms`, `Control Center 11.04/12.61 ms`, `Dual 17.47/18.89 ms`, `4K HiDPI 18.68/19.92 ms`; 400-frame soak: `f50=348/375(h0) -> f200=347/376(h0) -> f400=344/373(h0) MB` (`steady f200->400=-3/-3(h0) MB`, `glErr 0`).
+    - `--bench --lite` (Lite Glass, Intel Iris Xe): `Clean 14.32/17.27 ms`, `Typical 4.94/5.58 ms`, `Control Center 5.43/6.12 ms`, `Dual 9.02/10.05 ms`, `4K HiDPI 8.70/9.17 ms`; 400-frame soak: `f50=290/318(h0) -> f200=289/319(h0) -> f400=286/315(h0) MB` (`steady f200->400=-3/-4(h0) MB`, `glErr 0`).
+    - Візуально перевірено `panel-look.png`, `panel-wid.png`, `panel-sys.png`, `stage6-home.png` після оптимізації `Panel.View` — візуальних дефектів немає; `%LOCALAPPDATA%\YamatoDesktop\core.log` не змінювався (`Length = 81396`, `2026-12-08 20:05:39 UTC`), `native/build.bat` зберіг `CRLF` (`LF_ONLY=0`).
+    - Примітка: живий L4-чеклист у реальній Windows-сесії (див. [TEST_PLAN_2.0.md](TEST_PLAN_2.0.md)) залишається неперевіреним до прямого дозволу власника.
+- **Stage 8 — Документація, staging інсталятор, контрольовані L4/L5 перевірки та Windows RC1:** **ЗАВЕРШЕНО**
+  - **Крок 8.1 (Метадані, `--guard 0` і хеші релізу):**
+    - У [YamatoCore.csproj](../native/YamatoCore.csproj) додано PE-метадані (`Product = Yamato Desktop`, `Company = YamatoDied`, `AssemblyTitle`, `Description`, `Copyright`).
+    - У [WinTasks.cs](../native/src/WinTasks.cs) додано швидкий шлях `if (pid <= 0) { RestoreAll(); return 0; }` для миттєвого відновлення Windows Shell в інсталяторі/деінсталяторі (`--guard 0`).
+    - У [native/build.bat](../native/build.bat) виправлено парсинг `%ISCC%` та `%ProgramFiles(x86)%` у блоці `setup` (переходом `goto :after_setup`) і додано автоматичну генерацію `native/out/staging/SHA256SUMS.txt` (зі збереженням `CRLF`, `LF_ONLY=0`).
+  - **Крок 8.2 (Оновлення користувацької документації 2.0 RC1):**
+    - Повністю переписано під актуальну нативну 2.0 RC1: [README.md](../README.md), [README.uk.md](../README.uk.md), [README.txt](../README.txt), [RELEASE-2.0.md](../RELEASE-2.0.md), оновлено [FEATURE_STATUS_2.0.md](FEATURE_STATUS_2.0.md), [TEST_PLAN_2.0.md](TEST_PLAN_2.0.md), [KNOWN_ISSUES_2.0.md](KNOWN_ISSUES_2.0.md).
+  - **Крок 8.3 (Staging-артефакти і SHA-256):**
+    - `cmd /c "native\build.bat setup"` → `exit 0` (**0 помилок**, **0 попереджень поза `CA1416`**, усі 77 перевірок L1 `OK`).
+    - `native/out/staging/win-x64/YamatoCore.exe`: **15 533 472 Б**, `FileVersion = 2.0.0.0`, SHA-256 `cae55579f37308b5afe513c7014d78609e58572f9912bcc79aaa1cd78166f072`.
+    - `native/out/staging/YamatoDesktop-2.0-Setup.exe`: **7 170 745 Б**, `FileVersion = 2.0.0.0`, SHA-256 `33714257849366cfc05d0d330cd4d78b9b40308aaf4143362818ae84022dfbb4`.
+  - **Крок 8.4 (Контрольована жива перевірка L4 на Win 11 Build 26200 + RTX 3050, зі збереженням/відновленням конфігу):**
+    - `--safe --for 6`: `exit 0`, `174` кадри, `private 335 MB / working set 156 MB`, `boot.lock` прибрано.
+    - `--for 8`: `exit 0`, `\\.\DISPLAY5` (`1920x1080@180Hz`) `1406` кадрів за `8.5 s` (`gpu 1.33 ms`, `quality 1.00`, `private 387 MB`), перекритий `\\.\DISPLAY1` — `1` кадр (`gpu 0.00 ms`).
+    - `single-instance` + `--quit`: перший процес завершився чисто (`ExitCode = 0`).
+    - `boot.lock = "2"`: автоматичне ввімкнення `Safe Mode`, `screen check: 9 of 9 points match` (`\\.\DISPLAY5`), `boot.lock` видалено.
+    - `--guard 0` (`exit 0`, `1037 ms`, очищено тестовий `AppBars`) та `--guard <pid>` (`exit 0`); зайвих процесів `0`.
+  - **Крок 8.5 (Ізольована L5 перевірка інсталятора в `%TEMP%\yamato-l5-install`):**
+    - Clean install: `exit 0`, встановлено лише 5 файлів (`YamatoCore.exe`, `README.txt`, `LICENSE`, `unins000.exe`, `unins000.dat`), встановлений exe пройшов `--text`, `--test-config`, `--test-rel`.
+    - Simulated upgrade поверх 1.4/1.5: `exit 0`, legacy-файли та `app\` видалені, дані в `%LOCALAPPDATA%\YamatoDesktop` збережено.
+    - Clean uninstall: `exit 0`, папка видалена повністю, `core.json` і `state.json` не змінено, записів автозапуску/процесів немає.
+  - Примітка: ручні апаратні L4-сценарії (миша, жива 3D-гра, OS Sleep/Wake, Bluetooth-гарнітура) і Linux (**Stage 9**) лишаються відкритими згідно з [KNOWN_ISSUES_2.0.md](KNOWN_ISSUES_2.0.md). Staging RC не публікувався і не пушився.
+
+- **Stage 9 — Linux stabilization (посилення коду, пакування, офлайн L0/L1, чесні UI-обмеження та матриця сумісності):** **ЗАВЕРШЕНО (в межах Windows-хоста)**
+  - **Посилення Linux-бекенду та CLI/IPC:**
+    - У [Unix.cs](../native/src/Unix.cs) розширено `MapKey` (`Tab` `0xff09`/`0xfe20 -> 11`, `PgUp` `0xff55 -> 9`, `PgDn` `0xff56 -> 10`, `Ctrl+V`, UTF-32 кирилиця), додано `IsAllowedIpcCommand` (`panel`/`quit`/`next`/`lock`/`edit`/`clean`/`pausebg`), виправлено `CloseSingle()` (не видаляє сокет без активного `server`) та винесено екранований XDG-генератор `BuildAutostartDesktop`.
+    - У [X11.cs](../native/src/X11.cs) підключено `MonitorSig`, `FullFront()` (через `_NET_WM_STATE_FULLSCREEN`), `ParseDpiScale` (`Xft.dpi` + fallback на `GDK_SCALE`) і повний `Dispose()` (`glXDestroyContext`, `XDestroyWindow`, `XFreeCursor`, `XFreeColormap`, `XCloseDisplay`).
+    - У [Wayland.cs](../native/src/Wayland.cs) підключено `MonitorSig`, виправлено витік некерованого рядка у `SetCursor` та розширено `Dispose()` (`Drop`, `xkb_*_unref`, `wl_cursor_theme_destroy`, `eglDestroyContext`, `eglTerminate`, `wl_display_disconnect`).
+    - У [LinuxSys.cs](../native/src/LinuxSys.cs) додано `ShouldUseX11Front` (не запускає `xprop` у Wayland-сесії без `YAMATO_BACKEND=x11`).
+    - У [Program.cs](../native/src/Program.cs) (і паритетно в [WinInput.cs](../native/src/WinInput.cs)) додано CLI-команди `--edit` / `--clean` та тестований хелпер `PickLinuxBackend`.
+  - **Чесні повідомлення інтерфейсу на Linux:**
+    - У [PanelHome.cs](../native/src/PanelHome.cs) (`HomePage`, `SysPage`, `ControlsPage`) і [Onboarding.cs](../native/src/Onboarding.cs) (`DrawOnboardStep1`, `DrawOnboardStep2`) розділено текст для `!OperatingSystem.IsWindows()` (XDG autostart, банер і картка керування без неіснуючих Linux-хоткеїв/трею/Dock/Top Bar). Поведінка й скріншоти Windows лишилися без змін.
+  - **Пакування, скрипти та документація Linux (строго LF, `CR=0`):**
+    - Оновлено [native/build.sh](../native/build.sh) (`out/staging/linux-$ARCH`, усі 6 L1-тестів, опційний `--shot` за наявного дисплея, AppImage через `$ARCH`, `SHA256SUMS-linux-$ARCH.txt`) і створено user-space скрипти [native/install-linux.sh](../native/install-linux.sh) та [native/uninstall-linux.sh](../native/uninstall-linux.sh).
+    - Створено [LINUX_COMPATIBILITY_2.0.md](LINUX_COMPATIBILITY_2.0.md), оновлено [native/README.md](../native/README.md), [README.md](../README.md), [README.uk.md](../README.uk.md), [RELEASE-2.0.md](../RELEASE-2.0.md), [FEATURE_STATUS_2.0.md](FEATURE_STATUS_2.0.md), [KNOWN_ISSUES_2.0.md](KNOWN_ISSUES_2.0.md).
+  - **Фактичні результати перевірок (2026-12-09):**
+    - Офлайн Linux (`--source "%USERPROFILE%\.nuget\packages"`, без завантаження з мережі): `dotnet build -c Release -r linux-x64` і `dotnet publish -c Release -r linux-x64 --self-contained -p:PublishSingleFile=true` → **`exit 0`**, **0 помилок**, **0 попереджень поза `CA1416`**, ELF (`7F 45 4C 46`) **`17 619 246` Б**, SHA-256 `fa2c3fb09d166a756fbc298ee6361ce71db496fe8c63f7809e8576aa6f0d1e0b`.
+    - Повторна канонічна Windows staging-збірка `cmd /c "native\build.bat setup"` (відновлено `win-x64`) → **`exit 0`**, **0 помилок**, **0 попереджень поза `CA1416`**.
+    - Усі **84 перевірки L1 OK** (`L1_FAIL=0`): `--text` **17/17 OK**, `--test-config` **11/11 OK**, `--test-desk` **19/19 OK**, `--test-shell` **14/14 OK**, `--test-panel` **13/13 OK**, `--test-rel` **10/10 OK**.
+    - `--shot` → `exit 0` (**21/21 сцена `error 0`**, `OK`); `--desk` → `exit 0` (`gl error 0, layout problems 0`); `--sys` → `exit 0` (`OK`).
+    - Оновлені staging-артефакти у `native/out/staging/`:
+      - `win-x64/YamatoCore.exe`: **15 537 568 Б**, SHA-256 `be2dd6ade46380443ed0b3515d5f67ae830595efa0a9d2e07b709c108aa014bf`.
+      - `YamatoDesktop-2.0-Setup.exe`: **7 173 873 Б**, SHA-256 `2062e4a4178078618aafb62c30c6b5df7d16aa101f6eb735c87b1c3b125bb2a1`.
+    - Контроль безпеки й переносів: `native/build.bat` зберіг `CRLF` (`LF_ONLY=0`), усі `native/*.sh` — `LF` (`CR=0`), активних процесів `YamatoCore` = `0`, `%LOCALAPPDATA%\YamatoDesktop\core.log` не змінювався Stage 9 (`86 016` Б від 16:18:37 UTC зі Stage 8).
+    - **Чесний блокер для живого Linux L4:** на поточному Windows-хості немає WSL і Docker, тому живі сесії X11/Wayland (L2–L5 на Linux) ще потребують запуску на реальній Linux-машині чи VM за інструкцією в [LINUX_COMPATIBILITY_2.0.md](LINUX_COMPATIBILITY_2.0.md).
+
+---
+
+## 2. Наступний крок (коли користувач скаже «Робимо далі» / «Роби далі»)
+
+**Очікується рішення власника:**
+1. Виконати чеклист реальної Linux-перевірки (L2–L5) із [LINUX_COMPATIBILITY_2.0.md](LINUX_COMPATIBILITY_2.0.md) на Linux-ПК або VM та зафіксувати результати по DE/композиторах, **АБО**
+2. Переглянути staging Windows RC1 (`native/out/staging/YamatoDesktop-2.0-Setup.exe` + `SHA256SUMS.txt`) і надати дозвіл на `git commit` / тег / публікацію релізу (або окремо на задачу `Updater`).
+
+---
+
+## 3. Дорожня карта далі (після Stage 9)
+- **Реальний Linux L4 прогін (коли буде доступна Linux-сесія X11/Wayland):** `native/build.sh x64`, `--sys`, `--desk`, `--for 10`, `install-linux.sh`/`uninstall-linux.sh`.
+- **Реліз Windows 2.0 (лише за прямим дозволом власника):** git commit / tag / публікація `YamatoDesktop-2.0-Setup.exe` + `SHA256SUMS.txt` (та опційний `Updater`).

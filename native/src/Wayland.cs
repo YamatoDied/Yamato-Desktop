@@ -32,6 +32,7 @@ sealed unsafe class Wayland : Unix
     [DllImport(WE)] static extern void wl_egl_window_resize(nint w, int width, int height, int dx, int dy);
     [DllImport(WE)] static extern void wl_egl_window_destroy(nint w);
     [DllImport(WC)] static extern nint wl_cursor_theme_load(byte* name, int size, nint shm);
+    [DllImport(WC)] static extern void wl_cursor_theme_destroy(nint theme);
     [DllImport(WC)] static extern Cur* wl_cursor_theme_get_cursor(nint theme, byte* name);
     [DllImport(WC)] static extern nint wl_cursor_image_get_buffer(CurImg* i);
     [DllImport(EG)] static extern nint eglGetDisplay(nint d);
@@ -39,6 +40,8 @@ sealed unsafe class Wayland : Unix
     [DllImport(EG)] static extern int eglBindAPI(uint api);
     [DllImport(EG)] static extern int eglChooseConfig(nint d, int* a, nint* c, int n, int* got);
     [DllImport(EG)] static extern nint eglCreateContext(nint d, nint c, nint share, int* a);
+    [DllImport(EG)] static extern int eglDestroyContext(nint d, nint ctx);
+    [DllImport(EG)] static extern int eglTerminate(nint d);
     [DllImport(EG)] static extern nint eglCreateWindowSurface(nint d, nint c, nint win, nint* a);
     [DllImport(EG)] static extern int eglDestroySurface(nint d, nint s);
     [DllImport(EG)] static extern int eglMakeCurrent(nint d, nint draw, nint read, nint ctx);
@@ -48,6 +51,7 @@ sealed unsafe class Wayland : Unix
     [DllImport(EG)] static extern byte* eglQueryString(nint d, int what);
     [DllImport(EG)] static extern int eglGetError();
     [DllImport(XKB)] static extern nint xkb_context_new(int f);
+    [DllImport(XKB)] static extern void xkb_context_unref(nint ctx);
     [DllImport(XKB)] static extern nint xkb_keymap_new_from_string(nint ctx, byte* s, int fmt, int flags);
     [DllImport(XKB)] static extern void xkb_keymap_unref(nint k);
     [DllImport(XKB)] static extern nint xkb_state_new(nint k);
@@ -189,7 +193,7 @@ sealed unsafe class Wayland : Unix
         if (pointer == 0 || shm == 0) return;
         try
         {
-            if (theme == 0) { int size = int.TryParse(Environment.GetEnvironmentVariable("XCURSOR_SIZE"), out int z) ? z : 24; string tn = Environment.GetEnvironmentVariable("XCURSOR_THEME"); byte* t = tn != null ? S(tn) : null; theme = wl_cursor_theme_load(t, size, shm); cursorSurf = New(comp, 0, iSurface); }
+            if (theme == 0) { int size = int.TryParse(Environment.GetEnvironmentVariable("XCURSOR_SIZE"), out int z) ? z : 24; string tn = Environment.GetEnvironmentVariable("XCURSOR_THEME"); byte* t = tn != null ? S(tn) : null; try { theme = wl_cursor_theme_load(t, size, shm); } finally { if (t != null) NativeMemory.Free(t); } cursorSurf = New(comp, 0, iSurface); }
             if (theme == 0) return; Cur* c = null;
             foreach (string n in kind == 1 ? new[] { "pointer", "hand2", "hand1" } : kind == 2 ? new[] { "grabbing", "fleur", "move" } : new[] { "default", "left_ptr" }) { byte* s = S(n); c = wl_cursor_theme_get_cursor(theme, s); NativeMemory.Free(s); if (c != null) break; }
             if (c == null || c->N == 0) return; CurImg* img = c->Images[0]; nint buf = wl_cursor_image_get_buffer(img); if (buf == 0) return;
@@ -299,7 +303,8 @@ sealed unsafe class Wayland : Unix
     string sig = "";
     public override bool Check(List<View> views)
     {
-        string s = string.Join("|", Monitors().ConvertAll(m => m.Id + m.X + "," + m.Y + "," + m.W + "," + m.H + "," + m.Scale)); if (sig == "") sig = s;
+        if (outsChanged) outsChanged = false;
+        string s = MonitorSig(Monitors()); if (sig == "") sig = s;
         if (s != sig) { sig = s; return true; }
         double now = Environment.TickCount64 / 1000.0;
         foreach (View v in views)
@@ -311,5 +316,27 @@ sealed unsafe class Wayland : Unix
         return false;
     }
     public override string Where(View v) => byView.TryGetValue(v, out Wv q) ? $"Wayland layer surface {q.Cw}x{q.Ch} (scale {v.Scale}), frame pending {q.Cb != 0}" : "no surface";
-    public override void Dispose() { base.Dispose(); if (dpy != 0) { wl_display_flush(dpy); wl_display_disconnect(dpy); dpy = 0; } }
+    public override void Dispose()
+    {
+        if (dpy != 0)
+        {
+            foreach (Wv q in new List<Wv>(byView.Values)) Drop(q);
+            if (kstate != 0) { xkb_state_unref(kstate); kstate = 0; }
+            if (keymap != 0) { xkb_keymap_unref(keymap); keymap = 0; }
+            if (xctx != 0) { xkb_context_unref(xctx); xctx = 0; }
+            if (theme != 0) { wl_cursor_theme_destroy(theme); theme = 0; }
+            if (egl != 0)
+            {
+                eglMakeCurrent(egl, 0, 0, 0);
+                if (ctx != 0) { eglDestroyContext(egl, ctx); ctx = 0; }
+                eglTerminate(egl);
+                egl = 0;
+            }
+            wl_display_flush(dpy);
+            wl_display_disconnect(dpy);
+            dpy = 0;
+        }
+        if (me == this) me = null;
+        base.Dispose();
+    }
 }

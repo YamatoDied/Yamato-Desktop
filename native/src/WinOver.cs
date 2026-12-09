@@ -53,12 +53,12 @@ sealed unsafe partial class Win
         if (v.Edge != 0)
         {
             var d = new W32.ABD { Cb = sizeof(W32.ABD), H = v.Wnd, Msg = abMsg, Edge = (uint)v.Edge };
-            if (!abOn.Contains(v.Wnd)) { W32.SHAppBarMessage(0, ref d); abOn.Add(v.Wnd); }   // ABM_NEW
+            if (!abOn.Contains(v.Wnd)) { W32.SHAppBarMessage(0, ref d); abOn.Add(v.Wnd); WinTasks.RecordAppBar(v.Wnd, true); tasks?.EnsureGuard(); }   // ABM_NEW
             d.Rc = new W32.RECT { L = m.X, T = m.Y, R = m.X + m.W, B = m.Y + m.H }; if (v.Edge == 1) d.Rc.B = d.Rc.T + v.Band; else d.Rc.T = d.Rc.B - v.Band;
             W32.SHAppBarMessage(2, ref d); if (v.Edge == 1) d.Rc.B = d.Rc.T + v.Band; else d.Rc.T = d.Rc.B - v.Band;   // QUERYPOS: the system moves it (e.g. above the Windows taskbar)
             W32.SHAppBarMessage(3, ref d); x = m.X; y = v.Edge == 1 ? d.Rc.T : d.Rc.B - v.H;                          // SETPOS
         }
-        else if (abOn.Remove(v.Wnd)) { var d = new W32.ABD { Cb = sizeof(W32.ABD), H = v.Wnd }; W32.SHAppBarMessage(1, ref d); }   // ABM_REMOVE: no band any more
+        else if (abOn.Remove(v.Wnd)) { var d = new W32.ABD { Cb = sizeof(W32.ABD), H = v.Wnd }; W32.SHAppBarMessage(1, ref d); WinTasks.RecordAppBar(v.Wnd, false); }   // ABM_REMOVE: no band any more
         if (v.Edge == 0 && v.Kind == "dock") { var w = Work(m); x = m.X; y = w.y + w.h - v.H; }
         v.X = x; v.Y = y; W32.SetWindowPos(v.Wnd, -1, x, y, v.W, v.H, v.Shown ? 0x50u : 0x10u);   // topmost, no activate (+ show)
     }
@@ -115,7 +115,7 @@ sealed unsafe partial class Win
     void CloseOver(View v)
     {
         if (!overs.Remove(v.Wnd)) return;
-        if (abOn.Remove(v.Wnd)) { var d = new W32.ABD { Cb = sizeof(W32.ABD), H = v.Wnd }; W32.SHAppBarMessage(1, ref d); }
+        if (abOn.Remove(v.Wnd)) { var d = new W32.ABD { Cb = sizeof(W32.ABD), H = v.Wnd }; W32.SHAppBarMessage(1, ref d); WinTasks.RecordAppBar(v.Wnd, false); }
         if (thumbs.Remove(v, out var t)) foreach (nint th in t.Values) W32.DwmUnregisterThumbnail(th);
         shapes.Remove(v); if (watch == v) watch = null; Rects();
     }

@@ -1,0 +1,162 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" width="1920" height="1080" font-family="Segoe UI, Arial, sans-serif">
+  <defs>
+    <linearGradient id="sceneBase" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#080B10"/>
+      <stop offset="50%" stop-color="#0D1420"/>
+      <stop offset="100%" stop-color="#090D16"/>
+    </linearGradient>
+    <radialGradient id="sceneGlow1" cx="24%" cy="28%" r="52%">
+      <stop offset="0%" stop-color="#22D3EE" stop-opacity="0.20"/>
+      <stop offset="55%" stop-color="#0F172A" stop-opacity="0.06"/>
+      <stop offset="100%" stop-color="#080B10" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="sceneGlow2" cx="76%" cy="66%" r="50%">
+      <stop offset="0%" stop-color="#8B5CF6" stop-opacity="0.22"/>
+      <stop offset="55%" stop-color="#1E1B4B" stop-opacity="0.07"/>
+      <stop offset="100%" stop-color="#080B10" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="accentBar" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#22D3EE"/>
+      <stop offset="100%" stop-color="#8B5CF6"/>
+    </linearGradient>
+    <linearGradient id="artGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#164E63"/>
+      <stop offset="100%" stop-color="#4C1D95"/>
+    </linearGradient>
+    <filter id="cardShadow" x="-12%" y="-12%" width="124%" height="132%">
+      <feDropShadow dx="0" dy="10" stdDeviation="14" flood-color="#000000" flood-opacity="0.48"/>
+    </filter>
+  </defs>
+
+  <!-- Full 1920x1080 1:1 Desktop Canvas -->
+  <rect width="1920" height="1080" fill="url(#sceneBase)"/>
+  <rect width="1920" height="1080" fill="url(#sceneGlow1)"/>
+  <rect width="1920" height="1080" fill="url(#sceneGlow2)"/>
+
+  <!-- Subtle living shader curves -->
+  <path d="M 0 610 Q 480 480 960 590 T 1920 530" fill="none" stroke="#22D3EE" stroke-opacity="0.16" stroke-width="2.5"/>
+  <path d="M 0 675 Q 540 760 1080 630 T 1920 690" fill="none" stroke="#8B5CF6" stroke-opacity="0.18" stroke-width="2.5"/>
+
+  <!-- Spec grid bounds: Side=26, Top=26, WorkArea height=1032, Bottom=26 (Dock OFF) -->
+  <rect x="26" y="26" width="1868" height="980" fill="none" stroke="#22D3EE" stroke-opacity="0.14" stroke-dasharray="6 6"/>
+
+  <!-- Standard Windows Desktop Icons (untouched) -->
+  <g transform="translate(36, 36)" opacity="0.78">
+    <rect x="14" y="0" width="48" height="48" rx="8" fill="#141A24" stroke="#475569"/>
+    <text x="38" y="68" fill="#CBD5E1" font-size="13" text-anchor="middle">Цей ПК</text>
+    <rect x="14" y="96" width="48" height="48" rx="8" fill="#141A24" stroke="#475569"/>
+    <text x="38" y="164" fill="#CBD5E1" font-size="13" text-anchor="middle">Кошик</text>
+  </g>
+
+  <!-- Top Spec Tag (annotation only) -->
+  <text x="1894" y="50" fill="#94A3B8" font-size="13" text-anchor="end">YAMATO 2.0 · DESKTOP CANVAS 1:1 (1920×1080 @ 100% DPI) · S=172dp · Gap=18dp · K=4</text>
+
+  <!-- L0: Hero Clock (No Card, 4x1 centered, Tabular) -->
+  <g transform="translate(960, 178)">
+    <rect x="-102" y="-44" width="204" height="28" rx="14" fill="#10151F" fill-opacity="0.82" stroke="#22D3EE" stroke-opacity="0.40"/>
+    <circle cx="-82" cy="-30" r="4" fill="#22D3EE"/>
+    <text x="-68" y="-25" fill="#CBD5E1" font-size="13" font-weight="600">Профіль: Робота · активний</text>
+
+    <text x="0" y="18" fill="#CBD5E1" font-size="22" font-weight="600" text-anchor="middle">Вівторок, 08 грудня</text>
+    <text x="0" y="132" fill="#F4F7FC" font-size="112" font-weight="700" text-anchor="middle" letter-spacing="-2.8">14:32</text>
+  </g>
+
+  <!-- L1: Bottom Widget Row at y = 804 (height = 172dp, ends at 976 -> 56dp above 1032 Taskbar) -->
+  <!-- Grid: 6 blocks total width = 6*172 + 5*18 = 1122; left x = (1920 - 1122)/2 = 399 -->
+  <!-- Widget 1: Player (2x1, 362 x 172) at (399, 804) -->
+  <g transform="translate(399, 804)" filter="url(#cardShadow)">
+    <rect width="362" height="172" rx="20" fill="#10151F" fill-opacity="0.78" stroke="#FFFFFF" stroke-opacity="0.14"/>
+    <rect x="18" y="18" width="136" height="136" rx="14" fill="url(#artGrad)"/>
+    <circle cx="86" cy="86" r="24" fill="#FFFFFF" fill-opacity="0.15"/>
+    <polygon points="80,74 98,86 80,98" fill="#F4F7FC"/>
+
+    <text x="172" y="44" fill="#F4F7FC" font-size="17" font-weight="600">Midnight City</text>
+    <text x="172" y="66" fill="#CBD5E1" font-size="13.5">M83 · Hurry Up</text>
+    <!-- Progress Bar -->
+    <rect x="172" y="86" width="170" height="5" rx="2.5" fill="#FFFFFF" fill-opacity="0.14"/>
+    <rect x="172" y="86" width="98" height="5" rx="2.5" fill="url(#accentBar)"/>
+    <text x="172" y="108" fill="#94A3B8" font-size="11.5">2:18</text>
+    <text x="342" y="108" fill="#94A3B8" font-size="11.5" text-anchor="end">4:03</text>
+    <!-- Controls -->
+    <circle cx="206" cy="134" r="15" fill="#FFFFFF" fill-opacity="0.08"/>
+    <circle cx="257" cy="134" r="19" fill="#22D3EE"/>
+    <rect x="251" y="127" width="4" height="14" rx="1" fill="#081018"/>
+    <rect x="259" y="127" width="4" height="14" rx="1" fill="#081018"/>
+    <circle cx="308" cy="134" r="15" fill="#FFFFFF" fill-opacity="0.08"/>
+  </g>
+
+  <!-- Widget 2: System (2x1, 362 x 172) at (779, 804) -->
+  <g transform="translate(779, 804)" filter="url(#cardShadow)">
+    <rect width="362" height="172" rx="20" fill="#10151F" fill-opacity="0.78" stroke="#FFFFFF" stroke-opacity="0.14"/>
+    <text x="20" y="34" fill="#CBD5E1" font-size="13" font-weight="600">Система</text>
+    <text x="342" y="34" fill="#94A3B8" font-size="12.5" text-anchor="end">59° / 54°</text>
+
+    <text x="20" y="64" fill="#CBD5E1" font-size="13">ЦП</text>
+    <rect x="92" y="55" width="194" height="7" rx="3.5" fill="#FFFFFF" fill-opacity="0.12"/>
+    <rect x="92" y="55" width="38" height="7" rx="3.5" fill="#22D3EE"/>
+    <text x="342" y="64" fill="#F4F7FC" font-size="13.5" font-weight="600" text-anchor="end">18%</text>
+
+    <text x="20" y="92" fill="#CBD5E1" font-size="13">GPU</text>
+    <rect x="92" y="83" width="194" height="7" rx="3.5" fill="#FFFFFF" fill-opacity="0.12"/>
+    <rect x="92" y="83" width="52" height="7" rx="3.5" fill="#8B5CF6"/>
+    <text x="342" y="92" fill="#F4F7FC" font-size="13.5" font-weight="600" text-anchor="end">24%</text>
+
+    <text x="20" y="120" fill="#CBD5E1" font-size="13">ОЗП</text>
+    <rect x="92" y="111" width="194" height="7" rx="3.5" fill="#FFFFFF" fill-opacity="0.12"/>
+    <rect x="92" y="111" width="102" height="7" rx="3.5" fill="#34D399"/>
+    <text x="342" y="120" fill="#F4F7FC" font-size="13.5" font-weight="600" text-anchor="end">52%</text>
+
+    <text x="20" y="148" fill="#CBD5E1" font-size="13">Диск</text>
+    <rect x="92" y="139" width="194" height="7" rx="3.5" fill="#FFFFFF" fill-opacity="0.12"/>
+    <rect x="92" y="139" width="144" height="7" rx="3.5" fill="#FBBF24"/>
+    <text x="342" y="148" fill="#F4F7FC" font-size="13.5" font-weight="600" text-anchor="end">74%</text>
+  </g>
+
+  <!-- Widget 3: Smart Stack (1x1, 172 x 172) at (1159, 804) -->
+  <g transform="translate(1159, 804)" filter="url(#cardShadow)">
+    <rect width="172" height="172" rx="20" fill="#10151F" fill-opacity="0.78" stroke="#FFFFFF" stroke-opacity="0.14"/>
+    <text x="18" y="34" fill="#22D3EE" font-size="13" font-weight="600">Вівторок</text>
+    <text x="18" y="102" fill="#F4F7FC" font-size="68" font-weight="300">8</text>
+    <text x="18" y="150" fill="#CBD5E1" font-size="14">грудня</text>
+    <!-- Stack Indicator Dots -->
+    <circle cx="158" cy="70" r="3.5" fill="#22D3EE"/>
+    <circle cx="158" cy="86" r="2.6" fill="#FFFFFF" fill-opacity="0.35"/>
+    <circle cx="158" cy="102" r="2.6" fill="#FFFFFF" fill-opacity="0.35"/>
+  </g>
+
+  <!-- Widget 4: Weather (1x1, 172 x 172) at (1349, 804) -->
+  <g transform="translate(1349, 804)" filter="url(#cardShadow)">
+    <rect width="172" height="172" rx="20" fill="#10151F" fill-opacity="0.78" stroke="#FFFFFF" stroke-opacity="0.14"/>
+    <text x="18" y="34" fill="#CBD5E1" font-size="14" font-weight="600">Львів</text>
+    <circle cx="140" cy="30" r="11" fill="#CBD5E1" fill-opacity="0.88"/>
+    <text x="18" y="100" fill="#F4F7FC" font-size="50" font-weight="300">-2°</text>
+    <text x="18" y="130" fill="#CBD5E1" font-size="13.5">Хмарно</text>
+    <text x="18" y="150" fill="#94A3B8" font-size="12">Мін -5°  Макс +1°</text>
+  </g>
+
+  <!-- Note: NO corner trigger by default (Quick Panel via System Tray or configurable hotkey) -->
+
+  <!-- Standard Windows 11 Taskbar (48px, preserved at bottom) -->
+  <g transform="translate(0, 1032)">
+    <rect width="1920" height="48" fill="#0B0E14" fill-opacity="0.94"/>
+    <line x1="0" y1="0" x2="1920" y2="0" stroke="#FFFFFF" stroke-opacity="0.12"/>
+    <!-- Windows Start + Taskbar Icons -->
+    <rect x="860" y="9" width="30" height="30" rx="6" fill="#1E293B"/>
+    <rect x="867" y="16" width="7" height="7" fill="#38BDF8"/>
+    <rect x="876" y="16" width="7" height="7" fill="#38BDF8"/>
+    <rect x="867" y="25" width="7" height="7" fill="#38BDF8"/>
+    <rect x="876" y="25" width="7" height="7" fill="#38BDF8"/>
+    <rect x="902" y="9" width="30" height="30" rx="6" fill="#334155"/>
+    <rect x="944" y="9" width="30" height="30" rx="6" fill="#334155"/>
+    <rect x="986" y="9" width="30" height="30" rx="6" fill="#334155"/>
+    <rect x="1028" y="9" width="30" height="30" rx="6" fill="#334155"/>
+    <!-- System Tray: Yamato Tray Icon (Primary Access to Quick Panel) -->
+    <circle cx="1770" cy="24" r="8" fill="#22D3EE" fill-opacity="0.9"/>
+    <circle cx="1770" cy="24" r="3" fill="#081018"/>
+    <text x="1896" y="21" fill="#E2E8F0" font-size="12.5" text-anchor="end">14:32</text>
+    <text x="1896" y="37" fill="#94A3B8" font-size="11.5" text-anchor="end">08.12.2026</text>
+  </g>
+
+  <!-- Bottom Margin Annotation -->
+  <text x="960" y="1014" fill="#94A3B8" font-size="12" text-anchor="middle">Кутовий тригер вимкнено за замовчуванням · Доступ до Quick Panel через системний трей · Command Palette: Ctrl+Alt+Y · Клавіша Win відкриває Пуск</text>
+</svg>

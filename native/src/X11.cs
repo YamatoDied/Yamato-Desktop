@@ -21,12 +21,14 @@ sealed unsafe class X11 : Unix
 
     [DllImport(X)] static extern int XInitThreads();
     [DllImport(X)] static extern nint XOpenDisplay(byte* n);
+    [DllImport(X)] static extern int XCloseDisplay(nint d);
     [DllImport(X)] static extern int XDefaultScreen(nint d);
     [DllImport(X)] static extern nuint XRootWindow(nint d, int s);
     [DllImport(X)] static extern nuint XInternAtom(nint d, string n, int only);
     [DllImport(X)] static extern byte* XGetAtomName(nint d, nuint a);
     [DllImport(X)] static extern nuint XCreateWindow(nint d, nuint parent, int x, int y, uint w, uint h, uint border, int depth, uint cls, nint visual, nuint mask, SWA* a);
     [DllImport(X)] static extern nuint XCreateColormap(nint d, nuint w, nint visual, int alloc);
+    [DllImport(X)] static extern int XFreeColormap(nint d, nuint c);
     [DllImport(X)] static extern int XMapWindow(nint d, nuint w);
     [DllImport(X)] static extern int XDestroyWindow(nint d, nuint w);
     [DllImport(X)] static extern int XRaiseWindow(nint d, nuint w);
@@ -41,6 +43,7 @@ sealed unsafe class X11 : Unix
     [DllImport(X)] static extern int XFlush(nint d);
     [DllImport(X)] static extern int XConnectionNumber(nint d);
     [DllImport(X)] static extern nuint XCreateFontCursor(nint d, uint shape);
+    [DllImport(X)] static extern int XFreeCursor(nint d, nuint c);
     [DllImport(X)] static extern int XDefineCursor(nint d, nuint w, nuint c);
     [DllImport(X)] static extern int XQueryPointer(nint d, nuint w, nuint* root, nuint* child, int* rx, int* ry, int* wx, int* wy, uint* mask);
     [DllImport(X)] static extern int XGetGeometry(nint d, nuint w, nuint* root, int* x, int* y, uint* ww, uint* hh, uint* border, uint* depth);
@@ -58,6 +61,7 @@ sealed unsafe class X11 : Unix
     [DllImport(GLX)] static extern int glXMakeCurrent(nint d, nuint draw, nint ctx);
     [DllImport(GLX)] static extern void glXSwapBuffers(nint d, nuint draw);
     [DllImport(GLX)] static extern nint glXCreateNewContext(nint d, nint cfg, int type, nint share, int direct);
+    [DllImport(GLX)] static extern void glXDestroyContext(nint d, nint ctx);
     [DllImport(GLX)] static extern byte* glXQueryExtensionsString(nint d, int scr);
     [DllImport(XR)] static extern RMon* XRRGetMonitors(nint d, nuint w, int active, int* n);
     [DllImport(XR)] static extern void XRRFreeMonitors(RMon* m);
@@ -67,10 +71,29 @@ sealed unsafe class X11 : Unix
     [DllImport(XR)] static extern void XRRFreeCrtcInfo(RCrtc* c);
     [DllImport("libxkbcommon.so.0")] static extern uint xkb_keysym_to_utf32(uint sym);
 
-    nint d, ctx, visual, cfg; int scr, depth; nuint root, helper, cmap; float scale = 1; bool xkb = true;
+    nint d, ctx, visual, cfg; int scr, depth; nuint root, helper, cmap; float scale = 1; bool xkb = true; volatile bool fullFront;
     delegate* unmanaged<nint, nuint, int, void> swapExt; delegate* unmanaged<int, int> swapMesa;
     readonly Dictionary<nuint, View> byWin = new(); View panel, hover, held; bool heldRight; readonly nuint[] cursors = new nuint[3];
     nuint aDel, aProto, aType, aDesktop, aNormal, aDock, aState, aBelow, aSticky, aSkipT, aSkipP, aHidden, aFull, aMaxV, aMaxH, aWmDesk, aCurDesk, aStack, aMotif, aName, aUtf8, aActive, aMove, aClass;
+
+    /// <summary>parses Xresources Xft.dpi or falls back to GDK_SCALE</summary>
+    public static float ParseDpiScale(string xResources, string gdkScale = null)
+    {
+        if (!string.IsNullOrEmpty(xResources))
+        {
+            int at = xResources.IndexOf("Xft.dpi:", StringComparison.Ordinal);
+            if (at >= 0)
+            {
+                string v = xResources.Substring(at + 8).TrimStart(); int e = 0;
+                while (e < v.Length && (char.IsDigit(v[e]) || v[e] == '.')) e++;
+                if (float.TryParse(v.AsSpan(0, e), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float dpi) && dpi >= 72 && dpi <= 400)
+                    return dpi / 96f;
+            }
+        }
+        if (!string.IsNullOrEmpty(gdkScale) && float.TryParse(gdkScale.Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float gs) && gs >= 1f && gs <= 4f)
+            return gs;
+        return 1f;
+    }
 
     [UnmanagedCallersOnly]
     static int Error(nint d, nint e) { if (errors++ < 5) Log.Add("X11 error " + *((byte*)e + 32) + " (request " + *((byte*)e + 33) + ")"); return 0; }   // the default handler of Xlib ends the program on any error
@@ -98,8 +121,8 @@ sealed unsafe class X11 : Unix
         aFull = At("_NET_WM_STATE_FULLSCREEN"); aMaxV = At("_NET_WM_STATE_MAXIMIZED_VERT"); aMaxH = At("_NET_WM_STATE_MAXIMIZED_HORZ"); aWmDesk = At("_NET_WM_DESKTOP"); aCurDesk = At("_NET_CURRENT_DESKTOP"); aStack = At("_NET_CLIENT_LIST_STACKING");
         aMotif = At("_MOTIF_WM_HINTS"); aName = At("_NET_WM_NAME"); aUtf8 = At("UTF8_STRING"); aActive = At("_NET_ACTIVE_WINDOW"); aMove = At("_NET_WM_MOVERESIZE"); aClass = At("WM_CLASS");
         cursors[0] = XCreateFontCursor(d, 68); cursors[1] = XCreateFontCursor(d, 60); cursors[2] = XCreateFontCursor(d, 52);   // left_ptr, hand2, fleur
-        string res = Marshal.PtrToStringUTF8((nint)XResourceManagerString(d)) ?? ""; int at = res.IndexOf("Xft.dpi:", StringComparison.Ordinal);
-        if (at >= 0) { string v = res.Substring(at + 8).TrimStart(); int e = 0; while (e < v.Length && (char.IsDigit(v[e]) || v[e] == '.')) e++; if (float.TryParse(v.AsSpan(0, e), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float dpi) && dpi >= 72 && dpi <= 400) scale = dpi / 96f; }
+        string res = Marshal.PtrToStringUTF8((nint)XResourceManagerString(d)) ?? "";
+        scale = ParseDpiScale(res, Environment.GetEnvironmentVariable("GDK_SCALE"));
         OpenWake(); return true;
     }
     nint Proc(string n) { byte[] b = Encoding.ASCII.GetBytes(n + "\0"); fixed (byte* p = b) return glXGetProcAddressARB(p); }
@@ -228,21 +251,39 @@ sealed unsafe class X11 : Unix
 
     /* ------------------------------------------------ twice a second: monitors, and which ones a window hides ------------------------------------------------ */
     string sig = "";
+    public override bool FullFront() => fullFront;
     public override bool Check(List<View> views)
     {
-        var now = Monitors(); string s = string.Join("|", now.ConvertAll(m => m.Id + m.X + "," + m.Y + "," + m.W + "," + m.H)); if (sig == "") sig = s; if (s != sig) { sig = s; return true; }
-        var cover = new bool[now.Count]; var by = new string[now.Count]; nuint[] cur = Prop(root, aCurDesk); nuint desk = cur.Length > 0 ? cur[0] : 0;
+        var now = Monitors(); string s = MonitorSig(now); if (sig == "") sig = s; if (s != sig) { sig = s; return true; }
+        var cover = new bool[now.Count]; var by = new string[now.Count]; nuint[] cur = Prop(root, aCurDesk); nuint desk = cur.Length > 0 ? cur[0] : 0; bool anyFull = false;
         foreach (nuint w in Prop(root, aStack))
         {
             if (byWin.ContainsKey(w)) continue; nuint[] dk = Prop(w, aWmDesk); if (dk.Length > 0 && dk[0] != desk && dk[0] != 0xFFFFFFFF) continue;
             nuint[] st = Prop(w, aState); if (Array.IndexOf(st, aHidden) >= 0) continue; nuint[] ty = Prop(w, aType); if (Array.IndexOf(ty, aDesktop) >= 0 || Array.IndexOf(ty, aDock) >= 0) continue;
-            if (Array.IndexOf(st, aFull) < 0 && !(Array.IndexOf(st, aMaxV) >= 0 && Array.IndexOf(st, aMaxH) >= 0)) continue;
+            bool isFull = Array.IndexOf(st, aFull) >= 0; if (isFull) anyFull = true;
+            if (!isFull && !(Array.IndexOf(st, aMaxV) >= 0 && Array.IndexOf(st, aMaxH) >= 0)) continue;
             int x, y; nuint ch, rr; int gx, gy; uint ww, hh, bb, dd; if (XTranslateCoordinates(d, w, root, 0, 0, &x, &y, &ch) == 0 || XGetGeometry(d, w, &rr, &gx, &gy, &ww, &hh, &bb, &dd) == 0) continue;
             int cx = x + (int)ww / 2, cy = y + (int)hh / 2;
             for (int i = 0; i < now.Count; i++) if (cx >= now[i].X && cy >= now[i].Y && cx < now[i].X + now[i].W && cy < now[i].Y + now[i].H && ww >= now[i].W * .9 && hh >= now[i].H * .8) { cover[i] = true; by[i] = "window " + w; }
         }
+        fullFront = anyFull;
         foreach (View v in views) { int i = now.FindIndex(n => n.Id == v.Id); bool c = i >= 0 && cover[i]; if (v.Covered && !c) v.Dirty = true; v.Covered = c; if (c) v.CoverBy = by[i]; }
         return false;
     }
     public override string Where(View v) => v.Wnd == 0 ? "no window" : $"X11 window {v.Wnd} of the type desktop, below, sticky; scale {scale}";
+    public override void Dispose()
+    {
+        if (d != 0)
+        {
+            foreach (View v in new List<View>(byWin.Values)) Close(v);
+            glXMakeCurrent(d, 0, 0);
+            if (ctx != 0) { glXDestroyContext(d, ctx); ctx = 0; }
+            if (helper != 0) { XDestroyWindow(d, helper); helper = 0; }
+            for (int i = 0; i < cursors.Length; i++) if (cursors[i] != 0) { XFreeCursor(d, cursors[i]); cursors[i] = 0; }
+            if (cmap != 0) { XFreeColormap(d, cmap); cmap = 0; }
+            XCloseDisplay(d);
+            d = 0;
+        }
+        base.Dispose();
+    }
 }

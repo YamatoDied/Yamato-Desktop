@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
+using System.Threading.Tasks;
 
 namespace Yamato;
 
@@ -34,30 +35,67 @@ static class Png
 
 static unsafe class Program
 {
+    static volatile App activeApp;
+
     [STAThread]
     static int Main(string[] args)
     {
+        try { Console.OutputEncoding = System.Text.Encoding.UTF8; } catch (Exception) { }
         string Arg(string n, string d) { int i = Array.IndexOf(args, n); return i >= 0 && i + 1 < args.Length ? args[i + 1] : d; } bool Has(string n) => Array.IndexOf(args, n) >= 0;
-        AppDomain.CurrentDomain.UnhandledException += (_, e) => Log.Add("crash: " + e.ExceptionObject);
+        AppDomain.CurrentDomain.UnhandledException += (_, e) =>
+        {
+            var ex = e.ExceptionObject as Exception;
+            Log.Add("crash: " + Diagnostics.Scrub(e.ExceptionObject?.ToString() ?? ""));
+            string dir = activeApp?.LogDir ?? activeApp?.P.DataDir ?? Path.GetTempPath();
+            Diagnostics.WriteReport(dir, "crash", activeApp, ex);
+            if (OperatingSystem.IsWindows()) WinTasks.RestoreAll();
+        };
+        TaskScheduler.UnobservedTaskException += (_, e) =>
+        {
+            Log.Add("task error: " + Diagnostics.Scrub(e.Exception?.GetBaseException().Message ?? ""));
+            e.SetObserved();
+        };
         if (Has("--text")) return Test.LinuxText();
+        if (Has("--test-config")) return Test.ConfigTests();
+        if (Has("--test-desk")) return Test.DeskTests();
+        if (Has("--test-shell")) return Test.ShellTests();
+        if (Has("--test-panel")) return Test.PanelTests();
+        if (Has("--test-rel")) return Test.ReliabilityTests();
         if (Has("--guard")) return OperatingSystem.IsWindows() && int.TryParse(Arg("--guard", ""), out int gp) ? WinTasks.Guard(gp) : 0;   // puts back the taskbar / the icons if the program is killed
         Platform p = Pick();
         if (Has("--shot")) return Test.Scenes(p, Arg("--shot", "out"), Arg("--scene", ""), float.Parse(Arg("--day", ".8"), System.Globalization.CultureInfo.InvariantCulture), float.Parse(Arg("--time", "40"), System.Globalization.CultureInfo.InvariantCulture));
         if (Has("--sys")) return Test.SysInfo(p);
-        if (Has("--desk")) return Test.Desktop(p, Arg("--desk", "out"), Arg("--scene", "glass"));
-        string cmd = Has("--quit") ? "quit" : Has("--next") ? "next" : "panel"; if (!p.Single(cmd) || cmd == "quit") return 0;
-        var app = new App(p) { KeepWeb = Has("--keep-web"), Report = Has("--for") }; if (!app.Start(false)) { Log.Add("no OpenGL 3.3: the program cannot draw"); return 1; }
-        if (int.TryParse(Arg("--for", ""), out int sec)) { var t = new System.Threading.Timer(_ => p.Quit = true, null, sec * 1000, -1); app.Report = true; GC.KeepAlive(t); app.Run(); GC.KeepAlive(t); } else app.Run();
+        if (Has("--desk")) return Test.Desktop(p, Arg("--desk", "out"), Arg("--scene", "glass"), Has("--lite"));
+        if (Has("--bench")) return Test.Bench(p, Arg("--bench", ""), Has("--lite"));
+        string cmd = Has("--quit") ? "quit" : Has("--next") ? "next" : Has("--edit") ? "edit" : Has("--clean") ? "clean" : "panel"; if (!p.Single(cmd) || cmd == "quit") return 0;
+        string bootLock = Path.Combine(p.DataDir, "boot.lock");
+        int crashes = 0;
+        try { if (File.Exists(bootLock)) int.TryParse(File.ReadAllText(bootLock).Trim(), out crashes); } catch (Exception) { }
+        (bool safe, bool autoSafe, int nextCrashes) = App.EvalBootLock(Has("--safe"), crashes);
+        try { Directory.CreateDirectory(p.DataDir); File.WriteAllText(bootLock, nextCrashes.ToString()); } catch (Exception) { }
+        p.SafeMode = safe;
+        var app = new App(p) { KeepWeb = Has("--keep-web"), Report = Has("--for"), SafeMode = safe, AutoSafe = autoSafe, BootLockPath = bootLock };
+        activeApp = app;
+        try
+        {
+            if (!app.Start(false)) { Log.Add("no OpenGL 3.3: the program cannot draw"); return 1; }
+            if (int.TryParse(Arg("--for", ""), out int sec)) { var t = new System.Threading.Timer(_ => p.Quit = true, null, sec * 1000, -1); app.Report = true; GC.KeepAlive(t); app.Run(); GC.KeepAlive(t); } else app.Run();
+        }
+        finally { activeApp = null; }
         return 0;
     }
-    /// <summary>Windows; on Linux the layer shell of Wayland when the compositor has it, else X11 (also GNOME through XWayland). YAMATO_BACKEND=x11 / wayland chooses by hand</summary>
-    static Platform Pick()
+    /// <summary>chooses "wayland" vs "x11" backend on Linux from environment and compositor layer-shell support</summary>
+    public static string PickLinuxBackend(string want, string waylandDisplay, string xDisplay, Func<bool> waylandUsable)
     {
-        if (OperatingSystem.IsWindows()) return new Win();
-        string want = Environment.GetEnvironmentVariable("YAMATO_BACKEND") ?? "", wl = Environment.GetEnvironmentVariable("WAYLAND_DISPLAY"), x = Environment.GetEnvironmentVariable("DISPLAY");
-        if (want == "wayland") return new Wayland();
-        if (want != "x11" && !string.IsNullOrEmpty(wl) && Wayland.Usable()) return new Wayland();
-        if (!string.IsNullOrEmpty(x) || want == "x11") return new X11();
-        return new Wayland();   // no X server either: it says in the log what is missing
+        string w = (want ?? "").Trim().ToLowerInvariant();
+        if (w == "wayland") return "wayland";
+        if (w == "x11") return "x11";
+        if (!string.IsNullOrEmpty(waylandDisplay) && waylandUsable()) return "wayland";
+        if (!string.IsNullOrEmpty(xDisplay)) return "x11";
+        return "wayland";
     }
+    /// <summary>Windows; on Linux the layer shell of Wayland when the compositor has it, else X11 (also GNOME through XWayland). YAMATO_BACKEND=x11 / wayland chooses by hand</summary>
+    static Platform Pick() => OperatingSystem.IsWindows()
+        ? new Win()
+        : PickLinuxBackend(Environment.GetEnvironmentVariable("YAMATO_BACKEND"), Environment.GetEnvironmentVariable("WAYLAND_DISPLAY"), Environment.GetEnvironmentVariable("DISPLAY"), Wayland.Usable) == "x11" ? new X11() : new Wayland();
 }

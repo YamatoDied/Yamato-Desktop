@@ -205,11 +205,15 @@ sealed class LinuxSys : Sys
         }
         finally { try { if (!p.HasExited) p.Kill(); } catch (Exception) { } }
     }
+    /// <summary>whether X11 active window polling (xprop) should run in this Linux session</summary>
+    public static bool ShouldUseX11Front(string sessionType, string display, string wantBackend) =>
+        !string.IsNullOrEmpty(display) && (!string.Equals(sessionType, "wayland", StringComparison.OrdinalIgnoreCase) || string.Equals((wantBackend ?? "").Trim(), "x11", StringComparison.OrdinalIgnoreCase));
+
     /* the activity: X11 only (Wayland does not tell other programs which window is in front) */
     public override int Idle() { string s = Lx.Which("xprintidle") != null ? Lx.Run("xprintidle", 1000) : null; return long.TryParse(s?.Trim(), out long ms) ? (int)(ms / 1000) : 0; }
     public override string[] Front()
     {
-        if (Environment.GetEnvironmentVariable("DISPLAY") == null || Lx.Which("xprop") == null) return null;
+        if (!ShouldUseX11Front(Environment.GetEnvironmentVariable("XDG_SESSION_TYPE"), Environment.GetEnvironmentVariable("DISPLAY"), Environment.GetEnvironmentVariable("YAMATO_BACKEND")) || Lx.Which("xprop") == null) return null;
         string a = Lx.Run("xprop", 1000, "-root", "_NET_ACTIVE_WINDOW"); int at = a?.LastIndexOf("0x", StringComparison.Ordinal) ?? -1; if (at < 0) return null;
         string id = a.Substring(at).Trim().Split(' ', ',')[0]; if (id is "0x0" or "0x00") return new[] { "", "", "" };
         string w = Lx.Run("xprop", 1000, "-id", id, "_NET_WM_PID", "WM_CLASS", "_NET_WM_WINDOW_TYPE") ?? ""; return XFront(w, pid => { try { return new FileInfo("/proc/" + pid + "/exe").LinkTarget ?? ""; } catch (Exception) { return ""; } });

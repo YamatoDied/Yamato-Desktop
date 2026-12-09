@@ -2735,7 +2735,7 @@ class HostContext : ApplicationContext
     // The page never talks to the internet itself: it asks the host. The host reads the latest GitHub release, downloads the package,
     // unpacks it, and a small hidden script (apply.cmd) replaces the files, rebuilds the exe with Build.bat and starts it again.
     // Settings (state.json) live in %LOCALAPPDATA% and are not touched. If the build fails, the previous files are restored.
-    const string APP_VERSION = "Release 1.5";
+    const string APP_VERSION = "Release 2.0";
     const string GH_API_LATEST = "https://api.github.com/repos/YamatoDied/Yamato-Desktop/releases/latest";
     const int WM_APP_UPDNOTE = 0x8005;
     readonly object updLock = new object();

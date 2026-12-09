@@ -6,6 +6,14 @@ using System.Text.Json.Nodes;
 
 namespace Yamato;
 
+/// <summary>A city returned by Open-Meteo Geocoding API on explicit user search.</summary>
+sealed class GeoCity
+{
+    public string Name = "", Region = "", Country = "";
+    public double Lat, Lon;
+    public string Label => string.Join(", ", Array.FindAll(new[] { Name, Region, Country }, s => !string.IsNullOrWhiteSpace(s)));
+}
+
 /// <summary>the weather as Open-Meteo gave it (the same source as the web version)</summary>
 sealed class Wx
 {
@@ -18,6 +26,49 @@ sealed class Wx
     static string Get(string url) => http.GetStringAsync(url).GetAwaiter().GetResult();
     static float F1(JsonNode n) { try { return n == null ? 0 : (float)(double)n; } catch (Exception) { return 0; } }
     static int I1(JsonNode n) { try { return n == null ? 0 : (int)(double)n; } catch (Exception) { return 0; } }
+
+    /// <summary>parses Open-Meteo Geocoding API response without reflection (trim-safe)</summary>
+    public static List<GeoCity> ParseGeo(string json)
+    {
+        var list = new List<GeoCity>();
+        if (string.IsNullOrWhiteSpace(json)) return list;
+        try
+        {
+            var j = JsonNode.Parse(json) as JsonObject;
+            if (j?["results"] is not JsonArray arr) return list;
+            foreach (JsonNode n in arr)
+            {
+                if (n is not JsonObject r) continue;
+                string name = (string)r["name"] ?? "";
+                if (string.IsNullOrWhiteSpace(name) || r["latitude"] == null || r["longitude"] == null) continue;
+                double lat = (double)r["latitude"], lon = (double)r["longitude"];
+                string region = (string)r["admin1"] ?? "", country = (string)r["country"] ?? "";
+                if (string.Equals(region, name, StringComparison.OrdinalIgnoreCase)) region = "";
+                list.Add(new GeoCity { Name = name, Region = region, Country = country, Lat = lat, Lon = lon });
+            }
+        }
+        catch (Exception) { }
+        return list;
+    }
+
+    /// <summary>explicit city search requested by the user</summary>
+    public static List<GeoCity> SearchCity(string query, bool en, out string error)
+    {
+        error = "";
+        string q = (query ?? "").Trim();
+        if (q.Length < 2) return new List<GeoCity>();
+        try
+        {
+            string url = $"https://geocoding-api.open-meteo.com/v1/search?name={Uri.EscapeDataString(q)}&count=6&language={(en ? "en" : "uk")}&format=json";
+            return ParseGeo(Get(url));
+        }
+        catch (Exception e)
+        {
+            error = e.Message;
+            Log.Add("weather geo: " + e.Message);
+            return new List<GeoCity>();
+        }
+    }
 
     /// <summary>a rough place by the IP address (often the provider's city; a place set by the user always wins). Called from the data thread</summary>
     public static (double lat, double lon, string city) Locate()
@@ -90,70 +141,89 @@ sealed class Weather : Widget
         }
     }
 
-    public override (float w, float h) PeekSize(in Draw d) => d.Data.Wx == null ? (0, 0) : (460, 480);
+    public override (float w, float h) PeekSize(in Draw d) => d.Data.Wx == null ? (0, 0) : (460, 514);
     /// <summary>more: how it feels, the wind and the humidity, 12 hours and the whole week</summary>
     public override void Peek(in Draw d)
     {
         Canvas c = d.C; float s = d.S, p = 22 * s; bool en = d.App.C.En; Wx w = d.Data.Wx; if (w == null) return;
-        c.Text(w.City != "" ? w.City : d.T("Тут", "Here"), p, p + 16 * s, 16 * s, Col.White, 2, 0, d.W - p * 2 - 70 * s); c.Text(Deg(w.T), p - 2 * s, p + 76 * s, 54 * s, Col.White, 0, 0, 0, -1.5f * s);
+        c.Text(w.City != "" ? w.City : d.T("Тут", "Here"), p, p + 16 * s, 16 * s, Theme.InkPrimary, 2, 0, d.W - p * 2 - 70 * s); c.TextT(Deg(w.T), p - 2 * s, p + 76 * s, 54 * s, Theme.InkPrimary, 0, 0, -1.5f * s);
         Glyph(c, w.Code, w.Day, d.W - p - 58 * s, p - 2 * s, 58 * s); float tx = p + 132 * s, tw = d.W - tx - p - 64 * s;
-        c.Text(Wx.Name(w.Code, en), tx, p + 52 * s, 15 * s, Col.White, 2, 0, tw); c.Text(d.T("Відчувається як ", "Feels like ") + Deg(w.Feels), tx, p + 72 * s, 12.5f * s, 0xC0FFFFFF, 1, 0, tw);
-        string wind = en ? $"wind {w.Wind:0} km/h" : $"вітер {w.Wind:0} км/год"; c.Text(d.T("Вологість ", "Humidity ") + w.Hum + "% · " + wind, p, p + 106 * s, 12.5f * s, 0xA8FFFFFF, 1, 0, d.W - p * 2);
-        float y = p + 122 * s; c.Rect(p, y, d.W - p * 2, 1, 0, 0x22FFFFFF);
+        c.Text(Wx.Name(w.Code, en), tx, p + 52 * s, 15 * s, Theme.InkPrimary, 2, 0, tw); c.Text(d.T("Відчувається як ", "Feels like ") + Deg(w.Feels), tx, p + 72 * s, 12.5f * s, Theme.InkSecondary, 1, 0, tw);
+        string wind = en ? $"wind {w.Wind:0} km/h" : $"вітер {w.Wind:0} км/год"; c.Text(d.T("Вологість ", "Humidity ") + w.Hum + "% · " + wind, p, p + 106 * s, 12.5f * s, Theme.InkSecondary, 1, 0, d.W - p * 2);
+        float y = p + 122 * s; c.Rect(p, y, d.W - p * 2, 1, 0, Theme.BorderSubtle);
         int n = Math.Min(12, w.Hours.Count); float cw = (d.W - p * 2) / 6;
         for (int i = 0; i < n; i++)
         {
             var h = w.Hours[i]; float cx = p + cw * (i % 6 + .5f), ry = y + 6 * s + i / 6 * 84 * s; string hr = d.App.C.H12 ? ((h.h + 11) % 12 + 1) + (h.h < 12 ? "am" : "pm") : h.h.ToString("00");
-            c.Text(hr, cx, ry + 18 * s, 12 * s, 0xA8FFFFFF, 1, 1); Glyph(c, h.c, h.day, cx - 12 * s, ry + 28 * s, 24 * s); c.Text(Deg(h.t), cx, ry + 74 * s, 14 * s, Col.White, 2, 1);
+            c.TextT(hr, cx, ry + 18 * s, 12 * s, Theme.InkSecondary, 1, 1); Glyph(c, h.c, h.day, cx - 12 * s, ry + 28 * s, 24 * s); c.TextT(Deg(h.t), cx, ry + 74 * s, 14 * s, Theme.InkPrimary, 2, 1);
         }
-        y += 10 * s + (n > 6 ? 168 : 84) * s; c.Rect(p, y, d.W - p * 2, 1, 0, 0x22FFFFFF);
-        int m = Math.Min(w.Days.Count, 7); if (m == 0) return; float lo = 999, hi = -999; for (int i = 0; i < m; i++) { lo = MathF.Min(lo, w.Days[i].lo); hi = MathF.Max(hi, w.Days[i].hi); }
-        float rh = (d.H - y - p * .5f) / m, bx = p + 150 * s, bw = d.W - bx - p - 44 * s;
-        for (int i = 0; i < m; i++)
+        y += 10 * s + (n > 6 ? 168 : 84) * s; c.Rect(p, y, d.W - p * 2, 1, 0, Theme.BorderSubtle);
+        int m = Math.Min(w.Days.Count, 7); float footH = 44 * s;
+        if (m > 0)
         {
-            var q = w.Days[i]; float cy = y + rh * (i + .5f) + 2 * s; string name = i == 0 ? d.T("Сьогодні", "Today") : Day(en, q.d);
-            c.Text(name, p, cy + 5 * s, 13.5f * s, i == 0 ? Col.White : 0xD8FFFFFF, i == 0 ? 2 : 1, 0, 96 * s); Glyph(c, q.c, true, p + 100 * s, cy - 11 * s, 22 * s);
-            c.Text(Deg(q.lo), bx - 8 * s, cy + 5 * s, 13 * s, 0x98FFFFFF, 1, 2); c.Text(Deg(q.hi), d.W - p, cy + 5 * s, 14 * s, Col.White, 2, 2);
-            float a = (q.lo - lo) / MathF.Max(1, hi - lo), b = (q.hi - lo) / MathF.Max(1, hi - lo); c.Rect(bx, cy - 2.5f * s, bw, 5 * s, 2.5f * s, 0x22FFFFFF);
-            c.Grad(bx + bw * a, cy - 2.5f * s, MathF.Max(5 * s, bw * (b - a)), 5 * s, 2.5f * s, 0xFF7CC4FF, 0xFFFFC24A, 0);
+            float lo = 999, hi = -999; for (int i = 0; i < m; i++) { lo = MathF.Min(lo, w.Days[i].lo); hi = MathF.Max(hi, w.Days[i].hi); }
+            float rh = (d.H - y - p * .5f - footH) / m, bx = p + 150 * s, bw = d.W - bx - p - 44 * s;
+            for (int i = 0; i < m; i++)
+            {
+                var q = w.Days[i]; float cy = y + rh * (i + .5f) + 2 * s; string name = i == 0 ? d.T("Сьогодні", "Today") : Day(en, q.d);
+                c.Text(name, p, cy + 5 * s, 13.5f * s, i == 0 ? Theme.InkPrimary : Theme.InkSecondary, i == 0 ? 2 : 1, 0, 96 * s); Glyph(c, q.c, true, p + 100 * s, cy - 11 * s, 22 * s);
+                c.TextT(Deg(q.lo), bx - 8 * s, cy + 5 * s, 13 * s, Theme.InkMuted, 1, 2); c.TextT(Deg(q.hi), d.W - p, cy + 5 * s, 14 * s, Theme.InkPrimary, 2, 2);
+                float a = (q.lo - lo) / MathF.Max(1, hi - lo), b = (q.hi - lo) / MathF.Max(1, hi - lo); c.Rect(bx, cy - 2.5f * s, bw, 5 * s, 2.5f * s, Theme.BgSurfacePressed);
+                c.Grad(bx + bw * a, cy - 2.5f * s, MathF.Max(5 * s, bw * (b - a)), 5 * s, 2.5f * s, 0xFF7CC4FF, 0xFFFFC24A, 0);
+            }
         }
+        float fy = d.H - p - 24 * s; c.Rect(p, fy - 12 * s, d.W - p * 2, 1, 0, Theme.BorderSubtle);
+        string upd = d.Data.WxUpdated != default ? d.T("Оновлено ", "Updated ") + d.Data.WxUpdated.ToString("HH:mm") : d.T("Погода Open-Meteo", "Open-Meteo weather");
+        c.Text(upd, p, fy + 10 * s, 12 * s, Theme.InkMuted, 1, 0, d.W - p * 2 - 140 * s);
+        string chg = d.T("Змінити місто", "Change city"); float cw2 = MathF.Min(150 * s, c.Measure(chg, 12.5f * s, 2) + 24 * s), cx2 = d.W - p - cw2;
+        App app = d.App;
+        float chH = d.Ui.Button(c, "pkcity", cx2, fy - 4 * s, cw2, 26 * s, () => app.Desk.Panel.Show("wid:wx"));
+        c.Rect(cx2, fy - 4 * s, cw2, 26 * s, 13 * s, Col.Mix(Theme.BgSurfaceSubtle, Theme.BgSurfaceHover, chH));
+        c.Text(chg, cx2 + cw2 / 2, fy + 13.5f * s, 12.5f * s, Theme.AccentCyan, 2, 1, cw2 - 12 * s);
     }
     public override void Draw(in Draw d)
     {
         Canvas c = d.C; float p = Pad(d), s = d.S; bool en = d.App.C.En; Wx w = d.Data.Wx;
         if (w == null)
         {
-            Data dt = d.Data; d.Empty("wxagain", Cloud, dt.WxFail ? d.T("Немає зв’язку з погодою", "No weather connection") : d.T("Дізнаюсь погоду…", "Getting the weather…"), d.T("Спробувати ще", "Try again"), dt.WxFail ? dt.WxAgain : null); return;
+            Data dt = d.Data; App app = d.App;
+            if (double.IsNaN(app.C.WLat) && !app.C.IpGeoConsent)
+                d.Empty("wxpick", Cloud, d.T("Місто не вибрано", "No city selected"), d.T("Вибрати місто", "Choose city"), () => app.Desk.Panel.Show("wid:wx"));
+            else if (dt.WxFail)
+                d.Error("wxagain", d.T("Погода недоступна", "Weather unavailable"), d.T("Перевір з’єднання або місто", "Check connection or city"), d.T("Спробувати ще", "Try again"), dt.WxAgain);
+            else
+                d.Empty("wxwait", Cloud, d.T("Оновлюю прогноз…", "Loading forecast…"), "", null);
+            return;
         }
         string city = w.City != "" ? w.City : d.T("Тут", "Here"), cond = Wx.Name(w.Code, en); var t = w.Days.Count > 0 ? w.Days[0] : (DateTime.Today, w.T, w.T, w.Code); string hl = d.T("Макс. ", "H ") + Deg(t.Item2) + "  " + d.T("Мін. ", "L ") + Deg(t.Item3);
         if (d.Bw == 1)
         {
-            c.Text(city, p, p + 13 * s, 14 * s, Col.White, 2, 0, d.W - p * 2 - 40 * s); Glyph(c, w.Code, w.Day, d.W - p - 34 * s, p - 4 * s, 34 * s);
-            c.Text(Deg(w.T), p - 2 * s, p + 82 * s, 56 * s, Col.White, 0, 0, 0, -1.5f * s); c.Text(cond, p, d.H - p - 20 * s, 13 * s, 0xE0FFFFFF, 1, 0, d.W - p * 2); c.Text(hl, p, d.H - p - 2 * s, 12 * s, 0xA8FFFFFF, 1, 0, d.W - p * 2); return;
+            c.Text(city, p, p + 13 * s, 14 * s, Theme.InkPrimary, 2, 0, d.W - p * 2 - 40 * s); Glyph(c, w.Code, w.Day, d.W - p - 34 * s, p - 4 * s, 34 * s);
+            c.TextT(Deg(w.T), p - 2 * s, p + 82 * s, 52 * s, Theme.InkPrimary, 0, 0, -1.5f * s); c.Text(cond, p, d.H - p - 20 * s, 13 * s, Theme.InkSecondary, 1, 0, d.W - p * 2); c.Text(hl, p, d.H - p - 2 * s, 12 * s, Theme.InkMuted, 1, 0, d.W - p * 2); return;
         }
         // the head: the place, the temperature, the picture, the hours
         float hh = d.Bh == 1 ? d.H : 172 * s;
-        c.Text(city, p, p + 14 * s, 15 * s, Col.White, 2, 0, 106 * s); c.Text(Deg(w.T), p - 2 * s, p + 84 * s, 58 * s, Col.White, 0, 0, 0, -1.5f * s);
+        c.Text(city, p, p + 14 * s, 15 * s, Theme.InkPrimary, 2, 0, 106 * s); c.TextT(Deg(w.T), p - 2 * s, p + 84 * s, 54 * s, Theme.InkPrimary, 0, 0, -1.5f * s);
         Glyph(c, w.Code, w.Day, p + 114 * s, p - 4 * s, 38 * s);
-        c.Text(cond, p, hh - p - 20 * s, 13 * s, 0xE0FFFFFF, 1, 0, 160 * s); c.Text(hl, p, hh - p - 2 * s, 12 * s, 0xA8FFFFFF, 1, 0, 160 * s);
+        c.Text(cond, p, hh - p - 20 * s, 13 * s, Theme.InkSecondary, 1, 0, 160 * s); c.Text(hl, p, hh - p - 2 * s, 12 * s, Theme.InkMuted, 1, 0, 160 * s);
         int n = Math.Min(w.Hours.Count, 5); float x0 = 178 * s, cw = (d.W - x0 - p) / Math.Max(1, n);
-        c.Rect(x0 - 12 * s, p + 4 * s, 1, hh - p * 2 - 8 * s, 0, 0x26FFFFFF);
+        c.Rect(x0 - 12 * s, p + 4 * s, 1, hh - p * 2 - 8 * s, 0, Theme.BorderSubtle);
         for (int i = 0; i < n; i++)
         {
             var h = w.Hours[i]; float cx = x0 + cw * (i + .5f); string hr = d.App.C.H12 ? ((h.h + 11) % 12 + 1) + (h.h < 12 ? "am" : "pm") : h.h.ToString("00");
-            c.Text(hr, cx, p + 18 * s, 12.5f * s, 0xA8FFFFFF, 1, 1); Glyph(c, h.c, h.day, cx - 13 * s, hh / 2 - 15 * s, 26 * s); c.Text(Deg(h.t), cx, hh - p - 4 * s, 15 * s, Col.White, 2, 1);
+            c.TextT(hr, cx, p + 18 * s, 12.5f * s, Theme.InkMuted, 1, 1); Glyph(c, h.c, h.day, cx - 13 * s, hh / 2 - 15 * s, 26 * s); c.TextT(Deg(h.t), cx, hh - p - 4 * s, 15 * s, Theme.InkPrimary, 2, 1);
         }
         if (d.Bh == 1) return;
         // the week: one row a day, the bar shows the day's range against the whole week
-        c.Rect(p, hh, d.W - p * 2, 1, 0, 0x26FFFFFF); int m = Math.Min(w.Days.Count, 5); if (m == 0) return;
+        c.Rect(p, hh, d.W - p * 2, 1, 0, Theme.BorderSubtle); int m = Math.Min(w.Days.Count, 5); if (m == 0) return;
         float lo = 999, hi = -999; for (int i = 0; i < m; i++) { lo = MathF.Min(lo, w.Days[i].lo); hi = MathF.Max(hi, w.Days[i].hi); }
         float rh = (d.H - hh - p * .6f) / m, bx = p + 150 * s, bw = d.W - bx - p - 44 * s;
         for (int i = 0; i < m; i++)
         {
             var q = w.Days[i]; float cy = hh + rh * (i + .5f) + 2 * s; string name = i == 0 ? d.T("Сьогодні", "Today") : Short(en, ((int)q.d.DayOfWeek + 6) % 7);
-            c.Text(name, p, cy + 5 * s, 14 * s, i == 0 ? Col.White : 0xD8FFFFFF, i == 0 ? 2 : 1, 0, 70 * s); Glyph(c, q.c, true, p + 76 * s, cy - 12 * s, 24 * s);
-            c.Text(Deg(q.lo), bx - 8 * s, cy + 5 * s, 13 * s, 0x98FFFFFF, 1, 2); c.Text(Deg(q.hi), d.W - p, cy + 5 * s, 14 * s, Col.White, 2, 2);
-            float a = (q.lo - lo) / MathF.Max(1, hi - lo), b = (q.hi - lo) / MathF.Max(1, hi - lo); c.Rect(bx, cy - 2.5f * s, bw, 5 * s, 2.5f * s, 0x22FFFFFF);
+            c.Text(name, p, cy + 5 * s, 14 * s, i == 0 ? Theme.InkPrimary : Theme.InkSecondary, i == 0 ? 2 : 1, 0, 70 * s); Glyph(c, q.c, true, p + 76 * s, cy - 12 * s, 24 * s);
+            c.TextT(Deg(q.lo), bx - 8 * s, cy + 5 * s, 13 * s, Theme.InkMuted, 1, 2); c.TextT(Deg(q.hi), d.W - p, cy + 5 * s, 14 * s, Theme.InkPrimary, 2, 2);
+            float a = (q.lo - lo) / MathF.Max(1, hi - lo), b = (q.hi - lo) / MathF.Max(1, hi - lo); c.Rect(bx, cy - 2.5f * s, bw, 5 * s, 2.5f * s, Theme.BgSurfacePressed);
             c.Grad(bx + bw * a, cy - 2.5f * s, MathF.Max(5 * s, bw * (b - a)), 5 * s, 2.5f * s, 0xFF7CC4FF, 0xFFFFC24A, 0);
         }
     }

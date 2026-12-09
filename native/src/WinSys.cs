@@ -24,6 +24,7 @@ sealed unsafe class WinSys : Sys
     [DllImport("pdh.dll", CharSet = CharSet.Unicode)] static extern int PdhAddEnglishCounterW(nint q, string p, nint u, out nint c);
     [DllImport("pdh.dll")] static extern int PdhCollectQueryData(nint q);
     [DllImport("pdh.dll")] static extern int PdhGetFormattedCounterArrayW(nint c, uint f, ref uint size, out uint n, void* buf);
+    [DllImport("pdh.dll")] static extern int PdhCloseQuery(nint q);
     [DllImport("gdi32.dll")] static extern int D3DKMTEnumAdapters2(ref ENUMA a);
     [DllImport("gdi32.dll")] static extern int D3DKMTQueryAdapterInfo(ref INFOA a);
     [DllImport("gdi32.dll")] static extern int D3DKMTCloseAdapter(ref uint h);
@@ -34,8 +35,9 @@ sealed unsafe class WinSys : Sys
     [DllImport("powrprof.dll")] static extern int CallNtPowerInformation(int level, nint i, int il, out uint o, int ol);
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern bool QueryFullProcessImageNameW(nint p, int f, char* s, int* n);
 
-    long i0, k0, u0; nint query, cGpu, cHeat, cMem; readonly Dictionary<string, double> heat0 = new(); readonly HashSet<string> heatOk = new(); int tick;
+    long i0, k0, u0; nint query, cGpu, cHeat, cMem; readonly Dictionary<string, double> heat0 = new(); readonly HashSet<string> heatOk = new(); int tick; byte[] pdhBuf;
     public override void Begin() { Com.CoInitializeEx(0, 0); }
+    public override void Dispose() { if (query != 0) { PdhCloseQuery(query); query = 0; } lock (gate) { Com.Free(ref man); } }
     public override void Beep() => MessageBeep(0x40);
 
     /* the activity: the same rules as the web host (TaskWins.Front), so the programs get the same ids */
@@ -44,8 +46,9 @@ sealed unsafe class WinSys : Sys
     readonly Dictionary<string, string> names = new();
     public override string[] Front()
     {
-        nint h = W32.GetForegroundWindow(); if (h == 0) return null; nint o = W32.GetAncestor(h, 3); if (o != 0) h = o;
-        string c = W32.Class(h); W32.GetWindowThreadProcessId(h, out uint pid); string[] desk = { "", "", "" };
+        string[] desk = { "", "", "" };
+        nint h = W32.GetForegroundWindow(); if (h == 0) return desk; nint o = W32.GetAncestor(h, 3); if (o != 0) h = o;
+        string c = W32.Class(h); W32.GetWindowThreadProcessId(h, out uint pid);
         if (c is "Progman" or "WorkerW" or "Shell_TrayWnd" or "Shell_SecondaryTrayWnd" || pid == Environment.ProcessId) return desk;
         string exe = ""; nint p = W32.OpenProcess(0x1000, false, pid);
         if (p != 0) try { char* s = stackalloc char[1024]; int n = 1024; if (QueryFullProcessImageNameW(p, 0, s, &n)) exe = new string(s, 0, n); } finally { W32.CloseHandle(p); }
@@ -66,7 +69,9 @@ sealed unsafe class WinSys : Sys
     List<(string n, double v)> Read(nint c)
     {
         var l = new List<(string, double)>(); if (c == 0) return l; uint size = 0, n; PdhGetFormattedCounterArrayW(c, 0x200, ref size, out n, null); if (size == 0 || size > 4000000) return l;
-        byte[] b = new byte[size]; fixed (byte* p = b) if (PdhGetFormattedCounterArrayW(c, 0x200, ref size, out n, p) == 0) for (ITEM* i = (ITEM*)p; n > 0; n--, i++) if (i->Status is 0 or 1) l.Add((new string(i->Name), i->V));
+        if (pdhBuf == null || pdhBuf.Length < size) pdhBuf = new byte[Math.Max((int)size, 4096)];
+        uint cap = (uint)pdhBuf.Length;
+        fixed (byte* p = pdhBuf) if (PdhGetFormattedCounterArrayW(c, 0x200, ref cap, out n, p) == 0) for (ITEM* i = (ITEM*)p; n > 0; n--, i++) if (i->Status is 0 or 1) l.Add((new string(i->Name), i->V));
         return l;
     }
     public override void Load(Data d)

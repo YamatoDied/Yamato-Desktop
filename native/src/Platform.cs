@@ -31,6 +31,8 @@ abstract class Platform
     public Action<string> Command = delegate { };                       // menu / tray / another copy of the program: "panel", "quit", "next" ...
     public Func<View, float, float, int> Hit = (v, x, y) => 0;          // 0 nothing, 1 a widget is there (called from the mouse thread: must be quick)
     public volatile bool Quit;
+    public bool SafeMode;
+    public string PaletteError = "", QuickPanelError = "";
 
     public abstract bool Start(bool hidden);                            // hidden: only a graphics context, no window on the screen (tests)
     public abstract List<View> Monitors();
@@ -73,4 +75,11 @@ abstract class Platform
     public virtual bool FullFront() => false;                            // the window in front fills its whole monitor (a game, a film)
     public virtual void WinKey(View v) { }                              // the Windows key pressed alone: Input(v, Key, n = 100) instead of the Start menu and the Windows taskbar. null = the system has it
     public virtual void Keys(View v) { }                                // the keyboard goes to v (Char / Key) although it never takes the focus; null = nobody
+    public virtual void SetHotkeys(bool winKey, bool altSpace, string palette, string quickPanel) { }
+    public virtual bool TestHotkey(string spec) => true;
+    public virtual bool Paused => false;
+    public virtual bool NeedsReset => false;
+    public virtual void AcknowledgeReset() { }
+    public static string MonitorSig(List<View> views) =>
+        string.Join("|", views.ConvertAll(v => $"{v.Id}:{v.X},{v.Y},{v.W}x{v.H}@{v.Hz}:m{(v.Main ? 1 : 0)}:s{v.Scale:0.###}:w{v.WX},{v.WY},{v.WW}x{v.WH}"));
 }

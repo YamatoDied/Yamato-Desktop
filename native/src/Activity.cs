@@ -112,8 +112,8 @@ sealed class Act : Widget
     public override void Peek(in Draw d)
     {
         Canvas c = d.C; float s = d.S, p = 22 * s; bool en = d.App.C.En; Usage.Sum u = sum;
-        c.Text(d.T("Сьогодні за комп’ютером", "Today at the computer"), p, p + 16 * s, 14 * s, Col.Mix(d.A, Col.White, .5f), 2, 0, d.W - p * 2);
-        c.Text(Dur(en, u.Today), p - 1 * s, p + 54 * s, 32 * s, Col.White, 2); c.Text(u.Session > 0 ? d.T("Сесія ", "Session ") + Dur(en, u.Session) : d.T("Перерва", "On a break"), d.W - p, p + 54 * s, 13 * s, 0xC8FFFFFF, 1, 2);
+        c.Text(d.T("Сьогодні за комп’ютером", "Today at the computer"), p, p + 16 * s, 14 * s, Col.Mix(d.A, Theme.InkPrimary, .5f), 2, 0, d.W - p * 2);
+        c.TextT(Dur(en, u.Today), p - 1 * s, p + 54 * s, 32 * s, Theme.InkPrimary, 2); c.Text(u.Session > 0 ? d.T("Сесія ", "Session ") + Dur(en, u.Session) : d.T("Перерва", "On a break"), d.W - p, p + 54 * s, 13 * s, Theme.InkSecondary, 1, 2);
         Hours(d, u, p, p + 74 * s, d.W - p * 2, 70 * s);
         List(d, u, p, p + 176 * s, d.W - p * 2, d.H - p * 1.5f - 176 * s, 8);
     }
@@ -121,16 +121,15 @@ sealed class Act : Widget
     /// <summary>"3 г 12 хв", "42 хв", "<1 хв"</summary>
     public static string Dur(bool en, int sec) { int m = sec / 60, h = m / 60; m %= 60; return h > 0 ? (en ? $"{h}h {m}m" : $"{h} г {m} хв") : m > 0 ? (en ? $"{m}m" : $"{m} хв") : (en ? "<1m" : "<1 хв"); }
     /// <summary>the first programs get the colours of the widget, the rest calm ones</summary>
-    static uint ColOf(in Draw d, int i) => i switch { 0 => Col.Mix(d.A, Col.White, .15f), 1 => Col.Mix(d.B, Col.White, .15f), 2 => 0xFF7CE7B4, 3 => 0xFFFFC46B, 4 => 0xFF6BC5FF, _ => 0x80FFFFFF };
+    static uint ColOf(in Draw d, int i) => i switch { 0 => Col.Mix(d.A, Theme.InkPrimary, .15f), 1 => Col.Mix(d.B, Theme.InkPrimary, .15f), 2 => Theme.StatusOk, 3 => Theme.StatusWarn, 4 => 0xFF6BC5FF, _ => Theme.InkMuted };
     public override void Draw(in Draw d)
     {
         if (Environment.TickCount64 - readAt > 20000 || d.App.NoSave) { sum = Usage.Read(); readAt = Environment.TickCount64; }
-        Canvas c = d.C; float p = Pad(d), s = d.S; bool en = d.App.C.En; Usage.Sum u = sum; uint soft = Col.A(Col.Mix(d.A, Col.White, .55f), .95f);
+        Canvas c = d.C; float p = Pad(d), s = d.S; bool en = d.App.C.En; Usage.Sum u = sum; uint soft = Col.A(Col.Mix(d.A, Theme.InkPrimary, .55f), .95f);
         if (u.Today < 60)
         {
-            c.Icon(Ico.Chart, d.W / 2 - 15 * s, d.H / 2 - 30 * s, 30 * s, 0x80FFFFFF);
-            c.Text(d.T("Рахую час у програмах", "Counting time in your apps"), d.W / 2, d.H / 2 + 22 * s, 13 * s, 0xB0FFFFFF, 1, 1, d.W - p * 2);
-            if (d.Bw > 1) c.Text(d.T("Лише на цьому ПК, без назв вікон", "Only on this PC, no window titles"), d.W / 2, d.H / 2 + 42 * s, 11.5f * s, 0x70FFFFFF, 1, 1, d.W - p * 2);
+            d.Empty("actempty", Ico.Chart, d.T("Рахую час у програмах", "Counting time in your apps"), "", null);
+            if (d.Bw > 1) c.Text(d.T("Лише на цьому ПК, без назв вікон", "Only on this PC, no window titles"), d.W / 2, d.H - p - 4 * s, 11.5f * s, Theme.InkMuted, 1, 1, d.W - p * 2);
             return;
         }
         string ses = u.Session > 0 ? d.T("Сесія ", "Session ") + Dur(en, u.Session) : d.T("Перерва", "On a break");
@@ -139,30 +138,30 @@ sealed class Act : Widget
             c.Text(d.T("Сьогодні", "Today"), p, p + 12 * s, 13 * s, soft, 2);
             float cx = d.W / 2, cy = d.H / 2 + 4 * s, r = 44 * s, w = 9 * s; Pie(d, u, cx, cy, r, w);
             int mins = u.Today / 60; bool hrs = mins >= 60; string t = hrs ? $"{mins / 60}:{mins % 60:00}" : mins.ToString();   // "7:25" over "год", "42" over "хв"
-            c.Text(t, cx, cy + 5 * s, 24 * s, Col.White, 2, 1); c.Text(hrs ? d.T("год", "hours") : d.T("хв", "min"), cx, cy + 20 * s, 10.5f * s, 0xA8FFFFFF, 1, 1);
-            c.Text(ses, cx, d.H - 10 * s, 11.5f * s, 0xC8FFFFFF, 1, 1, d.W - p * 2);
+            c.TextT(t, cx, cy + 5 * s, 24 * s, Theme.InkPrimary, 2, 1); c.Text(hrs ? d.T("год", "hours") : d.T("хв", "min"), cx, cy + 20 * s, 10.5f * s, Theme.InkMuted, 1, 1);
+            c.Text(ses, cx, d.H - 10 * s, 11.5f * s, Theme.InkSecondary, 1, 1, d.W - p * 2);
             return;
         }
         if (d.Bh == 1)
         {
             float lw = 150 * s;
             c.Text(d.T("Сьогодні", "Today"), p, p + 12 * s, 13 * s, soft, 2);
-            c.Text(Dur(en, u.Today), p - 1 * s, p + 58 * s, 30 * s, Col.White, 2, 0, lw - p);
-            c.Text(ses, p, p + 84 * s, 12.5f * s, 0xC8FFFFFF, 1, 0, lw - p);
-            if (u.Cur != "") c.Text(d.T("Зараз: ", "Now: ") + u.Cur, p, d.H - p + 2 * s, 11.5f * s, 0x88FFFFFF, 1, 0, lw - p);
+            c.TextT(Dur(en, u.Today), p - 1 * s, p + 58 * s, 30 * s, Theme.InkPrimary, 2);
+            c.Text(ses, p, p + 84 * s, 12.5f * s, Theme.InkSecondary, 1, 0, lw - p);
+            if (u.Cur != "") c.Text(d.T("Зараз: ", "Now: ") + u.Cur, p, d.H - p + 2 * s, 11.5f * s, Theme.InkMuted, 1, 0, lw - p);
             List(d, u, lw, p - 2 * s, d.W - lw - p, d.H - p * 2 + 4 * s, 3);
             return;
         }
-        c.Text(d.T("Активність", "Activity"), p, p + 14 * s, 16 * s, Col.White, 2);
-        c.Text(Dur(en, u.Today), d.W - p, p + 14 * s, 15 * s, soft, 2, 2);
+        c.Text(d.T("Активність", "Activity"), p, p + 14 * s, 16 * s, Theme.InkPrimary, 2);
+        c.TextT(Dur(en, u.Today), d.W - p, p + 14 * s, 15 * s, soft, 2, 2);
         float hy = p + 32 * s, hh = 64 * s; Hours(d, u, p, hy, d.W - p * 2, hh);
-        c.Text(ses + (u.Cur != "" ? " · " + u.Cur : ""), p, hy + hh + 34 * s, 12.5f * s, 0xC8FFFFFF, 1, 0, d.W - p * 2);
+        c.Text(ses + (u.Cur != "" ? " · " + u.Cur : ""), p, hy + hh + 34 * s, 12.5f * s, Theme.InkSecondary, 1, 0, d.W - p * 2);
         List(d, u, p, hy + hh + 44 * s, d.W - p * 2, d.H - (hy + hh + 44 * s) - p * .6f, 4);
     }
     /// <summary>a ring cut into the share of every program</summary>
     static void Pie(in Draw d, Usage.Sum u, float cx, float cy, float r, float w)
     {
-        d.C.Ring(cx, cy, r, w, 0, 1, 0x22FFFFFF, 0x22FFFFFF); float from = 0, gap = u.Apps.Count > 1 ? .012f : 0;
+        d.C.Ring(cx, cy, r, w, 0, 1, Theme.BgSurfacePressed, Theme.BgSurfacePressed); float from = 0, gap = u.Apps.Count > 1 ? .012f : 0;
         for (int i = 0; i < u.Apps.Count && i < 5; i++) { float k = (float)u.Apps[i].sec / u.Today; if (k - gap > .005f) d.C.Ring(cx, cy, r, w, from + gap / 2, k - gap, ColOf(d, i), ColOf(d, i)); from += k; }
     }
     /// <summary>rows: a dot, the name, the time, a thin bar against the first one</summary>
@@ -171,10 +170,10 @@ sealed class Act : Widget
         Canvas c = d.C; float s = d.S; int n = Math.Min(most, u.Apps.Count); if (n == 0) return; float rh = MathF.Min(h / n, 44 * s), top = u.Apps[0].sec;
         for (int i = 0; i < n; i++)
         {
-            var a = u.Apps[i]; float ry = y + i * rh + (rh - 26 * s) / 2; string t = Dur(d.App.C.En, a.sec); float tw = c.Measure(t, 12 * s, 2);
+            var a = u.Apps[i]; float ry = y + i * rh + (rh - 26 * s) / 2; string t = Dur(d.App.C.En, a.sec); float tw = c.MeasureT(t, 12 * s, 2);
             c.Dot(x + 4 * s, ry + 8 * s, 3.5f * s, ColOf(d, i));
-            c.Text(a.name, x + 14 * s, ry + 12 * s, 13 * s, Col.White, 1, 0, w - 14 * s - tw - 8 * s); c.Text(t, x + w, ry + 12 * s, 12 * s, 0xC8FFFFFF, 2, 2);
-            c.Rect(x + 14 * s, ry + 19 * s, w - 14 * s, 4 * s, 2 * s, 0x1EFFFFFF); c.Rect(x + 14 * s, ry + 19 * s, MathF.Max(4 * s, (w - 14 * s) * a.sec / top), 4 * s, 2 * s, ColOf(d, i));
+            c.Text(a.name, x + 14 * s, ry + 12 * s, 13 * s, Theme.InkPrimary, 1, 0, w - 14 * s - tw - 8 * s); c.TextT(t, x + w, ry + 12 * s, 12 * s, Theme.InkSecondary, 2, 2);
+            c.Rect(x + 14 * s, ry + 19 * s, w - 14 * s, 4 * s, 2 * s, Theme.BgSurfacePressed); c.Rect(x + 14 * s, ry + 19 * s, MathF.Max(4 * s, (w - 14 * s) * a.sec / top), 4 * s, 2 * s, ColOf(d, i));
         }
     }
     /// <summary>the 24 hours of today: a bar per hour, the hour now brighter</summary>
@@ -184,9 +183,9 @@ sealed class Act : Widget
         for (int i = 0; i < 24; i++)
         {
             float bx = x + i * bw + bw * .18f, ww = bw * .64f, k = u.Hours[i] / top, bh = MathF.Max(ww, h * k);
-            uint col = i > now ? 0x10FFFFFF : u.Hours[i] == 0 ? 0x1CFFFFFF : i == now ? Col.Mix(d.A, Col.White, .3f) : Col.A(Col.Mix(d.A, d.B, (float)i / 23), .75f);
+            uint col = i > now ? Theme.BgSurfaceSubtle : u.Hours[i] == 0 ? Theme.BgSurfacePressed : i == now ? Col.Mix(d.A, Theme.InkPrimary, .3f) : Col.A(Col.Mix(d.A, d.B, (float)i / 23), .75f);
             c.Rect(bx, y + h - bh, ww, bh, ww / 2, col);
         }
-        for (int i = 0; i <= 18; i += 6) c.Text(i.ToString("00") + ":00", x + i * bw + bw * .18f, y + h + 15 * s, 10.5f * s, 0x80FFFFFF, 1);
+        for (int i = 0; i <= 18; i += 6) c.TextT(i.ToString("00") + ":00", x + i * bw + bw * .18f, y + h + 15 * s, 10.5f * s, Theme.InkMuted, 1);
     }
 }

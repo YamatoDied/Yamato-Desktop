@@ -42,12 +42,39 @@ sealed class Profiles
         Prof h = Cur; if (h != null) return h;
         h = new Prof { Id = NewId(), Name = L("Мій стіл", "My desktop"), Ico = "home" }; Snap(h); C.Profs.Insert(0, h); C.ProfCur = h.Id; return h;
     }
-    public void Go(Prof p, bool auto = false)
+    public readonly record struct SwitchEvent(string Time, string ProfileName, bool Auto, string Reason);
+    public readonly List<SwitchEvent> History = new();
+
+    public void Go(Prof p, bool auto = false, string reason = "")
     {
         if (p == null) return; Prof cur = Home(); if (cur == p) return;
         if (!cur.Lock) Snap(cur);
-        Load(p); C.ProfCur = p.Id; if (!auto) C.ProfBack = "";
+        Load(p); C.ProfCur = p.Id; if (!auto) { C.ProfBack = ""; LastReason = ""; } else LastReason = reason ?? "";
+        string r = auto ? (LastReason != "" ? LastReason : L("Автоправило", "Auto rule")) : L("Вручну", "Manual");
+        History.Insert(0, new SwitchEvent(DateTime.Now.ToString("HH:mm:ss"), p.Name, auto, r));
+        if (History.Count > 10) History.RemoveRange(10, History.Count - 10);
         desk.Arrange(); app.Save(); app.Animate(1); Log.Add("profile: " + p.Name + (auto ? " (by itself)" : ""));
+    }
+    /// <summary>create an independent copy of an existing profile</summary>
+    public Prof Duplicate(Prof src)
+    {
+        if (src == null) return null;
+        string baseName = src.Name + L(" (копія)", " (copy)");
+        string name = baseName; int n = 2;
+        while (C.Profs.Exists(x => x.Name == name)) name = $"{baseName} {n++}";
+        var copy = new Prof
+        {
+            Id = NewId(), Name = name, Ico = src.Ico, Tp = "",
+            Scene = src.Scene, Own = src.Own, Fit = src.Fit, Pal = src.Pal,
+            C1 = src.C1, C2 = src.C2, Glow = src.Glow, Style = src.Style, Dim = src.Dim,
+            Game = src.Game, Lock = src.Lock,
+            Places = src.Places.ConvertAll(x => x.Copy())
+        };
+        copy.Apps.AddRange(src.Apps);
+        int at = C.Profs.IndexOf(src);
+        if (at >= 0) C.Profs.Insert(at + 1, copy); else C.Profs.Add(copy);
+        app.Save();
+        return copy;
     }
     /// <summary>a new profile of the desktop as it is now</summary>
     public Prof Add()
@@ -74,13 +101,55 @@ sealed class Profiles
         // programs and system windows that can cover the whole screen but are not games (a full-screen chat or editor, the screenshot overlay, Start, search, the lock screen)
         "claude.exe", "telegram.exe", "discord.exe", "code.exe", "cursor.exe", "devenv.exe", "windowsterminal.exe", "cmd.exe", "powershell.exe", "notepad.exe", "obs64.exe", "taskmgr.exe", "systemsettings.exe",
         "snippingtool.exe", "screenclippinghost.exe", "shellexperiencehost.exe", "searchhost.exe", "startmenuexperiencehost.exe", "textinputhost.exe", "lockapp.exe", "dwm.exe", "sihost.exe" };
-    string hot = "", want = ""; double wantAt; public bool Watch;   // Watch: the settings page of profiles is open (it lists the programs seen in front)
+    string hot = "", want = ""; double wantAt; public bool Watch, AutoHold;   // Watch: the settings page of profiles is open; AutoHold: pause automatic switches from Quick Panel
+    public bool LastAuto => C.ProfBack != "" || hot != "";
+    public string LastReason { get; private set; } = "";
     public readonly List<(string exe, string name)> Seen = new();
+    public string StatusText()
+    {
+        Prof cur = Cur;
+        string name = cur != null && cur.Name != "" ? cur.Name : L("Стандартний", "Default");
+        if (AutoHold) return name + " · " + L("утримано", "held");
+        if (LastAuto) return name + " · " + (LastReason != "" ? L("авто: ", "auto: ") + LastReason : L("авто", "auto"));
+        return name + (cur == null ? " · " + L("готовий", "ready") : "");
+    }
+    public readonly record struct QuickItem(Prof Existing, string TplId, string Name, string Sub, string Icon, bool Active, bool AutoRule);
+    public List<QuickItem> QuickItems()
+    {
+        var list = new List<QuickItem>(4);
+        var usedTpl = new HashSet<string>();
+        Prof cur = Cur;
+        var ordered = new List<Prof>();
+        if (cur != null) ordered.Add(cur);
+        foreach (Prof p in C.Profs) if (p != cur) ordered.Add(p);
+        foreach (Prof p in ordered)
+        {
+            if (list.Count >= 4) break;
+            if (p.Tp != "") usedTpl.Add(p.Tp);
+            bool active = p.Id == C.ProfCur;
+            bool autoRule = p.Game || p.Apps.Count > 0;
+            string sub = active
+                ? (LastAuto ? L("Авто · активний", "Auto · active") : L("Активний", "Active"))
+                : p.Apps.Count > 0 ? L("Авто: ", "Auto: ") + p.Apps[0].name
+                : p.Game ? L("Авто · гра", "Auto · game")
+                : L("Профіль столу", "Desktop profile");
+            list.Add(new QuickItem(p, p.Tp, p.Name, sub, IcoOf(p.Ico), active, autoRule));
+        }
+        foreach (var t in Tpl)
+        {
+            if (list.Count >= 4) break;
+            if (usedTpl.Contains(t.id)) continue;
+            string sub = t.game ? L("Авто · гра", "Auto · game") : L("Готовий пресет", "Quick preset");
+            list.Add(new QuickItem(null, t.id, C.En ? t.en : t.ua, sub, IcoOf(t.ico), false, t.game));
+        }
+        return list;
+    }
+    public void ToggleAutoHold() { AutoHold = !AutoHold; app.Changed(); }
     public void Tick()
     {
         bool rules = C.Profs.Exists(p => p.Game || p.Apps.Count > 0); desk.Data.FrontNeed = rules || hot != "" || Watch;
         string exe = desk.Data.FrontExe; if (exe != "" && !notGames.Contains(exe) && !Seen.Exists(s => s.exe == exe)) { Seen.Insert(0, (exe, desk.Data.FrontName)); if (Seen.Count > 12) Seen.RemoveAt(12); }
-        if (!rules && hot == "") return;
+        if (AutoHold || !rules && hot == "") return;
         bool game = exe != "" && !notGames.Contains(exe) && app.Views.Exists(v => v.Full);
         Prof m = C.Profs.Find(p => p.Apps.Exists(a => a.exe == exe)) ?? (game ? C.Profs.Find(p => p.Game) : null);
         string id = m?.Id ?? "";
@@ -89,8 +158,16 @@ sealed class Profiles
         if (id == hot || id == "" && app.Now - wantAt < 12) return;
         if (id != "" && m.Apps.Count == 0 && app.Now - wantAt < 3) return;   // "a game" is a guess (a full-screen program in front): it must stay in front for 3 s, a pop-up window must not change the desktop
         string was = hot; hot = id;
-        if (id != "") { if (C.ProfCur != id) { string from = C.ProfBack != "" ? C.ProfBack : Home().Id; Go(m, true); C.ProfBack = from; app.Save(); } }
-        else if (C.ProfBack != "" && C.ProfCur == was) { Prof b = Find(C.ProfBack); C.ProfBack = ""; if (b != null) Go(b, true); }
+        if (id != "")
+        {
+            if (C.ProfCur != id)
+            {
+                string from = C.ProfBack != "" ? C.ProfBack : Home().Id;
+                string reason = m.Apps.Count > 0 ? (desk.Data.FrontName != "" ? desk.Data.FrontName : exe) : L("Гра / повний екран", "Game / fullscreen");
+                Go(m, true, reason); C.ProfBack = from; app.Save();
+            }
+        }
+        else if (C.ProfBack != "" && C.ProfCur == was) { Prof b = Find(C.ProfBack); C.ProfBack = ""; if (b != null) Go(b, true, ""); }
         else C.ProfBack = "";
     }
 }

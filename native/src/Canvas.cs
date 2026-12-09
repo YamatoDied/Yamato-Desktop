@@ -68,8 +68,12 @@ sealed unsafe class Canvas
         float px = (x0 + Dx) * K, py = (y0 + Dy) * K, qx = (x1 + Dx) * K, qy = (y1 + Dy) * K, w = width * K;
         ref Inst i = ref Add(5, MathF.Min(px, qx) - w, MathF.Min(py, qy) - w, MathF.Abs(px - qx) + w * 2, MathF.Abs(py - qy) + w * 2, c, c); i.V0 = px; i.V1 = py; i.V2 = qx; i.V3 = qy; i.K2 = w / 2;
     }
-    /// <summary>glass: the blurred wallpaper, a dark tint, two coloured glows in the corners, a bright edge</summary>
-    public void Glass(float x, float y, float w, float h, float r, uint g1, uint g2, float dark, float light = 0) { ref Inst i = ref Box(4, x, y, w, h, g1, g2); i.K1 = r * K; i.K2 = dark; i.K3 = light; }
+    /// <summary>glass: the blurred wallpaper, a dark tint, two coloured glows in the corners, a bright edge, optional RGBA tint</summary>
+    public void Glass(float x, float y, float w, float h, float r, uint g1, uint g2, float dark, float light = 0, uint tint = 0)
+    {
+        ref Inst i = ref Box(4, x, y, w, h, g1, g2); i.K1 = r * K; i.K2 = dark; i.K3 = light;
+        if (tint != 0) { i.V0 = ((tint >> 16) & 255) / 255f; i.V1 = ((tint >> 8) & 255) / 255f; i.V2 = (tint & 255) / 255f; i.V3 = ((tint >> 24) & 255) / 255f; }
+    }
     public void Image(uint tex, float x, float y, float w, float h, float r, float u0 = 0, float v0 = 0, float u1 = 1, float v1 = 1)
     {
         if (tex == 0) return;
@@ -169,7 +173,7 @@ void main(){
   vec2 e = vec2(1.0, 0.0), n = normalize(vec2(rr(p + e.xy, h, r) - rr(p - e.xy, h, r), rr(p + e.yx, h, r) - rr(p - e.yx, h, r)) + 1e-5);
   float lens = clamp(1.0 + d/(r*.7 + 1.0), 0.0, 1.0); vec2 q = P - n*lens*lens*r*.9;   // near the edge the glass bends what is behind it
   vec2 bs = O.z > 0.0 ? O.zw : R, bq = q + O.xy; vec3 c = texture(B, vec2(bq.x/bs.x, 1.0 - bq.y/bs.y)).rgb;   // O: a window over everything takes the glass from its monitor float l = dot(c, vec3(.2126, .7152, .0722)); c = mix(vec3(l), c, 1.35);
-  c = mix(c*(1.0 - K.z), vec3(1.0), K.w); vec2 s = p/h;                           // K.z: dark glass, K.w: milk glass
+  c = mix(c*(1.0 - K.z), vec3(1.0), K.w); if (V.w > 0.0) c = mix(c, V.rgb, V.w); vec2 s = p/h; // K.z: dark glass, K.w: milk glass, V: optional tint
   c += C1.rgb*C1.a*exp(-dot(s - vec2(-.9, -1.0), s - vec2(-.9, -1.0))*.75); c += C2.rgb*C2.a*exp(-dot(s - vec2(1.0, 1.1), s - vec2(1.0, 1.1))*.75);
   float rim = smoothstep(-1.8, -.4, d); vec3 hi = vec3(1.0)*(.16 + .5*pow(abs(dot(n, normalize(vec2(-.5, -.85)))), 3.0)); c += hi*rim*(1.0 - K.w*.6); c += .05*lens*lens*max(0.0, -n.y);
   c += fract(sin(dot(P, vec2(12.9898, 78.233)))*43758.5453)/255.0 - .002;

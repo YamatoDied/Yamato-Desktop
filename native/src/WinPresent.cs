@@ -15,6 +15,8 @@ sealed unsafe class Dx
     [DllImport("dxgi.dll")] static extern int CreateDXGIFactory1(Guid* iid, nint* f);
 
     nint dev, ctx, fac, gl;   // gl: the interop handle of the device
+    int lockFails;
+    public bool DeviceLost { get; private set; }
     delegate* unmanaged<nint, nint> open; delegate* unmanaged<nint, int> close;
     delegate* unmanaged<nint, nint, uint, uint, uint, nint> reg; delegate* unmanaged<nint, nint, int> unreg;
     delegate* unmanaged<nint, int, nint*, int> lockObj, unlockObj;
@@ -22,6 +24,7 @@ sealed unsafe class Dx
 
     public bool Start(Func<string, nint> get)
     {
+        DeviceLost = false; lockFails = 0;
         open = (delegate* unmanaged<nint, nint>)get("wglDXOpenDeviceNV"); close = (delegate* unmanaged<nint, int>)get("wglDXCloseDeviceNV");
         reg = (delegate* unmanaged<nint, nint, uint, uint, uint, nint>)get("wglDXRegisterObjectNV"); unreg = (delegate* unmanaged<nint, nint, int>)get("wglDXUnregisterObjectNV");
         lockObj = (delegate* unmanaged<nint, int, nint*, int>)get("wglDXLockObjectsNV"); unlockObj = (delegate* unmanaged<nint, int, nint*, int>)get("wglDXUnlockObjectsNV");
@@ -90,12 +93,23 @@ sealed unsafe class Dx
     /// <summary>the frame OpenGL drew into Out goes to the screen (turned over: Direct3D counts rows from the top)</summary>
     public void Show(Chain c)
     {
-        nint o = c.Obj; if (lockObj(gl, 1, &o) == 0) return;
+        nint o = c.Obj;
+        if (lockObj(gl, 1, &o) == 0)
+        {
+            if (++lockFails >= 3 && !DeviceLost) { DeviceLost = true; Log.Add("wglDXLockObjectsNV lost"); }
+            return;
+        }
+        lockFails = 0;
         GL.BindFramebuffer(GL.READ_FRAMEBUFFER, c.Out.Fb); GL.BindFramebuffer(GL.DRAW_FRAMEBUFFER, c.Fb);
         GL.BlitFramebuffer(0, 0, c.W, c.H, 0, c.H, c.W, 0, GL.COLOR_BIT, (uint)GL.NEAREST);
         GL.BindFramebuffer(GL.FRAMEBUFFER, 0); unlockObj(gl, 1, &o);
         ((delegate* unmanaged<nint, nint, nint, void>)Com.Fn(ctx, 47))(ctx, c.Back, c.Tex);
-        ((delegate* unmanaged<nint, uint, uint, int>)Com.Fn(c.Sc, 8))(c.Sc, 0, 0);
+        int hr = ((delegate* unmanaged<nint, uint, uint, int>)Com.Fn(c.Sc, 8))(c.Sc, 0, 0);
+        if (hr is unchecked((int)0x887A0005) or unchecked((int)0x887A0006) or unchecked((int)0x887A0007) && !DeviceLost)
+        {
+            DeviceLost = true;
+            Log.Add("DXGI device lost: 0x" + hr.ToString("X8"));
+        }
     }
     public void Free(Chain c)
     {
@@ -104,5 +118,5 @@ sealed unsafe class Dx
         if (c.GlTex != 0) GL.Drop(ref c.GlTex); if (c.Fb != 0) { uint f = c.Fb; GL.DeleteFramebuffers(1, &f); c.Fb = 0; } c.Out.Free();
         Com.Free(ref c.Tex); Com.Free(ref c.Back); Com.Free(ref c.Visual); Com.Free(ref c.Target); Com.Free(ref c.Comp); Com.Free(ref c.Sc);
     }
-    public void Stop() { if (gl != 0 && close != null) close(gl); gl = 0; Com.Free(ref ctx); Com.Free(ref dev); Com.Free(ref fac); }
+    public void Stop() { DeviceLost = false; lockFails = 0; if (gl != 0 && close != null) close(gl); gl = 0; Com.Free(ref ctx); Com.Free(ref dev); Com.Free(ref fac); }
 }

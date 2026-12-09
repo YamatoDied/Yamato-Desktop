@@ -1,0 +1,164 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1760 760" width="1760" height="760" font-family="Segoe UI, Arial, sans-serif">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#06080C"/>
+      <stop offset="100%" stop-color="#0B0F17"/>
+    </linearGradient>
+    <linearGradient id="acc" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#22D3EE"/>
+      <stop offset="100%" stop-color="#8B5CF6"/>
+    </linearGradient>
+    <filter id="sh" x="-10%" y="-10%" width="120%" height="125%">
+      <feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#000000" flood-opacity="0.55"/>
+    </filter>
+  </defs>
+
+  <!-- 1:1 dp Canvas: Left 940x640 Settings Window + Right 724x640 Detailed Page Content -->
+  <rect width="1760" height="760" fill="url(#bg)"/>
+  <text x="40" y="38" fill="#F4F7FC" font-size="18" font-weight="600">YAMATO 2.0 — SETTINGS 1:1 (ГОЛОВНЕ ВІКНО 940×640 dp + ДЕТАЛЬНА СТОРІНКА 724×640 dp)</text>
+  <text x="40" y="58" fill="#94A3B8" font-size="12">L2 щільний графіт (#0D1118) · Бічна панель 216 dp · Область контенту 724 dp · Режим Простий / Експерт · Наскрізний пошук</text>
+
+  <!-- LEFT: FULL SETTINGS WINDOW 1:1 (940 x 640) at (40, 88) -->
+  <g transform="translate(40, 88)" filter="url(#sh)">
+    <rect width="940" height="640" rx="12" fill="#0D1118" stroke="#FFFFFF" stroke-opacity="0.14"/>
+    <!-- Left Sidebar (216dp) -->
+    <rect x="0" y="0" width="216" height="640" rx="12" fill="#090C12"/>
+    <rect x="204" y="0" width="12" height="640" fill="#090C12"/>
+    <line x1="216" y1="0" x2="216" y2="640" stroke="#FFFFFF" stroke-opacity="0.08"/>
+
+    <text x="24" y="44" fill="#F4F7FC" font-size="22" font-weight="700">Yamato</text>
+    <text x="106" y="44" fill="#22D3EE" font-size="16" font-weight="600">2.0</text>
+
+    <!-- Nav Items -->
+    <rect x="14" y="72" width="188" height="40" rx="8" fill="#22D3EE" fill-opacity="0.16"/>
+    <rect x="14" y="81" width="3" height="22" rx="1.5" fill="#22D3EE"/>
+    <text x="34" y="97" fill="#F4F7FC" font-size="14" font-weight="600">Головна</text>
+
+    <text x="34" y="139" fill="#CBD5E1" font-size="14">Шпалери</text>
+    <text x="34" y="181" fill="#CBD5E1" font-size="14">Віджети</text>
+    <text x="34" y="223" fill="#CBD5E1" font-size="14">Вигляд</text>
+    <text x="34" y="265" fill="#CBD5E1" font-size="14">Профілі</text>
+    <text x="34" y="307" fill="#CBD5E1" font-size="14">Керування і панелі</text>
+    <text x="34" y="349" fill="#CBD5E1" font-size="14">Система і продуктивність</text>
+
+    <text x="24" y="400" fill="#64748B" font-size="11.5" font-weight="600">МОЇ ЗАПИСИ</text>
+    <text x="34" y="434" fill="#CBD5E1" font-size="14">Задачі</text>
+    <text x="34" y="476" fill="#CBD5E1" font-size="14">Нагадування</text>
+    <text x="34" y="518" fill="#CBD5E1" font-size="14">Нотатка</text>
+
+    <!-- Top Header inside 724dp Content Area -->
+    <text x="244" y="44" fill="#F4F7FC" font-size="22" font-weight="600">Головна</text>
+    <rect x="424" y="18" width="240" height="34" rx="8" fill="#141A24" stroke="#FFFFFF" stroke-opacity="0.12"/>
+    <text x="440" y="39" fill="#64748B" font-size="13">Пошук налаштувань…</text>
+
+    <rect x="676" y="18" width="184" height="34" rx="8" fill="#141A24"/>
+    <rect x="679" y="21" width="88" height="28" rx="6" fill="#22D3EE"/>
+    <text x="723" y="39" fill="#081018" font-size="12.5" font-weight="600" text-anchor="middle">Простий</text>
+    <text x="812" y="39" fill="#94A3B8" font-size="12.5" text-anchor="middle">Експерт</text>
+
+    <circle cx="902" cy="35" r="16" fill="#FFFFFF" fill-opacity="0.08"/>
+    <text x="902" y="40" fill="#E2E8F0" font-size="14" text-anchor="middle">×</text>
+
+    <!-- Content Width = 668dp (from x=244 to 912) -->
+    <!-- Status Hero Card -->
+    <rect x="244" y="76" width="668" height="104" rx="10" fill="#141A24" stroke="#FFFFFF" stroke-opacity="0.1"/>
+    <rect x="260" y="90" width="136" height="76" rx="8" fill="#0B1324" stroke="#22D3EE" stroke-opacity="0.45"/>
+    <text x="328" y="132" fill="#22D3EE" font-size="12" font-weight="600" text-anchor="middle">Кольорове скло</text>
+    <text x="414" y="114" fill="#F4F7FC" font-size="16" font-weight="600">Стіл активний · Профіль «Робота»</text>
+    <text x="414" y="138" fill="#94A3B8" font-size="13">2 монітори · 144 Hz · GPU 1.1 ms/кадр · Схема v5 OK</text>
+    <rect x="768" y="109" width="126" height="38" rx="8" fill="#22D3EE"/>
+    <text x="831" y="133" fill="#081018" font-size="13" font-weight="600" text-anchor="middle">Редагувати стіл</text>
+
+    <!-- Quick Presets -->
+    <text x="244" y="214" fill="#94A3B8" font-size="12" font-weight="600">ШВИДКІ ПРЕСЕТИ YAMATO</text>
+    <rect x="244" y="226" width="214" height="72" rx="10" fill="#22D3EE" fill-opacity="0.12" stroke="#22D3EE" stroke-opacity="0.7"/>
+    <text x="262" y="256" fill="#F4F7FC" font-size="14.5" font-weight="600">Баланс</text>
+    <text x="262" y="278" fill="#CBD5E1" font-size="12.5">Скло · 4 віджети</text>
+
+    <rect x="471" y="226" width="214" height="72" rx="10" fill="#141A24" stroke="#FFFFFF" stroke-opacity="0.08"/>
+    <text x="489" y="256" fill="#F4F7FC" font-size="14.5" font-weight="600">Продуктивність</text>
+    <text x="489" y="278" fill="#94A3B8" font-size="12.5">Фокус · Таймер · Задачі</text>
+
+    <rect x="698" y="226" width="214" height="72" rx="10" fill="#141A24" stroke="#FFFFFF" stroke-opacity="0.08"/>
+    <text x="716" y="256" fill="#F4F7FC" font-size="14.5" font-weight="600">Чистий стіл</text>
+    <text x="716" y="278" fill="#94A3B8" font-size="12.5">Лише сцена й годинник</text>
+
+    <!-- Core Settings Rows -->
+    <text x="244" y="334" fill="#94A3B8" font-size="12" font-weight="600">ОСНОВНІ ПАРАМЕТРИ</text>
+    <rect x="244" y="346" width="668" height="54" rx="10" fill="#141A24"/>
+    <text x="264" y="370" fill="#F4F7FC" font-size="14">Запускати разом із Windows</text>
+    <text x="264" y="388" fill="#94A3B8" font-size="12">Автостарт без браузера; Windows Taskbar і клавіша Win без змін</text>
+    <rect x="852" y="362" width="42" height="22" rx="11" fill="#22D3EE"/>
+    <circle cx="883" cy="373" r="8" fill="#081018"/>
+
+    <rect x="244" y="408" width="668" height="54" rx="10" fill="#141A24"/>
+    <text x="264" y="432" fill="#F4F7FC" font-size="14">Легке скло (Lite Glass)</text>
+    <text x="264" y="450" fill="#94A3B8" font-size="12">Матова прозорість без GPU-розмиття для ноутбуків і слабких відеокарт</text>
+    <rect x="852" y="424" width="42" height="22" rx="11" fill="#334155"/>
+    <circle cx="863" cy="435" r="8" fill="#E2E8F0"/>
+
+    <rect x="244" y="470" width="668" height="54" rx="10" fill="#141A24"/>
+    <text x="264" y="494" fill="#F4F7FC" font-size="14">Зменшення руху (Reduced Motion)</text>
+    <text x="264" y="512" fill="#94A3B8" font-size="12">Спрощені переходи панелей і віджетів</text>
+    <rect x="852" y="486" width="42" height="22" rx="11" fill="#334155"/>
+    <circle cx="863" cy="497" r="8" fill="#E2E8F0"/>
+
+    <rect x="244" y="532" width="668" height="54" rx="10" fill="#141A24"/>
+    <text x="264" y="556" fill="#F4F7FC" font-size="14">Приватність погоди (ручний вибір міста)</text>
+    <text x="264" y="574" fill="#94A3B8" font-size="12">Поточне місто: Львів · IP-геолокація вимкнена за замовчуванням</text>
+    <rect x="820" y="544" width="74" height="30" rx="8" fill="#FFFFFF" fill-opacity="0.08"/>
+    <text x="857" y="564" fill="#CBD5E1" font-size="12.5" text-anchor="middle">Змінити</text>
+
+    <text x="244" y="616" fill="#94A3B8" font-size="12">Резервна копія: core.json.bak · Скинути налаштування до стандартних</text>
+  </g>
+
+  <!-- RIGHT: DETAILED PAGE VIEW 1:1 (724 x 640 content pane) at (1006, 88) -->
+  <g transform="translate(1006, 88)" filter="url(#sh)">
+    <rect width="714" height="640" rx="12" fill="#0D1118" stroke="#22D3EE" stroke-opacity="0.35"/>
+    <text x="28" y="36" fill="#22D3EE" font-size="11.5" font-weight="600">ДЕТАЛЬНА СТОРІНКА · «ШПАЛЕРИ» (1:1)</text>
+    <text x="28" y="64" fill="#F4F7FC" font-size="20" font-weight="600">Шпалери та жива сцена</text>
+
+    <!-- 3x2 Scene Cards (208x117 each, 16:9) -->
+    <rect x="28" y="88" width="208" height="117" rx="8" fill="#0E293B" stroke="#22D3EE" stroke-width="2"/>
+    <text x="132" y="224" fill="#F4F7FC" font-size="13" font-weight="600" text-anchor="middle">Кольорове скло</text>
+
+    <rect x="252" y="88" width="208" height="117" rx="8" fill="#162032"/>
+    <text x="356" y="224" fill="#94A3B8" font-size="13" text-anchor="middle">Сяйво над фіордом</text>
+
+    <rect x="476" y="88" width="208" height="117" rx="8" fill="#1D1633"/>
+    <text x="580" y="224" fill="#94A3B8" font-size="13" text-anchor="middle">Глибока туманність</text>
+
+    <rect x="28" y="246" width="208" height="117" rx="8" fill="#141A24" stroke="#FFFFFF" stroke-opacity="0.14" stroke-dasharray="5 4"/>
+    <text x="132" y="310" fill="#22D3EE" font-size="22" text-anchor="middle">+</text>
+    <text x="132" y="382" fill="#CBD5E1" font-size="13" text-anchor="middle">Власне фото / відео</text>
+
+    <rect x="252" y="246" width="208" height="117" rx="8" fill="#1E293B"/>
+    <text x="356" y="382" fill="#94A3B8" font-size="13" text-anchor="middle">Хвилі</text>
+
+    <rect x="476" y="246" width="208" height="117" rx="8" fill="#1E293B"/>
+    <text x="580" y="382" fill="#94A3B8" font-size="13" text-anchor="middle">Шовк</text>
+
+    <!-- Sliders -->
+    <text x="28" y="424" fill="#94A3B8" font-size="12" font-weight="600">ПАРАМЕТРИ СЦЕНИ (МИТТЄВИЙ PREVIEW)</text>
+    <rect x="28" y="438" width="656" height="52" rx="10" fill="#141A24"/>
+    <text x="46" y="469" fill="#F4F7FC" font-size="14">Швидкість</text>
+    <rect x="240" y="461" width="350" height="6" rx="3" fill="#FFFFFF" fill-opacity="0.14"/>
+    <rect x="240" y="461" width="175" height="6" rx="3" fill="url(#acc)"/>
+    <circle cx="415" cy="464" r="7.5" fill="#F4F7FC"/>
+    <text x="664" y="469" fill="#CBD5E1" font-size="13.5" text-anchor="end">100%</text>
+
+    <rect x="28" y="498" width="656" height="52" rx="10" fill="#141A24"/>
+    <text x="46" y="529" fill="#F4F7FC" font-size="14">Затемнення</text>
+    <rect x="240" y="521" width="350" height="6" rx="3" fill="#FFFFFF" fill-opacity="0.14"/>
+    <rect x="240" y="521" width="88" height="6" rx="3" fill="url(#acc)"/>
+    <circle cx="328" cy="524" r="7.5" fill="#F4F7FC"/>
+    <text x="664" y="529" fill="#CBD5E1" font-size="13.5" text-anchor="end">20%</text>
+
+    <rect x="28" y="558" width="656" height="52" rx="10" fill="#141A24"/>
+    <text x="46" y="589" fill="#F4F7FC" font-size="14">Насиченість</text>
+    <rect x="240" y="581" width="350" height="6" rx="3" fill="#FFFFFF" fill-opacity="0.14"/>
+    <rect x="240" y="581" width="206" height="6" rx="3" fill="url(#acc)"/>
+    <circle cx="446" cy="584" r="7.5" fill="#F4F7FC"/>
+    <text x="664" y="589" fill="#CBD5E1" font-size="13.5" text-anchor="end">110%</text>
+  </g>
+</svg>

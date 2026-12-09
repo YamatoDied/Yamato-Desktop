@@ -91,6 +91,9 @@ abstract unsafe class Unix : Platform
     }
 
     /* ------------------------------------------------ one copy: a socket in the run folder; a second start only sends its command ------------------------------------------------ */
+    /// <summary>allowed single-instance IPC commands on Linux</summary>
+    public static bool IsAllowedIpcCommand(string s) => s is "panel" or "quit" or "next" or "lock" or "edit" or "clean" or "pausebg";
+
     Socket server; string sockPath;
     public override bool Single(string cmd)
     {
@@ -107,7 +110,7 @@ abstract unsafe class Unix : Platform
                 byte[] b = new byte[256];
                 while (true)
                 {
-                    try { using Socket c = server.Accept(); c.ReceiveTimeout = 1000; int n = c.Receive(b); string s = Encoding.UTF8.GetString(b, 0, Math.Max(0, n)).Trim(); if (s is "panel" or "quit" or "next" or "lock") { cmds.Enqueue(s); Wake(); } }
+                    try { using Socket c = server.Accept(); c.ReceiveTimeout = 1000; int n = c.Receive(b); string s = Encoding.UTF8.GetString(b, 0, Math.Max(0, n)).Trim(); if (IsAllowedIpcCommand(s)) { cmds.Enqueue(s); Wake(); } }
                     catch (ObjectDisposedException) { return; } catch (Exception) { Thread.Sleep(200); }
                 }
             }) { IsBackground = true, Name = "single" }.Start();
@@ -115,7 +118,14 @@ abstract unsafe class Unix : Platform
         catch (Exception e) { Log.Add("no command socket: " + e.Message); }
         return true;
     }
-    protected void CloseSingle() { try { server?.Dispose(); if (sockPath != null) File.Delete(sockPath); } catch (Exception) { } }
+    protected void CloseSingle() { try { if (server == null) return; server.Dispose(); server = null; if (sockPath != null) File.Delete(sockPath); } catch (Exception) { } }
+
+    /// <summary>formats an XDG autostart .desktop entry with escaped Exec path and LF endings</summary>
+    public static string BuildAutostartDesktop(string exe)
+    {
+        string quoted = "\"" + (exe ?? "").Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"";
+        return "[Desktop Entry]\nType=Application\nName=Yamato Desktop\nComment=Native live wallpapers and glass widgets\nExec=" + quoted + "\nIcon=yamato-desktop\nTerminal=false\nX-GNOME-Autostart-enabled=true\n";
+    }
 
     /* ------------------------------------------------ autostart: the XDG way, every desktop reads it ------------------------------------------------ */
     static string AutoFile => Path.Combine(Environment.GetEnvironmentVariable("XDG_CONFIG_HOME") is string c && c != "" ? c : Path.Combine(Lx.Home, ".config"), "autostart", "yamato-core.desktop");
@@ -128,7 +138,7 @@ abstract unsafe class Unix : Platform
             {
                 if (!value) { File.Delete(AutoFile); return; }
                 string exe = Environment.GetEnvironmentVariable("APPIMAGE") ?? Environment.ProcessPath; Directory.CreateDirectory(Path.GetDirectoryName(AutoFile));
-                File.WriteAllText(AutoFile, "[Desktop Entry]\nType=Application\nName=Yamato Core\nComment=Living wallpapers and widgets\nExec=\"" + exe.Replace("\"", "\\\"") + "\"\nIcon=yamato-desktop\nTerminal=false\nX-GNOME-Autostart-enabled=true\n");
+                File.WriteAllText(AutoFile, BuildAutostartDesktop(exe));
             }
             catch (Exception e) { Log.Add("autostart: " + e.Message); }
         }
@@ -172,15 +182,24 @@ abstract unsafe class Unix : Platform
     }
     public override void Dispose() { CloseSingle(); if (wakeFd >= 0) { Lx.close(wakeFd); wakeFd = -1; } }
 
+    /// <summary>maps X11 / xkbcommon key symbols to settings/UI input events</summary>
+    public static (bool ok, Ev ev, int code, string chars) MapKey(uint sym, uint uni, bool ctrl)
+    {
+        int k = sym switch { 0xff51 or 0xff96 => 1, 0xff53 or 0xff98 => 2, 0xff50 or 0xff95 => 3, 0xff57 or 0xff9c => 4, 0xffff or 0xff9f => 5, 0xff1b => 6, 0xff52 or 0xff97 => 7, 0xff54 or 0xff99 => 8, 0xff55 or 0xff9a => 9, 0xff56 or 0xff9b => 10, 0xff09 or 0xfe20 => 11, _ => 0 };
+        if (k > 0) return (true, Ev.Key, k, null);
+        if (sym == 0xff08) return (true, Ev.Char, 8, null);
+        if (sym is 0xff0d or 0xff8d) return (true, Ev.Char, 13, null);
+        if (ctrl) return sym is 0x76 or 0x56 || uni is 0x16 ? (true, Ev.Char, 22, null) : (false, default, 0, null);
+        if (uni < 32 || uni == 127 || uni > 0x10FFFF || uni is >= 0xD800 and <= 0xDFFF) return (false, default, 0, null);
+        return (true, Ev.Char, 0, char.ConvertFromUtf32((int)uni));
+    }
+
     /// <summary>key symbols (the same numbers in X11 and xkbcommon) to what the settings window wants</summary>
     protected void Key(View v, uint sym, uint uni, bool ctrl)
     {
-        int k = sym switch { 0xff51 => 1, 0xff53 => 2, 0xff50 => 3, 0xff57 => 4, 0xffff => 5, 0xff1b => 6, 0xff52 => 7, 0xff54 => 8, 0xff96 => 1, 0xff98 => 2, 0xff95 => 3, 0xff9c => 4, 0xff9f => 5, 0xff97 => 7, 0xff99 => 8, _ => 0 };
-        if (k > 0) { Add(v, Ev.Key, 0, 0, k); return; }
-        if (sym == 0xff08) { Add(v, Ev.Char, 0, 0, 8); return; }
-        if (sym is 0xff0d or 0xff8d) { Add(v, Ev.Char, 0, 0, 13); return; }
-        if (ctrl) { if (sym is 0x76 or 0x56 || uni is 0x16) Add(v, Ev.Char, 0, 0, 22); return; }
-        if (uni < 32 || uni == 127 || uni > 0x10FFFF || uni is >= 0xD800 and <= 0xDFFF) return;
-        foreach (char c in char.ConvertFromUtf32((int)uni)) Add(v, Ev.Char, 0, 0, c);
+        var (ok, ev, code, chars) = MapKey(sym, uni, ctrl);
+        if (!ok) return;
+        if (chars != null) { foreach (char c in chars) Add(v, ev, 0, 0, c); return; }
+        Add(v, ev, 0, 0, code);
     }
 }

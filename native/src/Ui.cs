@@ -33,12 +33,13 @@ sealed class Ui
         bool was = Down != ""; if (drag != null) { drag = null; Down = ""; Moving = true; return true; }
         int i = At(x, y); string d = Down; Down = ""; Moving = true; if (i >= 0 && Zones[i].Id == d) Zones[i].Click?.Invoke(); return was;
     }
+    public bool IsPressed(string id) => Down == id && Hot == id;
     public void Leave() { if (Hot == "") return; Hot = ""; Moving = true; }
     public void Step(float dt)
     {
-        if (!Moving) return; bool m = false;
+        if (!Moving) return; bool m = false, rm = App.C.ReducedMotion;
         if (Hot != "" && !hov.ContainsKey(Hot)) hov[Hot] = 0;
-        foreach (string k in new List<string>(hov.Keys)) { float to = k == Hot ? k == Down ? .55f : 1 : 0, v = hov[k] + (to - hov[k]) * MathF.Min(1, dt * 16); if (MathF.Abs(to - v) < .01f) v = to; else m = true; if (v == 0 && to == 0) hov.Remove(k); else hov[k] = v; }
+        foreach (string k in new List<string>(hov.Keys)) { float to = k == Hot ? k == Down ? .55f : 1 : 0, v = rm ? to : hov[k] + (to - hov[k]) * MathF.Min(1, dt * 18); if (MathF.Abs(to - v) < .01f) v = to; else m = true; if (v == 0 && to == 0) hov.Remove(k); else hov[k] = v; }
         Moving = m;
     }
 }
@@ -64,6 +65,7 @@ static class Ico
     public const string Sliders ="M3 6h9v2H3zM16 6h5v2h-5zM12 4h4v6h-4zM3 16h4v2H3zM11 16h10v2H11zM7 14h4v6H7z";   // the control centre (two sliders)
     public const string Back ="M9 5h11a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-6-7zM11.4 8.6 10 10l2 2-2 2 1.4 1.4 2-2 2 2 1.4-1.4-2-2 2-2-1.4-1.4-2 2z";
     public const string Battery ="M3 7h15a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1zM4 9v6h13V9zM20 10h1.5v4H20z", Chart = "M4 20v-8h3.5v8zM10.25 20V4h3.5v16zM16.5 20v-5.5H20V20z", Dock = "M3 15h18v5H3zM5 9h3.5v4.5H5zM10.25 9h3.5v4.5h-3.5zM15.5 9H19v4.5h-3.5z";
+    public const string Lock = "M6 10H18V21H6ZM8 10V7C8 4.8 9.8 3 12 3C14.2 3 16 4.8 16 7V10H14V7C14 5.9 13.1 5 12 5C10.9 5 10 5.9 10 7V10Z", Warn = "M12 3L2 20H22ZM11 9.5H13V14.5H11ZM11 16H13V18H11Z";
     /// <summary>the icon of a device by its name</summary>
     public static string Of(string n)
     {

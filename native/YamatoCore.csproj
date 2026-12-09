@@ -12,7 +12,14 @@
     <LangVersion>latest</LangVersion>
     <ApplicationIcon Condition="Exists('..\extras\icon.ico')">..\extras\icon.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Version>3.0.0</Version>
+    <Version>2.0.0</Version>
+    <AssemblyVersion>2.0.0.0</AssemblyVersion>
+    <FileVersion>2.0.0.0</FileVersion>
+    <Product>Yamato Desktop</Product>
+    <Company>YamatoDied</Company>
+    <AssemblyTitle>Yamato Desktop Core</AssemblyTitle>
+    <Description>Native desktop wallpapers, widgets and Command Center (OpenGL 3.3 + DXGI)</Description>
+    <Copyright>Copyright (c) 2026 YamatoDied (GPL-3.0)</Copyright>
     <InvariantGlobalization>true</InvariantGlobalization>
     <UseSystemResourceKeys>true</UseSystemResourceKeys>
     <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
