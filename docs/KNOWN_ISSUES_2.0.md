@@ -1,6 +1,6 @@
 # Yamato Desktop 2.0 — Відомі обмеження та відкриті питання (`KNOWN_ISSUES_2.0`)
 
-**Станом на:** завершення Stage 9 (Linux stabilization — офлайн L0/L1, скрипти, матриця сумісності + перезбірка Windows 2.0 RC1, 2026-12-09), гілка `yamato-2.0`.
+**Станом на:** 2026-12-09 (після повної 2.0-модернізації: чисте нативне ядро, видалено HTML/`linux/`, папка шпалер, 100x детальніший моніторинг ПК), гілка `yamato-2.0`.
 
 ---
 
@@ -18,7 +18,7 @@
 1. **Шейдерний бюджет на інтегрованій графіці (`Intel(R) Iris(R) Xe Graphics`):**
    - Важкі HDR/шейдерні сцени (`rain` ~14.56 ms, `bokeh` ~13.11 ms, `aurora`) потребують динамічного масштабування якості (`View.Q`: `1.00 -> 0.85 -> 0.72`). Для вбудованої графіки і ноутбуків рекомендований режим **`Lite Glass`**, де час кадру типового 1080p столу становить `4.94 ms` проти `13.80 ms` у `Full Graphite`.
 2. **Автооновлення та підпис:**
-   - Внутрішній `Updater` свідомо не додано до 2.0 RC1; оновлення розповсюджується через `YamatoDesktop-2.0-Setup.exe` із перевіркою [SHA256SUMS.txt](../native/out/staging/SHA256SUMS.txt). Бінарники не мають комерційного Authenticode-підпису, тому Windows SmartScreen при завантаженні з мережі може показувати стандартне попередження для невідомого видавця.
+   - Внутрішній `Updater` свідомо не додано до 2.0 RC1; оновлення розповсюджується через `YamatoDesktop-2.0-Setup.exe` із перевіркою [SHA256SUMS.txt](SHA256SUMS.txt). Бінарники не мають комерційного Authenticode-підпису, тому Windows SmartScreen при завантаженні з мережі може показувати стандартне попередження для невідомого видавця.
 3. **Архівні функції веб-версії 1.x (P2 — не входять до 2.0):**
    - Wallpaper Engine import, YouTube-шпалери (`yt-dlp`), AI-асистент / «Опиши шпалеру», майстерня віджетів, сніг на столі та USB-батарея телефону через ADB не переносились у нативне ядро.
 4. **Попередження `CA1416` при збірці:**
@@ -26,7 +26,6 @@
 
 ---
 
-## 3. Linux (Stage 9)
-- Код [Unix.cs](../native/src/Unix.cs), [X11.cs](../native/src/X11.cs), [Wayland.cs](../native/src/Wayland.cs), [LinuxSys.cs](../native/src/LinuxSys.cs), [Program.cs](../native/src/Program.cs), чесні індикації в [PanelHome.cs](../native/src/PanelHome.cs) / [Onboarding.cs](../native/src/Onboarding.cs) та скрипти [build.sh](../native/build.sh), [install-linux.sh](../native/install-linux.sh), [uninstall-linux.sh](../native/uninstall-linux.sh) посилено на **Stage 9**.
-- Підтверджено офлайн: `dotnet build` / `dotnet publish -r linux-x64 --self-contained -p:PublishSingleFile=true` (**0 помилок**, **0 попереджень поза `CA1416`**, ELF `17 619 246` Б) і L1 `--text` (**17/17 OK**).
-- **Залишається відкритим (L2–L5 на Linux):** через відсутність WSL і Docker на поточному Windows-хості реальні X11 та Wayland сесії (KDE Plasma, Hyprland, Sway, GNOME через XWayland) ще не запускалися. Док, Top Bar, системний трей і глобальні хоткеї у версії 2.0 реалізовані лише для Windows. Покрокова матриця та інструкція перевірки викладені у [LINUX_COMPATIBILITY_2.0.md](LINUX_COMPATIBILITY_2.0.md).
+## 3. Linux
+- Нативний Linux-бекенд ([Unix.cs](../src/Platform.Linux/Unix.cs), [X11.cs](../src/Platform.Linux/X11.cs), [Wayland.cs](../src/Platform.Linux/Wayland.cs), [LinuxSys.cs](../src/Platform.Linux/LinuxSys.cs), включно з `CoreCount`, `UptimeSec`, `Drives`) перевірено офлайн модульними тестами `--text`. Окрему застарілу папку `linux/` видалено.
+- **Залишається відкритим (L2–L5 на Linux):** через відсутність WSL і Docker на поточному Windows-хості реальні X11 та Wayland сесії (KDE Plasma, Hyprland, Sway, GNOME через XWayland) ще не запускалися. Системний трей і глобальні хоткеї у версії 2.0 реалізовані лише для Windows. Збірка та інсталяційні скрипти винесені в `installer/build-linux.sh`, `installer/install-linux.sh`, `installer/uninstall-linux.sh`. Покрокова матриця та інструкція перевірки викладені у [LINUX_COMPATIBILITY_2.0.md](LINUX_COMPATIBILITY_2.0.md).

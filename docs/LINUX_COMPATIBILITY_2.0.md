@@ -32,7 +32,7 @@
 
 | Можливість | Windows 10/11 | Linux X11 (`X11.cs`) | Linux Wayland (`Wayland.cs`) | Примітки |
 |---|---|---|---|---|
-| **21 GLSL GPU-сцена + власні фото (`gdk-pixbuf`)** | L2 + L4 | Compiled + L1 (потребує L4) | Compiled + L1 (потребує L4) | Потребує OpenGL 3.3 і `libgdk_pixbuf-2.0.so.0` |
+| **21 GLSL GPU-сцена + власні фото (`gdk-pixbuf`)** | L2 + L4 | Compiled + L1 (потребує L4) | Compiled + L1 (потребує L4) | Потребує OpenGL 3.3, `wallpapers/*.glsl` і `libgdk_pixbuf-2.0.so.0` |
 | **Власні відеошпалери** | Media Foundation (L2) | Через `ffmpeg` (`Video.cs`) | Через `ffmpeg` (`Video.cs`) | Потрібен `ffmpeg` у `$PATH` |
 | **Аудіо-спектр (`Viz`)** | WASAPI loopback (L3) | `parec -d @DEFAULT_MONITOR@` | `parec -d @DEFAULT_MONITOR@` | Лише монітор виходу звуку (PipeWire/PulseAudio), без мікрофона |
 | **Плеєр і обкладинка (`now`)** | WinRT SMTC (L3) | MPRIS (`playerctl` / `busctl`) | MPRIS (`playerctl` / `busctl`) | Перевірено парсинг на реальних зразках (`--text` 17/17) |
@@ -74,29 +74,29 @@
 
 ```sh
 # 1. Нормалізація прав виконання та staging-збірка + усі L1/L2 headless-тести:
-chmod +x native/build.sh native/install-linux.sh native/uninstall-linux.sh
-native/build.sh x64
+chmod +x installer/build-linux.sh installer/install-linux.sh installer/uninstall-linux.sh
+installer/build-linux.sh x64
 
 # 2. Перевірка системних датчиків, MPRIS, UPower, аудіо-монітора і Open-Meteo (L3):
-./native/out/staging/linux-x64/YamatoCore --sys
+./out/linux-x64/YamatoCore --sys
 
 # 3. Перевірка рендеру всього столу, 14 віджетів і сторінок налаштувань без вікна (L2):
-./native/out/staging/linux-x64/YamatoCore --desk /tmp/yamato-linux-desk
+./out/linux-x64/YamatoCore --desk /tmp/yamato-linux-desk
 
 # 4. Безпечний тимчасовий запуск на реальному столі у Safe Mode на 6 секунд (L4):
-./native/out/staging/linux-x64/YamatoCore --safe --for 6
+./out/linux-x64/YamatoCore --safe --for 6
 
 # 5. Повний живий запуск на 10 секунд (перевірити FPS, GPU ms, правий клік по порожньому столу):
-./native/out/staging/linux-x64/YamatoCore --for 10
+./out/linux-x64/YamatoCore --for 10
 
 # 6. Перевірка єдиної копії та IPC-команд (поки перший екземпляр працює у фоні):
-./native/out/staging/linux-x64/YamatoCore --next
-./native/out/staging/linux-x64/YamatoCore --edit
-./native/out/staging/linux-x64/YamatoCore --clean
-./native/out/staging/linux-x64/YamatoCore --quit
+./out/linux-x64/YamatoCore --next
+./out/linux-x64/YamatoCore --edit
+./out/linux-x64/YamatoCore --clean
+./out/linux-x64/YamatoCore --quit
 
 # 7. Тест user-space інсталяції та чистого видалення (L5, без root, зберігає конфіг):
-native/install-linux.sh
+installer/install-linux.sh
 yamato-core --for 6
 native/uninstall-linux.sh
 ```

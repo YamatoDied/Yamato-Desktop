@@ -8,7 +8,7 @@
 
 | Рівень | Опис | Покриття в репозиторії | Статус після Stage 7 |
 |---|---|---|---|
-| **L0** | Статичний аналіз та збірка | `native/build.bat` (`dotnet publish -c Release -r win-x64 -p:PublishSingleFile=true`) | **PASS** (`0` помилок, `0` поза `CA1416`, `IL2026`/`CS0649`/`CS0414` = `0`) |
+| **L0** | Статичний аналіз та збірка | `Build.bat` (`dotnet publish YamatoCore.csproj -c Release -r win-x64 -p:PublishSingleFile=true`, корінь `YamatoCore.exe`) | **PASS** (`0` помилок, `0` поза `CA1416`, `IL2026`/`CS0649`/`CS0414` = `0`) |
 | **L1** | Модульні / логічні headless тести | `--text`, `--test-config`, `--test-desk`, `--test-shell`, `--test-panel`, `--test-rel` | **PASS** (77 перевірок сумарно, усі `OK`) |
 | **L2** | Offscreen OpenGL 3.3 рендер і макети | `--shot`, `--desk`, `--desk --lite`, `--bench`, `--bench --lite` + візуальний аудит PNG | **PASS** (`error 0`, `layout problems 0`, стабільний 400-frame soak) |
 | **L3** | Інтеграція з реальним системним API Windows | `--sys` (PDH, WMI/D3DKMT, SMTC, cfgmgr32, Open-Meteo, WASAPI loopback, Active Window) | **PASS** (`exit 0`, `OK`) |
@@ -21,9 +21,9 @@
 
 Канонічна збірка і L1 тести запускаються однією командою (не чіпає `%LOCALAPPDATA%\YamatoDesktop\core.log` і запущені процеси):
 ```cmd
-native\build.bat
+Build.bat
 ```
-До складу `native\build.bat` входять:
+До складу `Build.bat` входять:
 1. `--text` — 10 перевірок Linux-парсерів (`/proc/stat`, `/proc/meminfo`, `playerctl`, `busctl`, `upower`, `xprop`).
 2. `--test-config` — 11 перевірок міграцій (`state.json` / `v2` / `v3` / `v4` → `v5`), відновлення з `core.json.bak` та карантину битого конфігу.
 3. `--test-desk` — 19 перевірок `GridOf` без Dock, Normal/Edit mode, Clean Desktop, пріоритетів і cooldown Smart Stacks, гео-пошуку Open-Meteo.
@@ -34,11 +34,11 @@ native\build.bat
 
 Додаткові перевірки L2/L3 (запускаються вручну з `%TEMP%`):
 ```cmd
-native\out\staging\win-x64\YamatoCore.exe --sys
-native\out\staging\win-x64\YamatoCore.exe --desk %TEMP%\yamato-desk
-native\out\staging\win-x64\YamatoCore.exe --desk %TEMP%\yamato-desk-lite --lite
-native\out\staging\win-x64\YamatoCore.exe --bench %TEMP%\yamato-bench
-native\out\staging\win-x64\YamatoCore.exe --bench %TEMP%\yamato-bench-lite --lite
+YamatoCore.exe --sys
+YamatoCore.exe --desk %TEMP%\yamato-desk
+YamatoCore.exe --desk %TEMP%\yamato-desk-lite --lite
+YamatoCore.exe --bench %TEMP%\yamato-bench
+YamatoCore.exe --bench %TEMP%\yamato-bench-lite --lite
 ```
 
 ---

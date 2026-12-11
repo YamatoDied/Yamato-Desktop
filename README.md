@@ -4,12 +4,12 @@
 
 **A native interactive desktop for Windows 10 / 11: GPU wallpapers, glassy widgets and a keyboard-first Command Center under your desktop icons — with zero browser dependencies.**
 
-[![Version](https://img.shields.io/badge/version-2.0.0--rc1-22D3EE.svg?style=for-the-badge)](RELEASE-2.0.md)
-[![Platform](https://img.shields.io/badge/Windows-10%20%7C%2011%20x64-0078D6.svg?style=for-the-badge&logo=windows)](RELEASE-2.0.md)
-[![Runtime](https://img.shields.io/badge/.NET%2010-OpenGL%203.3%20%2B%20DXGI-8B5CF6.svg?style=for-the-badge)](native/YamatoCore.csproj)
+[![Version](https://img.shields.io/badge/version-2.0.0--rc1-22D3EE.svg?style=for-the-badge)](docs/RELEASE-2.0.md)
+[![Platform](https://img.shields.io/badge/Windows-10%20%7C%2011%20x64-0078D6.svg?style=for-the-badge&logo=windows)](docs/RELEASE-2.0.md)
+[![Runtime](https://img.shields.io/badge/.NET%2010-OpenGL%203.3%20%2B%20DXGI-8B5CF6.svg?style=for-the-badge)](YamatoCore.csproj)
 [![License](https://img.shields.io/badge/license-GPL--3.0-2ea44f.svg?style=for-the-badge)](LICENSE)
 
-[**Release Notes (2.0 RC1)**](RELEASE-2.0.md) • [Features](#features) • [Performance](#performance) • [Build & Install](#build-from-source) • [Privacy & Shell Safety](#privacy-and-windows-shell-safety) • [Українською](README.uk.md)
+[**Release Notes (2.0)**](docs/RELEASE-2.0.md) • [Folder Layout](#folder-layout) • [Features](#features) • [Performance](#performance) • [Build & Install](#build-from-source) • [Українською](README.uk.md)
 
 </div>
 
@@ -19,39 +19,63 @@
 
 Yamato Desktop renders live GPU wallpapers and interactive desktop widgets **behind your Windows desktop icons** (`Progman` / `WorkerW` via `OpenGL 3.3` + `DXGI` / DirectComposition), alongside an independent **Command Center** (`Quick Panel` and `Command Palette`).
 
-Unlike Yamato 1.x (`.NET Framework` + WebView2/Edge host), Yamato 2.0 runs as a single self-contained native binary **`YamatoCore.exe`** (~15 MB). No Edge, Chrome, WebView2, Electron or system .NET installation is needed.
+Unlike Yamato 1.x (`.NET Framework` + WebView2/Edge host), Yamato 2.0 runs as a single self-contained native binary **`YamatoCore.exe`** (~12 MB / `12 293 479 B`). No Edge, Chrome, WebView2, Electron or system .NET installation is needed.
+
+---
+
+## Folder Layout
+
+```text
+YamatoDesktop/
+├── src/                  Native .NET 10 C# core grouped by domain:
+│   ├── Core/             Entry point, config v5, profiles, diagnostics, test runner
+│   ├── Engine/           OpenGL 3.3, Canvas, Font, Media decoder, GPU shaders (Scene.cs)
+│   ├── Desktop/          Grid canvas, Edit Mode, Smart Stacks, Yamato Graphite Theme
+│   ├── Widgets/          14 widgets (including Pro PC monitoring & Open-Meteo weather)
+│   ├── Panels/           1-min Onboarding, Settings UI, Quick Panel & Command Palette
+│   ├── System/           Background telemetry, app usage, file search, platform contract
+│   ├── Platform.Windows/ Win32 / DXGI / DirectComposition / IUIAutomation / PDH / SMTC
+│   └── Platform.Linux/   Unix, X11/GLX, Wayland/EGL, /proc/MPRIS/UPower readers
+├── wallpapers/           All 21 built-in GLSL scenes + shared shader headers
+├── installer/            Windows Inno Setup 6 script, icons & Linux build/install scripts
+├── docs/                 Status, benchmarks, test plan, release notes & docs/specs/
+├── YamatoCore.exe        Ready-to-run native binary (built by Build.bat)
+├── YamatoDesktop-2.0-Setup.exe  Windows installer (built by Build.bat)
+├── YamatoCore.csproj     Single native .NET 10 project
+└── Build.bat             Canonical build, test & installer script
+```
 
 ---
 
 ## Features
 
-### Living Desktop & Wallpapers
-- **21 built-in GLSL scenes** embedded directly in `YamatoCore.exe` (`glass`, `aurora`, `silk`, `waves`, `ocean`, `dunes`, `nebula`, `blackhole`, `blaze`, `liquid`, `rain`, `bokeh`, `synth`, `lava`, `dots`, `mesh`, `eq`, `ridges`, `clouds`, `warp`, `crystal`)
-- **Own picture or video** (`Fill`, `Fit`, `Stretch` via Windows Media Foundation / WIC), per-scene Speed / Brightness / Saturation / Dim controls, optional multi-monitor independent scenes
+### Living Desktop & Wallpapers Folder
+- **21 built-in GLSL scenes** in [wallpapers/](wallpapers/) (`glass`, `aurora`, `silk`, `waves`, `ocean`, `dunes`, `nebula`, `blackhole`, `blaze`, `liquid`, `rain`, `bokeh`, `synth`, `lava`, `dots`, `mesh`, `eq`, `ridges`, `clouds`, `warp`, `crystal`)
+- **Simple user `wallpapers/` folder (`%LOCALAPPDATA%\YamatoDesktop\wallpapers\` or portable `wallpapers\` next to `YamatoCore.exe`):** drop any `.png`, `.jpg`, `.webp`, `.bmp`, `.mp4`, `.mkv`, `.webm`, `.mov`, or custom `.glsl` file and click **Refresh** in *Settings → Wallpapers*, or pick via browser dialog (`Fill`, `Fit`, `Stretch` via Media Foundation / WIC)
 - **WASAPI speaker audio reaction & spectrum visualizer (`Viz`)** — reacts to system audio output only (never microphone)
 
-### Widgets & Canvas (`Yamato Graphite`)
-- **Yamato Graphite** design system (`#0D1118` / `#10151F`, cyan/violet accents, `Lite Glass` without GPU blur for laptops/iGPUs, `Reduced Motion`), plus compatibility presets (`iOS`, `Pixel`, `Nothing`)
-- **14 widgets**: Big Clock (10 designs + Ukrainian/English words), Analog Clock, Calendar, Media Player (Windows SMTC cover & controls), PC Monitor (CPU/GPU/RAM/Disk & temps), Batteries (laptop + Bluetooth via `cfgmgr32`), Weather (Open-Meteo), Focus Timer, Tasks, Reminders, Sticky Note, Calculator, App Activity, Day/Year Progress
-- **Smart Stacks** with wheel scrolling, explicit **Edit Mode (`Ctrl+Alt+E`)**, **Clean Desktop** hide toggle without losing layout, and undo toast
+### Widgets, Pro PC Telemetry & `Yamato Graphite`
+- **Yamato Graphite** design system (`#0D1118` / `#10151F`, `#22D3EE` / `#8B5CF6` cyan/violet accents, **`Lite Glass`** without GPU blur for laptops/iGPUs, `Reduced Motion`), plus legacy compatibility presets (`iOS`, `Pixel`, `Nothing`)
+- **14 widgets** with dedicated card settings (`⚙`), size badges, Smart Stacks, **Edit Mode (`F2` / `Ctrl+Alt+E`)**, live resize indicator, **Clean Desktop** hide toggle, and undo toast
+- **Pro PC Monitor (`Pc`, zero-admin telemetry)**: 5 responsive sizes (`1×1`..`4×2`) + `520×480` Peek dashboard powered directly by native Windows APIs (`NtQuerySystemInformation`, `CallNtPowerInformation`, `GetPerformanceInfo`, DXGI VRAM, PDH GPU 3D/Video/Copy & PhysicalDisk I/O, `NetworkInterface`, `DriveInfo`) — showing per-core CPU bars & MHz, 60-sample rolling sparklines, VRAM/engines, Disk R/W MB/s & drives, Network ↓/↑ MB/s, and Top-5 CPU/RAM processes
 
 ### Independent Command Center
-- **Command Palette (`Ctrl+Alt+Y`)**: search apps (ranked by usage), files, settings, quick actions and live inline calculator, with conflict detection and optional (`opt-in`) `Alt+Space`
+- **Command Palette (`Ctrl+Alt+Y`)**: search apps (ranked by usage), files, settings, quick actions and live inline calculator (`+`, `-`, `*`, `/`, `%`, `^`), clipboard paste (`Ctrl+V`), conflict detection and optional (`opt-in`) `Alt+Space`
 - **Quick Panel** (system tray click or customizable hotkey): switch contextual profiles (`AutoHold`), desktop actions, active SMTC media card, master volume & audio output device picker
 - **Contextual Profiles**: automatic switching by fullscreen game or active `.exe` with 3 s / 12 s anti-flicker guard, `AutoHold` lock, profile duplication, and switch history log
 
-### Settings, Onboarding & Recovery
-- **Settings (`940×640 dp`)**: Home overview with 3 quick presets (*Balance*, *Productivity*, *Clean desktop*), live inline Settings search (UA/EN/hotkeys), **Simple / Expert** mode switch
-- **2-step Onboarding**: automatic language detection (Ukrainian / English), safe shell guarantees, starting preset + `Lite Glass` toggle, and manual weather city picker (zero accounts, no telemetry)
-- **Reliability**: `Safe Mode` (`--safe` or automatic after ≥ 2 startup crashes via `boot.lock`), `--guard` Windows Shell recovery, automatic pause on OS Sleep / Lock (`Win+L`), DXGI device-lost recovery, and privacy-safe diagnostic export
+### 1-Minute Onboarding, Settings & Recovery
+- **Settings (`940×640 dp`)**: Home overview with 4 quick presets (*Balance*, *Productivity*, *Minimal*, *Gaming + Monitor*), live inline Settings search with auto-scroll & focus highlight, **Simple / Expert** mode switch
+- **2-step Onboarding**: instant top `UA | EN` toggle + 4 visual 1-click presets on Step 1; 4 live shader previews + custom file / `wallpapers/` folder + 8 localized quick cities + weather search (`IpGeoConsent = false`) + Autostart & `Lite Glass` on Step 2
+- **Reliability**: `Safe Mode` (`--safe` or automatic after ≥ 2 startup crashes via `boot.lock`), `--guard` Windows Shell cleanup, automatic pause on OS Sleep / Lock (`Win+L`), DXGI device-lost recovery, and privacy-safe diagnostic export
 
 ---
 
 ## Privacy and Windows Shell Safety
 
-Yamato 2.0 leaves standard Windows behaviour intact by default:
-- **Standard Windows Taskbar** and desktop icons remain visible (`Dock` and `Top Bar` are disabled by default).
-- **`Win` key** always opens standard Windows Start (`WinKeyOptIn = false` by default).
+Yamato 2.0 leaves standard Windows behaviour intact:
+- **Standard Windows Taskbar** and desktop icons remain visible (Dock and Top Bar have been removed cleanly).
+- **`Win` key** opens standard Windows Start (`WinKeyOptIn = false` by default).
 - **`Alt+Space`** is untouched by default (`AltSpaceOptIn = false`; default Command Palette hotkey is `Ctrl+Alt+Y`).
 - **IP geolocation is disabled by default** (`IpGeoConsent = false`) — Weather uses manual city search/selection unless you opt in.
 - **Zero hotkey hooks in fullscreen apps/games** (`FullInFront()` bypass + automatic 30 FPS cap on background monitors).
@@ -63,16 +87,16 @@ Network requests occur only when you use Weather city search/forecast (`geocodin
 
 ## Performance
 
-Offscreen OpenGL 3.3 benchmark (`YamatoCore.exe --bench`) measured on **Windows 11 · Intel(R) Iris(R) Xe Graphics @ 1080p** (full methodology and numbers in [docs/PERFORMANCE_REPORT_2.0.md](docs/PERFORMANCE_REPORT_2.0.md)):
+Offscreen OpenGL 3.3 benchmark (`YamatoCore.exe --bench`, full numbers and hardware profiles in [docs/PERFORMANCE_REPORT_2.0.md](docs/PERFORMANCE_REPORT_2.0.md)):
 
-| Scenario | Full Graphite (avg / p95) | Lite Glass (avg / p95) |
+| Scenario | Iris Xe (`Full` / `Lite`) | RTX 3050 Laptop (`Full` / `Lite`) |
 |---|---:|---:|
-| Clean desktop (1080p, clock) | 15.10 / 18.98 ms | 14.32 / 17.27 ms |
-| Typical desktop (1080p, 5 widgets) | 13.80 / 16.48 ms | **4.94 / 5.58 ms** |
-| Control Center (QuickPanel + desktop) | 11.04 / 12.61 ms | **5.43 / 6.12 ms** |
-| Dual monitor (1080p@60 + 1080p@144) | 17.47 / 18.89 ms | **9.02 / 10.05 ms** |
-| 4K HiDPI (3840×2160 @ 200% DPI) | 18.68 / 19.92 ms | **8.70 / 9.17 ms** |
-| 400-frame stability soak (f200→f400 delta) | **-3 / -3 MB (h0)** | **-3 / -4 MB (h0)** |
+| Clean desktop (1080p, clock) | 15.10 / 14.32 ms | **0.97 / 0.77 ms** |
+| Typical desktop (1080p, 5 widgets) | 13.80 / 4.94 ms | **1.06 / 0.87 ms** |
+| Control Center (QuickPanel + desktop) | 11.04 / 5.43 ms | **1.34 / 1.34 ms** |
+| Dual monitor (1080p@60 + 1080p@144) | 17.47 / 9.02 ms | **1.53 / 1.34 ms** |
+| 4K HiDPI (3840×2160 @ 200% DPI) | 18.68 / 8.70 ms | **1.48 / 1.26 ms** |
+| 400-frame stability soak (`f200→f400`, `glErr 0`) | `-3 / -3` MB (h0) | **`-11 / -1` MB (`h0`)** |
 
 When windows cover a monitor or Windows enters Sleep / Lock, Yamato suspends rendering and background polling cleanly (`0 FPS`).
 
@@ -83,20 +107,17 @@ When windows cover a monitor or Windows enters Sleep / Lock, Yamato suspends ren
 **Prerequisites (Windows x64):** [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) (plus optional [Inno Setup 6](https://jrsoftware.org/isinfo.php) to compile the installer).
 
 ```cmd
-:: Canonical staging build + headless verification tests (does not touch running Yamato):
-build-native.bat
+:: Build YamatoCore.exe + YamatoDesktop-2.0-Setup.exe right in root + run all L1/L2 tests:
+Build.bat
 
-:: Build YamatoCore.exe + staging installer (YamatoDesktop-2.0-Setup.exe) + SHA256SUMS.txt:
-build-native.bat setup
-
-:: Build without running headless tests:
-native\build.bat --skip-tests
+:: Build YamatoCore.exe only (skip installer / tests):
+Build.bat --skip-tests --no-setup
 ```
 
-Staging outputs are written to `native\out\staging\`:
-- `win-x64\YamatoCore.exe` (self-contained single-file Windows x64 executable)
-- `YamatoDesktop-2.0-Setup.exe` (when built with `setup`)
-- `SHA256SUMS.txt`
+Build outputs are written directly to the root folder (`YamatoDesktop\`):
+- `YamatoCore.exe` (self-contained single-file Windows x64 executable)
+- `YamatoDesktop-2.0-Setup.exe` (when Inno Setup 6 is installed)
+- `docs\SHA256SUMS.txt` (SHA-256 checksums)
 
 CLI diagnostic/test flags: `--safe`, `--sys`, `--text`, `--test-config`, `--test-desk`, `--test-shell`, `--test-panel`, `--test-rel`, `--shot <dir>`, `--desk <dir> [--lite]`, `--bench <dir> [--lite]`.
 
@@ -105,21 +126,23 @@ CLI diagnostic/test flags: `--safe`, `--sys`, `--text`, `--test-config`, `--test
 ## Linux Status (Stage 9 — Cross-Compiled & L1 Verified; Live Linux L4 Pending)
 
 - **Hardened & tested offline:** `X11.cs` (`MonitorSig`, `FullFront()`, `Xft.dpi` / `GDK_SCALE`, `Dispose`), `Wayland.cs` (`MonitorSig`, EGL/xkb cleanup), `Unix.cs` (`Tab`/`PgUp`/`PgDn`/UTF-32 keymap, IPC socket & escaped XDG autostart), `LinuxSys.cs`, and honest Linux feature disclosures in `Controls` / `Onboarding`.
-- **Packaging & scripts:** `native/build.sh`, `native/install-linux.sh`, and `native/uninstall-linux.sh` produce/install single-file Linux staging artifacts (and optional AppImage).
+- **Packaging & scripts:** `installer/build-linux.sh`, `installer/install-linux.sh`, and `installer/uninstall-linux.sh` produce/install single-file Linux staging artifacts (and optional AppImage) into `out/`.
 - **Verified offline (no WSL/Docker on this Windows build host):** `.NET 10` `linux-x64` self-contained single-file ELF compiles and publishes with `0` errors (`17 619 246 B`), and Linux logic tests pass `--text` (**17/17 OK**, part of **84/84** L1 checks). **Live X11/Wayland desktop (L4) testing is pending on a real Linux machine/VM.**
 
 See [docs/LINUX_COMPATIBILITY_2.0.md](docs/LINUX_COMPATIBILITY_2.0.md) for the compositor compatibility matrix, dependencies, and real Linux verification steps.
 
 ---
 
-## Project Documentation & Legacy Files
+## Project Documentation
 
-- [RELEASE-2.0.md](RELEASE-2.0.md) — Release candidate notes, verified L1–L5 checks & SHA-256 sums
+- [docs/RELEASE-2.0.md](docs/RELEASE-2.0.md) — Release notes, verified L0–L5 checks & SHA-256 sums
 - [docs/FEATURE_STATUS_2.0.md](docs/FEATURE_STATUS_2.0.md) — Feature verification matrix
+- [docs/PERFORMANCE_REPORT_2.0.md](docs/PERFORMANCE_REPORT_2.0.md) — Full Iris Xe & RTX 3050 benchmark tables
 - [docs/LINUX_COMPATIBILITY_2.0.md](docs/LINUX_COMPATIBILITY_2.0.md) — Linux compositor matrix, dependencies & verification guide
 - [docs/TEST_PLAN_2.0.md](docs/TEST_PLAN_2.0.md) — Automated L0–L3 tests & manual L4/L5 checklist
 - [docs/KNOWN_ISSUES_2.0.md](docs/KNOWN_ISSUES_2.0.md) — Honest limitations & open hardware checks
-- Legacy 1.x web-host files (`YamatoHost.cs`, `app/`, `Build.bat`) remain in the repo solely as archive reference and are **not** included in Yamato 2.0 staging builds or installers. Installing 2.0 cleanly upgrades 1.4/1.5 while migrating `state.json` → `core.json` in `%LOCALAPPDATA%\YamatoDesktop`.
+- [docs/specs/](docs/specs/) — Architectural & design specifications (Stage 0–2)
+- Legacy 1.x web-host (`app/`, `YamatoHost.cs`, `YamatoDesktop.exe`) has been **completely removed**. Installing 2.0 cleanly upgrades 1.4/1.5 while migrating `state.json` → `core.json` in `%LOCALAPPDATA%\YamatoDesktop`.
 
 ## License
 

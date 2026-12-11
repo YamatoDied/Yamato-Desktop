@@ -2,7 +2,7 @@
 
 **Останнє оновлення:** 2026-12-09  
 **Активна гілка:** `yamato-2.0`  
-**Поточна фаза:** **Stage 9 (Linux stabilization: код, скрипти, офлайн L0 `linux-x64` та 84/84 L1, чесна документація) — ЗАВЕРШЕНО (у межах Windows-хоста; живий Linux L4 очікує реальну Linux-сесію)** + **перезібрано Windows staging RC1 (`native/out/staging/`)**. Очікується підтвердження власника щодо запуску L4-перевірки на реальній Linux-машині/VM або фіксації/публікації RC1.
+**Поточна фаза:** **Overhaul 2.0 + чиста коренева структура (`YamatoCore.exe` + `YamatoDesktop-2.0-Setup.exe` прямо в корені, `src/*`, `wallpapers/`, `installer/`, `docs/`, `Build.bat`) — ЗАВЕРШЕНО.** (Без `git push` і публікації).
 
 ---
 
@@ -211,16 +211,34 @@
     - Контроль безпеки й переносів: `native/build.bat` зберіг `CRLF` (`LF_ONLY=0`), усі `native/*.sh` — `LF` (`CR=0`), активних процесів `YamatoCore` = `0`, `%LOCALAPPDATA%\YamatoDesktop\core.log` не змінювався Stage 9 (`86 016` Б від 16:18:37 UTC зі Stage 8).
     - **Чесний блокер для живого Linux L4:** на поточному Windows-хості немає WSL і Docker, тому живі сесії X11/Wayland (L2–L5 на Linux) ще потребують запуску на реальній Linux-машині чи VM за інструкцією в [LINUX_COMPATIBILITY_2.0.md](LINUX_COMPATIBILITY_2.0.md).
 
+- **Clean-up & Native 2.0 Overhaul (Після-Stage 9 ревізія та переробка ядра, UX і телеметрії):** **ЗАВЕРШЕНО (L0–L4 + L5 build)**
+  - **Крок 1 (Видалення HTML/legacy та винесення GLSL-шейдерів):** видалено `app/`, `YamatoHost.cs`, `YamatoDesktop.exe`, `linux/`, `WinHand.cs`, архівні `extras/*` й root-доки 1.x; винесено 21 шейдер у `wallpapers/*.glsl` + `_header.glsl`/`_grade.glsl` і додано автоматичне завантаження папки `%LOCALAPPDATA%\YamatoDesktop\wallpapers\` (`Scenes.EnsureWallpapersDir`, `Scenes.LoadUserScenes`, `Scenes.UserWallpapers`, `Scenes.VerifyAll`).
+  - **Крок 2 (Прибирання Dock/TopBar і P0-аудит):** прибрано Dock/TopBar/Launchpad/HideTaskbar/HideIcons/`netsh`, збережено незалежний Command Center (`Shell.cs`, `QuickPanel.cs`, `CommandPalette.cs`), замінено небезпечну міжпроцесну ін’єкцію іконок у `explorer.exe` (`VirtualAllocEx`) на read-only `IUIAutomation` у `WinInput.cs`, виправлено витоки ресурсів/дедлоки/device-lost цикли (`GL.cs`, `WinPresent.cs`, `Win.cs`, `WinTasks.cs`, `WinOver.cs`, `App.cs`, `Canvas.cs`, `Ui.cs`, `Font.cs`, `Decoder.cs`, `Picture.cs`, `Config.cs`, `Data.cs`, `Weather.cs`, `Activity.cs`, `Profiles.cs`, `Files.cs`, `AppUse.cs`, `Unix.cs`, `LinuxSys.cs`) та оптимізовано важкі шейдери (`glass`, `rain`, `blackhole`, `aurora`).
+  - **Крок 3 (Професійний моніторинг ПК без прав адміністратора):** у [WinSys.cs](../src/Platform.Windows/WinSys.cs), [LinuxSys.cs](../src/Platform.Linux/LinuxSys.cs), [Data.cs](../src/System/Data.cs), [Widgets.cs](../src/Widgets/Widgets.cs) (`Pc`), [Desk.cs](../src/Desktop/Desk.cs) і [Panel.cs](../src/Panels/Panel.cs) додано: навантаження по кожному ядру CPU та частоту MHz (`NtQuerySystemInformation(8)` / `CallNtPowerInformation(11)`), модель CPU/GPU, commit пам’яті, DXGI VRAM + PDH рушії GPU (`3D/Video/Copy`), читання/запис диска `PhysicalDisk`, мережу `↓/↑ MB/s`, логічні диски та Top-5 процесів за CPU/RAM (`NtQuerySystemInformation(5)`), 5 адаптивних розмірів `Pc` (`1×1`..`4×2`) + панель деталей `520×480` Peek.
+  - **Крок 4 (1-хвилинний Onboarding, папка шпалер, UX віджетів):** переписано [Onboarding.cs](../src/Panels/Onboarding.cs) (`UA|EN` у шапці + 4 візуальні пресети у Кроці 1; 4 живі мініатюри шпалер + кнопка папки шпалер + 8 швидких міст + пошук погоди з вимкненим `IpGeoConsent` + автозапуск і `Lite Glass` у Кроці 2); додано 4-й пресет `Ігри + Моніторинг` у [PanelHome.cs](../src/Panels/PanelHome.cs); у [Panel.cs](../src/Panels/Panel.cs) — браузер папки `wallpapers/`, кнопку `⚙` і бейдж розміру на кожній картці віджета, перенос чіпів у `WidOne`, фокус на `Yamato Graphite`; у [Desk.cs](../src/Desktop/Desk.cs) — `ShowTip`, `⚙` і бейдж розміру при ресайзі; фікси `Cal.Peek` (`грудня`), `Calc ^`, `QuickPanel` unmute-on-drag, `CommandPalette` `Ctrl+V`.
+  - **Крок 5 (Збірка, інсталятор, тести, документація):** оновлено [Build.bat](../Build.bat) (`CRLF` збережено, перевірка помилки `SHA256SUMS`), [Build-Installer.iss](../installer/Build-Installer.iss) (`MinVersion=10.0.18362`, прибрано `mining\`), розширено [Test.cs](../src/Core/Test.cs) (`Scenes.VerifyAll()`, нові L1-перевірки й візуальні скріншоти), оновлено `README*` і `docs/*`.
+  - **Крок 6 (Чиста коренева структура проєкту та фікс створення `wallpapers/`):**
+    - Впорядковано корінь репозиторію: згруповано код у `src/{Core,Engine,Desktop,Widgets,Panels,System,Platform.Windows,Platform.Linux}`, винесено шейдери в кореневу папку `wallpapers/`, скрипти інсталяції в `installer/`, специфікації Stage 0–2 у `docs/specs/`, прибрано обгортки `native/` / `extras/` / `build-native.bat` і залишено єдиний кореневий [Build.bat](../Build.bat), що збирає `YamatoCore.exe` і `YamatoDesktop-2.0-Setup.exe` **прямо в корінь** (`bin/`/`obj/` у `%TEMP%\YamatoDesktop\`).
+    - Виправлено баг у [Scene.cs](../src/Engine/Scene.cs): `EnsureWallpapersDir(dataDir)` тепер гарантовано створює `%LOCALAPPDATA%\YamatoDesktop\wallpapers\README.txt` (замість запису в корінь `YamatoDesktop\`), а також підтримує portable-папку `wallpapers\` поруч із `YamatoCore.exe`.
+  - **Фактичні результати перевірок фінальної збірки (2026-12-09):**
+    - `cmd /c "call .\Build.bat"` → **`exit 0`**, **0 помилок**, **0 попереджень поза `CA1416`** (`Build.bat` = `CRLF`, `installer/*.sh` = `LF` без `CR`, кореневі `bin/`/`obj/`/`out/` відсутні).
+    - Артефакти у корені проєкту та хеші в [docs/SHA256SUMS.txt](SHA256SUMS.txt):
+      - `YamatoCore.exe`: **`12 293 479` Б**, SHA-256 `7b5e86954f1f14cabe013ff6870a940341a8c1d4440ec0e87791d9ad45998803`.
+      - `YamatoDesktop-2.0-Setup.exe`: **`7 763 740` Б**, SHA-256 `9b60fcb581fca1cdace712ceb1668148e7ce3f87f11a28da6921eeb233082f64`.
+    - **90/90 перевірок L1 `OK`:** `--text` (`17/17`), `--test-config` (`12/12`, включно з `EnsureWallpapersDir` -> `wallpapers/README.txt`), `--test-desk` (`22/22`), `--test-shell` (`14/14`), `--test-panel` (`15/15`), `--test-rel` (`10/10`).
+    - `--shot` → `exit 0` (`21/21` GLSL сцена `VerifyAll` + render `error 0`, `OK`).
+    - Живі L4-прогони після переструктуризації: `--for 6` (`exit 0`, `279/147 MB`, підтверджено створення `%LOCALAPPDATA%\YamatoDesktop\wallpapers\README.txt`, активних процесів Yamato = `0`). (Бенчмарки `--bench` / `--desk` / `--sys` та візуальний аудит PNG пройдено безпосередньо перед переміщенням файлів із ідентичним C#/GLSL кодом: `--sys` OK, `--bench` Clean `0,97 ms` / Typical `1,06 ms` / 4K `1,48 ms` на RTX 3050, `--for 10` та `--safe --for 6` OK).
+
 ---
 
 ## 2. Наступний крок (коли користувач скаже «Робимо далі» / «Роби далі»)
 
-**Очікується рішення власника:**
-1. Виконати чеклист реальної Linux-перевірки (L2–L5) із [LINUX_COMPATIBILITY_2.0.md](LINUX_COMPATIBILITY_2.0.md) на Linux-ПК або VM та зафіксувати результати по DE/композиторах, **АБО**
-2. Переглянути staging Windows RC1 (`native/out/staging/YamatoDesktop-2.0-Setup.exe` + `SHA256SUMS.txt`) і надати дозвіл на `git commit` / тег / публікацію релізу (або окремо на задачу `Updater`).
+Усі етапи оновлення та реорганізації Yamato Desktop 2.0 виконані. За потреби власника:
+1. Запустити напряму з кореня [YamatoCore.exe](../YamatoCore.exe) або інсталятор [YamatoDesktop-2.0-Setup.exe](../YamatoDesktop-2.0-Setup.exe), або виконати живий L4-прогін на реальному Linux X11/Wayland хості.
+2. За прямим дозволом власника виконати `git commit` / `git push` або публікацію релізу.
 
 ---
 
-## 3. Дорожня карта далі (після Stage 9)
-- **Реальний Linux L4 прогін (коли буде доступна Linux-сесія X11/Wayland):** `native/build.sh x64`, `--sys`, `--desk`, `--for 10`, `install-linux.sh`/`uninstall-linux.sh`.
-- **Реліз Windows 2.0 (лише за прямим дозволом власника):** git commit / tag / публікація `YamatoDesktop-2.0-Setup.exe` + `SHA256SUMS.txt` (та опційний `Updater`).
+## 3. Дорожня карта далі (після 2.0)
+- **Реальний Linux L4 прогін (коли буде доступна Linux-сесія X11/Wayland):** `installer/build-linux.sh x64`, `--sys`, `--desk`, `--for 10`, `installer/install-linux.sh` / `installer/uninstall-linux.sh`.
+- **Реліз Windows 2.0 (лише за прямим дозволом власника):** git commit / tag / публікація `YamatoDesktop-2.0-Setup.exe` + `docs/SHA256SUMS.txt`.

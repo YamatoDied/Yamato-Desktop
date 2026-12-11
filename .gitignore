@@ -16,8 +16,8 @@ Thumbs.db
 desktop.ini
 *.zip
 
-# native core
-native/bin/
-native/obj/
-native/out/
+# build output
+bin/
+obj/
+out/
 promo/*.mp4

@@ -1,6 +1,77 @@
 @echo off
-chcp 65001 >nul
-echo [DEPRECATED] Legacy .NET Framework Build.bat (YamatoDesktop.exe) is archived in extras\legacy\Build.bat.
-echo Use build-native.bat or native\build.bat for Yamato Desktop 2.0 (YamatoCore.exe).
-echo To inspect/run the legacy script explicitly, call extras\legacy\Build.bat.
-exit /b 1
+rem Yamato Desktop 2.0 (Windows x64): builds YamatoCore.exe and YamatoDesktop-2.0-Setup.exe directly in the root folder.
+rem Does NOT stop, kill, or replace any running Yamato process on the machine.
+rem Options: --skip-tests (skip headless verification), --no-setup (skip installer), setup (require Inno Setup 6).
+setlocal
+cd /d "%~dp0"
+
+set "SKIP_TESTS=0"
+set "DO_SETUP=1"
+set "REQ_SETUP=0"
+:parse_args
+if "%~1"=="" goto :after_args
+if /i "%~1"=="--skip-tests" set "SKIP_TESTS=1"
+if /i "%~1"=="--no-setup" set "DO_SETUP=0"
+if /i "%~1"=="setup" ( set "DO_SETUP=1" & set "REQ_SETUP=1" )
+shift
+goto :parse_args
+:after_args
+
+set "WORK_DIR=%TEMP%\YamatoDesktop"
+set "PUB_DIR=%WORK_DIR%\publish"
+set "OBJ_DIR=%WORK_DIR%\obj/"
+set "BIN_DIR=%WORK_DIR%\bin/"
+
+dotnet publish YamatoCore.csproj -c Release -r win-x64 -p:PublishSingleFile=true -p:BaseIntermediateOutputPath="%OBJ_DIR%" -p:BaseOutputPath="%BIN_DIR%" -o "%PUB_DIR%" --nologo -v q
+if errorlevel 1 ( echo BUILD FAILED & exit /b 1 )
+
+copy /y "%PUB_DIR%\YamatoCore.exe" "%~dp0YamatoCore.exe" > nul
+if errorlevel 1 (
+  echo COPY FAILED: Close running YamatoCore.exe before rebuilding.
+  exit /b 1
+)
+
+if "%SKIP_TESTS%"=="1" goto :after_tests
+echo.
+echo Running headless tests (isolated from user profile):
+"%~dp0YamatoCore.exe" --text
+if errorlevel 1 ( echo TEST FAILED: --text & exit /b 1 )
+"%~dp0YamatoCore.exe" --test-config
+if errorlevel 1 ( echo TEST FAILED: --test-config & exit /b 1 )
+"%~dp0YamatoCore.exe" --test-desk
+if errorlevel 1 ( echo TEST FAILED: --test-desk & exit /b 1 )
+"%~dp0YamatoCore.exe" --test-shell
+if errorlevel 1 ( echo TEST FAILED: --test-shell & exit /b 1 )
+"%~dp0YamatoCore.exe" --test-panel
+if errorlevel 1 ( echo TEST FAILED: --test-panel & exit /b 1 )
+"%~dp0YamatoCore.exe" --test-rel
+if errorlevel 1 ( echo TEST FAILED: --test-rel & exit /b 1 )
+"%~dp0YamatoCore.exe" --shot "%TEMP%\yamato-core-test" > "%TEMP%\yamato-core-test.txt"
+if errorlevel 1 ( type "%TEMP%\yamato-core-test.txt" & echo TEST FAILED: --shot & exit /b 1 )
+type "%TEMP%\yamato-core-test.txt" | findstr /c:"FAILED" /c:"OK"
+:after_tests
+
+if not "%DO_SETUP%"=="1" goto :after_setup
+set "ISCC="
+for %%p in ("%ProgramFiles(x86)%\Inno Setup 6\ISCC.exe" "%ProgramFiles%\Inno Setup 6\ISCC.exe" "%LocalAppData%\Programs\Inno Setup 6\ISCC.exe") do if exist "%%~p" set "ISCC=%%~p"
+if not defined ISCC (
+  if "%REQ_SETUP%"=="1" (
+    echo Inno Setup 6 ^(ISCC.exe^) not found. Install Inno Setup 6 and re-run with setup.
+    exit /b 1
+  )
+  echo ^(Inno Setup 6 not found: built YamatoCore.exe without Setup.exe^)
+  goto :after_setup
+)
+echo.
+echo Building installer...
+"%ISCC%" /Qp "installer\Build-Installer.iss"
+if errorlevel 1 ( echo INSTALLER BUILD FAILED & exit /b 1 )
+powershell -NoProfile -Command "$a=Get-FileHash '%~dp0YamatoCore.exe' -Algorithm SHA256; $b=Get-FileHash '%~dp0YamatoDesktop-2.0-Setup.exe' -Algorithm SHA256; @($a.Hash.ToLower()+'  YamatoCore.exe', $b.Hash.ToLower()+'  YamatoDesktop-2.0-Setup.exe') | Set-Content -Encoding ASCII '%~dp0docs\SHA256SUMS.txt'"
+if errorlevel 1 ( echo SHA256SUMS FAILED & exit /b 1 )
+echo Installer: %~dp0YamatoDesktop-2.0-Setup.exe
+echo SHA-256 sums: %~dp0docs\SHA256SUMS.txt
+:after_setup
+
+echo.
+echo Done: %~dp0YamatoCore.exe
+exit /b 0

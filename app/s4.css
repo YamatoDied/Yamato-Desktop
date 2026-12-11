@@ -1,9 +1,0 @@
-/* s4.css - Yamato 2.0 stage 4: Lite glass, the first-run screens in the new look, settings fixes (s4.js). */
-
-/* ---------- Lite glass: no backdrop blur anywhere (it costs the GPU on every frame), the glass gets a bit more solid instead ---------- */
-html.yd-lite *,html.yd-lite *::before,html.yd-lite *::after{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
-html.yd-lite body .panel,html.yd-lite body :is(.timer-widget,.daily-widget,.calculator-widget,.pct-widget,.mw-widget,.weather-widget,.media-hub-widget,.sq2,.hero-copy){background-color:rgba(14,14,20,.78)}
-html.yd-lite .editor-shell{background-color:rgba(14,14,20,.96)!important}
-
-/* ---------- settings (layout 9) fixes ---------- */
-.s4-lite{flex:none;margin-bottom:10px}
