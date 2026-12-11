@@ -1,0 +1,118 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 840 620" width="840" height="620" font-family="Segoe UI, Arial, sans-serif">
+  <defs>
+    <linearGradient id="cyanViolet" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#22D3EE"/>
+      <stop offset="100%" stop-color="#8B5CF6"/>
+    </linearGradient>
+    <linearGradient id="cpuArea" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#22D3EE" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#22D3EE" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gpuArea" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#8B5CF6" stop-opacity="0.36"/>
+      <stop offset="100%" stop-color="#8B5CF6" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="albumArt" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0E4A66"/>
+      <stop offset="55%" stop-color="#1E1B4B"/>
+      <stop offset="100%" stop-color="#4C1D95"/>
+    </linearGradient>
+    <filter id="l1Shadow" x="-12%" y="-12%" width="124%" height="132%">
+      <feDropShadow dx="0" dy="8" stdDeviation="12" flood-color="#000000" flood-opacity="0.46"/>
+    </filter>
+    <filter id="l2Shadow" x="-12%" y="-12%" width="126%" height="132%">
+      <feDropShadow dx="0" dy="16" stdDeviation="20" flood-color="#000000" flood-opacity="0.62"/>
+    </filter>
+    <filter id="clockShadow" x="-10%" y="-10%" width="120%" height="130%">
+      <feDropShadow dx="0" dy="4" stdDeviation="8" flood-color="#000000" flood-opacity="0.58"/>
+    </filter>
+    
+  </defs>
+  <rect width="840" height="620" fill="#070A0F"/>
+  <text x="420" y="34" fill="#F1F5F9" font-size="15" font-weight="600" text-anchor="middle">YAMATO 2.1 · COMMAND PALETTE (620×480 dp · L2 OVERLAY)</text>
+  <text x="420" y="54" fill="#7B8CA3" font-family="Cascadia Mono, Consolas, monospace" font-size="11" text-anchor="middle">STAGE 1.5 DESIGN CONCEPT · НЕЗАЛЕЖНИЙ ВІД DOCK / BAR · CTRL+ALT+Y · NOT IMPLEMENTED UI</text>
+
+  <!-- Centered Command Palette Window (620x480 at 110, 82) -->
+  <g transform="translate(110, 82)" filter="url(#l2Shadow)">
+    <rect width="620" height="480" rx="12" fill="#0D1118" fill-opacity="0.96" stroke="#FFFFFF" stroke-opacity="0.16"/>
+    <line x1="12" y1="0" x2="608" y2="0" stroke="#FFFFFF" stroke-opacity="0.32"/>
+
+    <!-- Flush Search Input Area -->
+    <circle cx="34" cy="30" r="7" fill="none" stroke="#22D3EE" stroke-width="1.8"/>
+    <line x1="39" y1="35" x2="43" y2="39" stroke="#22D3EE" stroke-width="1.8" stroke-linecap="round"/>
+    <text x="54" y="35" fill="#F1F5F9" font-size="16" font-weight="600">проф</text>
+    <rect x="94" y="19" width="2" height="22" rx="1" fill="#22D3EE"/>
+    <rect x="524" y="18" width="80" height="24" rx="5" fill="#161D2B" stroke="#FFFFFF" stroke-opacity="0.14"/>
+    <text x="564" y="34" fill="#B8C5D6" font-family="Cascadia Mono, Consolas, monospace" font-size="11" text-anchor="middle">Ctrl+Alt+Y</text>
+
+    <!-- Scope Tabs Row (Bottom 2px cyan index on active) -->
+    <g transform="translate(18, 56)">
+      <text x="12" y="16" fill="#F1F5F9" font-size="12" font-weight="600">Усі</text>
+      <rect x="6" y="23" width="32" height="2" rx="1" fill="#22D3EE"/>
+      <text x="64" y="16" fill="#7B8CA3" font-size="12">Команди</text>
+      <text x="140" y="16" fill="#7B8CA3" font-size="12">Програми</text>
+      <text x="224" y="16" fill="#7B8CA3" font-size="12">Файли</text>
+      <text x="284" y="16" fill="#7B8CA3" font-family="Cascadia Mono, Consolas, monospace" font-size="11.5">= Calc</text>
+      <text x="350" y="16" fill="#7B8CA3" font-family="Cascadia Mono, Consolas, monospace" font-size="11.5">+ Нотатка</text>
+    </g>
+    <line x1="0" y1="82" x2="620" y2="82" stroke="#FFFFFF" stroke-opacity="0.10"/>
+
+    <!-- Results List (3px Left Index Bar instead of neon card boxes) -->
+    <text x="22" y="106" fill="#7B8CA3" font-family="Cascadia Mono, Consolas, monospace" font-size="10.5" letter-spacing="0.8">КОМАНДИ Й ПРОФІЛІ</text>
+
+    <!-- Active Row 1 -->
+    <rect x="12" y="114" width="596" height="48" rx="8" fill="#161D2B"/>
+    <rect x="12" y="124" width="3" height="28" rx="1.5" fill="#22D3EE"/>
+    <rect x="26" y="126" width="24" height="24" rx="5" fill="#22D3EE" fill-opacity="0.16"/>
+    <rect x="33" y="133" width="10" height="10" rx="2" fill="none" stroke="#22D3EE" stroke-width="1.6"/>
+    <text x="62" y="135" fill="#F1F5F9" font-size="14" font-weight="600">Профіль «Робота» · Активувати простір</text>
+    <text x="62" y="152" fill="#B8C5D6" font-size="11.5">Сцена ridges.glsl · Таймер + Задачі · Dim 15%</text>
+    <rect x="546" y="127" width="50" height="22" rx="4" fill="#070A0F" stroke="#22D3EE" stroke-opacity="0.45"/>
+    <text x="571" y="142" fill="#22D3EE" font-family="Cascadia Mono, Consolas, monospace" font-size="10.5" font-weight="700" text-anchor="middle">Enter</text>
+
+    <!-- Row 2 -->
+    <rect x="26" y="176" width="24" height="24" rx="5" fill="#8B5CF6" fill-opacity="0.16"/>
+    <circle cx="38" cy="188" r="5" fill="none" stroke="#8B5CF6" stroke-width="1.6"/>
+    <text x="62" y="185" fill="#F1F5F9" font-size="13.5">Профіль «Моніторинг» · Workstation Deck</text>
+    <text x="62" y="202" fill="#7B8CA3" font-size="11.5">Сцена blackhole.glsl · 2-колонкова телеметрія</text>
+    <text x="596" y="192" fill="#7B8CA3" font-family="Cascadia Mono, Consolas, monospace" font-size="11" text-anchor="end">Профіль</text>
+    <line x1="22" y1="214" x2="598" y2="214" stroke="#FFFFFF" stroke-opacity="0.06"/>
+
+    <!-- Row 3 -->
+    <rect x="26" y="226" width="24" height="24" rx="5" fill="#FFFFFF" fill-opacity="0.06"/>
+    <circle cx="38" cy="238" r="5" fill="none" stroke="#B8C5D6" stroke-width="1.5"/>
+    <text x="62" y="235" fill="#F1F5F9" font-size="13.5">Налаштування → Профілі та правила</text>
+    <text x="62" y="252" fill="#7B8CA3" font-size="11.5">Автоперемикання за грою або .exe</text>
+    <text x="596" y="242" fill="#7B8CA3" font-family="Cascadia Mono, Consolas, monospace" font-size="11" text-anchor="end">Settings</text>
+
+    <text x="22" y="282" fill="#7B8CA3" font-family="Cascadia Mono, Consolas, monospace" font-size="10.5" letter-spacing="0.8">ПРОГРАМИ ТА ФАЙЛИ</text>
+
+    <!-- Row 4: App -->
+    <rect x="26" y="296" width="24" height="24" rx="5" fill="#0284C7" fill-opacity="0.28"/>
+    <text x="38" y="312" fill="#38BDF8" font-family="Cascadia Mono, Consolas, monospace" font-size="11" font-weight="700" text-anchor="middle">P</text>
+    <text x="62" y="305" fill="#F1F5F9" font-size="13.5">Провідник (File Explorer)</text>
+    <text x="62" y="322" fill="#7B8CA3" font-size="11.5">Часта програма · Win32</text>
+    <text x="596" y="312" fill="#7B8CA3" font-family="Cascadia Mono, Consolas, monospace" font-size="11" text-anchor="end">Запуск</text>
+    <line x1="22" y1="334" x2="598" y2="334" stroke="#FFFFFF" stroke-opacity="0.06"/>
+
+    <!-- Row 5: File -->
+    <rect x="26" y="346" width="24" height="24" rx="5" fill="#FFFFFF" fill-opacity="0.06"/>
+    <path d="M 33 351 L 39 351 L 43 355 L 43 365 L 33 365 Z" fill="none" stroke="#B8C5D6" stroke-width="1.4"/>
+    <text x="62" y="355" fill="#F1F5F9" font-size="13.5">Протокол_профілів_2.1.md</text>
+    <text x="62" y="372" fill="#7B8CA3" font-size="11.5">Documents\YamatoDesktop</text>
+    <text x="596" y="362" fill="#7B8CA3" font-family="Cascadia Mono, Consolas, monospace" font-size="11" text-anchor="end">Файл</text>
+    <line x1="22" y1="384" x2="598" y2="384" stroke="#FFFFFF" stroke-opacity="0.06"/>
+
+    <!-- Row 6: Quick inline action -->
+    <rect x="26" y="396" width="24" height="24" rx="5" fill="#10B981" fill-opacity="0.16"/>
+    <text x="38" y="413" fill="#10B981" font-family="Cascadia Mono, Consolas, monospace" font-size="14" font-weight="700" text-anchor="middle">+</text>
+    <text x="62" y="405" fill="#F1F5F9" font-size="13.5">Створити задачу: &quot;проф&quot;…</text>
+    <text x="62" y="422" fill="#7B8CA3" font-size="11.5">Швидке додавання у список задач столу</text>
+    <text x="596" y="412" fill="#10B981" font-family="Cascadia Mono, Consolas, monospace" font-size="11" text-anchor="end">+ Задача</text>
+
+    <!-- Footer -->
+    <line x1="0" y1="440" x2="620" y2="440" stroke="#FFFFFF" stroke-opacity="0.10"/>
+    <text x="20" y="464" fill="#7B8CA3" font-family="Cascadia Mono, Consolas, monospace" font-size="11">6 результатів · Індекс у пам&apos;яті</text>
+    <text x="600" y="464" fill="#7B8CA3" font-family="Cascadia Mono, Consolas, monospace" font-size="11" text-anchor="end">↑↓ вибір · Tab секція · Esc закрити</text>
+  </g>
+</svg>
