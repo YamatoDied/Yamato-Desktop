@@ -118,7 +118,7 @@ sealed partial class Panel
         float k = C.ReducedMotion ? 1 : MathF.Min(1, View.Dt * 16); scroll += (scrollTo - scroll) * k; if (MathF.Abs(scroll - scrollTo) <= .5f) scroll = scrollTo;
         c.Rect(0, 0, PW, PH, Theme.RadiusPanel, Theme.BgBase); c.Line(0, 0, PW, PH, Theme.RadiusPanel, 1, Theme.BorderHairline);
         c.Rect(0, 0, 216, PH, 0, Theme.BgVoid); c.Rect(215, 0, 1, PH, 0, Theme.BorderSubtle);
-        c.Text("Yamato", 24, 44, Theme.TypeTitleLg.Size, Theme.InkPrimary, 3); c.Text("2.1", 24 + c.Measure("Yamato ", Theme.TypeTitleLg.Size, 3), 44, 16, Theme.AccentCyan, 2);
+        c.Text("Yamato", 24, 44, Theme.TypeTitleLg.Size, Theme.InkPrimary, 3); c.Text(AppInfo.Short, 24 + c.Measure("Yamato ", Theme.TypeTitleLg.Size, 3), 44, 16, Theme.AccentCyan, 2);
 
         var menu = new (string id, string ico, string n)[]
         {
@@ -636,7 +636,7 @@ sealed partial class Panel
             c.Rect(cw / 2 - 28, ch - 16, 56, 5, 2.5f, 0x26FFFFFF); c.Grad(cw / 2 - 28, ch - 16, 36, 5, 2.5f, ia, ib, 0);
             c.Dx = ox; c.Dy = oy;
             c.Text("Yamato Graphite", X0 + 214, y + 36, 17, Theme.InkPrimary, 3, 0, WW - 240);
-            c.Text(T("Основна дизайн-система Yamato 2.0 (темна, чиста контрастна геометрія).", "Primary Yamato 2.0 design system (dark crisp contrasting geometry)."), X0 + 214, y + 58, 12.5f, Theme.InkSecondary, 1, 0, WW - 240);
+            c.Text(T("Основна дизайн-система Yamato (темна, чиста контрастна геометрія).", "Primary Yamato design system (dark crisp contrasting geometry)."), X0 + 214, y + 58, 12.5f, Theme.InkSecondary, 1, 0, WW - 240);
             y += th + 18;
         }
         Head(T("Кольори віджетів", "Colours of the widgets"), ref y); void P(string p) { C.Palette = p; app.Save(); }

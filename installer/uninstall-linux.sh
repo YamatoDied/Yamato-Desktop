@@ -1,5 +1,5 @@
 #!/bin/sh
-# User-space uninstaller for Yamato Desktop 2.0 (Native Core) on Linux.
+# User-space uninstaller for Yamato Desktop (Native Core) on Linux.
 # Preserves user config/widgets in ${XDG_DATA_HOME:-$HOME/.local/share}/YamatoDesktop unless --purge is passed.
 # Usage: installer/uninstall-linux.sh [--purge]
 set -e

@@ -107,7 +107,7 @@ static unsafe class Scenes
             string readme = Path.Combine(dir, "README.txt");
             if (!File.Exists(readme))
                 File.WriteAllText(readme,
-                    "Yamato Desktop 2.0 — Папка ваших шпалер / User Wallpapers Folder\r\n\r\n" +
+                    "Yamato Desktop — Папка ваших шпалер / User Wallpapers Folder\r\n\r\n" +
                     "Покладіть сюди свої файли, і вони автоматично з'являться у Налаштуваннях -> Шпалери:\r\n" +
                     "Drop your files here and they will appear automatically in Settings -> Wallpapers:\r\n" +
                     "  • Фото / Pictures: .jpg .jpeg .png .bmp .webp\r\n" +

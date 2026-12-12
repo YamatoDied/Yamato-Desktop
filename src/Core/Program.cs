@@ -14,6 +14,16 @@ static class Log
     public static void Add(string s) { lock (gate) { try { Console.Error.WriteLine(s); if (file != null) File.AppendAllText(file, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss ") + s + "\n"); } catch (Exception) { } } }
 }
 
+/// <summary>The program's version: one source, &lt;Version&gt; in YamatoCore.csproj (also read by the installer and the build scripts)</summary>
+static class AppInfo
+{
+    static readonly System.Version v = typeof(AppInfo).Assembly.GetName().Version ?? new System.Version(0, 0, 0);
+    /// <summary>major.minor.patch, e.g. 2.1.0</summary>
+    public static readonly string Full = $"{v.Major}.{v.Minor}.{Math.Max(0, v.Build)}";
+    /// <summary>major.minor, e.g. 2.1 (labels in the interface)</summary>
+    public static readonly string Short = $"{v.Major}.{v.Minor}";
+}
+
 static class Png
 {
     public static void Save(string path, byte[] rgba, int w, int h, bool flip)
@@ -64,7 +74,7 @@ static unsafe class Program
         if (Has("--guard")) return OperatingSystem.IsWindows() && int.TryParse(Arg("--guard", ""), out int gp) ? WinTasks.Guard(gp) : 0;   // puts back the taskbar / the icons if the program is killed
         Platform p = Pick();
         if (Has("--shot")) return Test.Scenes(p, Arg("--shot", "out"), Arg("--scene", ""), float.Parse(Arg("--day", ".8"), System.Globalization.CultureInfo.InvariantCulture), float.Parse(Arg("--time", "40"), System.Globalization.CultureInfo.InvariantCulture));
-        if (Has("--sys")) return Test.SysInfo(p);
+        if (Has("--sys")) return Test.SysInfo(p, Has("--net"));
         if (Has("--desk")) return Test.Desktop(p, Arg("--desk", "out"), Arg("--scene", "glass"), Has("--lite"));
         if (Has("--bench")) return Test.Bench(p, Arg("--bench", ""), Has("--lite"));
         string cmd = Has("--quit") ? "quit" : Has("--next") ? "next" : Has("--edit") ? "edit" : Has("--clean") ? "clean" : "panel"; if (!p.Single(cmd) || cmd == "quit") return 0;

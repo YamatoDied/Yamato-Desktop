@@ -22,7 +22,7 @@ sealed class Wx
     public readonly List<(DateTime d, float hi, float lo, int c)> Days = new();
 
     static readonly HttpClient http = MakeHttp();
-    static HttpClient MakeHttp() { var h = new HttpClient { Timeout = TimeSpan.FromSeconds(12) }; h.DefaultRequestHeaders.UserAgent.ParseAdd("YamatoDesktop/2.0"); return h; }
+    static HttpClient MakeHttp() { var h = new HttpClient { Timeout = TimeSpan.FromSeconds(12) }; h.DefaultRequestHeaders.UserAgent.ParseAdd("YamatoDesktop/" + AppInfo.Short); return h; }
     static string Get(string url)
     {
         using var resp = http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead).GetAwaiter().GetResult();

@@ -1,12 +1,21 @@
-﻿; Yamato Desktop 2.0 - installer (Inno Setup 6). Build from root with Build.bat setup.
+﻿; Yamato Desktop - installer (Inno Setup 6). Build from root with Build.bat setup.
+; The version is read from the built YamatoCore.exe (its source is <Version> in YamatoCore.csproj).
 #define AppName "Yamato Desktop"
-#define AppVersion "2.0.0"
-#define AppVersionNum "2.0"
-#define AppVersionInfo "2.0.0.0"
 #define AppExe "YamatoCore.exe"
 #define LegacyExe "YamatoDesktop.exe"
 #define Src ".."
 #define OutDir ".."
+#define VerMajor
+#define VerMinor
+#define VerPatch
+#define VerBuild
+#if !FileExists(AddBackslash(SourcePath) + Src + "\" + AppExe)
+  #error YamatoCore.exe not found: build it first (Build.bat)
+#endif
+#expr GetVersionComponents(AddBackslash(SourcePath) + Src + "\" + AppExe, VerMajor, VerMinor, VerPatch, VerBuild)
+#define AppVersion Str(VerMajor) + "." + Str(VerMinor) + "." + Str(VerPatch)
+#define AppVersionNum Str(VerMajor) + "." + Str(VerMinor)
+#define AppVersionInfo AppVersion + "." + Str(VerBuild)
 
 [Setup]
 AppId={{F9A3C2D1-7E4B-4F5A-9B8C-1D2E3F4A5B6C}

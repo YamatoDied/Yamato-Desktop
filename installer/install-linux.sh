@@ -1,5 +1,5 @@
 #!/bin/sh
-# User-space installer for Yamato Desktop 2.0 (Native Core) on Linux (no root required).
+# User-space installer for Yamato Desktop (Native Core) on Linux (no root required).
 # Usage: installer/install-linux.sh [--bin <path/to/YamatoCore>] [--autostart]
 set -e
 

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Yamato Desktop 2.0 (Native Core) for Linux: self-contained single-file binary (+ AppImage if appimagetool is installed).
+# Yamato Desktop (Native Core) for Linux: self-contained single-file binary (+ AppImage if appimagetool is installed).
 # Needs the .NET 10 SDK on the build machine only.
 # Usage: installer/build-linux.sh [x64|arm64] [--skip-tests]
 set -e
@@ -66,7 +66,8 @@ EOF
   fi
   APP_ARCH="x86_64"
   if [ "$ARCH" = "arm64" ]; then APP_ARCH="aarch64"; fi
-  APPIMAGE="YamatoCore-2.0-linux-$ARCH.AppImage"
+  VER="$(sed -n 's:.*<Version>\([0-9]*\.[0-9]*\).*</Version>.*:\1:p' YamatoCore.csproj | head -n 1)"
+  APPIMAGE="YamatoCore-${VER:-dev}-linux-$ARCH.AppImage"
   ARCH="$APP_ARCH" appimagetool "$APP" "out/$APPIMAGE"
   echo "AppImage: out/$APPIMAGE"
 else

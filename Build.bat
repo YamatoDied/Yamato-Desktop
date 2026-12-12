@@ -1,5 +1,5 @@
 @echo off
-rem Yamato Desktop 2.0 (Windows x64): builds YamatoCore.exe and YamatoDesktop-2.0-Setup.exe directly in the root folder.
+rem Yamato Desktop (Windows x64): builds YamatoCore.exe and YamatoDesktop-<major.minor>-Setup.exe directly in the root folder.
 rem Does NOT stop, kill, or replace any running Yamato process on the machine.
 rem Options: --skip-tests (skip headless verification), --no-setup (skip installer), setup (require Inno Setup 6).
 setlocal
@@ -66,9 +66,15 @@ echo.
 echo Building installer...
 "%ISCC%" /Qp "installer\Build-Installer.iss"
 if errorlevel 1 ( echo INSTALLER BUILD FAILED & exit /b 1 )
-powershell -NoProfile -Command "$a=Get-FileHash '%~dp0YamatoCore.exe' -Algorithm SHA256; $b=Get-FileHash '%~dp0YamatoDesktop-2.0-Setup.exe' -Algorithm SHA256; @($a.Hash.ToLower()+'  YamatoCore.exe', $b.Hash.ToLower()+'  YamatoDesktop-2.0-Setup.exe') | Set-Content -Encoding ASCII '%~dp0docs\SHA256SUMS.txt'"
+rem The installer is named after the exe's version (major.minor), whose one source is <Version> in YamatoCore.csproj
+set "VER_MM="
+for /f "usebackq delims=" %%v in (`powershell -NoProfile -Command "$v=(Get-Item -LiteralPath '%~dp0YamatoCore.exe').VersionInfo; '' + $v.FileMajorPart + '.' + $v.FileMinorPart"`) do set "VER_MM=%%v"
+set "SETUP=YamatoDesktop-%VER_MM%-Setup.exe"
+if not exist "%~dp0%SETUP%" ( echo INSTALLER NOT FOUND: %SETUP% & exit /b 1 )
+rem One "hash  name" line per file (the sha256sum -c format)
+powershell -NoProfile -Command "Set-Location -LiteralPath '%~dp0'; Get-FileHash -Algorithm SHA256 -LiteralPath 'YamatoCore.exe','%SETUP%' | ForEach-Object { $_.Hash.ToLower() + '  ' + (Split-Path -Leaf $_.Path) } | Set-Content -Encoding ASCII 'docs\SHA256SUMS.txt'"
 if errorlevel 1 ( echo SHA256SUMS FAILED & exit /b 1 )
-echo Installer: %~dp0YamatoDesktop-2.0-Setup.exe
+echo Installer: %~dp0%SETUP%
 echo SHA-256 sums: %~dp0docs\SHA256SUMS.txt
 :after_setup
 

@@ -80,7 +80,7 @@ sealed partial class Panel
 
         // Top header bar with step pills + instant UA/EN switch + close
         c.Text("Yamato", CX, 44, 21, Theme.InkPrimary, 3);
-        c.Text("2.1", CX + c.Measure("Yamato ", 21, 3), 44, 15, Theme.AccentCyan, 2);
+        c.Text(AppInfo.Short, CX +c.Measure("Yamato ", 21, 3), 44, 15, Theme.AccentCyan, 2);
 
         DrawStepPill(CX + 168, 20, 168, 32, "1", T("Мова і пресет", "Language & preset"), onbStep == 1, () => { onbStep = 1; if (View != null) View.Dirty = true; });
         c.Rect(CX + 342, 35, 18, 2, 1, Theme.BorderSubtle);

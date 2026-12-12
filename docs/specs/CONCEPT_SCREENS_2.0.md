@@ -3,7 +3,7 @@
 **Статус:** Етап 1 (концептуальна специфікація, НЕ реалізований UI).  
 **Спільна система токенів:** [DESIGN_SYSTEM_2.0.md](DESIGN_SYSTEM_2.0.md) · **Поведінка:** [UX_FLOWS_2.0.md](UX_FLOWS_2.0.md).
 
-Усі три екрани спроєктовані у **фактичному масштабі 1:1 (dp/px при 100% DPI)** із урахуванням реальних примітивів нативного рушія [Canvas.cs](../native/src/Canvas.cs) (`Rect`, `Grad`, `Line`, `Shadow`, `Glass`, `Ring`, `Image`, `Icon`, `Text`, `TextT`, `Clip`).
+Усі три екрани спроєктовані у **фактичному масштабі 1:1 (dp/px при 100% DPI)** із урахуванням реальних примітивів нативного рушія [Canvas.cs](../../src/Engine/Canvas.cs) (`Rect`, `Grad`, `Line`, `Shadow`, `Glass`, `Ring`, `Image`, `Icon`, `Text`, `TextT`, `Clip`).
 
 ---
 

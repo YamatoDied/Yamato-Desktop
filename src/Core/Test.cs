@@ -31,11 +31,11 @@ static unsafe class Test
     }
 
     /// <summary>what the system tells the widgets: load, temperatures, the player, batteries, the sound. No window</summary>
-    public static int SysInfo(Platform p)
+    public static int SysInfo(Platform p, bool net = false)
     {
-        int bad = 0; var th = new System.Threading.Thread(() => bad = SysRun(p)) { Name = "data" }; th.Start(); th.Join(); return bad;   // like the program: its own thread (COM: many threads), not the window thread
+        int bad = 0; var th = new System.Threading.Thread(() => bad = SysRun(p, net)) { Name = "data" }; th.Start(); th.Join(); return bad;   // like the program: its own thread (COM: many threads), not the window thread
     }
-    static int SysRun(Platform p)
+    static int SysRun(Platform p, bool net)
     {
         var d = new Data(new App(p)) { PcDetailNeed = true }; Sys s = OperatingSystem.IsWindows() ? new WinSys() : new LinuxSys(); int bad = 0; var sw = Stopwatch.StartNew(); s.Begin();
         for (int i = 0; i < 5; i++) { if (i > 0) System.Threading.Thread.Sleep(1000); s.Load(d); }   // the data thread asks once a second; the rate counters need two looks
@@ -48,7 +48,9 @@ static unsafe class Test
         for (int i = 0; i < 2; i++) { sw.Restart(); s.Media(d); Console.WriteLine($"player {sw.ElapsedMilliseconds} ms: playing {d.Playing}, title {d.Title.Length} letters, {d.Pos:0} of {d.Len:0} s"); }
         if (sw.ElapsedMilliseconds > 300) { bad++; Console.WriteLine("FAIL: the player answers slowly"); }
         sw.Restart(); var b = s.Batteries(); Console.WriteLine($"batteries {sw.ElapsedMilliseconds} ms: " + (b.Count == 0 ? "none" : string.Join(", ", b.ConvertAll(x => $"{x.Icon} {x.P}%{(x.Ch ? " charging" : "")}"))));
-        sw.Restart(); var at = Wx.Locate(); if (!double.IsNaN(at.lat)) { try { var w = Wx.Fetch(at.lat, at.lon, at.city, false); Console.WriteLine($"weather {sw.ElapsedMilliseconds} ms: {w.T:0}°, code {w.Code}, {w.Hours.Count} hours, {w.Days.Count} days"); if (w.Days.Count < 5 || w.Hours.Count < 5) { bad++; Console.WriteLine("FAIL: short forecast"); } } catch (Exception e) { bad++; Console.WriteLine("FAIL: weather " + e.Message); } } else Console.WriteLine("weather: no place by the IP (offline?)");
+        // privacy: the check never locates by the IP; the forecast (a fixed place, Kyiv) is asked only with --net
+        if (net) { sw.Restart(); try { var w = Wx.Fetch(50.45, 30.52, "Kyiv", false); Console.WriteLine($"weather {sw.ElapsedMilliseconds} ms: {w.T:0}°, code {w.Code}, {w.Hours.Count} hours, {w.Days.Count} days"); if (w.Days.Count < 5 || w.Hours.Count < 5) { bad++; Console.WriteLine("FAIL: short forecast"); } } catch (Exception e) { bad++; Console.WriteLine("FAIL: weather " + e.Message); } }
+        else Console.WriteLine("weather: skipped (no network without --net)");
         s.Music(true); System.Threading.Thread.Sleep(2500); long ago = s.HeardAgo; Console.WriteLine("sound: " + (ago < 1500 ? "hears what plays" : "silence (nothing plays, or it does not hear)")); s.Music(false);
         sw.Restart(); string[] f = s.Front(); Console.WriteLine($"in front {sw.ElapsedMilliseconds} ms: {(f == null ? "locked / no active window" : f[0] == "" ? "the desktop" : f[0] + " (" + f[2] + ")")}, idle {s.Idle()} s, screen kept on {s.ScreenHeld()}");
         Console.WriteLine(bad == 0 ? "OK" : bad + " FAILED"); return bad;
@@ -888,7 +890,7 @@ static unsafe class Test
         app.C.Scene = "own";
         app.C.Pins.Add(new Pin { Name = "SECRET_APP", Path = @"C:\SecretFolder\SECRET_EXE.exe" });
         string snap = Diagnostics.BuildSnapshot(app);
-        Check(snap.Contains("Yamato Desktop 2.0.0") && snap.Contains("Scene: <custom>")
+        Check(snap.Contains("Yamato Desktop " + AppInfo.Full) &&snap.Contains("Scene: <custom>")
             && !snap.Contains("SECRET_NOTE_42") && !snap.Contains("SECRET_TASK_99")
             && !snap.Contains("SECRET_REM_77") && !snap.Contains("SECRET_CITY_KYIV")
             && !snap.Contains("SECRET_PHOTO") && !snap.Contains("SECRET_APP") && !snap.Contains("SECRET_EXE"),
@@ -948,7 +950,7 @@ static unsafe class Test
         Config c = app.C; c.Scene = "glass"; c.En = false; c.Fps = 60;
         if (lite) { c.LiteGlass = true; c.ReducedMotion = true; }
 
-        Console.WriteLine($"Yamato Desktop 2.0 Benchmark ({(lite ? "Lite Glass" : "Full Graphite")})");
+        Console.WriteLine($"Yamato Desktop {AppInfo.Full} Benchmark ({(lite ? "Lite Glass" : "Full Graphite")})");
         Console.WriteLine("Renderer: " + GL.Str(GL.RENDERER));
 
         var v1080 = new View { Id = "b1", X = 0, Y = 0, W = 1920, H = 1080, WX = 0, WY = 0, WW = 1920, WH = 1032, Hz = 60, Scale = 1f, Main = true, Wnd = 1 };

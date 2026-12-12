@@ -12,9 +12,11 @@
     <LangVersion>latest</LangVersion>
     <ApplicationIcon Condition="Exists('installer\icon.ico')">installer\icon.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Version>2.0.0</Version>
-    <AssemblyVersion>2.0.0.0</AssemblyVersion>
-    <FileVersion>2.0.0.0</FileVersion>
+    <!-- The one version source: AppInfo (src/Core/Program.cs), the installer (reads the exe's version) and build-linux.sh take it from here.
+         On a bump also change assemblyIdentity in app.manifest. -->
+    <Version>2.1.0</Version>
+    <AssemblyVersion>$(Version).0</AssemblyVersion>
+    <FileVersion>$(Version).0</FileVersion>
     <Product>Yamato Desktop</Product>
     <Company>YamatoDied</Company>
     <AssemblyTitle>Yamato Desktop Core</AssemblyTitle>

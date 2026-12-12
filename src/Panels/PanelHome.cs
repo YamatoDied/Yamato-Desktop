@@ -180,7 +180,7 @@ sealed partial class Panel
 
         if (!OperatingSystem.IsWindows())
         {
-            y += DrawBanner(y, Theme.AccentCyan, T("Linux-режим 2.0: глобальні хоткеї, трей, Док і Верхня панель доступні лише у Windows.", "Linux 2.0 mode: global hotkeys, system tray, Dock, and Top Bar are Windows-only."), "", null);
+            y += DrawBanner(y, Theme.AccentCyan, T("Linux-режим: глобальні хоткеї, трей, Док і Верхня панель доступні лише у Windows.", "Linux mode: global hotkeys, system tray, Dock, and Top Bar are Windows-only."), "", null);
             const float ch = 122;
             c.Rect(X0, y, WW, ch, Theme.RadiusRow, Theme.BgElevated);
             c.Line(X0, y, WW, ch, Theme.RadiusRow, 1, Theme.BorderHairline);

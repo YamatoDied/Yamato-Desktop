@@ -38,7 +38,7 @@ static class Diagnostics
     public static string BuildSnapshot(App app, Exception crash = null)
     {
         var sb = new StringBuilder();
-        sb.AppendLine("Yamato Desktop 2.0.0 — Privacy-Safe Diagnostic Report");
+        sb.AppendLine($"Yamato Desktop {AppInfo.Full} — Privacy-Safe Diagnostic Report");
         sb.AppendLine($"UTC: {DateTime.UtcNow:yyyy-MM-dd HH:mm:ss}Z");
         sb.AppendLine($"OS: {RuntimeInformation.OSDescription} ({RuntimeInformation.OSArchitecture})");
         sb.AppendLine($"Runtime: {RuntimeInformation.FrameworkDescription}");
