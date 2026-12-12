@@ -140,7 +140,7 @@ sealed partial class Desk
                     }
                     resW = bw; resH = bh; App.Animate(.3); App.Changed(); return;
                 }
-                if ((editMode || grab) && !C.Locked && !C.CleanDesktop && pressed && !moved && press >= 0 && press < C.Places.Count && MathF.Abs(x - px) + MathF.Abs(y - py) > (grab ? 2 : 6) && menu == null) { Place p = C.Places[press]; GridFor(v); moved = true; drag = p; dragV = v; lastGx = lastGy = -1; spots.TryGetValue(p, out Spot s); dx = s != null ? s.X : x; dy = s != null ? s.Y : y; px = x - dx; py = y - dy; Ui.Down = ""; }
+                if ((editMode || grab) && !C.CleanDesktop && pressed && !moved && press >= 0 && press < C.Places.Count && MathF.Abs(x - px) + MathF.Abs(y - py) > (grab ? 2 : 6) && menu == null) { Place p = C.Places[press]; GridFor(v); moved = true; drag = p; dragV = v; lastGx = lastGy = -1; spots.TryGetValue(p, out Spot s); dx = s != null ? s.X : x; dy = s != null ? s.Y : y; px = x - dx; py = y - dy; Ui.Down = ""; }
                 if (drag != null)
                 {
                     if (v != dragV) { drag.Mon = v.Main ? "" : v.Id; dragV = v; }
@@ -162,12 +162,12 @@ sealed partial class Desk
                 px = x; py = y; pressed = true; moved = false;
                 int z = Ui.At(x, y);
                 string zid = z >= 0 ? Ui.Zones[z].Id : ""; grab = false;
-                if (!C.Locked && zid.Length > 4 && (zid.StartsWith("edrs") || zid.StartsWith("tbs")) && int.TryParse(zid.AsSpan(zid[0] == 'e' ? 4 : 3), out int ri) && ri >= 0 && ri < C.Places.Count)
+                if (zid.Length > 4 && (zid.StartsWith("edrs") || zid.StartsWith("tbs")) && int.TryParse(zid.AsSpan(zid[0] == 'e' ? 4 : 3), out int ri) && ri >= 0 && ri < C.Places.Count)
                 {
                     resizing = C.Places[ri]; resizeV = v; resW = resizing.W; resH = resizing.H; press = -1; menu = null; peek = null;
                     App.Animate(.2); App.Changed(); return;
                 }
-                if (!C.Locked && zid.StartsWith("tbm") && int.TryParse(zid.AsSpan(3), out int mi) && mi >= 0 && mi < C.Places.Count) { press = mi; grab = true; Ui.Down = ""; App.Animate(); App.Changed(); break; }
+                if (zid.StartsWith("tbm") && int.TryParse(zid.AsSpan(3), out int mi) && mi >= 0 && mi < C.Places.Count) { press = mi; grab = true; Ui.Down = ""; App.Animate(); App.Changed(); break; }
                 Place q = InPeek(x, y) ? null : At(v, x, y);
                 press = q != null && (z < 0 || Ui.Zones[z].Id.StartsWith('w')) ? C.Places.IndexOf(q) : -1;
                 Ui.Press(x, y); App.Animate(); App.Changed(); break;
@@ -252,8 +252,9 @@ sealed partial class Desk
             case "full": Shell.Full(); break;
             case "quit": App.P.Quit = true; break;
             case "next": NextScene(); break;
-            case "lock": C.Locked = !C.Locked; App.Save(); break;
-            case "auto": App.P.Autostart = !App.P.Autostart; break;
+            case "autohold": Prof.ToggleAutoHold(); break;
+            case "auto": App.P.Autostart = !App.P.Autostart; App.Changed(); break;
+            default: Log.Add("unknown command: " + s); break;
         }
     }
     /// <summary>the next live wallpaper: the user's own GLSL scenes first, then the built-in ones; from a photo or video it starts at the first scene</summary>

@@ -27,7 +27,7 @@ sealed class Prof
 /// <summary>The settings (core.json next to the settings of the web version). On the first start the wallpaper, the colours and the language are taken from there.</summary>
 sealed class Config
 {
-    public bool En, Sync = true, Glow = true, Sec; public string Scene = "glass", Own = "", Palette = "scene"; public int Fit, Fps = 240, Dim; public bool Eco = true, H12, Locked;
+    public bool En, Sync = true, Glow = true, Sec; public string Scene = "glass", Own = "", Palette = "scene"; public int Fit, Fps = 240, Dim; public bool Eco = true, H12;
     public uint C1 = 0xFF22D3EE, C2 = 0xFF8B5CF6; public readonly Dictionary<string, Tune> Tunes = new(); public readonly Dictionary<string, string> MonScene = new(); public readonly List<Place> Places = new();
     public readonly List<string> Tasks = new(); public readonly List<bool> Done = new(); public string Note = ""; public readonly List<Rem> Rems = new();
     public double WLat = double.NaN, WLon = double.NaN; public string WCity = ""; public bool WF;   // вибране місто погоди (NaN = не обрано) та Фаренгейти
@@ -78,7 +78,7 @@ sealed class Config
         if (ver < 2) { fresh = true; Import(Read(Path.Combine(dir, "state.json")), dir); Onboarded = false; IpGeoConsent = false; WinKeyOptIn = false; AltSpaceOptIn = false; CornerTrigger = false; PaletteHotkey = "Ctrl+Alt+Y"; return; }
         int bk = ver < 3 ? Desk.K : ver < 4 ? Desk.K / 2 : 1;   // version 2 counted the places in whole blocks, version 3 in half blocks
         En = S(o["lang"], "uk") == "en"; Scene = Scenes.Find(S(o["scene"], "glass")).Key; Own = S(o["own"], ""); Fit = I(o["fit"], 0, 0, 2); Fps = I(o["fps"], 240, 15, 240); Dim = I(o["dim"], 0, 0, 80); Eco = B(o["eco"], true); H12 = B(o["h12"], false); Sec = B(o["sec"], false);
-        Glow = B(o["glow"], true); Sync = B(o["sync"], true); Locked = B(o["lock"], false); Palette = S(o["pal"], "scene"); C1 = Col.Hex(S(o["c1"], ""), C1); C2 = Col.Hex(S(o["c2"], ""), C2); Note = S(o["note"], "");
+        Glow = B(o["glow"], true); Sync = B(o["sync"], true); Palette = S(o["pal"], "scene"); C1 = Col.Hex(S(o["c1"], ""), C1); C2 = Col.Hex(S(o["c2"], ""), C2); Note = S(o["note"], "");
         if (o["mon"] is JsonObject m) foreach (var k in m) MonScene[k.Key] = Scenes.Find(S(k.Value, "glass")).Key;
         if (o["tune"] is JsonObject t) foreach (var k in t) if (k.Value is JsonArray a && a.Count >= 4) MonTune(k.Key, a);
         if (o["w"] is JsonArray w) Places.AddRange(PlacesOf(w, bk));
@@ -225,7 +225,7 @@ sealed class Config
         var o = new JsonObject
         {
             ["v"] = Ver, ["tipdrag"] = TipDrag, ["onboarded"] = Onboarded, ["simple"] = SimpleMode, ["lite"] = LiteGlass, ["rmotion"] = ReducedMotion, ["clean"] = CleanDesktop, ["ipgeo"] = IpGeoConsent,
-            ["lang"] = En ? "en" : "uk", ["scene"] = Scene, ["own"] = Own, ["fit"] = Fit, ["fps"] = Fps, ["dim"] = Dim, ["eco"] = Eco, ["h12"] = H12, ["sec"] = Sec, ["glow"] = Glow, ["sync"] = Sync, ["lock"] = Locked, ["pal"] = Palette,
+            ["lang"] = En ? "en" : "uk", ["scene"] = Scene, ["own"] = Own, ["fit"] = Fit, ["fps"] = Fps, ["dim"] = Dim, ["eco"] = Eco, ["h12"] = H12, ["sec"] = Sec, ["glow"] = Glow, ["sync"] = Sync, ["pal"] = Palette,
             ["c1"] = "#" + (C1 & 0xFFFFFF).ToString("x6"), ["c2"] = "#" + (C2 & 0xFFFFFF).ToString("x6"), ["note"] = Note, ["mon"] = mon, ["tune"] = tune, ["w"] = w, ["tasks"] = q, ["rem"] = rem, ["wx"] = wxo, ["hk"] = hk, ["qp"] = qp, ["pc"] = pco,
             ["style"] = Style, ["clk"] = ClockLook, ["zoom"] = Zoom, ["titles"] = Titles, ["viz"] = VizStyle, ["vizh"] = VizH, ["vizp"] = VizPos, ["vizc"] = VizCol, ["vizn"] = VizCount, ["vizg"] = VizGain, ["viza"] = VizAlpha, ["vizm"] = VizMirror, ["wmusic"] = WallMusic, ["prof"] = prof, ["pcur"] = ProfCur, ["pback"] = ProfBack
         };
@@ -266,7 +266,7 @@ sealed class Config
     {
         Scene = "glass"; Own = ""; Fit = 0; Palette = "scene"; Dim = 0;
         C1 = 0xFF22D3EE; C2 = 0xFF8B5CF6;
-        Fps = 240; Eco = true; Glow = true; Sync = true; H12 = false; Sec = false; Locked = false;
+        Fps = 240; Eco = true; Glow = true; Sync = true; H12 = false; Sec = false;
         Style = 0; ClockLook = 0; Zoom = 100; Titles = false;
         VizStyle = 1; VizH = 24; VizPos = 0; VizCol = 0; VizCount = 64; VizGain = 100; VizAlpha = 90; VizMirror = true; WallMusic = false;
         SimpleMode = true; LiteGlass = false; ReducedMotion = false; CleanDesktop = false;

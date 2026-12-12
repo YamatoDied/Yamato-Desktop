@@ -105,7 +105,7 @@ sealed partial class Desk
     /// <summary>the bar over a widget the mouse is on: move, settings, size, remove; the one under the mouse tells what it does. Also the grip in the corner</summary>
     void Pill(View v, Canvas c, in Grid g, Place p, int idx, uint a, uint b)
     {
-        if (!spots.TryGetValue(p, out Spot s) || s.Hv < .02f) return; float W = Len(g, p.W), H = Len(g, p.H), al = s.Hv; bool canMove = !C.Locked, canSize = !C.Locked && SizesOf(p).Length > 1;
+        if (!spots.TryGetValue(p, out Spot s) || s.Hv < .02f) return; float W = Len(g, p.W), H = Len(g, p.H), al = s.Hv; bool canMove = true, canSize = SizesOf(p).Length > 1;
         string sm = "tbm" + idx, sg = "tbg" + idx, ss = "tbs" + idx, sx = "tbx" + idx;
         string lm = C.T("Перетягнути", "Move"), lg = C.T("Налаштування", "Settings"), ls = C.T("Розмір", "Resize"), lx = C.T("Прибрати", "Remove");
         const float bh = 34, bs = 28, fs = 12.5f, gap = 2;

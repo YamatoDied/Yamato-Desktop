@@ -99,6 +99,14 @@ sealed class CommandPalette
         return (vx, vy, vw, vh);
     }
 
+    /// <summary>a row of the palette for a command of the one list (Commands.cs): its words while on or off, and Desk.Command as the action</summary>
+    Entry CmdEntry(CommandDef d, int group, string gua, string gen)
+    {
+        string id = d.Id;
+        string hint = id == "edit" ? "Ctrl+Alt+E" : id == "quickpanel" && C.QuickPanelHotkey != "" ? C.QuickPanelHotkey : group == 0 ? L("Дія", "Action") : L("Команда", "Command");
+        return new Entry { Group = group, GroupUa = gua, GroupEn = gen, Title = Commands.Title(desk, d), Sub = Commands.Sub(desk, d), Ico = Commands.IconOf(desk, d), Hint = hint, Keep = d.Keep,
+            Run = () => { if (id == "quickpanel") shell.OpenCenter("qp"); else if (id == "panel") desk.Panel.Show(); else desk.Command(id); Invalidate(); } };
+    }
     void Build()
     {
         TaskSys T = shell.Tasks;
@@ -115,10 +123,7 @@ sealed class CommandPalette
         }
         else if (q == "")
         {
-            list.Add(new Entry { Group = 0, GroupUa = "ШВИДКІ ДІЇ", GroupEn = "QUICK ACTIONS", Title = L("Редагувати стіл", "Edit desktop"), Sub = L("Перетягування та розмір віджетів", "Move & resize widgets"), Ico = Ico.Pen, Hint = L("Дія", "Action"), Run = () => desk.Command("edit") });
-            list.Add(new Entry { Group = 0, GroupUa = "ШВИДКІ ДІЇ", GroupEn = "QUICK ACTIONS", Title = C.CleanDesktop ? L("Показати віджети", "Show widgets") : L("Чистий стіл (сховати віджети)", "Clean desktop (hide widgets)"), Sub = C.CleanDesktop ? L("Повернути віджети на стіл", "Restore desktop widgets") : L("Тимчасово очистити екран", "Temporarily hide widgets"), Ico = Ico.Eye, Hint = L("Дія", "Action"), Run = () => desk.Command("clean") });
-            list.Add(new Entry { Group = 0, GroupUa = "ШВИДКІ ДІЇ", GroupEn = "QUICK ACTIONS", Title = L("Наступні шпалери", "Next wallpaper"), Sub = L("Перемкнути активну сцену", "Cycle active scene"), Ico = Ico.Next, Hint = L("Шпалери", "Wallpaper"), Keep = true, Run = () => { desk.Command("next"); Invalidate(); } });
-            list.Add(new Entry { Group = 0, GroupUa = "ШВИДКІ ДІЇ", GroupEn = "QUICK ACTIONS", Title = L("Центр керування", "Control Center"), Sub = L("Профілі, медіа та швидкі перемикачі", "Profiles, media & quick toggles"), Ico = Ico.Sliders, Hint = L("Панель", "Panel"), Keep = true, Run = () => shell.OpenCenter("qp") });
+            foreach (string cid in Commands.PaletteQuick) { CommandDef d = Commands.Get(cid); list.Add(CmdEntry(d, 0, "ШВИДКІ ДІЇ", "QUICK ACTIONS")); }
 
             int n = 0;
             foreach (TApp ap in shell.FoundApps(""))
@@ -157,15 +162,7 @@ sealed class CommandPalette
                 if (Shell.Fits(name, q, out int r) || Shell.Fits(keys, q, out r) && r <= 1 && (r += 3) > 0) cmds.Add((r, e));
             }
             const string gu = "КОМАНДИ Й НАЛАШТУВАННЯ", ge = "COMMANDS & SETTINGS";
-            TryCmd(L("Центр керування", "Control Center"), "quick panel control center швидкі центр", new Entry { Group = 2, GroupUa = gu, GroupEn = ge, Title = L("Центр керування", "Control Center"), Sub = L("Швидкі дії, профілі й медіа", "Quick actions, profiles & media"), Ico = Ico.Sliders, Hint = "QP", Keep = true, Run = () => shell.OpenCenter("qp") });
-            TryCmd(L("Редагувати стіл", "Edit desktop"), "edit редагувати сітка", new Entry { Group = 2, GroupUa = gu, GroupEn = ge, Title = L("Редагувати стіл", "Edit desktop"), Sub = L("Режим перетягування віджетів", "Widget move & resize mode"), Ico = Ico.Pen, Hint = "Ctrl+Alt+E", Run = () => desk.Command("edit") });
-            TryCmd(L("Чистий стіл", "Clean desktop"), "clean hide чистий сховати віджети", new Entry { Group = 2, GroupUa = gu, GroupEn = ge, Title = C.CleanDesktop ? L("Показати віджети", "Show widgets") : L("Чистий стіл (сховати віджети)", "Clean desktop (hide widgets)"), Sub = L("Швидке приховування віджетів", "Quickly hide or restore widgets"), Ico = Ico.Eye, Hint = L("Дія", "Action"), Keep = true, Run = () => { desk.Command("clean"); Invalidate(); } });
-            TryCmd(L("Наступні шпалери", "Next wallpaper"), "next wallpaper наступні шпалери", new Entry { Group = 2, GroupUa = gu, GroupEn = ge, Title = L("Наступні шпалери", "Next wallpaper"), Sub = L("Перемкнути на наступну сцену", "Cycle to the next scene"), Ico = Ico.Next, Hint = L("Дія", "Action"), Keep = true, Run = () => { desk.Command("next"); Invalidate(); } });
-            TryCmd(app.BgPaused ? L("Відновити фон", "Resume background") : L("Пауза фону", "Pause background"), "pause resume wallpaper gpu пауза фон", new Entry { Group = 2, GroupUa = gu, GroupEn = ge, Title = app.BgPaused ? L("Відновити живий фон", "Resume live background") : L("Пауза живого фону", "Pause live background"), Sub = L("Заощадити ресурси відеокарти", "Reduce GPU wallpaper load"), Ico = app.BgPaused ? Ico.Play : Ico.Pause, Hint = L("Дія", "Action"), Keep = true, Run = () => { desk.Command("pausebg"); Invalidate(); } });
-            TryCmd(L("Закріпити віджети", "Lock widgets"), "lock віджети замок", new Entry { Group = 2, GroupUa = gu, GroupEn = ge, Title = C.Locked ? L("Відкріпити віджети", "Unlock widgets") : L("Закріпити віджети", "Lock widgets"), Sub = L("Блокувати випадкове перетягування", "Prevent accidental moves"), Ico = Ico.Lock, Hint = L("Дія", "Action"), Keep = true, Run = () => { desk.Command("lock"); Invalidate(); } });
-            TryCmd(L("Утримати автоперемикання профілів", "Hold profile auto-switch"), "auto hold profile утримати профіль", new Entry { Group = 2, GroupUa = gu, GroupEn = ge, Title = desk.Prof.AutoHold ? L("Увімкнути автопрофілі", "Resume auto profiles") : L("Утримати поточний профіль", "Hold current profile"), Sub = L("Керування правилами профілів", "Pause or resume auto rules"), Ico = Ico.User, Hint = L("Профіль", "Profile"), Keep = true, Run = () => { desk.Prof.ToggleAutoHold(); Invalidate(); } });
-            TryCmd(L("Налаштування Yamato", "Yamato Settings"), "settings config налаштування параметри", new Entry { Group = 2, GroupUa = gu, GroupEn = ge, Title = L("Відкрити налаштування", "Open Settings"), Sub = L("Усі параметри Yamato Desktop", "All Yamato Desktop settings"), Ico = Ico.Gear, Hint = L("Вікно", "Window"), Run = () => desk.Panel.Show() });
-            TryCmd(L("Вимкнути Yamato", "Quit Yamato"), "quit exit вихід закрити", new Entry { Group = 2, GroupUa = gu, GroupEn = ge, Title = L("Вийти з Yamato", "Quit Yamato"), Sub = L("Завершити роботу процесу", "Exit Yamato Desktop"), Ico = Ico.Close, Hint = L("Вихід", "Quit"), Run = () => app.P.Quit = true });
+            foreach (CommandDef d in Commands.All) { if (d.Id == "palette") continue; CommandDef dd = d; TryCmd(Commands.Title(desk, dd) + " " + L(dd.Ua, dd.En), dd.Keys, CmdEntry(dd, 2, gu, ge)); }
 
             foreach (var qitem in desk.Prof.QuickItems())
             {

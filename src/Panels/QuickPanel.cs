@@ -106,7 +106,7 @@ sealed class QuickPanel
         float rx = px + Width - 18, by = py + 22;
         DrawHeadBtn(c, ui, "qpset", rx - 32, by, Ico.Gear, false, () => { shell.CloseCenter(); desk.Panel.Show(); });
         DrawHeadBtn(c, ui, "qppal", rx - 70, by, Ico.Search, false, () => shell.OpenCenter("pal"));
-        DrawHeadBtn(c, ui, "qphold", rx - 108, by, Ico.Lock, desk.Prof.AutoHold, () => desk.Prof.ToggleAutoHold());
+        DrawHeadBtn(c, ui, "qphold", rx - 108, by, Ico.Lock, desk.Prof.AutoHold, () => desk.Command("autohold"));
         c.Rect(ix, py + 88, iw, 1, .5f, Theme.BorderHairline);
     }
 
@@ -161,13 +161,12 @@ sealed class QuickPanel
     void DrawActions(Canvas c, Ui ui, float ix, float y, float iw)
     {
         c.Text(L("ДІЇ СТОЛУ", "DESKTOP"), ix, y + 10, 10, Theme.InkMuted, Theme.MonoBoldW, 0, iw, 0.8f);
-        var acts = new (string id, string title, string ico, bool on, Action act)[]
+        // the tiles come from the one list of commands (Commands.cs): the same words and the same action as the palette and the tray
+        var acts = Array.ConvertAll(Commands.QuickPanel, id =>
         {
-            ("qpedit", L("Редагувати", "Edit"), Ico.Pen, desk.EditMode, () => { shell.CloseCenter(); desk.Command("edit"); }),
-            ("qpclean", C.CleanDesktop ? L("Показати", "Show") : L("Сховати", "Hide"), Ico.Eye, C.CleanDesktop, () => desk.Command("clean")),
-            ("qpnext", L("Шпалери", "Wallpaper"), Ico.Next, false, () => desk.Command("next")),
-            ("qppause", app.BgPaused ? L("Старт фону", "Resume") : L("Пауза фону", "Pause"), app.BgPaused ? Ico.Play : Ico.Pause, app.BgPaused, () => desk.Command("pausebg")),
-        };
+            CommandDef d = Commands.Get(id);
+            return (id: "qp" + id, title: Commands.Short(desk, d), ico: Commands.IconOf(desk, d), on: Commands.IsOn(desk, id), act: (Action)(() => { if (!d.Keep) shell.CloseCenter(); desk.Command(id); }));
+        });
         float gy = y + 20, th = 62, cw = iw / acts.Length;
         Slab(c, ix, gy, iw, th, acts.Length);
         for (int i = 0; i < acts.Length; i++)

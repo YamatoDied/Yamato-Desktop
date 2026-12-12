@@ -43,7 +43,7 @@ static unsafe partial class Test
            kUk.ok && kUk.chars == "Ї" && !kBad.ok && !kSur.ok, "Unix.MapKey: arrows/Tab/PgUp/PgDn/Ctrl+V/UTF-32 Cyrillic");
 
         Ok(Unix.IsAllowedIpcCommand("panel") && Unix.IsAllowedIpcCommand("quit") && Unix.IsAllowedIpcCommand("next") &&
-           Unix.IsAllowedIpcCommand("lock") && Unix.IsAllowedIpcCommand("edit") && Unix.IsAllowedIpcCommand("clean") &&
+           !Unix.IsAllowedIpcCommand("lock") && !Unix.IsAllowedIpcCommand("autohold") && Unix.IsAllowedIpcCommand("edit") && Unix.IsAllowedIpcCommand("clean") &&
            Unix.IsAllowedIpcCommand("pausebg") && !Unix.IsAllowedIpcCommand("") && !Unix.IsAllowedIpcCommand("rm -rf"), "Unix.IsAllowedIpcCommand: allowlist + reject");
 
         string deskEntry = Unix.BuildAutostartDesktop("/opt/My \"Yamato\"\\Dir/YamatoCore");
@@ -351,7 +351,7 @@ static unsafe partial class Test
         var gDock = Desk.GridOf(v, true);
         Check(Desk.BottomOf(false) == 26f && Desk.BottomOf(true) == 26f && gNo.Sy == gDock.Sy && gNo.Y + gNo.Sy * gNo.St - Desk.Gap <= 1032f, "GridOf Bottom=26 without Dock & respects WorkArea");
 
-        // 2. Normal Mode blocks accidental drag; Edit Mode allows drag; Locked blocks drag; Esc exits Edit Mode
+        // 2. Normal Mode blocks accidental drag; Edit Mode allows drag; Esc exits Edit Mode
         var pc = new Place { Key = "pc", X = 4, Y = 4, W = 2, H = 1 };
         app.C.Places.Add(pc);
         desk.Arrange();
@@ -368,14 +368,6 @@ static unsafe partial class Test
         desk.Input(v, Ev.Up, cx + gNo.St * 4, cy + gNo.St * 2, 0);
         Check(pc.X != 4 || pc.Y != 4, "Edit Mode allows dragging widget");
 
-        int lx = pc.X, ly = pc.Y;
-        app.C.Locked = true;
-        float lcx = gNo.Px(pc.X) + 40, lcy = gNo.Py(pc.Y) + 40;
-        desk.Input(v, Ev.Down, lcx, lcy, 0);
-        desk.Input(v, Ev.Move, lcx + gNo.St * 4, lcy + gNo.St * 2, 0);
-        desk.Input(v, Ev.Up, lcx + gNo.St * 4, lcy + gNo.St * 2, 0);
-        Check(pc.X == lx && pc.Y == ly, "Locked blocks drag even in Edit Mode");
-        app.C.Locked = false;
 
         desk.Input(v, Ev.Key, 0, 0, 6);
         Check(!desk.EditMode, "Esc exits Edit Mode");
@@ -615,6 +607,27 @@ static unsafe partial class Test
         Check(app.C.ProfCur == "w1" && desk.Prof.AutoHold && desk.Prof.StatusText().Contains("утримано"), "AutoHold prevents automatic profile switch");
         mon.Full = false;
         desk.Prof.ToggleAutoHold();
+
+        // 6b. the one list of commands: every id the tray, Quick Panel and palette offer exists, the IPC allowlist is the external ones,
+        //     and every command really changes something (or opens what it says)
+        bool listOk = true;
+        foreach (string id in Commands.Tray) if (id != "-" && Commands.Get(id) == null) listOk = false;
+        foreach (string id in Commands.QuickPanel) if (Commands.Get(id) == null) listOk = false;
+        foreach (string id in Commands.PaletteQuick) if (Commands.Get(id) == null) listOk = false;
+        foreach (CommandDef d in Commands.All) if (Unix.IsAllowedIpcCommand(d.Id) != d.External || d.Ua == "" || d.En == "" || d.Icon == null) listOk = false;
+        Check(listOk && !Commands.Known("lock") && Commands.Known("full"), "Commands: tray / Quick Panel / palette ids exist, IPC allowlist = external commands");
+        bool edit0 = desk.EditMode; desk.Command("edit"); bool editT = desk.EditMode != edit0; desk.Command("edit");
+        bool clean0 = app.C.CleanDesktop; desk.Command("clean"); bool cleanT = app.C.CleanDesktop != clean0; desk.Command("clean");
+        bool bg0 = app.BgPaused; desk.Command("pausebg"); bool bgT = app.BgPaused != bg0; desk.Command("pausebg");
+        bool ah0 = desk.Prof.AutoHold; desk.Command("autohold"); bool ahT = desk.Prof.AutoHold != ah0; desk.Command("autohold");
+        string sc0 = app.C.Scene; desk.Command("next"); bool nextT = app.C.Scene != sc0;
+        desk.Command("quickpanel"); bool qpT = desk.Shell.IsQuickOpen; desk.Shell.CloseCenter();
+        desk.Command("palette"); bool palT = desk.Shell.IsPaletteOpen; desk.Shell.CloseCenter();
+        int pc0 = p.PanelCalls; desk.Command("panel"); bool panelT = p.PanelCalls > pc0;
+        Check(editT && cleanT && bgT && ahT && nextT && qpT && palT && panelT, "Commands: edit / clean / pausebg / autohold / next / quickpanel / palette / panel each do something");
+        desk.Shell.OpenCenter("qp"); var qpLabels = new List<string>(); foreach (string id in Commands.QuickPanel) qpLabels.Add(Commands.Short(desk, Commands.Get(id)));
+        Check(qpLabels.Count == 4 && !qpLabels.Exists(string.IsNullOrEmpty), "Commands: Quick Panel tiles have words from the list");
+        desk.Shell.CloseCenter();
 
         // 7. Corner trigger respects opt-in flag
         p.PtrX = 1919; p.PtrY = 1079;

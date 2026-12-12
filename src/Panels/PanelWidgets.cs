@@ -65,7 +65,7 @@ sealed partial class Panel
             c.Icon(Ico.Gear, x + w - 28, ty + 14, 14, sel ? Theme.InkOnAccent : Theme.InkPrimary);
         }
         y += (Widget.All.Length + cols - 1) / cols * (ch + 12) + 4;
-        Switch("lock", T("Закріпити віджети", "Lock the widgets"), T("їх не можна зсунути навіть у режимі редагування", "they cannot be moved even in Edit Mode"), C.Locked, () => { C.Locked = !C.Locked; app.Save(); }, ref y); return y;
+        return y;
     }
     /// <summary>the widget picked on the desktop: big preview, its sizes, what it can do</summary>
     float WidOne(Widget g, float y, uint a0, uint b0)

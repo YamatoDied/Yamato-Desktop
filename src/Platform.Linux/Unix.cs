@@ -92,7 +92,7 @@ abstract unsafe class Unix : Platform
 
     /* ------------------------------------------------ one copy: a socket in the run folder; a second start only sends its command ------------------------------------------------ */
     /// <summary>allowed single-instance IPC commands on Linux</summary>
-    public static bool IsAllowedIpcCommand(string s) => s is "panel" or "quit" or "next" or "lock" or "edit" or "clean" or "pausebg";
+    public static bool IsAllowedIpcCommand(string s) => Commands.IsExternal(s);
 
     Socket server; string sockPath;
     public override bool Single(string cmd)

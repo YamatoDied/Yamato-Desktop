@@ -367,20 +367,23 @@ sealed unsafe partial class Win
     }
     W32.NID Nid() { var d = new W32.NID { Size = sizeof(W32.NID), Wnd = helper, Id = 1, Flags = 7, Msg = 0x8003, Icon = W32.LoadIconW(W32.GetModuleHandleW(null), 32512) }; if (d.Icon == 0) d.Icon = W32.LoadIconW(0, 32512); "Yamato Core".AsSpan().CopyTo(new Span<char>(d.Tip, 128)); return d; }
     void Tray(uint what) { W32.NID d = Nid(); if (!W32.Shell_NotifyIconW(what, ref d) && what == 0) Log.Add("the tray icon was not added"); }
-    public Func<string, string, string> Word = (a, b) => a; public Func<bool> Locked = () => false, Clean = () => false, Editing = () => false;
+    public Func<string, string, string> Word = (a, b) => a; public Func<string, bool> IsOn = _ => false;
+    /// <summary>the tray menu: the commands of Commands.Tray, in their words; a switch (edit, clean, autostart) shows a check mark while it is on</summary>
     void Menu()
     {
         nint m = W32.CreatePopupMenu();
-        W32.AppendMenuW(m, 0, 9, Word("Центр керування", "Control Center"));
-        string hk = string.IsNullOrWhiteSpace(palSpec) ? "Ctrl+Alt+Y" : palSpec;
-        W32.AppendMenuW(m, 0, 10, Word($"Палітра команд ({hk})", $"Command Palette ({hk})"));
-        W32.AppendMenuW(m, 0x800, 0, null);
-        W32.AppendMenuW(m, 0, 1, Word("Налаштування", "Settings")); W32.AppendMenuW(m, 0, 2, Word("Наступні шпалери", "Next wallpaper"));
-        W32.AppendMenuW(m, Editing() ? 8u : 0, 7, Word("Редагувати стіл", "Edit desktop"));
-        W32.AppendMenuW(m, Clean() ? 8u : 0, 8, Word("Чистий стіл (сховати віджети)", "Clean desktop (hide widgets)"));
-        W32.AppendMenuW(m, Locked() ? 8u : 0, 3, Word("Закріпити віджети", "Lock the widgets"));
-        W32.AppendMenuW(m, Autostart ? 8u : 0, 5, Word("Запускати разом із Windows", "Start with Windows")); W32.AppendMenuW(m, 0x800, 0, null); W32.AppendMenuW(m, 0, 4, Word("Вийти", "Exit"));
-        W32.GetCursorPos(out W32.POINT p); W32.SetForegroundWindow(helper); int n = W32.TrackPopupMenu(m, 0x100, p.X, p.Y, 0, helper, 0); W32.DestroyMenu(m); if (n > 0) Command(n switch { 9 => "quickpanel", 10 => "palette", 1 => "panel", 2 => "next", 3 => "lock", 5 => "auto", 7 => "edit", 8 => "clean", _ => "quit" });
+        string hk = string.IsNullOrWhiteSpace(palSpec) ? "" : " (" + palSpec + ")";
+        var ids = Commands.Tray;
+        for (int i = 0; i < ids.Length; i++)
+        {
+            if (ids[i] == "-") { W32.AppendMenuW(m, 0x800, 0, null); continue; }
+            CommandDef d = Commands.Get(ids[i]); if (d == null) continue;
+            bool check = ids[i] is "clean" or "edit" or "auto" && IsOn(ids[i]);
+            string text = ids[i] == "clean" ? Word("Чистий стіл (сховати віджети)", "Clean desktop (hide widgets)") : ids[i] == "edit" ? Word(d.Ua, d.En) : ids[i] == "auto" ? Word("Запускати разом із Windows", "Start with Windows") : Word(d.Ua, d.En) + (ids[i] == "palette" ? hk : "");
+            W32.AppendMenuW(m, check ? 8u : 0, i + 1, text);
+        }
+        W32.GetCursorPos(out W32.POINT p); W32.SetForegroundWindow(helper); int n = W32.TrackPopupMenu(m, 0x100, p.X, p.Y, 0, helper, 0); W32.DestroyMenu(m);
+        if (n > 0 && n <= ids.Length && ids[n - 1] != "-") Command(ids[n - 1]);
     }
 
     /* ------------------------------------------------ twice a second ------------------------------------------------ */
