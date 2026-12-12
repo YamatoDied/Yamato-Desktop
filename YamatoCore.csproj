@@ -22,8 +22,6 @@
     <AssemblyTitle>Yamato Desktop Core</AssemblyTitle>
     <Description>Native desktop wallpapers, widgets and Command Center (OpenGL 3.3 + DXGI)</Description>
     <Copyright>Copyright (c) 2026 YamatoDied (GPL-3.0)</Copyright>
-    <BaseIntermediateOutputPath>$([System.IO.Path]::GetTempPath())YamatoDesktop\obj\</BaseIntermediateOutputPath>
-    <BaseOutputPath>$([System.IO.Path]::GetTempPath())YamatoDesktop\bin\</BaseOutputPath>
     <InvariantGlobalization>false</InvariantGlobalization>
     <UseSystemResourceKeys>true</UseSystemResourceKeys>
     <ConcurrentGarbageCollection>true</ConcurrentGarbageCollection>
@@ -34,6 +32,8 @@
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
     <EnableTrimAnalyzer>true</EnableTrimAnalyzer>
+    <!-- 0 warnings is the norm: Windows-only code carries [SupportedOSPlatform("windows")] (CA1416), trim warnings stay visible -->
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <JsonSerializerIsReflectionEnabledByDefault>false</JsonSerializerIsReflectionEnabledByDefault>
   </PropertyGroup>
   <PropertyGroup Condition="'$(PublishSingleFile)' == 'true'">

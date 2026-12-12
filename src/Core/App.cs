@@ -11,7 +11,7 @@ sealed unsafe class App
     public readonly Platform P; public readonly Config C = new(); public List<View> Views = new(); public Atlas Font; public Desk Desk; public readonly Stopwatch Clock = Stopwatch.StartNew();
     public double Now => Clock.Elapsed.TotalSeconds; double lastStep, checkAt, animTo, saveAt, mouseAt = -100; public Picture Own; public bool Battery, NoSave, Report, SafeMode, AutoSafe, BgPaused; public string BootLockPath, LogDir; bool bootCleared; byte[] lumScratch;
     public App(Platform p) { P = p; }
-    void ClearBootLock() { if (bootCleared || string.IsNullOrEmpty(BootLockPath)) return; bootCleared = true; try { if (File.Exists(BootLockPath)) File.Delete(BootLockPath); } catch (Exception) { } }
+    void ClearBootLock() { if (bootCleared || string.IsNullOrEmpty(BootLockPath)) return; bootCleared = true; try { if (File.Exists(BootLockPath)) File.Delete(BootLockPath); } catch (Exception err) { Log.Once("bootlock: clear", err); } }
     public static (bool safe, bool autoSafe, int nextCount) EvalBootLock(bool cliSafe, int prevCrashes) =>
         (!cliSafe && prevCrashes >= 2) ? (true, true, prevCrashes + 1) : (cliSafe, false, prevCrashes + 1);
     public int EffectiveFps(View v, bool anim)
@@ -31,7 +31,7 @@ sealed unsafe class App
         if (!P.Start(hidden)) return false;
         Scenes.Init(); Scenes.EnsureWallpapersDir(P.DataDir); Scenes.LoadUserScenes(Scenes.WallpapersDir(P.DataDir));
         Post.Init(); Canvas.Init(); C.Load(P.DataDir); Usage.Use(P.DataDir); AppUse.Load(P.DataDir); Font = new Atlas(P.Fonts(out List<string> spare), spare, OperatingSystem.IsWindows() ? Atlas.FindMono(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "Fonts")) : null); Font.Init();
-        Own = new Picture(); Desk = new Desk(this); P.Input = Desk.Input; P.Hit = Desk.Hit; P.Command = Desk.Command; if (P is Win w) { w.Word = C.T; w.Locked = () => C.Locked; w.Clean = () => C.CleanDesktop; w.Editing = () => Desk.EditMode; }
+        Own = new Picture(); Desk = new Desk(this); P.Input = Desk.Input; P.Hit = Desk.Hit; P.Command = Desk.Command; if (OperatingSystem.IsWindows() && P is Win w) { w.Word = C.T; w.Locked = () => C.Locked; w.Clean = () => C.CleanDesktop; w.Editing = () => Desk.EditMode; }
         if (SafeMode) P.Tasks()?.Restore();
         P.SetHotkeys(C.WinKeyOptIn, C.AltSpaceOptIn, C.PaletteHotkey, C.QuickPanelHotkey);
         // Перший запуск проходить без примусового автостарту — користувач обирає в Onboarding.

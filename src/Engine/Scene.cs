@@ -114,7 +114,7 @@ static unsafe class Scenes
                     "  • Відео / Videos: .mp4 .webm .mkv .mov\r\n" +
                     "  • GPU-шейдери / Custom GLSL shaders: .glsl\r\n");
         }
-        catch (Exception) { }
+        catch (Exception err) { Log.Once("wallpapers: readme", err); }
     }
 
     static string PortableWallpapersDir()
@@ -183,7 +183,7 @@ static unsafe class Scenes
                 foreach (string f in Directory.GetFiles(folder))
                     if (mediaExts.Contains(Path.GetExtension(f)) && seen.Add(Path.GetFullPath(f))) list.Add(f);
             }
-            catch (Exception) { }
+            catch (Exception err) { Log.Once("wallpapers: scan folder", err); }
         }
         ScanMedia(dir);
         string port = PortableWallpapersDir();

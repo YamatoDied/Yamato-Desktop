@@ -921,13 +921,15 @@ static unsafe class Test
         app.Desk.Data.Stop();
         Check(pausedOn && pausedOff, "Data.SetPaused toggles cleanly and Stop disposes safely");
 
-        // 9. Win.ParseHotkey validation
+        // 9. Win.ParseHotkey validation (a pure string parser: no Windows API, so it is checked on every OS)
+#pragma warning disable CA1416
         bool hkOk = Win.ParseHotkey("Ctrl+Alt+Y", out uint m1, out uint k1) && m1 == 3 && k1 == 'Y'
             && Win.ParseHotkey("Ctrl+Shift+Space", out uint m2, out uint k2) && m2 == 6 && k2 == 0x20
             && Win.ParseHotkey("Alt+F4", out uint m3, out uint k3) && m3 == 1 && k3 == 0x73
             && !Win.ParseHotkey("", out _, out _)
             && !Win.ParseHotkey("Y", out _, out _)
             && !Win.ParseHotkey("Ctrl+", out _, out _);
+#pragma warning restore CA1416
         Check(hkOk, "Win.ParseHotkey validates modifiers and virtual keys accurately");
 
         // 10. Platform Reset/Pause state protocol
@@ -935,6 +937,12 @@ static unsafe class Test
         bool sigs = p.Paused && p.NeedsReset;
         p.AcknowledgeReset(); p.IsPaused = false;
         Check(sigs && !p.Paused && !p.NeedsReset && p.AckCount == 1, "Platform pause and display reset signals acknowledge cleanly");
+
+        // 11. Log.Once: a survivable failure is logged the first time per place and kind, the repeats are only counted (no flood from per-tick paths)
+        string where = "test-rel once " + Guid.NewGuid().ToString("N");
+        for (int i = 0; i < 50; i++) Log.Once(where, new IOException("probe"));
+        Log.Once(where, new UnauthorizedAccessException("probe"));
+        Check(Log.Count(where) == 51 && Log.Count(where + "x") == 0, "Log.Once counts repeats per place without flooding the log");
 
         Console.WriteLine(bad == 0 ? "OK" : bad + " FAILED");
         return bad;

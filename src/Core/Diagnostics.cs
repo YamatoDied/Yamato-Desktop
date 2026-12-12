@@ -57,7 +57,7 @@ static class Diagnostics
                 using var proc = Process.GetCurrentProcess();
                 sb.AppendLine($"MemoryMB: private={proc.PrivateMemorySize64 >> 20}, workingSet={proc.WorkingSet64 >> 20}, threads={proc.Threads.Count}");
             }
-            catch (Exception) { }
+            catch (Exception err) { Log.Once("diag: process memory", err); }
 
             sb.AppendLine();
             sb.AppendLine("[ConfigFlags]");

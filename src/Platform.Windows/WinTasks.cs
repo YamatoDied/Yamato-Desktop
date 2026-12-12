@@ -13,6 +13,7 @@ namespace Yamato;
 
 /// <summary>Windows for the dock and the bar: the open windows grouped by program, the programs of the Start menu, their icons, the sound, the keyboard layouts.
 /// The same rules as the web host (YamatoHost.cs: TaskWins, AppList, Snd, DeskHide), so the ids of the programs are the same. COM only through its tables.</summary>
+[System.Runtime.Versioning.SupportedOSPlatform("windows")]
 sealed unsafe class WinTasks : TaskSys
 {
     static class N
@@ -78,7 +79,7 @@ sealed unsafe class WinTasks : TaskSys
                 }
                 if (Sound || askSnd) { if (askSnd || now - sndAt > 2500) { askSnd = false; Snd(); sndAt = now; } Layouts(); }
                 if (Sound && (askNet || now - netAt > 10000)) { askNet = false; NetNow(); netAt = now; }
-                for (int i = 0; i < 6 && !stopping && want.TryDequeue(out var q); i++) { Pix p = null; try { p = IconOf(q.path, 128); } catch (Exception) { } done.Enqueue((q.key, p)); Fresh = true; }
+                for (int i = 0; i < 6 && !stopping && want.TryDequeue(out var q); i++) { Pix p = null; try { p = IconOf(q.path, 128); } catch (Exception err) { Log.Once("tasks: icon", err); } done.Enqueue((q.key, p)); Fresh = true; }
             }
             catch (Exception e) { if (errors++ < 8) Log.Add("tasks: " + e.Message); }
             if (!stopping) wake.WaitOne(!want.IsEmpty || !jobs.IsEmpty ? 0 : Live || Sound || raising ? 280 : 3000);
@@ -105,7 +106,7 @@ sealed unsafe class WinTasks : TaskSys
                 int n = N.GetWindowTextW(h, t, 300); if (n <= 0) return true;
                 bool min = W32.IsIconic(h); l.Add(new TWin { H = h, Title = new string(t, 0, n), Min = min, Act = h == fg && !min, G = GroupOf(h, pid).Id });
             }
-            catch (Exception) { }
+            catch (Exception err) { Log.Once("tasks: window", err); }
             return true;
         }, 0);
         if (known.Count > 400) known.Clear();
@@ -203,7 +204,7 @@ sealed unsafe class WinTasks : TaskSys
             }
             foreach (string d in Directory.GetDirectories(dir)) if (!JunkDir.IsMatch(Path.GetFileName(d))) Dir(d, kind, seen, depth + 1);
         }
-        catch (Exception) { }
+        catch (Exception err) { Log.Once("apps: scan folder", err); }
     }
     void LoadApps()
     {
@@ -213,7 +214,7 @@ sealed unsafe class WinTasks : TaskSys
         void Sys(string n, string run) { if (!seen.ContainsKey(n.ToLowerInvariant())) seen[n.ToLowerInvariant()] = new TApp { Name = n, Path = run, Kind = "sys", Id = Hash("sys:" + run) }; }
         Sys("File Explorer", Path.Combine(win, "explorer.exe")); Sys("Settings", "ms-settings:"); Sys("Task Manager", Path.Combine(sys, "taskmgr.exe")); Sys("Calculator", Path.Combine(sys, "calc.exe"));
         foreach (var (n, aum) in Store()) { string k = n.ToLowerInvariant(); if (!seen.ContainsKey(k)) { string p = @"shell:AppsFolder\" + aum; seen[k] = new TApp { Name = n, Path = p, Kind = "store", Id = Hash(p) }; } }
-        try { if (File.Exists(custom)) foreach (string line in File.ReadAllLines(custom, Encoding.UTF8)) { string[] p = line.Split('\t'); if (p.Length < 2 || p[0].Trim() == "") continue; string path = p[0].Trim(), id = Hash("custom:" + path); seen["custom:" + id] = new TApp { Path = path, Name = p[1].Trim() != "" ? p[1].Trim() : Path.GetFileNameWithoutExtension(path), Kind = "custom", Id = id }; } } catch (Exception) { }
+        try { if (File.Exists(custom)) foreach (string line in File.ReadAllLines(custom, Encoding.UTF8)) { string[] p = line.Split('\t'); if (p.Length < 2 || p[0].Trim() == "") continue; string path = p[0].Trim(), id = Hash("custom:" + path); seen["custom:" + id] = new TApp { Path = path, Name = p[1].Trim() != "" ? p[1].Trim() : Path.GetFileNameWithoutExtension(path), Kind = "custom", Id = id }; } } catch (Exception err) { Log.Once("apps: custom list", err); }
         var l = new List<TApp>(seen.Values); l.Sort((a, b) => string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase));
         Apps = l; foreach (TGroup g in groups.Values) g.Pins = Match(g.Aum, g.Exe, out _); known.Clear(); sig = ""; Fresh = true;
     }
@@ -234,7 +235,7 @@ sealed unsafe class WinTasks : TaskSys
                 try { string p = Name(it, 0x80018001), n = Name(it, 0); if (p != null && n != null && StoreRe.IsMatch(p) && !Junk.IsMatch(n)) l.Add((n.Trim(), p)); } finally { Com.Free(ref it); }
             }
         }
-        catch (Exception) { }
+        catch (Exception err) { Log.Once("apps: store list", err); }
         finally { Com.Free(ref en); Com.Free(ref folder); }
         store = l; storeAt = Environment.TickCount64; return l;
     }
@@ -279,7 +280,7 @@ sealed unsafe class WinTasks : TaskSys
                 if (m.Success) { k.Sq = m.Groups[1].Value; k.Exe = Path.GetDirectoryName(k.Exe) + "\\"; }
                 else if (ar.Trim() != "" && k.Aum == "" && Helper.IsMatch(k.Exe)) k.Exe = "";   // a script or a web page, not the program itself
             }
-            catch (Exception) { }
+            catch (Exception err) { Log.Once("apps: shortcut", err); }
             finally { Com.Free(ref ps); Com.Free(ref pf); Com.Free(ref sl); }
         }
         return k;
@@ -499,7 +500,7 @@ sealed unsafe class WinTasks : TaskSys
                 if (a.NetworkInterfaceType == System.Net.NetworkInformation.NetworkInterfaceType.Ethernet) k = 1;
             }
         }
-        catch (Exception) { }
+        catch (Exception err) { Log.Once("net: adapters", err); }
         if (k != Net) { Net = k; Fresh = true; }
         byte* p = stackalloc byte[12]; int b = -1; bool ac = true;   // SYSTEM_POWER_STATUS: AC line, flags (128 = no battery), percent
         if (W32.GetSystemPowerStatus(p) && (p[1] & 128) == 0 && p[2] <= 100) { b = p[2]; ac = p[0] == 1; }
@@ -518,7 +519,7 @@ sealed unsafe class WinTasks : TaskSys
     /* ------------------------------------------------ відновлення стану Windows після старих версій / аварійного завершення ------------------------------------------------ */
     const string KEY = @"Software\YamatoDesktop";
     static int Reg(string n) { try { using var k = Registry.CurrentUser.OpenSubKey(KEY); object v = k?.GetValue(n); return v == null ? -1 : Convert.ToInt32(v); } catch (Exception) { return -1; } }
-    static void Reg(string n, int v) { try { using var k = Registry.CurrentUser.CreateSubKey(KEY); if (v < 0) k.DeleteValue(n, false); else k.SetValue(n, v); } catch (Exception) { } }
+    static void Reg(string n, int v) { try { using var k = Registry.CurrentUser.CreateSubKey(KEY); if (v < 0) k.DeleteValue(n, false); else k.SetValue(n, v); } catch (Exception err) { Log.Once("shell: registry write", err); } }
     static int BarState() { var d = new W32.ABD { Cb = sizeof(W32.ABD), H = W32.FindWindowW("Shell_TrayWnd", null) }; return (int)W32.SHAppBarMessage(4, ref d); }
     static void BarState(int s) { var d = new W32.ABD { Cb = sizeof(W32.ABD), H = W32.FindWindowW("Shell_TrayWnd", null), Lp = s }; W32.SHAppBarMessage(10, ref d); }
     static void Tray(bool hide)
@@ -559,7 +560,7 @@ sealed unsafe class WinTasks : TaskSys
                 if (tray != 0) W32.SendMessageTimeoutW(tray, 0x001A, 0x002F, 0, 2, 500, out _);
             }
         }
-        catch (Exception) { }
+        catch (Exception err) { Log.Once("shell: clear appbars", err); }
     }
     static void PutBack(string what)
     {

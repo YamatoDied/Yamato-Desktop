@@ -13,7 +13,7 @@ static class AppUse
     {
         d.Clear();
         file = Path.Combine(dir, "apps-use.txt");
-        try { if (File.Exists(file)) foreach (string l in File.ReadAllLines(file)) { string[] p = l.Split('\t'); if (p.Length == 3 && int.TryParse(p[1], out int n) && long.TryParse(p[2], out long t)) d[p[0]] = (n, t); } } catch (Exception) { }
+        try { if (File.Exists(file)) foreach (string l in File.ReadAllLines(file)) { string[] p = l.Split('\t'); if (p.Length == 3 && int.TryParse(p[1], out int n) && long.TryParse(p[2], out long t)) d[p[0]] = (n, t); } } catch (Exception err) { Log.Once("appuse: load", err); }
     }
     public static void Bump(string path)
     {
@@ -30,7 +30,7 @@ static class AppUse
                 File.Move(file + ".tmp", file, true);
             }
         }
-        catch (Exception) { }
+        catch (Exception err) { Log.Once("appuse: save", err); }
     }
     /// <summary>0 = never started; more = more often, and a start last week counts more than one last year</summary>
     public static float Score(string path)

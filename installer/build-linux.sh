@@ -31,7 +31,9 @@ if [ "$SKIP_TESTS" = "0" ]; then
   "$OUT/YamatoCore" --test-rel
   if [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then
     echo "Running L2 offscreen shader check (--shot):"
-    "$OUT/YamatoCore" --shot "/tmp/yamato-core-test" | tail -n 1
+    # to a file first: a pipe into tail would hide a failed exit code from set -e
+    "$OUT/YamatoCore" --shot "/tmp/yamato-core-test" > "/tmp/yamato-core-test.txt" || { cat "/tmp/yamato-core-test.txt"; echo "TEST FAILED: --shot" >&2; exit 1; }
+    tail -n 1 "/tmp/yamato-core-test.txt"
   else
     echo "No DISPLAY/WAYLAND_DISPLAY detected: skipping --shot (requires X11/Wayland EGL context)."
   fi

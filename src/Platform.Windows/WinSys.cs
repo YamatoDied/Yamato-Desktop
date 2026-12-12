@@ -11,6 +11,7 @@ using Microsoft.Win32;
 namespace Yamato;
 
 /// <summary>Windows: load, player, batteries and sound. Nothing here needs admin rights.</summary>
+[System.Runtime.Versioning.SupportedOSPlatform("windows")]
 sealed unsafe class WinSys : Sys
 {
     [StructLayout(LayoutKind.Sequential)] struct MEM { public uint Len, Pct; public ulong All, Free, a, b, c, d, e; }
@@ -99,7 +100,7 @@ sealed unsafe class WinSys : Sys
             string raw = Registry.GetValue(@"HKEY_LOCAL_MACHINE\HARDWARE\DESCRIPTION\System\CentralProcessor\0", "ProcessorNameString", "") as string ?? "";
             hwCpuName = Regex.Replace(raw.Trim(), @"\s+", " ");
         }
-        catch (Exception) { }
+        catch (Exception err) { Log.Once("sys: cpu name", err); }
         try
         {
             Guid f1 = new("770aae78-f26f-4dba-a829-253c83d1b387");
@@ -130,7 +131,7 @@ sealed unsafe class WinSys : Sys
                 finally { Com.Free(ref fac); }
             }
         }
-        catch (Exception) { }
+        catch (Exception err) { Log.Once("sys: gpu adapters", err); }
         d.CpuName = hwCpuName;
         d.GpuName = hwGpuName;
         if (hwVramAll > 0) d.VramAll = hwVramAll;
@@ -204,7 +205,7 @@ sealed unsafe class WinSys : Sys
             }
             netRx0 = rx; netTx0 = tx; netAt0 = now;
         }
-        catch (Exception) { }
+        catch (Exception err) { Log.Once("sys: network", err); }
     }
 
     void ReadDrives(Data d)
@@ -221,7 +222,7 @@ sealed unsafe class WinSys : Sys
             }
             d.Drives = list;
         }
-        catch (Exception) { }
+        catch (Exception err) { Log.Once("sys: drives", err); }
     }
 
     void ReadProcs(Data d, long wallDelta100ns)
@@ -276,7 +277,7 @@ sealed unsafe class WinSys : Sys
             d.TopCpu = byCpu;
             d.TopRam = byRam;
         }
-        catch (Exception) { }
+        catch (Exception err) { Log.Once("sys: processes", err); }
     }
 
     public override void Load(Data d)

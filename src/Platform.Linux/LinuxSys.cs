@@ -48,7 +48,7 @@ sealed class LinuxSys : Sys
             if (t.ValueKind == JsonValueKind.String) title = t.GetString(); if (a.ValueKind == JsonValueKind.Array && a.GetArrayLength() > 0) artist = a[0].GetString(); else if (a.ValueKind == JsonValueKind.String) artist = a.GetString();
             if (l.ValueKind == JsonValueKind.Number) len = l.GetDouble() / 1e6; if (u.ValueKind == JsonValueKind.String) art = u.GetString(); if (id.ValueKind == JsonValueKind.String) track = id.GetString();
         }
-        catch (JsonException) { }
+        catch (JsonException err) { Log.Once("linux: json", err); }
         return (title, artist, len, art, track);
     }
     /// <summary>upower -d: devices that are not the power of the computer (mice, headsets, keyboards, phones ...)</summary>
@@ -87,15 +87,15 @@ sealed class LinuxSys : Sys
                 if (n is "amdgpu" or "radeon" or "nouveau" && gpuHeat == null) { gpuHeat = t; gpuDev = Path.Combine(h, "device"); }
             }
         }
-        catch (Exception) { }
-        if (cpuHeat == null) try { foreach (string z in Directory.GetDirectories("/sys/class/thermal", "thermal_zone*")) if (Lx.Text(Path.Combine(z, "type")) is "x86_pkg_temp" or "cpu-thermal" or "soc-thermal") { cpuHeat = Path.Combine(z, "temp"); break; } } catch (Exception) { }
-        var b = new List<string>(); try { foreach (string c in Directory.GetDirectories("/sys/class/drm", "card*")) { string f = Path.Combine(c, "device", "gpu_busy_percent"); if (File.Exists(f) && !c.Contains('-')) b.Add(f); } } catch (Exception) { }
+        catch (Exception err) { Log.Once("linux: hwmon", err); }
+        if (cpuHeat == null) try { foreach (string z in Directory.GetDirectories("/sys/class/thermal", "thermal_zone*")) if (Lx.Text(Path.Combine(z, "type")) is "x86_pkg_temp" or "cpu-thermal" or "soc-thermal") { cpuHeat = Path.Combine(z, "temp"); break; } } catch (Exception err) { Log.Once("linux: thermal zones", err); }
+        var b = new List<string>(); try { foreach (string c in Directory.GetDirectories("/sys/class/drm", "card*")) { string f = Path.Combine(c, "device", "gpu_busy_percent"); if (File.Exists(f) && !c.Contains('-')) b.Add(f); } } catch (Exception err) { Log.Once("linux: drm", err); }
         busy = b.ToArray(); nvidia = Lx.Which("nvidia-smi") != null && Directory.Exists("/proc/driver/nvidia");
     }
     static bool Sleeping(string dev) => dev != null && Lx.Text(Path.Combine(dev, "power", "runtime_status")) == "suspended";   // a laptop card that sleeps is not woken up to be asked
     static bool NvidiaSleeps()
     {
-        try { foreach (string d in Directory.GetDirectories("/sys/bus/pci/devices")) if (Lx.Text(Path.Combine(d, "vendor")) == "0x10de" && (Lx.Text(Path.Combine(d, "class")) ?? "").StartsWith("0x03")) return Sleeping(d); } catch (Exception) { }
+        try { foreach (string d in Directory.GetDirectories("/sys/bus/pci/devices")) if (Lx.Text(Path.Combine(d, "vendor")) == "0x10de" && (Lx.Text(Path.Combine(d, "class")) ?? "").StartsWith("0x03")) return Sleeping(d); } catch (Exception err) { Log.Once("linux: nvidia power", err); }
         return false;
     }
     public override void Load(Data d)
@@ -104,9 +104,9 @@ sealed class LinuxSys : Sys
         d.CoreCount = Environment.ProcessorCount;
         d.UptimeSec = Environment.TickCount64 / 1000;
         if (string.IsNullOrEmpty(d.CpuName)) d.CpuName = Environment.ProcessorCount + " CPU cores";
-        try { using var r = new StreamReader("/proc/stat"); var (idle, all) = Stat(r.ReadLine() ?? ""); if (all0 > 0 && all > all0) d.Cpu = Math.Clamp(1 - (float)(idle - idle0) / (all - all0), 0, 1); idle0 = idle; all0 = all; } catch (Exception) { }
+        try { using var r = new StreamReader("/proc/stat"); var (idle, all) = Stat(r.ReadLine() ?? ""); if (all0 > 0 && all > all0) d.Cpu = Math.Clamp(1 - (float)(idle - idle0) / (all - all0), 0, 1); idle0 = idle; all0 = all; } catch (Exception err) { Log.Once("linux: cpu stat", err); }
         var (ma, mf) = Mem(Lx.Text("/proc/meminfo") ?? ""); if (ma > 0) { d.RamAll = ma; d.RamAvailGb = mf; d.RamGb = ma - mf; d.Ram = (float)(d.RamGb / ma); }
-        if (tick % 30 == 0) try { var dr = new DriveInfo("/"); d.DiskAll = dr.TotalSize / 1073741824.0; d.DiskGb = (dr.TotalSize - dr.AvailableFreeSpace) / 1073741824.0; d.Disk = (float)(d.DiskGb / d.DiskAll); d.Drives = new List<DriveStat> { new() { Root = "/", Label = "Root", UsedGb = (float)d.DiskGb, TotalGb = (float)d.DiskAll } }; } catch (Exception) { }
+        if (tick % 30 == 0) try { var dr = new DriveInfo("/"); d.DiskAll = dr.TotalSize / 1073741824.0; d.DiskGb = (dr.TotalSize - dr.AvailableFreeSpace) / 1073741824.0; d.Disk = (float)(d.DiskGb / d.DiskAll); d.Drives = new List<DriveStat> { new() { Root = "/", Label = "Root", UsedGb = (float)d.DiskGb, TotalGb = (float)d.DiskAll } }; } catch (Exception err) { Log.Once("linux: disk", err); }
         if (tick % 2 == 0)
         {
             int c = Lx.Int(cpuHeat ?? "", 0); d.CpuT = c > 1000 ? c / 1000 : 0; int g = 0; float load = -1;
@@ -161,7 +161,7 @@ sealed class LinuxSys : Sys
                 return b.Length <= 8_000_000 ? b : null;
             }
         }
-        catch (Exception) { }
+        catch (Exception err) { Log.Once("linux: cover art", err); }
         return null;
     }
     public override void Cmd(string c)
@@ -189,7 +189,7 @@ sealed class LinuxSys : Sys
                 else if (!l.Exists(x => x.Icon == Ico.Laptop)) l.Insert(0, new Dev { N = Environment.MachineName, Icon = Ico.Laptop, P = cap, Ch = st is "Charging" or "Full" or "Not charging" });
             }
         }
-        catch (Exception) { }
+        catch (Exception err) { Log.Once("linux: power devices", err); }
         if (Lx.Which("upower") != null) foreach (Dev v in UPower(Lx.Run("upower", 3000, "-d"))) if (!l.Exists(x => string.Equals(x.N, v.N, StringComparison.OrdinalIgnoreCase))) l.Add(v);   // Bluetooth through BlueZ, wireless mice through their receiver
         return l;
     }

@@ -164,7 +164,7 @@ sealed unsafe partial class Win
     public override void Keys(View v) => keysV = v;
     nint KeyHook(int code, nint wp, nint lp)
     {
-        if (code >= 0) try { if (Key((int)wp, (KB*)lp)) return 1; } catch (Exception) { }
+        if (code >= 0) try { if (Key((int)wp, (KB*)lp)) return 1; } catch (Exception err) { Log.Once("keyboard hook", err); }
         return W32.CallNextHookEx(khook, code, wp, lp);
     }
     bool Key(int m, KB* k)
@@ -262,7 +262,7 @@ sealed unsafe partial class Win
             while (!Quit && !stopping)
             {
                 try { if (!Paused && uia != 0 && cond != 0 && live.Exists(v => !v.Covered) && !FullInFront()) icons = Scan(uia, cond); }
-                catch (Exception) { }
+                catch (Exception err) { Log.Once("icons: uia scan", err); }
                 for (int i = 0; i < 15 && !Quit && !stopping; i++) Thread.Sleep(100);
             }
         }

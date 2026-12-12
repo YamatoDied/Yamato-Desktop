@@ -52,7 +52,7 @@ static unsafe class Lx
     public static void Spawn(string file, params string[] args)
     {
         string exe = Which(file); if (exe == null) return;
-        try { var i = new ProcessStartInfo(exe) { UseShellExecute = false }; foreach (string a in args) i.ArgumentList.Add(a); Process.Start(i)?.Dispose(); } catch (Exception) { }
+        try { var i = new ProcessStartInfo(exe) { UseShellExecute = false }; foreach (string a in args) i.ArgumentList.Add(a); Process.Start(i)?.Dispose(); } catch (Exception err) { Log.Once("launch", err); }
     }
     public static string Text(string path) { try { return File.ReadAllText(path).Trim(); } catch (Exception) { return null; } }
     public static int Int(string path, int d = -1) => int.TryParse(Text(path), out int v) ? v : d;
@@ -86,7 +86,7 @@ abstract unsafe class Unix : Platform
     static string Known(params string[] names)
     {
         foreach (string root in new[] { "/usr/share/fonts", "/usr/local/share/fonts", Path.Combine(Lx.Home, ".local/share/fonts"), Path.Combine(Lx.Home, ".fonts") })
-            try { if (!Directory.Exists(root)) continue; foreach (string n in names) foreach (string f in Directory.EnumerateFiles(root, n, SearchOption.AllDirectories)) return f; } catch (Exception) { }
+            try { if (!Directory.Exists(root)) continue; foreach (string n in names) foreach (string f in Directory.EnumerateFiles(root, n, SearchOption.AllDirectories)) return f; } catch (Exception err) { Log.Once("find file", err); }
         return null;
     }
 
@@ -161,7 +161,7 @@ abstract unsafe class Unix : Platform
                     if (t == "Battery" && Lx.Text(Path.Combine(d, "scope")) != "Device") own = true;
                 }
             }
-            catch (Exception) { }
+            catch (Exception err) { Log.Once("linux: power supply", err); }
             return bat = own && !mains;
         }
     }

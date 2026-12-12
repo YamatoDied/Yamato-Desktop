@@ -69,7 +69,7 @@ sealed class Config
                 if (File.Exists(corrupt)) corrupt = Path.Combine(dir, $"core.corrupt-{DateTime.UtcNow:yyyyMMddHHmmssfff}.json");
                 File.Copy(file, corrupt, false);
             }
-            catch (Exception) { }
+            catch (Exception err) { Log.Once("config: keep corrupt copy", err); }
             o = Read(file + ".bak");
             if (o != null) { ConfigRecoveredFromBackup = true; Log.Add("core.json corrupt, recovered from core.json.bak"); }
             else { ReadFailedWithoutBackup = true; Log.Add("core.json corrupt and no valid backup; refusing silent overwrite"); return; }

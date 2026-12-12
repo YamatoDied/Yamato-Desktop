@@ -11,7 +11,19 @@ static class Log
 {
     static readonly object gate = new(); static string file;
     public static void Open(string dir) { try { Directory.CreateDirectory(dir); file = Path.Combine(dir, "core.log"); if (File.Exists(file) && new FileInfo(file).Length > 200000) File.Delete(file); } catch (Exception) { file = null; } }
-    public static void Add(string s) { lock (gate) { try { Console.Error.WriteLine(s); if (file != null) File.AppendAllText(file, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss ") + s + "\n"); } catch (Exception) { } } }
+    public static void Add(string s) { lock (gate) { try { Console.Error.WriteLine(s); if (file != null) File.AppendAllText(file, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss ") + s + "\n"); } catch (Exception) { } } }   // the log itself must never throw
+
+    static readonly Dictionary<string, int> seen = new();
+    /// <summary>A failure that is survivable but worth seeing: the first one of each place and kind goes to the log, the repeats are only counted
+    /// (so a per-frame or per-tick path cannot flood core.log). The policy: an empty catch is only for best-effort cleanup (kill, delete, join, dispose).</summary>
+    public static void Once(string where, Exception e)
+    {
+        string key = where + "|" + e.GetType().Name; int n;
+        lock (seen) { seen.TryGetValue(key, out n); seen[key] = n + 1; }
+        if (n == 0) Add($"{where}: {e.GetType().Name}: {e.Message}");
+    }
+    /// <summary>How many times Once was called for this place (all kinds), for tests and diagnostics</summary>
+    public static int Count(string where) { int s = 0; lock (seen) foreach (var kv in seen) if (kv.Key.StartsWith(where + "|", StringComparison.Ordinal)) s += kv.Value; return s; }
 }
 
 /// <summary>The program's version: one source, &lt;Version&gt; in YamatoCore.csproj (also read by the installer and the build scripts)</summary>
@@ -80,9 +92,9 @@ static unsafe class Program
         string cmd = Has("--quit") ? "quit" : Has("--next") ? "next" : Has("--edit") ? "edit" : Has("--clean") ? "clean" : "panel"; if (!p.Single(cmd) || cmd == "quit") return 0;
         string bootLock = Path.Combine(p.DataDir, "boot.lock");
         int crashes = 0;
-        try { if (File.Exists(bootLock)) int.TryParse(File.ReadAllText(bootLock).Trim(), out crashes); } catch (Exception) { }
+        try { if (File.Exists(bootLock)) int.TryParse(File.ReadAllText(bootLock).Trim(), out crashes); } catch (Exception err) { Log.Once("bootlock: read", err); }
         (bool safe, bool autoSafe, int nextCrashes) = App.EvalBootLock(Has("--safe"), crashes);
-        try { Directory.CreateDirectory(p.DataDir); File.WriteAllText(bootLock, nextCrashes.ToString()); } catch (Exception) { }
+        try { Directory.CreateDirectory(p.DataDir); File.WriteAllText(bootLock, nextCrashes.ToString()); } catch (Exception err) { Log.Once("bootlock: write", err); }
         p.SafeMode = safe;
         var app = new App(p) { Report = Has("--for"), SafeMode = safe, AutoSafe = autoSafe, BootLockPath = bootLock };
         activeApp = app;

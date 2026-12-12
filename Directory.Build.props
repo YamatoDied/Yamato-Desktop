@@ -1,0 +1,8 @@
+<Project>
+  <!-- bin/obj outside the repository (%TEMP%\YamatoDesktop). They must be set here, before the SDK is imported:
+       set later in YamatoCore.csproj, NuGet still wrote obj\ into the repository root (warning MSB3539). -->
+  <PropertyGroup>
+    <BaseIntermediateOutputPath Condition="'$(BaseIntermediateOutputPath)' == ''">$([System.IO.Path]::GetTempPath())YamatoDesktop\obj\</BaseIntermediateOutputPath>
+    <BaseOutputPath Condition="'$(BaseOutputPath)' == ''">$([System.IO.Path]::GetTempPath())YamatoDesktop\bin\</BaseOutputPath>
+  </PropertyGroup>
+</Project>

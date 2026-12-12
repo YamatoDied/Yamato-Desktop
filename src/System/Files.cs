@@ -53,7 +53,7 @@ static class Files
                         if (o.Count >= Max) break;
                     }
                 }
-                catch (Exception) { }
+                catch (Exception err) { Log.Once("files: scan folder", err); }
             }
         }
         all = o.ToArray(); builtAt = Environment.TickCount64; Log.Add($"files: {o.Count} names read");

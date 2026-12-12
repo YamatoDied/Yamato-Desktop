@@ -108,13 +108,13 @@ sealed class Data
     /// <summary>the weather failed: the user asks again now</summary>
     public void WxAgain() { WxFail = false; wxNext = 0; Fresh = true; wake.Set(); }
     public void Cmd(string c) { ThreadPool.QueueUserWorkItem(_ => { try { sys.Cmd(c); } catch (Exception e) { Log.Add("player: " + e.Message); } Thread.Sleep(250); wake.Set(); }); if (c == "play") { Pos = PosNow; PosAt = Environment.TickCount64; Playing = !Playing; } }
-    public void Seek(double s) { Pos = s; PosAt = Environment.TickCount64; seekTo = s; if (seeking) return; seeking = true; ThreadPool.QueueUserWorkItem(_ => { Thread.Sleep(180); seeking = false; try { sys.Seek(seekTo); } catch (Exception) { } }); }
+    public void Seek(double s) { Pos = s; PosAt = Environment.TickCount64; seekTo = s; if (seeking) return; seeking = true; ThreadPool.QueueUserWorkItem(_ => { Thread.Sleep(180); seeking = false; try { sys.Seek(seekTo); } catch (Exception err) { Log.Once("music: seek", err); } }); }
     volatile bool seeking; double seekTo;
     /// <summary>the cover: the data thread puts the picture here, the drawing thread makes the texture</summary>
     public void SetArt(string key, Func<byte[]> get)
     {
         if (key == artKey || "?" + key == artKey) return;
-        artKey = key; byte[] b = null; try { b = get(); } catch (Exception) { }
+        artKey = key; byte[] b = null; try { b = get(); } catch (Exception err) { Log.Once("music: cover art", err); }
         if (b == null || b.Length < 50) { noArt = true; ArtA = ArtB = 0; if (key != "") artKey = "?" + key; }
         else
         {

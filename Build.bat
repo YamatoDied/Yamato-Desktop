@@ -1,16 +1,19 @@
 @echo off
 rem Yamato Desktop (Windows x64): builds YamatoCore.exe and YamatoDesktop-<major.minor>-Setup.exe directly in the root folder.
 rem Does NOT stop, kill, or replace any running Yamato process on the machine.
-rem Options: --skip-tests (skip headless verification), --no-setup (skip installer), setup (require Inno Setup 6).
+rem Options: --skip-tests (skip headless verification), --no-shot (skip the GPU shader check, e.g. CI runners without a GPU),
+rem          --no-setup (skip installer), setup (require Inno Setup 6).
 setlocal
 cd /d "%~dp0"
 
 set "SKIP_TESTS=0"
+set "NO_SHOT=0"
 set "DO_SETUP=1"
 set "REQ_SETUP=0"
 :parse_args
 if "%~1"=="" goto :after_args
 if /i "%~1"=="--skip-tests" set "SKIP_TESTS=1"
+if /i "%~1"=="--no-shot" set "NO_SHOT=1"
 if /i "%~1"=="--no-setup" set "DO_SETUP=0"
 if /i "%~1"=="setup" ( set "DO_SETUP=1" & set "REQ_SETUP=1" )
 shift
@@ -46,6 +49,7 @@ if errorlevel 1 ( echo TEST FAILED: --test-shell & exit /b 1 )
 if errorlevel 1 ( echo TEST FAILED: --test-panel & exit /b 1 )
 "%~dp0YamatoCore.exe" --test-rel
 if errorlevel 1 ( echo TEST FAILED: --test-rel & exit /b 1 )
+if "%NO_SHOT%"=="1" ( echo ^(--no-shot: skipped the GPU shader check^) & goto :after_tests )
 "%~dp0YamatoCore.exe" --shot "%TEMP%\yamato-core-test" > "%TEMP%\yamato-core-test.txt"
 if errorlevel 1 ( type "%TEMP%\yamato-core-test.txt" & echo TEST FAILED: --shot & exit /b 1 )
 type "%TEMP%\yamato-core-test.txt" | findstr /c:"FAILED" /c:"OK"

@@ -97,6 +97,7 @@ static unsafe partial class W32
     public static int Build { get { int* v = stackalloc int[71]; v[0] = 284; return RtlGetVersion(v) == 0 ? v[3] : 0; } }
 }
 
+[System.Runtime.Versioning.SupportedOSPlatform("windows")]
 sealed unsafe partial class Win : Platform
 {
     nint rc, timer, helper; static readonly W32.WndProc proc = Proc; static Win me;   // the delegate must stay alive
@@ -117,7 +118,7 @@ sealed unsafe partial class Win : Platform
             || t.StartsWith("ms-settings:", StringComparison.OrdinalIgnoreCase)
             || Directory.Exists(t) || File.Exists(t);
         if (!allowed) return;
-        try { using var p = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(t) { UseShellExecute = true }); } catch (Exception) { }
+        try { using var p = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(t) { UseShellExecute = true }); } catch (Exception err) { Log.Once("open link", err); }
     }
 
     static nint Proc(nint h, uint m, nint w, nint l)

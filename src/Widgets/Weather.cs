@@ -55,7 +55,7 @@ sealed class Wx
                 list.Add(new GeoCity { Name = name, Region = region, Country = country, Lat = lat, Lon = lon });
             }
         }
-        catch (Exception) { }
+        catch (Exception err) { Log.Once("weather: geocode parse", err); }
         return list;
     }
 
