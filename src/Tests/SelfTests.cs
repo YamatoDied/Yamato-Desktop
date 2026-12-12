@@ -215,6 +215,7 @@ static unsafe partial class Test
             string wd = global::Yamato.Scenes.WallpapersDir(app.P.DataDir); Directory.CreateDirectory(wd);
             foreach (var (src, nm) in new[] { ("desk0.png", "sample-photo-a.png"), ("clock-3.png", "sample-photo-b.png") }) { string sp = Path.Combine(dir, src); if (File.Exists(sp)) File.Copy(sp, Path.Combine(wd, nm), true); }
         }
+        Theme.Track = true; Theme.Overflow.Clear();   // the words of the settings pages must fit their buttons, switches and picks
         foreach (string s in new[] { "wall", "wid", "wid:wx", "wid:now", "wid:pc", "clock", "look", "prof", "ctrl", "sys", "tasks", "rem", "note" })
         {
             app.Desk.Panel.Test(s); for (int i = 0; i < (s == "wall" || s == "prof" ? 17 : 1); i++) { q.Dirty = true; app.Frame(q, app.Now, true, t.Fb); }
@@ -223,7 +224,65 @@ static unsafe partial class Test
         }
         app.Desk.Panel.Test("prof", c.Profs[1].Id); for (int i = 0; i < 3; i++) { q.Dirty = true; app.Frame(q, app.Now, true, t.Fb); } GL.BindFramebuffer(GL.FRAMEBUFFER, t.Fb); Save(Path.Combine(dir, "panel-prof-edit.png"), q.W, q.H);
         bad += Stage6Shots(app, q, t, dir);
+        Theme.Track = false; foreach (string o in Theme.Overflow) Console.WriteLine("text does not fit: " + o); bad += Theme.Overflow.Count;
+        bad += ButtonAudit(app, q, t);
         uint e = GL.GetError(); Console.WriteLine("gl error " + e + ", layout problems " + bad); Mem("panel"); return (int)e + bad;
+    }
+
+    /// <summary>"every button does something" (L1/L2, real GL): every clickable zone of every settings page is clicked and the state
+    /// (Config, Panel, Desk, sets, Shell, platform switches) is compared before and after. A button that changes nothing is clicked again after
+    /// each other button of its page (an option already chosen, the page already open); only one that never changes anything is reported.
+    /// Skipped: buttons that touch the real system (autostart, global hotkeys, network, file dialogs, Explorer) or close the test window.</summary>
+    static int ButtonAudit(App app, View q, Target t)
+    {
+        string[] skip = { "close", "quit", "hmedit", "auto", "palhk", "qphk", "altsp", "wink", "sysupd", "sysdiag", "wdir_pick", "wdir_open", "wxgo", "wxip", "s0" };
+        bool Skip(string id) { string bare = id.TrimEnd('0', '1', '2', '3', '4', '5', '6', '7', '8', '9').TrimEnd('_'); return Array.IndexOf(skip, id) >= 0 || Array.IndexOf(skip, bare) >= 0; }
+        var fl = System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+        string Fp()
+        {
+            var sb = new System.Text.StringBuilder();
+            void Dump(object o, [System.Diagnostics.CodeAnalysis.DynamicallyAccessedMembers(System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.PublicFields | System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.NonPublicFields)] Type ty)
+            {
+                if (o == null) return;
+                foreach (var f in ty.GetFields(fl))
+                {
+                    object v = f.GetValue(o);
+                    if (f.FieldType.IsPrimitive || f.FieldType == typeof(string) || f.FieldType.IsEnum) sb.Append(f.Name).Append('=').Append(v).Append(';');
+                    else if (v is System.Collections.IEnumerable en) { int n = 0; sb.Append(f.Name).Append('#'); foreach (object x in en) { n++; if (x is string || x != null && x.GetType().IsPrimitive) sb.Append(x).Append(','); } sb.Append(n).Append(';'); }
+                }
+            }
+            Dump(app.C, typeof(Config)); Dump(app.Desk.Panel, typeof(Panel)); Dump(app.Desk, typeof(Desk)); Dump(app.Desk.Prof, typeof(Profiles)); Dump(app.Desk.Shell, typeof(Shell));
+            foreach (Place p in app.C.Places) sb.Append(p.Key).Append(p.X).Append(',').Append(p.Y).Append(',').Append(p.W).Append(p.H).Append(p.Stk?.Count).Append(';');
+            foreach (var kv in app.C.Tunes) sb.Append(kv.Key).Append(kv.Value.Speed).Append(kv.Value.Bright).Append(kv.Value.Sat).Append(';');
+            foreach (Prof p in app.C.Profs) sb.Append(p.Id).Append(p.Name).Append(p.Game).Append(p.Lock).Append(p.Apps.Count).Append(p.Places.Count).Append(';');
+            foreach (Rem r in app.C.Rems) sb.Append(r.T).Append(r.D).Append(r.Done).Append(';');
+            sb.Append(app.BgPaused).Append(app.Desk.EditMode);
+            return sb.ToString();
+        }
+        List<Ui.Zone> Draw(string page) { app.Desk.Panel.Test(page); q.Dirty = true; app.Frame(q, app.Now, true, t.Fb); return Live(); }
+        List<Ui.Zone> Live() { var z = new List<Ui.Zone>(); foreach (Ui.Zone x in q.Ui.Zones) if (x.Click != null && x.Id != null && !Skip(x.Id)) z.Add(x); return z; }
+        List<Ui.Zone> Again() { q.Dirty = true; app.Frame(q, app.Now, true, t.Fb); return Live(); }
+        bool Changes(Ui.Zone z) { string a = Fp(); z.Click(); return Fp() != a; }
+        int dead = 0, clicked = 0;
+        foreach (string page in new[] { "home", "wall", "wid", "wid:wx", "wid:now", "wid:pc", "clock", "look", "viz", "prof", "ctrl", "sys", "tasks", "rem", "note" })
+        {
+            var ids = Draw(page).ConvertAll(z => z.Id); var still = new List<string>();
+            foreach (string id in ids) { var z = Draw(page).Find(x => x.Id == id); if (z.Id == null) continue; clicked++; if (!Changes(z)) still.Add(id); }
+            foreach (string id in still)
+            {
+                bool ok = false; string bare = id.TrimEnd('0', '1', '2', '3', '4', '5', '6', '7', '8', '9');
+                var order = new List<string>(ids); order.Remove(id); order.Sort((a, b) => (a.StartsWith(bare) ? 0 : 1) - (b.StartsWith(bare) ? 0 : 1));
+                foreach (string other in order)
+                {
+                    var o = Draw(page).Find(x => x.Id == other); if (o.Id == null) continue; o.Click();
+                    var z = Again().Find(x => x.Id == id); if (z.Id == null) continue;
+                    if (Changes(z)) { ok = true; break; }
+                }
+                if (!ok) { Console.WriteLine("dead button: " + page + " / " + id); dead++; }
+            }
+        }
+        Console.WriteLine($"button audit: {clicked} clicked, {dead} dead (skipped: system / network / dialogs)");
+        return dead;
     }
 
     static int Shell(App app, View v, Target t, string dir)

@@ -111,7 +111,7 @@ sealed partial class Desk
         const float bh = 34, bs = 28, fs = 12.5f, gap = 2;
         float wm = canMove ? bs + ui.Lit(sm) * (c.Measure(lm, fs, 2) + 8) : 0, wg = bs + ui.Lit(sg) * (c.Measure(lg, fs, 2) + 8), ws = canSize ? bs + ui.Lit(ss) * (c.Measure(ls, fs, 2) + 8) : 0, wx = bs + ui.Lit(sx) * (c.Measure(lx, fs, 2) + 8);
         int n = 2 + (canMove ? 1 : 0) + (canSize ? 1 : 0); float tw = 12 + wm + wg + ws + wx + gap * (n - 1);
-        float x = Math.Clamp(s.X + W / 2 - tw / 2, 8, MathF.Max(8, v.LW - tw - 8)), y = s.Y > 54 ? s.Y - 30 : s.Y + H - 4;
+        float x = Math.Clamp(s.X + W / 2 - tw / 2, 8, MathF.Max(8, v.LW - tw - 8)), y = s.Y > 54 ? s.Y - 30 : s.Y + 8;   // a widget at the top edge: the bar sits inside its top, not under it (there it would lie on the bar of the widget below)
         c.Alpha = al; c.Dx = 0; c.Dy = 0;
         c.Shadow(x, y + 6, tw, bh, bh / 2, 16, Col.A(0xFF000000, .45f)); c.Rect(x, y, tw, bh, bh / 2, Col.A(Theme.BgBase, .95f)); c.Line(x, y, tw, bh, bh / 2, 1, Col.A(Col.White, .16f));
         ui.Button(c, "tbb" + idx, x, y, tw, bh, null); box.Add(x); box.Add(y); box.Add(tw); box.Add(bh);

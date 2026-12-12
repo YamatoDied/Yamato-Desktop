@@ -286,10 +286,12 @@ static class Theme
             float tw = c.Measure(text, fs, TypeBodyStrong.Weight);
             float sx = x + MathF.Max(Sp3, (w - (tw + 24)) / 2);
             c.Icon(icon, sx, y + (h - 16) / 2, 16, ink);
+            Fits(c, id, text, fs, TypeBodyStrong.Weight, MathF.Max(20, w - (sx - x) - 30));
             c.Text(text, sx + 22, y + h / 2 + 5f, fs, ink, TypeBodyStrong.Weight, 0, MathF.Max(20, w - (sx - x) - 30));
         }
         else if (!string.IsNullOrEmpty(text))
         {
+            Fits(c, id, text, fs, TypeBodyStrong.Weight, w - Sp4);
             c.Text(text, x + w / 2, y + h / 2 + 5f, fs, ink, TypeBodyStrong.Weight, 1, w - Sp4);
         }
         c.Alpha = prevA;
@@ -340,6 +342,9 @@ static class Theme
         return w;
     }
 
+    /// <summary>the --desk check of the settings: a word of a button, switch or pick that does not fit its place is written down (Track on only there)</summary>
+    public static bool Track { get; set; } public static readonly System.Collections.Generic.HashSet<string> Overflow = new();
+    static void Fits(Canvas c, string id, string text, float size, int weight, float max) { if (Track && !string.IsNullOrEmpty(text) && c.Measure(text, size, weight) > max + .5f) Overflow.Add(id + ": " + text); }
     public static void Switch(Canvas c, Ui ui, string id, float x, float y, float w, string title, string note, bool on, Action onClick, ref float yNext, bool focused = false, bool enabled = true)
     {
         float prevA = c.Alpha;
@@ -348,6 +353,7 @@ static class Theme
         float hov = Interact(c, ui, id, x, y, w, h, onClick, enabled, out bool pressed);
         c.Rect(x, y, w, h, RadiusRow, SurfaceFill(hov, pressed, false, enabled));
         if (focused) c.Line(x, y, w, h, RadiusRow, 1.5f, BorderFocus);
+        Fits(c, id, title, TypeBody.Size, TypeBody.Weight, w - 88); Fits(c, id + " (note)", note, TypeCaption.Size, TypeCaption.Weight, w - 88);
         c.Text(title, x + Sp4, y + (string.IsNullOrEmpty(note) ? 32 : 24), TypeBody.Size, InkPrimary, TypeBody.Weight, 0, w - 88);
         if (!string.IsNullOrEmpty(note)) c.Text(note, x + Sp4, y + 41.5f, TypeCaption.Size, InkSecondary, TypeCaption.Weight, 0, w - 88);
 
@@ -381,6 +387,7 @@ static class Theme
             c.Text(it.n, rx + cw / 2, y + 30.5f, 13.5f, ink, 2, 1);
             rx -= 6;
         }
+        Fits(c, id, title, TypeBody.Size, TypeBody.Weight, rx - x - Sp4 - 8);
         c.Alpha = prevA;
         yNext = y + h + 6;
     }
