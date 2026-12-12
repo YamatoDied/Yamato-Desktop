@@ -141,7 +141,7 @@ sealed partial class Desk
     {
         string t = C.T("Редагування · тягни віджети мишкою · Esc — вийти", "Editing · drag the widgets · Esc to leave"), add = C.T("Додати віджет", "Add widget"), done = C.T("Готово", "Done");
         float fs = 13.5f, tw = c.Measure(t, fs, 1), aw = Theme.ButtonWidth(c, add, Ico.Plus), dw = Theme.ButtonWidth(c, done, Ico.Check), hh = 46, ww = tw + aw + dw + 58, x = (v.LW - ww) / 2;
-        float wBot = v.WH > 0 ? (v.WY - v.Y + v.WH) / v.Scale : v.LH, y = wBot - BottomOf(C.DockOn) - hh - 22;
+        float wBot = v.WH > 0 ? (v.WY - v.Y + v.WH) / v.Scale : v.LH, y = wBot - BottomOf(false) - hh - 22;
         Theme.SurfaceL2(c, x, y, ww, hh, hh / 2, a, b, C.LiteGlass, C.Glow); c.Line(x, y, ww, hh, hh / 2, 1.3f, Col.A(Theme.BorderFocus, .8f));
         ui.Button(c, "ebbar", x, y, ww, hh, null); box.Add(x); box.Add(y); box.Add(ww); box.Add(hh);
         c.Dot(x + 20, y + hh / 2, 4.5f, Theme.AccentCyan); c.Text(t, x + 34, y + hh / 2 + 5, fs, Theme.InkPrimary, 1, 0, tw + 2);

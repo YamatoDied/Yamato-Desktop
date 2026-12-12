@@ -31,11 +31,15 @@ sealed class Profiles
     public void Snap(Prof p)
     {
         p.Scene = C.Scene; p.Own = C.Own; p.Fit = C.Fit; p.Pal = C.Palette; p.C1 = C.C1; p.C2 = C.C2; p.Glow = C.Glow; p.Style = C.Style; p.Dim = C.Dim;
+        p.ClockLook = C.ClockLook; p.Zoom = C.Zoom; p.Titles = C.Titles; p.VizStyle = C.VizStyle; p.VizPos = C.VizPos; p.VizCol = C.VizCol; p.VizH = C.VizH; p.VizMirror = C.VizMirror; p.Rich = true;
         p.Places = C.Places.ConvertAll(x => x.Copy());
     }
     void Load(Prof p)
     {
         C.Scene = p.Scene == "own" && p.Own != "" ? "own" : Scenes.Find(p.Scene).Key; C.Own = p.Own; C.Fit = p.Fit; C.Palette = p.Pal; C.C1 = p.C1; C.C2 = p.C2; C.Glow = p.Glow; C.Style = p.Style; C.Dim = p.Dim;
+        // what a profile also keeps since 2.2 (an older profile, Rich = false, leaves these as they are)
+        if (p.ClockLook >= 0) C.ClockLook = p.ClockLook; if (p.Zoom >= 0) C.Zoom = p.Zoom; if (p.VizStyle >= 0) C.VizStyle = p.VizStyle; if (p.VizPos >= 0) C.VizPos = p.VizPos; if (p.VizCol >= 0) C.VizCol = p.VizCol; if (p.VizH >= 0) C.VizH = p.VizH;
+        if (p.Rich) { C.Titles = p.Titles; C.VizMirror = p.VizMirror; }
         C.Places.Clear(); C.Places.AddRange(p.Places.ConvertAll(x => x.Copy()));
     }
     /// <summary>the desktop before the first profile is never lost: it becomes "My desktop"</summary>
@@ -71,6 +75,7 @@ sealed class Profiles
             Scene = src.Scene, Own = src.Own, Fit = src.Fit, Pal = src.Pal,
             C1 = src.C1, C2 = src.C2, Glow = src.Glow, Style = src.Style, Dim = src.Dim,
             Game = src.Game, Lock = src.Lock,
+            ClockLook = src.ClockLook, Zoom = src.Zoom, VizStyle = src.VizStyle, VizPos = src.VizPos, VizCol = src.VizCol, VizH = src.VizH, Titles = src.Titles, VizMirror = src.VizMirror, Rich = src.Rich,
             Places = src.Places.ConvertAll(x => x.Copy())
         };
         copy.Apps.AddRange(src.Apps);

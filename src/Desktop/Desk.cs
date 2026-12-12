@@ -74,7 +74,7 @@ sealed partial class Desk
         Widget w = Widget.Get(gone.Shown); string t = gone.Stk != null ? C.T("Стопку прибрано", "The stack is removed") : C.T("Прибрано: ", "Removed: ") + (w == null ? "" : C.En ? w.En : w.Ua), bt = C.T("Повернути", "Undo");
         float fs = 14, tw = c.Measure(t, fs, 1), bw = c.Measure(bt, fs, 2) + 48, hh = 48, ww = tw + bw + 36, x = (v.LW - ww) / 2;
         float wBot = v.WH > 0 ? (v.WY - v.Y + v.WH) / v.Scale : v.LH;
-        float y = wBot - BottomOf(C.DockOn) - hh - 22;
+        float y = wBot - BottomOf(false) - hh - 22;
         double inDur = C.ReducedMotion ? .10 : .18;
         float k = (float)Math.Clamp(Math.Min(age / inDur, (6 - age) / .35), 0, 1); if (age < inDur || age > 5.65) v.Slide = true; c.Alpha = k; if (!C.ReducedMotion) y += (1 - k) * 10;
         Theme.SurfaceL2(c, x, y, ww, hh, hh / 2, a, b, C.LiteGlass, C.Glow); c.Text(t, x + 22, y + 29.5f, fs, Theme.InkPrimary, 1, 0, tw + 2);
@@ -93,7 +93,7 @@ sealed partial class Desk
         c.Alpha = k;
         float fs = 13.5f, tw = c.Measure(tipText, fs, 1), hh = 42, ww = MathF.Min(v.LW - 32, tw + 64), x = (v.LW - ww) / 2;
         float wBot = v.WH > 0 ? (v.WY - v.Y + v.WH) / v.Scale : v.LH;
-        float y = wBot - BottomOf(C.DockOn) - hh - 20 + (C.ReducedMotion ? 0 : (1 - k) * 10);
+        float y = wBot - BottomOf(false) - hh - 20 + (C.ReducedMotion ? 0 : (1 - k) * 10);
         Theme.SurfaceL2(c, x, y, ww, hh, hh / 2, a, b, C.LiteGlass, C.Glow);
         c.Icon(Ico.Bolt, x + 16, y + 12, 16, Theme.AccentCyan);
         c.Text(tipText, x + 38, y + 26, fs, Theme.InkPrimary, 1, 0, ww - 56);

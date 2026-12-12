@@ -228,7 +228,7 @@ static unsafe partial class Test
 
     static int Shell(App app, View v, Target t, string dir)
     {
-        Config c = app.C; c.DockOn = c.BarOn = false;
+        Config c = app.C;
         var ft = new FakeTasks(); c.Places.Clear(); c.Places.Add(new Place { Key = "clock", X = 6, Y = 2, W = 4 }); app.Desk.Arrange();
         Files.Fake(@"C:\Users\u\Music\Мураха - демо.mp3", @"C:\Users\u\Documents\Музей квитки.pdf", @"C:\Users\u\Downloads\ігри-список.txt", @"C:\Users\u\Desktop\Telegram-фото.png", @"C:\Users\u\Documents\Studio-notes.md");
         var center = new View { Id = "center", Mon = v, Scale = v.Scale, W = (int)(660 * v.Scale), H = (int)(540 * v.Scale) };
@@ -254,7 +254,7 @@ static unsafe partial class Test
             string d1 = Path.Combine(root, "s1"); Directory.CreateDirectory(d1);
             File.WriteAllText(Path.Combine(d1, "state.json"), "{\"uiLang\":\"EN\",\"scene\":225,\"ys\":4,\"pn\":{\"b\":1,\"a\":1,\"w\":1},\"daily\":{\"tasks\":[{\"t\":\"Task A\",\"d\":true}]},\"hidden\":{\"heroGroup\":false,\"weather\":false}}");
             var c1 = new Config(); c1.Load(d1);
-            Check(c1.Fresh && c1.En && c1.Scene == "aurora" && c1.Style == 0 && !c1.DockOn && !c1.BarOn && !c1.Onboarded && !c1.IpGeoConsent && !c1.WinKeyOptIn && !c1.AltSpaceOptIn && !c1.CornerTrigger && c1.PaletteHotkey == "Ctrl+Alt+Y" && c1.Tasks.Count == 1 && c1.Done[0] && c1.Places.Exists(p => p.Key == "clock") && c1.Places.Exists(p => p.Key == "wx"), "state.json -> v5 safe defaults & import");
+            Check(c1.Fresh && c1.En && c1.Scene == "aurora" && c1.Style == 0 && !c1.Onboarded && !c1.IpGeoConsent && !c1.WinKeyOptIn && !c1.AltSpaceOptIn && !c1.CornerTrigger && c1.PaletteHotkey == "Ctrl+Alt+Y" && c1.Tasks.Count == 1 && c1.Done[0] && c1.Places.Exists(p => p.Key == "clock") && c1.Places.Exists(p => p.Key == "wx"), "state.json -> v5 safe defaults & import");
             c1.Save();
             var c1r = new Config(); c1r.Load(d1);
             Check(!c1r.Fresh && c1r.Scene == "aurora" && c1r.PaletteHotkey == "Ctrl+Alt+Y" && c1r.SimpleMode && !c1r.Onboarded, "v5 roundtrip after state.json import");
@@ -284,6 +284,15 @@ static unsafe partial class Test
             Check(File.Exists(Path.Combine(d4, "core.backup-v4.json")), "v4 pre-migration backup created");
             var c4r = new Config(); c4r.Load(d4);
             Check(c4r.VizCount == 160 && c4r.VizGain == 250 && c4r.VizAlpha == 100 && c4r.LiteGlass && c4r.ReducedMotion && c4r.CleanDesktop && c4r.IpGeoConsent, "v5 high Viz* bounds & flags roundtrip");
+
+            // 4b. v6 -> v7: the retired dock / top bar and the settings no screen used are dropped, a backup of v6 is kept, the rest stays
+            string d7 = Path.Combine(root, "v6"); Directory.CreateDirectory(d7);
+            File.WriteAllText(Path.Combine(d7, "core.json"), "{\"v\":6,\"scene\":\"ocean\",\"clk\":3,\"zoom\":110,\"music\":false,\"clks\":140,\"vizs\":80,\"dock\":{\"on\":true,\"pins\":[[\"a\",\"App\",\"C:\\\\a.exe\"]]},\"prof\":[{\"id\":\"p\",\"n\":\"P\",\"ck\":2,\"cs\":120,\"zm\":90,\"rich\":true,\"w\":[]}]}");
+            var c7 = new Config(); c7.Load(d7); c7.Save();
+            string j7 = File.ReadAllText(Path.Combine(d7, "core.json"));
+            Check(c7.Scene == "ocean" && c7.ClockLook == 3 && c7.Zoom == 110 && c7.Profs.Count == 1 && c7.Profs[0].ClockLook == 2 && c7.Profs[0].Zoom == 90 && c7.Profs[0].Rich
+                && File.Exists(Path.Combine(d7, "core.backup-v6.json")) && j7.Contains("\"v\":" + Config.Ver) && !j7.Contains("\"dock\"") && !j7.Contains("\"music\"") && !j7.Contains("\"clks\"") && !j7.Contains("\"vizs\"") && !j7.Contains("\"cs\""),
+                "v6 -> v7: dead keys dropped, backup kept, clock / zoom / rich profile kept");
 
             // 5. Corrupt core.json recovery from .bak + quarantine, and double-corrupt protection
             string d5 = Path.Combine(root, "corrupt"); Directory.CreateDirectory(d5);
@@ -345,7 +354,6 @@ static unsafe partial class Test
         // 2. Normal Mode blocks accidental drag; Edit Mode allows drag; Locked blocks drag; Esc exits Edit Mode
         var pc = new Place { Key = "pc", X = 4, Y = 4, W = 2, H = 1 };
         app.C.Places.Add(pc);
-        app.C.DockOn = false;
         desk.Arrange();
         float cx = gNo.Px(pc.X) + 40, cy = gNo.Py(pc.Y) + 40;
         desk.Input(v, Ev.Down, cx, cy, 0);
@@ -462,7 +470,6 @@ static unsafe partial class Test
     {
         Config c = app.C;
         var ft = new FakeTasks();
-        c.DockOn = c.BarOn = false;
         app.Desk.Shell.Close();
         c.Style = 0; c.CleanDesktop = false; c.En = false; app.BgPaused = false; app.Desk.Prof.AutoHold = false;
         c.Places.Clear(); c.Places.AddRange(Array.ConvertAll(defLayout, o => o.Copy()));
@@ -544,11 +551,10 @@ static unsafe partial class Test
         var mon = new View { Id = "m1", W = 1920, H = 1080, WX = 0, WY = 0, WW = 1920, WH = 1032, Hz = 144, Scale = 1, Main = true };
         app.Views.Add(mon);
         var desk = app.Desk = new Desk(app);
-        app.C.DockOn = false; app.C.BarOn = false;
         Files.Fake(@"C:\Users\u\Documents\Studio-notes.md", @"C:\Users\u\Desktop\Telegram-фото.png");
 
         // 1. Defaults stay untouched and Command Center opens cleanly without Dock or Top Bar
-        Check(!app.C.DockOn && !app.C.BarOn && !app.C.WinKeyOptIn && !app.C.AltSpaceOptIn && !app.C.CornerTrigger && app.C.PaletteHotkey == "Ctrl+Alt+Y", "Stage 5 safe defaults intact");
+        Check(!app.C.WinKeyOptIn && !app.C.AltSpaceOptIn && !app.C.CornerTrigger && app.C.PaletteHotkey == "Ctrl+Alt+Y", "Stage 5 safe defaults intact");
 
         desk.Command("quickpanel");
         var qpSize = QuickPanel.PlaceView(mon);
@@ -676,7 +682,7 @@ static unsafe partial class Test
         Panel panel = desk.Panel;
 
         // 1. Default Home page & SimpleMode
-        Check(panel.Page == "home" && app.C.SimpleMode && !app.C.DockOn && !app.C.BarOn && !app.C.IpGeoConsent, "Panel defaults to Home + SimpleMode + safe defaults");
+        Check(panel.Page == "home" && app.C.SimpleMode && !app.C.IpGeoConsent, "Panel defaults to Home + SimpleMode + safe defaults");
 
         // 2. Settings Search across UA/EN/keywords + miss
         var hLite = panel.SearchSettings("lite");
@@ -735,13 +741,20 @@ static unsafe partial class Test
         desk.Prof.Go(copy);
         Check(desk.Prof.History.Count >= 2 && desk.Prof.History[0].ProfileName == copy.Name && !desk.Prof.History[0].Auto, "Profiles.Go records SwitchEvent into History");
 
+        // 7b. a profile keeps the clock look, widget size, spectrum and names: switching away and back brings them back
+        app.C.ClockLook = 4; app.C.Zoom = 115; app.C.VizStyle = 3; app.C.Titles = true;
+        desk.Prof.Go(orig);
+        app.C.ClockLook = 1; app.C.Zoom = 90; app.C.VizStyle = 0; app.C.Titles = false;
+        desk.Prof.Go(copy);
+        Check(app.C.ClockLook == 4 && app.C.Zoom == 115 && app.C.VizStyle == 3 && app.C.Titles, "Profiles keep clock look, zoom, spectrum and titles");
+
         // 8. Config.ResetDefaults preserves personal Tasks/Rems/Note and restores safe v5 defaults
         app.C.Tasks.Add("Keep task"); app.C.Done.Add(false);
         app.C.Rems.Add(new Rem { T = "Keep rem", D = "2026-12-10" });
         app.C.Note = "Keep note";
-        app.C.DockOn = true; app.C.BarOn = true; app.C.WinKeyOptIn = true; app.C.AltSpaceOptIn = true; app.C.CornerTrigger = true; app.C.IpGeoConsent = true;
+        app.C.WinKeyOptIn = true; app.C.AltSpaceOptIn = true; app.C.CornerTrigger = true; app.C.IpGeoConsent = true;
         app.C.ResetDefaults();
-        Check(!app.C.DockOn && !app.C.BarOn && !app.C.WinKeyOptIn && !app.C.AltSpaceOptIn && !app.C.CornerTrigger && !app.C.IpGeoConsent
+        Check(!app.C.WinKeyOptIn && !app.C.AltSpaceOptIn && !app.C.CornerTrigger && !app.C.IpGeoConsent
             && app.C.PaletteHotkey == "Ctrl+Alt+Y" && app.C.Scene == "glass" && app.C.Places.Count == 0
             && app.C.Tasks.Count == 1 && app.C.Rems.Count == 1 && app.C.Note == "Keep note", "Config.ResetDefaults restores safe v5 defaults and keeps user notes/tasks");
 
@@ -830,14 +843,13 @@ static unsafe partial class Test
         app.C.WCity = "SECRET_CITY_KYIV";
         app.C.Own = @"C:\Users\secret\Pictures\SECRET_PHOTO.png";
         app.C.Scene = "own";
-        app.C.Pins.Add(new Pin { Name = "SECRET_APP", Path = @"C:\SecretFolder\SECRET_EXE.exe" });
-        string snap = Diagnostics.BuildSnapshot(app);
+        app.C.Profs.Add(new Prof { Id = "sx", Name = "SECRET_APP" }); app.C.Profs[^1].Apps.Add(("secret_exe.exe", "SECRET_EXE"));        string snap = Diagnostics.BuildSnapshot(app);
         Check(snap.Contains("Yamato Desktop " + AppInfo.Full) &&snap.Contains("Scene: <custom>")
             && !snap.Contains("SECRET_NOTE_42") && !snap.Contains("SECRET_TASK_99")
             && !snap.Contains("SECRET_REM_77") && !snap.Contains("SECRET_CITY_KYIV")
             && !snap.Contains("SECRET_PHOTO") && !snap.Contains("SECRET_APP") && !snap.Contains("SECRET_EXE"),
-            "Diagnostics.BuildSnapshot excludes notes, tasks, reminders, city, media paths, and pins");
-        app.C.Scene = "glass"; app.C.Own = "";
+            "Diagnostics.BuildSnapshot excludes notes, tasks, reminders, city, media paths, profile names and programs");
+        app.C.Scene = "glass"; app.C.Own = ""; app.C.Profs.RemoveAll(x => x.Id == "sx");
 
         // 7. Diagnostics.WriteReport writes scrubbed crash report & caps rotated files at 5
         string diagDir = Path.Combine(Path.GetTempPath(), "yamato-diag-test-" + Guid.NewGuid().ToString("N"));

@@ -143,7 +143,7 @@ sealed partial class Panel
             c.Icon(m.ico, 26, y + 9, 18, on ? Theme.AccentCyan : Col.Mix(Theme.InkMuted, Theme.InkSecondary, h));
             c.Text(m.n, 54, y + 23, 13.5f, on ? Theme.InkPrimary : Col.Mix(Theme.InkSecondary, Theme.InkPrimary, h), on ? 2 : 1, 0, 140); y += 40;
         }
-        string verText = app.SafeMode ? "Safe Mode" : "v6 · " + (C.LiteGlass ? "Lite" : "Graphite");
+        string verText = app.SafeMode ? "Safe Mode" : C.LiteGlass ? T("Легке скло", "Lite Glass") : "Yamato Graphite";
         c.Rect(14, PH - 42, 188, 28, 7, app.SafeMode ? Col.A(Theme.StatusWarn, .16f) : Theme.BgSurfaceCard);
         c.Text(verText, 108, PH - 24, 11.5f, app.SafeMode ? Theme.StatusWarn : Theme.InkMuted, app.SafeMode ? 2 : 1, 1, 172);
 

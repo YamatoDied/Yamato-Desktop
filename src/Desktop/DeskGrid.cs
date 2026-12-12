@@ -17,10 +17,9 @@ sealed partial class Desk
         public float Px(int x) => X + x * St; public float Py(int y) => Y + y * St;
     }
     public static float Zoom = 1;   // Config.Zoom: the widgets bigger or smaller than the usual
-    public static bool DockSpace;
-    const float Side = 26, Top = 26, BottomNoDock = 26, BottomDock = 84;   // free edges of the screen
-    public static float BottomOf(bool dockOn) => BottomNoDock;
-    public static Grid GridOf(View v) => GridOf(v, DockSpace);
+    const float Side = 26, Top = 26, Bottom = 26;   // free edges of the screen
+    public static float BottomOf(bool dockOn) => Bottom;   // the dock of 2.0 is gone: the bottom edge is the same either way (the argument stays for old callers)
+    public static Grid GridOf(View v) => GridOf(v, false);
     public static Grid GridOf(View v, bool dockOn)
     {
         bool hasWork = v.WW > 0 && v.WH > 0;
@@ -34,7 +33,7 @@ sealed partial class Desk
         g.Sx = Math.Max(2 * K, (int)((uw + Gap) / g.St)); g.Sy = Math.Max(2 * K, (int)((uh + Gap) / g.St)); g.Nx = g.Sx / K; g.Ny = g.Sy / K;
         g.X = wLeft + (wW - (g.Sx * g.St - Gap)) / 2; g.Y = wTop + Top + (uh - (g.Sy * g.St - Gap)) / 2; return g;
     }
-    Grid GridFor(View v) { DockSpace = C.DockOn; return GridOf(v, C.DockOn); }
+    Grid GridFor(View v) => GridOf(v, false);
     static float Len(in Grid g, int n) => n * (g.S + Gap) - Gap;
     View ViewOf(Place p) { foreach (View v in App.Views) if (v.Id == p.Mon) return v; foreach (View v in App.Views) if (v.Main) return v; return App.Views.Count > 0 ? App.Views[0] : null; }
     bool Free(View v, in Grid g, int x, int y, int w, int h, Place not)
