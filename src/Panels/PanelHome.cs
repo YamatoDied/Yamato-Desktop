@@ -12,44 +12,12 @@ sealed partial class Panel
         app.Save();
     }
 
+    /// <summary>a ready set put straight onto the desktop of now (the first run, the reset): 0 Everyday, 1 Focus, 2 Minimal, 3 Games ... (Profiles.Sets)</summary>
     public void ApplyPreset(int preset)
     {
-        C.Own = ""; C.Fit = 0; C.Style = 0; C.CleanDesktop = false;
-        C.Places.Clear();
-        switch (preset)
-        {
-            case 1:
-                C.Scene = "aurora"; C.Dim = 15; C.Palette = "mono";
-                C.Places.AddRange(desk.Lay(new[] { ("clock", 4, 1), ("tasks", 2, 1), ("rem", 2, 1), ("timer", 1, 1), ("act", 1, 1) }));
-                break;
-            case 2:
-                C.Scene = "glass"; C.Dim = 0; C.Palette = "scene";
-                C.Places.AddRange(desk.Lay(new[] { ("clock", 4, 1) }));
-                break;
-            case 3:
-                C.Scene = "synth"; C.Dim = 10; C.Palette = "scene"; C.PcDetail = 2;
-                C.Places.AddRange(desk.Lay(new[] { ("clock", 4, 1), ("pc", 3, 2), ("now", 2, 1) }));
-                break;
-            default:
-                C.Scene = "glass"; C.Dim = 0; C.Palette = "scene";
-                C.Places.AddRange(desk.Lay(new[] { ("clock", 4, 1), ("now", 2, 1), ("pc", 1, 1), ("cal", 1, 1), ("wx", 1, 1) }));
-                break;
-        }
-        desk.Arrange();
-        app.Save();
-        app.Animate(.5);
+        desk.Prof.Put(Profiles.Sets[Math.Clamp(preset, 0, Profiles.Sets.Length - 1)]);
         if (View != null) View.Dirty = true;
     }
-
-    int CurrentPreset()
-    {
-        if (C.Scene == "synth" && C.Places.Exists(p => p.Key == "pc" && p.W >= 3)) return 3;
-        if (C.Scene == "aurora" && C.Dim == 15 && C.Places.Exists(p => p.Key == "tasks")) return 1;
-        if (C.Scene == "glass" && C.Places.Count == 1 && C.Places[0].Key == "clock") return 2;
-        if (C.Scene == "glass" && C.Places.Exists(p => p.Key == "now") && C.Places.Exists(p => p.Key == "wx")) return 0;
-        return -1;
-    }
-
     float HomePage()
     {
         float y = 70 - scroll; bool made = false;
@@ -79,30 +47,9 @@ sealed partial class Panel
         Theme.Button(c, ui, "hmedit", X0 + WW - ebw - 14, y + 33, ebw, 38, editTxt, () => { Close(); desk.Command("edit"); }, Ico.Pen, primary: true);
         y += hh + 18;
 
-        // 3 Quick Presets
-        Head(T("ШВИДКІ ПРЕСЕТИ YAMATO", "QUICK YAMATO PRESETS"), ref y);
-        int curPre = CurrentPreset();
-        var presets = new (string title, string sub)[]
-        {
-            (T("Баланс", "Balance"), T("Скло · 5 віджетів", "Glass · 5 widgets")),
-            (T("Продуктивність", "Productivity"), T("Фокус · Задачі · Таймер", "Focus · Tasks · Timer")),
-            (T("Мінімал", "Minimal"), T("Лише сцена й годинник", "Scene & clock only")),
-            (T("Ігри + Моніторинг", "Gaming + Monitor"), T("ПК 3×2 · CPU/GPU/VRAM/Мережа", "PC 3×2 · CPU/GPU/VRAM/Net")),
-        };
-        float pw = (WW - 12) / 2, ph = 66;
-        for (int i = 0; i < 4; i++)
-        {
-            int idx = i; bool on = curPre == i;
-            float px = X0 + (i % 2) * (pw + 12);
-            float py = y + (i / 2) * (ph + 10);
-            float hv = ui.Button(c, "hmpre" + i, px, py, pw, ph, () => ApplyPreset(idx));
-            c.Rect(px, py, pw, ph, Theme.RadiusRow, on ? Theme.AccentCyanSoft : Col.Mix(Theme.BgElevated, Theme.BgSurfaceHover, hv * .6f));
-            c.Line(px, py, pw, ph, Theme.RadiusRow, on ? 1.5f : 1, on ? Theme.AccentCyan : Theme.BorderHairline);
-            c.Text(presets[i].title, px + 16, py + 28, 14.5f, Theme.InkPrimary, 2, 0, pw - 32);
-            c.Text(presets[i].sub, px + 16, py + 49, 12, on ? Theme.AccentCyan : Theme.InkSecondary, 1, 0, pw - 32);
-        }
-        y += (ph + 10) * 2 + 8;
-
+        // the ready sets: one click switches the whole desktop (and the desktop of now stays, "Undo" brings it back at once)
+        Head(T("НАБОРИ", "SETS"), ref y);
+        y = SetGrid(y, "hmset", ref made);
         // Core toggles
         Head(T("ОСНОВНІ ПАРАМЕТРИ", "CORE SETTINGS"), ref y);
         bool win = OperatingSystem.IsWindows();
@@ -136,7 +83,7 @@ sealed partial class Panel
         Chip("rst", resetSure ? T("Точно скинути?", "Confirm reset?") : T("Скинути до стандартних", "Reset defaults"), null, rx, y, resetSure, () =>
         {
             if (!resetSure) { resetSure = true; return; }
-            resetSure = false; C.ResetDefaults(); ApplyPreset(0); ApplyHotkeys();
+            resetSure = false; desk.Remember("Налаштування скинуто", "Settings reset"); C.ResetDefaults(); ApplyPreset(0); ApplyHotkeys();
         });
         string onbTxt = T("Знайомство (Onboarding)", "Run onboarding");
         float ow = c.Measure(onbTxt, 13, 2) + 32;
@@ -146,6 +93,24 @@ sealed partial class Panel
         return y + 46;
     }
 
+    /// <summary>the six ready sets as cards (scene picture, name, what is in it); the one on now is marked. A click: Profiles.ApplySet</summary>
+    float SetGrid(float y, string idp, ref bool made)
+    {
+        var sets = Profiles.Sets; float tw = (WW - 24) / 3, th = 142; string cur = desk.Prof.Cur?.Tp ?? "";
+        for (int i = 0; i < sets.Length; i++)
+        {
+            var s = sets[i]; string id = s.Id; bool on = cur == id; float x = X0 + i % 3 * (tw + 12), ty = y + i / 3 * (th + 12);
+            float h = ui.Button(c, idp + id, x, ty, tw, th, () => { desk.Prof.ApplySet(id); if (View != null) View.Dirty = true; });
+            c.Rect(x, ty, tw, th, Theme.RadiusPanel, on ? Theme.AccentCyanSoft : Col.Mix(Theme.BgElevated, Theme.BgSurfaceHover, h * .6f));
+            c.Line(x, ty, tw, th, Theme.RadiusPanel, on ? 1.5f : 1, on ? Theme.AccentCyan : h > 0 ? Theme.BorderSubtle : Theme.BorderHairline);
+            Pic(s.Scene, x + 10, ty + 10, tw - 20, 58, Theme.RadiusCard, ref made);
+            c.Dot(x + 28, ty + 60, 14, Theme.BgVoid); c.Icon(Profiles.IcoOf(s.Ico), x + 20, ty + 52, 16, on ? Theme.AccentCyan : Theme.InkPrimary);
+            if (on) c.Icon(Ico.Check, x + tw - 32, ty + 16, 16, Theme.AccentCyan);
+            c.Text(C.En ? s.En : s.Ua, x + 12, ty + 92, 14.5f, Theme.InkPrimary, 2, 0, tw - 24);
+            float ly = ty + 112; int n = 0; foreach (string l in Note.Wrap(c, C.En ? s.SubEn : s.SubUa, 11.5f, tw - 24)) { if (n++ == 2) break; c.Text(l, x + 12, ly, 11.5f, on ? Theme.AccentCyan : Theme.InkSecondary, 1, 0, tw - 24); ly += 15; }
+        }
+        return y + (sets.Length + 2) / 3 * (th + 12) + 6;
+    }
     float DrawBanner(float y, uint col, string msg, string btnText, Action onClick)
     {
         c.Rect(X0, y, WW, 44, Theme.RadiusRow, Col.A(col, .16f));
@@ -288,24 +253,8 @@ sealed partial class Panel
         c.Icon(Ico.Plus, X0 + 16, y + 13, 20, Theme.AccentCyan);
         c.Text(T("Зберегти поточний стіл як новий профіль", "Save current desktop as new profile"), X0 + 46, y + 28, 14.5f, Theme.InkPrimary, 2); y += 60;
 
-        var tpl = Array.FindAll(Profiles.Tpl, t => !C.Profs.Exists(p => p.Tp == t.id));
-        if (tpl.Length > 0)
-        {
-            Head(T("Готові шаблони профілів", "Ready profile templates"), ref y);
-            float tw = (WW - 12) / 2;
-            for (int i = 0; i < tpl.Length; i++)
-            {
-                var t = tpl[i]; string id = t.id; float x = X0 + i % 2 * (tw + 12), ty = y + i / 2 * 92;
-                float h = ui.Button(c, "pt" + id, x, ty, tw, 82, () => { pf.FromTpl(id); View.Dirty = true; });
-                c.Rect(x, ty, tw, 82, Theme.RadiusPanel, Col.Mix(Theme.BgElevated, Theme.BgSurfaceHover, h * .6f));
-                c.Line(x, ty, tw, 82, Theme.RadiusPanel, 1, h > 0 ? Theme.BorderSubtle : Theme.BorderHairline);
-                Pic(t.scene, x + 10, ty + 10, 110, 62, Theme.RadiusCard, ref made); c.Dot(x + 112, ty + 66, 13, Theme.BgVoid); c.Icon(Profiles.IcoOf(t.ico), x + 104, ty + 58, 16, Theme.InkPrimary);
-                c.Text(C.En ? t.en : t.ua, x + 134, ty + 32, 15, Theme.InkPrimary, 2); var nt = tplNote[id]; float ly = ty + 51;
-                foreach (string l in Note.Wrap(c, C.En ? nt.en : nt.ua, 12, tw - 146)) { if (ly > ty + 72) break; c.Text(l, x + 134, ly, 12, Theme.InkSecondary, 1); ly += 16; }
-            }
-            y += (tpl.Length + 1) / 2 * 92 + 8;
-        }
-
+        Head(T("Готові набори", "Ready sets"), ref y);
+        y = SetGrid(y, "pt", ref made);
         Head(T("Журнал останніх перемикань", "Recent switch log"), ref y);
         if (pf.History.Count == 0)
         {
@@ -417,7 +366,7 @@ sealed partial class Panel
             Theme.Button(c, ui, "sysrst", X0 + 232, y + 6, 210, 42, resetSure ? T("Точно скинути?", "Confirm reset?") : T("Скинути налаштування", "Reset defaults"), () =>
             {
                 if (!resetSure) { resetSure = true; return; }
-                resetSure = false; C.ResetDefaults(); ApplyPreset(0); ApplyHotkeys();
+                resetSure = false; desk.Remember("Налаштування скинуто", "Settings reset"); C.ResetDefaults(); ApplyPreset(0); ApplyHotkeys();
             });
             c.Text(GL.Str(GL.RENDERER).Split('/')[0], X0 + 456, y + 31, 12, Theme.InkMuted, 1, 0, WW - 460);
         }

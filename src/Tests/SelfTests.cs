@@ -176,9 +176,9 @@ static unsafe partial class Test
           {
               var hv = new View { Id = "th", W = hs.Item1, H = hs.Item2, WW = hs.Item1, WH = hs.Item2 - 48, Scale = hs.Item3, Main = true, Wnd = 1 };
               app.Views[0] = hv; t.Fit(hs.Item1, hs.Item2);
-              foreach (string pid in new[] { "def", "calm", "monitor" })
+              foreach (string pid in new[] { "def", "minimal", "monitor" })
               {
-                  c.Places.Clear(); c.Places.AddRange(app.Desk.Lay(pid == "def" ? new[] { ("clock", 4, 1), ("pc", 2, 2), ("now", 2, 1), ("tasks", 2, 1) } : Array.Find(Profiles.Tpl, x => x.id == pid).wid));
+                  c.Places.Clear(); c.Places.AddRange(app.Desk.Lay(pid == "def" ? new[] { ("clock", 4, 1), ("pc", 2, 2), ("now", 2, 1), ("tasks", 2, 1) } : Profiles.SetOf(pid).Wid));
                   app.Desk.Arrange(); hv.Dirty = true; app.Frame(hv, app.Now, true, t.Fb); System.Threading.Thread.Sleep(900);
                   for (int i = 0; i < 3; i++) { hv.Dirty = true; app.Frame(hv, app.Now, true, t.Fb); }
                   GL.BindFramebuffer(GL.FRAMEBUFFER, t.Fb); Save(Path.Combine(dir, $"horizon-{pid}-{hs.Item1}x{hs.Item2}-{hs.Item3:0.#}.png"), hs.Item1, hs.Item2);
@@ -206,8 +206,8 @@ static unsafe partial class Test
         c.Style = 0;
         // profiles: a ready one is made from the desktop of now, switching back gives the widgets back
         { c.Places.Clear(); c.Places.AddRange(Array.ConvertAll(all[0], o => o.Copy())); int was = c.Places.Count; c.Profs.Clear(); c.ProfCur = c.ProfBack = ""; var pf = app.Desk.Prof;
-          Prof g = pf.FromTpl("game"); Ok2(c.Profs.Count == 2 && c.ProfCur == g.Id && c.Style == 0 && c.Scene == "synth" && c.Places.Count == 4, "profile from a template", ref bad);
-          pf.Go(c.Profs[0]); Ok2(c.Places.Count == was && c.Style == 0, "profile: back to my desktop", ref bad); pf.FromTpl("work"); pf.Go(c.Profs[0]); g.Apps.Add(("obs64.exe", "OBS Studio")); }
+          Prof g = pf.ApplySet("game"); Ok2(c.Profs.Count == 2 && c.ProfCur == g.Id && c.Style == 0 && c.Scene == "synth" && c.Places.Count == 4, "profile from a template", ref bad);
+          pf.Go(c.Profs[0]); Ok2(c.Places.Count == was && c.Style == 0, "profile: back to my desktop", ref bad); pf.ApplySet("focus"); pf.Go(c.Profs[0]); g.Apps.Add(("obs64.exe", "OBS Studio")); }
         Mem("desktop"); bad += Shell(app, v, t, dir);
         bad += Stage5Shots(app, v, t, dir, all[0]);
         var q = new View { Id = "panel", W = 1410, H = 960, Scale = 1.5f }; app.Desk.Panel.View = q; t.Fit(q.W, q.H);
@@ -715,7 +715,7 @@ static unsafe partial class Test
         panel.ApplyPreset(1);
         Check(app.C.Scene == "aurora" && app.C.Dim == 15 && app.C.Palette == "mono" && app.C.Places.Count == 5 && app.C.Places.Exists(x => x.Key == "tasks"), "ApplyPreset(1) sets Productivity layout (5 widgets)");
         panel.ApplyPreset(2);
-        Check(app.C.Scene == "glass" && app.C.Dim == 0 && app.C.Places.Count == 1 && app.C.Places[0].Key == "clock", "ApplyPreset(2) sets Minimal layout (clock only)");
+        Check(app.C.Scene == "ridges" && app.C.Places.Count == 1 && app.C.Places[0].Key == "clock" && app.C.Places[0].H == 2, "ApplyPreset(2) sets Minimal layout (a big clock only)");
         panel.ApplyPreset(3);
         Check(app.C.Scene == "synth" && app.C.PcDetail == 2 && app.C.Places.Exists(x => x.Key == "pc" && x.W == 3 && x.H == 2), "ApplyPreset(3) sets Gaming + Monitor layout (PC 3x2 + Detail=2)");
 
@@ -746,7 +746,7 @@ static unsafe partial class Test
 
         // 7. Profiles.Duplicate deep copy + Switch History log
         panel.ApplyPreset(0);
-        Prof orig = desk.Prof.FromTpl("work");
+        Prof orig = desk.Prof.ApplySet("focus");
         orig.Apps.Add(("code.exe", "VS Code"));
         Prof copy = desk.Prof.Duplicate(orig);
         copy.Places.Clear();
@@ -760,6 +760,24 @@ static unsafe partial class Test
         app.C.ClockLook = 1; app.C.Zoom = 90; app.C.VizStyle = 0; app.C.Titles = false;
         desk.Prof.Go(copy);
         Check(app.C.ClockLook == 4 && app.C.Zoom == 115 && app.C.VizStyle == 3 && app.C.Titles, "Profiles keep clock look, zoom, spectrum and titles");
+
+        // 7c. the ready sets: applying one keeps the desktop of now as a set, applying it again switches to the same set, Undo brings everything back
+        {
+            app.C.Profs.Clear(); app.C.ProfCur = app.C.ProfBack = ""; panel.ApplyPreset(0); int w0 = app.C.Places.Count; string sc0 = app.C.Scene;
+            Prof mu = desk.Prof.ApplySet("music");
+            bool made = mu != null && app.C.Profs.Count == 2 && app.C.ProfCur == mu.Id && app.C.Scene == "waves" && app.C.Places.Exists(x => x.Key == "now" && x.W == 2 && x.H == 2) && desk.CanUndo;
+            Prof again = desk.Prof.ApplySet("music");
+            bool same = again == mu && app.C.Profs.Count == 2;
+            desk.UndoLast();
+            Check(made && same && app.C.Profs.Count == 0 && app.C.ProfCur == "" && app.C.Scene == sc0 && app.C.Places.Count == w0 && !desk.CanUndo, "Sets: applied as their own set, the desktop of now kept, Undo restores it");
+            bool ids = true; foreach (var s in Profiles.Sets) if (Profiles.SetOf(s.Id) != s || Array.Exists(s.Wid, x => Widget.Get(x.k) == null) || global::Yamato.Scenes.Find(s.Scene).Key != s.Scene) ids = false;
+            Check(ids && Profiles.Sets.Length == 6, "Sets: 6 sets, every widget and scene exists");
+            Prof mset = desk.Prof.ApplySet("monitor"); desk.Prof.Go(app.C.Profs[0]); int n0 = app.C.Profs.Count;
+            desk.Prof.Remove(mset); bool gone = app.C.Profs.Count == n0 - 1; desk.UndoLast();
+            Place first = app.C.Places[0]; string fk = first.Key; desk.Remove(first); bool rm = !app.C.Places.Exists(x => x.Key == fk); desk.UndoLast();
+            Check(gone && app.C.Profs.Exists(x => x.Id == mset.Id) && rm && app.C.Places.Exists(x => x.Key == fk), "Undo: a deleted set and a removed widget come back");
+            app.C.Profs.Clear(); app.C.ProfCur = app.C.ProfBack = "";
+        }
 
         // 8. Config.ResetDefaults preserves personal Tasks/Rems/Note and restores safe v5 defaults
         app.C.Tasks.Add("Keep task"); app.C.Done.Add(false);

@@ -20,19 +20,33 @@ sealed partial class Desk
     public bool Moving(View v) => drag != null || resizing != null || v.Slide || v.Ui != null && v.Ui.Moving || v == Panel.View && Panel.Moving || v == Shell.Center && Shell.CenterMoving;
 
     /* ------------------------------------------------ remove with "undo", the settings of a widget, the "more" card ------------------------------------------------ */
-    Place gone; int goneAt; double goneT = -100; View goneV;
-    /// <summary>the widget goes; for 6 seconds a pill at the bottom can bring it back</summary>
+    /// <summary>"undo" for every change that takes something away: a widget or a stack removed, a set applied, a set deleted, the settings reset.
+    /// The whole desktop (widgets, wallpaper, look) and the list of sets are kept for 8 seconds; the pill at the bottom of the screen (and the bar in the settings) brings them back</summary>
+    sealed class UndoSnap { public string Ua, En; public Prof Look; public List<Prof> Profs; public string Cur, Back; public double T; public View V; }
+    UndoSnap undo; public const double UndoSec = 8;
+    public bool CanUndo => undo != null && App.Now - undo.T <= UndoSec;
+    public string UndoText => undo == null ? "" : C.T(undo.Ua, undo.En);
+    /// <summary>keep the desktop as it is now, before a change the user may want to take back</summary>
+    public void Remember(string ua, string en, View v = null)
+    {
+        var look = new Prof(); Prof.Snap(look);
+        undo = new UndoSnap { Ua = ua, En = en, Look = look, Profs = new List<Prof>(C.Profs), Cur = C.ProfCur, Back = C.ProfBack, T = App.Now, V = v };
+        App.Animate(.4); App.Changed();
+    }
+    /// <summary>bring back the desktop kept by Remember</summary>
+    public void UndoLast()
+    {
+        UndoSnap u = undo; undo = null; if (u == null) return;
+        BeginSwap(); C.Profs.Clear(); C.Profs.AddRange(u.Profs); C.ProfCur = u.Cur; C.ProfBack = u.Back; Prof.Restore(u.Look);
+        Arrange(); EndSwap(); App.Save(); App.Animate(.8); App.Changed(); if (Panel.View != null) Panel.View.Dirty = true;
+    }
+    /// <summary>the widget goes; for 8 seconds a pill at the bottom can bring it back</summary>
     public void Remove(Place p)
     {
-        int i = C.Places.IndexOf(p); if (i < 0) return; goneV = ViewOf(p); C.Places.RemoveAt(i); gone = p; goneAt = i; goneT = App.Now; if (peek == p) peek = null; App.Save(); App.Animate(.4);
-    }
-    void Undo()
-    {
-        Place p = gone; gone = null; if (p == null) return; View v = ViewOf(p); if (v == null) return; Grid g = GridFor(v);
-        if (!Free(v, g, p.X, p.Y, p.W, p.H, p)) { if (Near(v, p.X, p.Y, p.W, p.H, p, out int x, out int y)) { p.X = x; p.Y = y; } else return; }
-        C.Places.Insert(Math.Min(goneAt, C.Places.Count), p); spots.Remove(p); App.Save(); App.Animate(.6);
-    }
-    /// <summary>the settings open on the page of this widget</summary>
+        int i = C.Places.IndexOf(p); if (i < 0) return; Widget w = Widget.Get(p.Shown);
+        if (p.Stk != null) Remember("Стопку прибрано", "The stack is removed", ViewOf(p)); else Remember("Прибрано: " + (w?.Ua ?? p.Key), "Removed: " + (w?.En ?? p.Key), ViewOf(p));
+        C.Places.RemoveAt(i); if (peek == p) peek = null; App.Save(); App.Animate(.4);
+    }    /// <summary>the settings open on the page of this widget</summary>
     public void Settings(Place p)
     {
         peek = null; menu = null; string k = p.Shown;
@@ -70,21 +84,20 @@ sealed partial class Desk
     /// <summary>the pill "Removed · Undo" at the bottom of the screen</summary>
     void Toast(View v, Canvas c, uint a, uint b)
     {
-        double age = App.Now - goneT; if (gone == null || age > 6) return; View on = goneV != null && App.Views.Contains(goneV) ? goneV : App.Views.Find(q => q.Main); if (on != v) return;
-        Widget w = Widget.Get(gone.Shown); string t = gone.Stk != null ? C.T("Стопку прибрано", "The stack is removed") : C.T("Прибрано: ", "Removed: ") + (w == null ? "" : C.En ? w.En : w.Ua), bt = C.T("Повернути", "Undo");
+        if (undo == null) return; double age = App.Now - undo.T; if (age > UndoSec) return; View on = undo.V != null && App.Views.Contains(undo.V) ? undo.V : App.Views.Find(q => q.Main) ?? (App.Views.Count > 0 ? App.Views[0] : null); if (on != v) return;
+        string t = UndoText, bt = C.T("Скасувати", "Undo");
         float fs = 14, tw = c.Measure(t, fs, 1), bw = c.Measure(bt, fs, 2) + 48, hh = 48, ww = tw + bw + 36, x = (v.LW - ww) / 2;
         float wBot = v.WH > 0 ? (v.WY - v.Y + v.WH) / v.Scale : v.LH;
         float y = wBot - BottomOf(false) - hh - 22;
         double inDur = C.ReducedMotion ? .10 : .18;
-        float k = (float)Math.Clamp(Math.Min(age / inDur, (6 - age) / .35), 0, 1); if (age < inDur || age > 5.65) v.Slide = true; c.Alpha = k; if (!C.ReducedMotion) y += (1 - k) * 10;
+        float k = (float)Math.Clamp(Math.Min(age / inDur, (UndoSec - age) / .35), 0, 1); if (age < inDur || age > UndoSec - .35) v.Slide = true; c.Alpha = k; if (!C.ReducedMotion) y += (1 - k) * 10;
         Theme.SurfaceL2(c, x, y, ww, hh, hh / 2, a, b, C.LiteGlass, C.Glow); c.Text(t, x + 22, y + 29.5f, fs, Theme.InkPrimary, 1, 0, tw + 2);
-        uint fill = Theme.AccentCyan, ink = Theme.InkOn(fill); float bx = x + ww - bw - 6, h = ui.Button(c, "toast_undo", bx, y + 6, bw, hh - 12, () => { Undo(); App.Changed(); });
+        uint fill = Theme.AccentCyan, ink = Theme.InkOn(fill); float bx = x + ww - bw - 6, h = ui.Button(c, "toast_undo", bx, y + 6, bw, hh - 12, () => { UndoLast(); App.Changed(); });
         c.Rect(bx, y + 6, bw, hh - 12, (hh - 12) / 2, Col.A(fill, .88f + h * .12f)); c.Icon(Ico.Undo, bx + 14, y + 15, 18, ink); c.Text(bt, bx + 38, y + 29.5f, fs, ink, 2);
         box.Add(x); box.Add(y); box.Add(ww); box.Add(hh); c.Alpha = 1;
-    }
-    void Tip(View v, Canvas c, uint a, uint b)
+    }    void Tip(View v, Canvas c, uint a, uint b)
     {
-        if (tipText == "" || App.Now >= tipUntil || (gone != null && App.Now - goneT <= 6)) return;
+        if (tipText == "" || App.Now >= tipUntil || CanUndo) return;
         if (!(v.Main || App.Views.Count > 0 && v == App.Views[0])) return;
         double age = App.Now - tipStart, left = tipUntil - App.Now;
         double inDur = C.ReducedMotion ? .10 : .18;
@@ -112,7 +125,7 @@ sealed partial class Desk
     /// <summary>tests: a "more" card open, a widget just removed, one dragged</summary>
     public void TestPose(Place pk, Place gn, Place dr, float ddx = 0, float ddy = 0)
     {
-        View v = App.Views[0]; peek = pk; peekV = v; peekT = App.Now - 1; gone = gn; goneV = v; goneT = gn == null ? -100 : App.Now - 1; drag = dr; dragV = v; dx = ddx; dy = ddy;
+        View v = App.Views[0]; peek = pk; peekV = v; peekT = App.Now - 1; if (gn != null) { Widget gw = Widget.Get(gn.Shown); Remember("Прибрано: " + (gw?.Ua ?? gn.Key), "Removed: " + (gw?.En ?? gn.Key), v); undo.T = App.Now - 1; } else undo = null; drag = dr; dragV = v; dx = ddx; dy = ddy;
     }
 
     /* ------------------------------------------------ the mouse ------------------------------------------------ */
@@ -157,7 +170,7 @@ sealed partial class Desk
                 break;
             case Ev.Down:
                 if (menu != null && Ui.At(x, y) is int i && (i < 0 || Ui.Zones[i].Id[0] != 'm')) { menu = null; App.Animate(); App.Changed(); return; }
-                if (C.CleanDesktop && !editMode) { if (gone != null) { Ui.Press(x, y); App.Animate(); App.Changed(); } return; }
+                if (C.CleanDesktop && !editMode) { if (CanUndo) { Ui.Press(x, y); App.Animate(); App.Changed(); } return; }
                 if (peek != null && !InPeek(x, y) && At(v, x, y) != peek) { peek = null; App.Animate(.3); App.Changed(); }   // a click beside the "more" card closes it
                 px = x; py = y; pressed = true; moved = false;
                 int z = Ui.At(x, y);
@@ -213,7 +226,7 @@ sealed partial class Desk
         Data.Need(keys); App.Own.Pause(App.BgPaused || !App.Views.Exists(v => !v.Covered));
         if (C.CleanDesktop && !editMode)
         {
-            if (gone != null && App.Now - goneT > 5.5) { App.Animate(.6); if (App.Now - goneT > 6.1) { gone = null; App.Changed(); } }
+            if (undo != null && App.Now - undo.T > UndoSec - .5) { App.Animate(.6); if (App.Now - undo.T > UndoSec + .1) { undo = null; App.Changed(); } }
             return;
         }
         int s = DateTime.Now.Second;
@@ -229,7 +242,7 @@ sealed partial class Desk
             }
         }
         if (Data.Fresh) { Data.Fresh = false; App.Changed(); }
-        if (gone != null && App.Now - goneT > 5.5) { App.Animate(.6); if (App.Now - goneT > 6.1) { gone = null; App.Changed(); } }
+        if (undo != null && App.Now - undo.T > UndoSec - .5) { App.Animate(.6); if (App.Now - undo.T > UndoSec + .1) { undo = null; App.Changed(); } }
         // a widget without a card (the big clock) on a light wallpaper gets dark letters
         foreach (Place p in C.Places)
         {

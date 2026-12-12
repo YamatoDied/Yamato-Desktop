@@ -172,7 +172,7 @@ sealed class CommandPalette
                     Group = 2, GroupUa = gu, GroupEn = ge, Title = qi.Name,
                     Sub = qi.Active ? L("Активний профіль", "Active profile") : L("Перемкнути профіль", "Switch desktop profile"),
                     Ico = qi.Icon, Hint = L("Профіль", "Profile"),
-                    Run = () => { if (qi.Existing != null) desk.Prof.Go(qi.Existing); else desk.Prof.FromTpl(qi.TplId); }
+                    Run = () => { if (qi.Existing != null) desk.Prof.Go(qi.Existing); else desk.Prof.ApplySet(qi.TplId); }
                 });
             }
             foreach (var (id, ico, ua, en, keys) in Shell.Pages)

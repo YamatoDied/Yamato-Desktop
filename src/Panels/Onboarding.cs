@@ -82,7 +82,7 @@ sealed partial class Panel
         c.Text("Yamato", CX, 44, 21, Theme.InkPrimary, 3);
         c.Text(AppInfo.Short, CX +c.Measure("Yamato ", 21, 3), 44, 15, Theme.AccentCyan, 2);
 
-        DrawStepPill(CX + 168, 20, 168, 32, "1", T("Мова і пресет", "Language & preset"), onbStep == 1, () => { onbStep = 1; if (View != null) View.Dirty = true; });
+        DrawStepPill(CX + 168, 20, 168, 32, "1", T("Мова і набір", "Language & set"), onbStep == 1, () => { onbStep = 1; if (View != null) View.Dirty = true; });
         c.Rect(CX + 342, 35, 18, 2, 1, Theme.BorderSubtle);
         DrawStepPill(CX + 366, 20, 184, 32, "2", T("Шпалери і запуск", "Wallpapers & launch"), onbStep == 2, NextOnboardStep);
 
@@ -165,8 +165,8 @@ sealed partial class Panel
             float tx = mx + mw + 16, tw = cardW - mw - 46;
             c.Text(cards[idx].tag.ToUpperInvariant(), tx, py + 24, 10, on ? Theme.AccentCyan : Theme.InkMuted, 2, 0, tw - 24, 0.8f);
             if (on) c.Icon(Ico.Check, px + cardW - 30, py + 16, 16, Theme.AccentCyan);
-            c.Text(cards[idx].title, tx, py + 48, 16.5f, Theme.InkPrimary, 3, 0, tw);
-            c.Text(cards[idx].sub, tx, py + 72, 12, Theme.InkSecondary, 1, 0, tw);
+            c.Text(C.En ? Profiles.Sets[idx].En : Profiles.Sets[idx].Ua, tx, py + 48, 16.5f, Theme.InkPrimary, 3, 0, tw);
+            c.Text(C.En ? Profiles.Sets[idx].SubEn : Profiles.Sets[idx].SubUa, tx, py + 72, 12, Theme.InkSecondary, 1, 0, tw);
             c.Text(idx == 3 ? T("Багато даних про CPU/GPU/RAM", "Rich CPU/GPU/RAM live charts") : idx == 0 ? T("Готовий баланс стилю і користі", "Balanced look & daily utility") : idx == 1 ? T("Нічого зайвого для задач", "Focused daily workspace") : T("Максимум простору шпалер", "Maximum wallpaper space"), tx, py + 98, 11.5f, Theme.InkMuted, 1, 0, tw);
         }
 

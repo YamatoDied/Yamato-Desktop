@@ -11,18 +11,26 @@ sealed class Profiles
     public Profiles(App a, Desk d) { app = a; desk = d; }
     string L(string uk, string en) => C.T(uk, en);
 
-    /// <summary>ready profiles: what they put on the desktop</summary>
-    public static readonly (string id, string ua, string en, string ico, string scene, string pal, int style, bool game, (string k, int w, int h)[] wid)[] Tpl =
+    /// <summary>a ready set: a whole desktop made for one purpose (wallpaper, colours, clock look, spectrum, widgets). Applying one never destroys the desktop of now:
+    /// it becomes a set (profile) of its own and the old desktop stays as "My desktop". Clock: Clock.LookUa index; Viz: 0 off .. (Viz.cs); Pc: the PC widget detail, -1 = leave it</summary>
+    public sealed record SetDef(string Id, string Ua, string En, string SubUa, string SubEn, string Ico, string Scene, string Pal, int Dim, int Clock, int Viz, bool Game, int Pc, (string k, int w, int h)[] Wid);
+    public static readonly SetDef[] Sets =
     {
-        ("work", "Робота", "Work", "work", "glass", "scene", 0, false, new[] { ("clock", 4, 1), ("cal", 2, 1), ("tasks", 2, 1), ("rem", 2, 1), ("pc", 2, 1), ("act", 1, 1) }),
-        ("game", "Ігри", "Games", "game", "synth", "scene", 0, true, new[] { ("clock", 3, 1), ("pc", 3, 2), ("bat", 2, 1), ("now", 2, 1) }),
-        ("music", "Музика", "Music", "music", "waves", "scene", 0, false, new[] { ("clock", 4, 1), ("now", 2, 2), ("face", 2, 2) }),
-        ("calm", "Спокій", "Calm", "calm", "aurora", "scene", 0, false, new[] { ("clock", 4, 2), ("wx", 2, 1), ("cal", 1, 1), ("prog", 1, 1) }),
-        // 2.1: the engineering composition: a wide telemetry rail (about 4 blocks) over a dark scene, the scene itself stays in the middle
-        ("monitor", "Моніторинг ПК", "PC monitoring", "work", "blackhole", "scene", 0, false, new[] { ("clock", 3, 1), ("pc", 4, 2), ("bat", 2, 1), ("now", 2, 1), ("act", 2, 1) }),
+        new("daily", "Щоденний", "Everyday", "Годинник, плеєр, календар, погода й задачі", "Clock, player, calendar, weather and tasks",
+            "daily", "glass", "scene", 0, 1, 1, false, -1, new[] { ("clock", 4, 1), ("now", 2, 1), ("cal", 2, 1), ("wx", 2, 1), ("tasks", 2, 1) }),
+        new("focus", "Фокус", "Focus", "Задачі, нагадування й таймер; спокійні кольори, без спектра", "Tasks, reminders and a timer; calm colours, no spectrum",
+            "focus", "aurora", "mono", 15, 2, 0, false, -1, new[] { ("clock", 4, 1), ("tasks", 2, 2), ("rem", 2, 1), ("timer", 1, 1), ("prog", 1, 1) }),
+        new("minimal", "Мінімал", "Minimal", "Лише великий годинник і жива сцена", "Only a big clock and the live scene",
+            "minimal", "ridges", "scene", 10, 2, 0, false, -1, new[] { ("clock", 4, 2) }),
+        new("game", "Ігри", "Games", "Телеметрія ПК і музика; вмикається сам разом із грою", "PC telemetry and music; switches on with a game",
+            "game", "synth", "scene", 10, 5, 1, true, 2, new[] { ("clock", 3, 1), ("pc", 3, 2), ("now", 2, 1), ("bat", 2, 1) }),
+        new("music", "Музика", "Music", "Великий плеєр, спектр і погода", "A big player, the spectrum and the weather",
+            "music", "waves", "scene", 0, 1, 1, false, -1, new[] { ("clock", 4, 1), ("now", 2, 2), ("wx", 2, 1) }),
+        new("monitor", "Моніторинг", "Monitoring", "Широка панель ПК, активність і батареї на темній сцені", "A wide PC panel, activity and batteries on a dark scene",
+            "monitor", "blackhole", "scene", 15, 6, 0, false, 2, new[] { ("clock", 3, 1), ("pc", 4, 2), ("act", 2, 1), ("bat", 2, 1) }),
     };
-    public static string IcoOf(string ic) => ic switch { "work" => Ico.Check, "game" => Ico.Pad, "music" => Ico.Music, "calm" => Ico.Drop, _ => Ico.User };
-
+    public static SetDef SetOf(string id) => Array.Find(Sets, s => s.Id == id);
+    public static string IcoOf(string ic) => ic switch { "work" or "focus" => Ico.Check, "game" => Ico.Pad, "music" => Ico.Music, "calm" or "minimal" => Ico.Drop, "daily" => Ico.Screen, "monitor" => Ico.Chart, _ => Ico.User };
     public Prof Cur => C.Profs.Find(p => p.Id == C.ProfCur);
     public Prof Find(string id) => C.Profs.Find(p => p.Id == id);
     static string NewId() => Guid.NewGuid().ToString("N").Substring(0, 8);
@@ -90,18 +98,33 @@ sealed class Profiles
         Home(); int n = C.Profs.Count + 1; string name; do name = L("Профіль ", "Profile ") + n++; while (C.Profs.Exists(x => x.Name == name));
         var p = new Prof { Id = NewId(), Name = name, Ico = "home" }; Snap(p); C.Profs.Add(p); C.ProfCur = p.Id; C.ProfBack = ""; app.Save(); return p;
     }
-    /// <summary>a ready profile: made and switched on</summary>
-    public Prof FromTpl(string id)
+    /// <summary>put a ready set straight onto the desktop of now (the first run, the reset): no new profile</summary>
+    public void Put(SetDef s)
     {
-        int i = Array.FindIndex(Tpl, t => t.id == id); if (i < 0) return null; var t = Tpl[i];
-        Home(); var p = new Prof { Id = NewId(), Name = C.En ? t.en : t.ua, Ico = t.ico, Tp = t.id, Scene = t.scene, Pal = t.pal, Style = t.style, Game = t.game, C1 = C.C1, C2 = C.C2, Glow = C.Glow, Places = desk.Lay(t.wid) };
-        C.Profs.Add(p); Go(p); return p;
+        if (s == null) return;
+        C.Own = ""; C.Fit = 0; C.Style = 0; C.CleanDesktop = false; C.Scene = s.Scene; C.Dim = s.Dim; C.Palette = s.Pal; C.ClockLook = s.Clock; C.VizStyle = s.Viz; if (s.Pc >= 0) C.PcDetail = s.Pc;
+        C.Places.Clear(); C.Places.AddRange(desk.Lay(s.Wid)); desk.Arrange(); app.Save(); app.Animate(.5);
     }
+    /// <summary>a ready set from the settings, the Command Palette or the Quick Panel: its set (profile) is switched on, made the first time.
+    /// The desktop of now is kept ("My desktop" or its own set) and the change can be taken back with "Undo"</summary>
+    public Prof ApplySet(string id)
+    {
+        SetDef s = SetOf(id); if (s == null) return null;
+        Prof ex = C.Profs.Find(p => p.Tp == id); if (ex != null && ex == Cur) return ex;
+        desk.Remember("Набір: " + s.Ua, "Set: " + s.En);
+        if (ex != null) { Go(ex); return ex; }
+        Home();
+        var n = new Prof { Id = NewId(), Name = C.En ? s.En : s.Ua, Ico = s.Ico, Tp = s.Id, Scene = s.Scene, Pal = s.Pal, Dim = s.Dim, Style = 0, Game = s.Game, C1 = C.C1, C2 = C.C2, Glow = C.Glow,
+            ClockLook = s.Clock, VizStyle = s.Viz, Titles = C.Titles, VizMirror = C.VizMirror, Rich = true, Places = desk.Lay(s.Wid) };
+        C.Profs.Add(n); if (s.Pc >= 0) C.PcDetail = s.Pc; Go(n); return n;
+    }
+    /// <summary>the desktop kept by Desk.Remember comes back</summary>
+    public void Restore(Prof p) => Load(p);
     public void Remove(Prof p)
     {
+        desk.Remember("Набір видалено: " + p.Name, "Set deleted: " + p.Name);
         C.Profs.Remove(p); if (C.ProfCur == p.Id) C.ProfCur = ""; if (C.ProfBack == p.Id) C.ProfBack = ""; if (hot == p.Id) hot = ""; app.Save();
-    }
-    /// <summary>what the switch of a profile says under its name</summary>
+    }    /// <summary>what the switch of a profile says under its name</summary>
     public string Note(Prof p) => p.Id == C.ProfCur ? L("Увімкнено", "On") : p.Apps.Count > 0 ? L("Разом із ", "With ") + p.Apps[0].name + (p.Apps.Count > 1 ? " +" + (p.Apps.Count - 1) : "") : p.Game ? L("Разом із грою", "With a game") : L("Натисни, щоб увімкнути", "Click to switch on");
 
     /* ------------------------------------------------ switching by itself ------------------------------------------------ */
@@ -140,15 +163,15 @@ sealed class Profiles
                 ? (LastAuto ? L("Авто · активний", "Auto · active") : L("Активний", "Active"))
                 : p.Apps.Count > 0 ? L("Авто: ", "Auto: ") + p.Apps[0].name
                 : p.Game ? L("Авто · гра", "Auto · game")
-                : L("Профіль столу", "Desktop profile");
+                : L("Мій набір", "My set");
             list.Add(new QuickItem(p, p.Tp, p.Name, sub, IcoOf(p.Ico), active, autoRule));
         }
-        foreach (var t in Tpl)
+        foreach (SetDef s in Sets)
         {
             if (list.Count >= 5) break;
-            if (usedTpl.Contains(t.id)) continue;
-            string sub = t.game ? L("Авто · гра", "Auto · game") : L("Готовий пресет", "Quick preset");
-            list.Add(new QuickItem(null, t.id, C.En ? t.en : t.ua, sub, IcoOf(t.ico), false, t.game));
+            if (usedTpl.Contains(s.Id)) continue;
+            string sub = s.Game ? L("Набір · авто з грою", "Set · auto with a game") : L("Готовий набір", "Ready set");
+            list.Add(new QuickItem(null, s.Id, C.En ? s.En : s.Ua, sub, IcoOf(s.Ico), false, s.Game));
         }
         return list;
     }

@@ -148,7 +148,7 @@ sealed class QuickPanel
             float hv = ui.Button(c, "qppr" + i, tx, gy, cw, th, () =>
             {
                 if (q.Existing != null) desk.Prof.Go(q.Existing);
-                else desk.Prof.FromTpl(q.TplId);
+                else desk.Prof.ApplySet(q.TplId);
             });
             if (q.Active) { c.Rect(tx + 1, gy + 1, cw - 2, th - 2, Theme.RadiusSlab - 1, Theme.AccentCyanSoft); c.Rect(tx + 8, gy, cw - 16, Theme.DatumTick, 1.5f, Theme.AccentCyan); }
             else if (hv > 0) c.Rect(tx + 1, gy + 1, cw - 2, th - 2, Theme.RadiusSlab - 1, Theme.BgSurfaceHover);

@@ -168,6 +168,7 @@ sealed partial class Panel
         };
         maxScroll = MathF.Max(0, end + scroll - PH + 24); if (scrollTo > maxScroll) scrollTo = maxScroll;
         c.NoClip(); c.Dx = 0;
+        DrawUndoBar();
 
         // Top Content Header (title + inline search + Simple/Expert toggle + Close)
         string title = searchText.Trim() != "" ? T("Пошук", "Search") : page switch { "clock" => T("Годинник", "Clock"), "viz" => T("Звук і спектр", "Sound & visuals"), _ => Array.Find(menu, m => m.id == page).n ?? "Yamato" };
@@ -178,6 +179,16 @@ sealed partial class Panel
         float q = ui.Button(c, "close", PW - 52, 16, 34, 34, Close); c.Dot(PW - 35, 33, 17, Col.Mix(Theme.BgSurfaceSubtle, Theme.BgSurfaceHover, q)); c.Icon(Ico.Close, PW - 44, 24, 18, Theme.InkPrimary);
     }
 
+    /// <summary>a change that took something away (a widget, a set, the reset) can be taken back here for a few seconds, as from the pill on the desktop</summary>
+    void DrawUndoBar()
+    {
+        if (!desk.CanUndo) return;
+        string t = desk.UndoText, bt = T("Скасувати", "Undo"); float bw = Theme.ButtonWidth(c, bt, Ico.Undo), w = MathF.Min(PW - 216 - 48, c.Measure(t, 13, 1) + bw + 44), x = 216 + (PW - 216 - w) / 2, y = PH - 62;
+        c.Rect(x, y, w, 46, 23, Theme.BgElevated); c.Line(x, y, w, 46, 23, 1, Theme.BorderSubtle);
+        c.Text(t, x + 20, y + 28, 13, Theme.InkPrimary, 1, 0, w - bw - 40);
+        Theme.Button(c, ui, "pundo", x + w - bw - 6, y + 6, bw, 34, bt, () => desk.UndoLast(), Ico.Undo, primary: true);
+        View.Dirty = true;
+    }
     void DrawSearchBox(float sx, float sy, float sw, float sh)
     {
         float hv = ui.Button(c, "psearch", sx, sy, sw, sh, () => { searchFocus = true; searchCaret = searchText.Length; });
@@ -363,14 +374,6 @@ sealed partial class Panel
         if (scene != "own" && thumbs.TryGetValue(Scenes.Find(scene).Key, out Target t)) { c.Image(t.Tex, x, y, w, h, r, 0, 1, 1, 0); return; }
         c.Grad(x, y, w, h, r, Col.A(A, .5f), Col.A(B, .5f), 45); if (scene != "own" && !made) { made = true; Thumb(Scenes.Find(scene)); } if (scene != "own") thumbWant = true;
     }
-    static readonly Dictionary<string, (string ua, string en)> tplNote = new()
-    {
-        ["work"] = ("Годинник, календар, задачі, нагадування · фокус", "Clock, calendar, tasks, reminders · focus"),
-        ["game"] = ("Комп’ютер, батареї, музика · вмикається разом із грою", "Computer, batteries, music · switches on with a game"),
-        ["music"] = ("Великий плеєр і циферблат", "A big player and a clock face"),
-        ["calm"] = ("Великий годинник, погода, прогрес дня", "A big clock, the weather, the progress of the day"),
-        ["monitor"] = ("Широка телеметрія ПК, батареї, активність · темна сцена", "A wide PC telemetry rail, batteries, activity · a dark scene"),
-    };
     void Field(float y, float h, string hint) => FieldAt(X0, y, WW, h, hint);
     void FieldAt(float fx, float y, float fw, float h, string hint)
     {
