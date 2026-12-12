@@ -69,7 +69,7 @@ sealed class Shell
 
         CloseCenter();
         var (vx, vy, vw, vh) = kind == "pal" ? CommandPalette.PlaceView(m) : QuickPanel.PlaceView(m);
-        var v = new View { Id = "center-" + kind, Kind = kind, Mon = m, Scale = m.Scale, Hz = m.Hz, X = vx, Y = vy, W = vw, H = vh, Main = false };
+        var v = new View { Id = "center-" + kind, Kind = kind, Mon = m, Scale = kind == "pal" ? CommandPalette.FitScale(m) : QuickPanel.FitScale(m), Hz = m.Hz, X = vx, Y = vy, W = vw, H = vh, Main = false };
         if (!app.P.OpenOver(v)) { desk.Panel.Show(); return; }
         Center = v; Center.Shown = true;
         if (kind == "pal") Palette.Open(); else Quick.Open();

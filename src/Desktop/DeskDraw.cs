@@ -136,11 +136,11 @@ sealed partial class Desk
         }
         c.Alpha = 1;
     }
-    /// <summary>layout mode (F2): the grid shows and every widget has its bar; this small hint stands at the bottom, nothing sits over the icons of the desktop</summary>
+    /// <summary>layout mode (Ctrl+Alt+E): the grid shows and every widget has its bar; this small hint stands at the bottom, nothing sits over the icons of the desktop</summary>
     void DrawLayoutHint(View v, Canvas c, uint a, uint b)
     {
-        string t = C.T("Розкладка · тягни віджети мишкою · Esc — вийти", "Layout · drag the widgets · Esc to leave"), add = C.T("Віджети", "Widgets"), done = C.T("Готово", "Done");
-        float fs = 13.5f, tw = c.Measure(t, fs, 1), aw = c.Measure(add, 13, 2) + 40, dw = c.Measure(done, 13, 2) + 36, hh = 46, ww = tw + aw + dw + 58, x = (v.LW - ww) / 2;
+        string t = C.T("Редагування · тягни віджети мишкою · Esc — вийти", "Editing · drag the widgets · Esc to leave"), add = C.T("Додати віджет", "Add widget"), done = C.T("Готово", "Done");
+        float fs = 13.5f, tw = c.Measure(t, fs, 1), aw = Theme.ButtonWidth(c, add, Ico.Plus), dw = Theme.ButtonWidth(c, done, Ico.Check), hh = 46, ww = tw + aw + dw + 58, x = (v.LW - ww) / 2;
         float wBot = v.WH > 0 ? (v.WY - v.Y + v.WH) / v.Scale : v.LH, y = wBot - BottomOf(C.DockOn) - hh - 22;
         Theme.SurfaceL2(c, x, y, ww, hh, hh / 2, a, b, C.LiteGlass, C.Glow); c.Line(x, y, ww, hh, hh / 2, 1.3f, Col.A(Theme.BorderFocus, .8f));
         ui.Button(c, "ebbar", x, y, ww, hh, null); box.Add(x); box.Add(y); box.Add(ww); box.Add(hh);

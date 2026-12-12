@@ -40,10 +40,11 @@ sealed partial class Panel
         if (widSel != "" && Widget.Get(widSel) is Widget sw) y = WidOne(sw, y, a0, b0);
         else
         {
-            foreach (string l in Note.Wrap(c, T("Натисніть картку щоб додати чи прибрати віджет, або ⚙ праворуч для точного налаштування розміру й деталей. F2 або кнопка нижче відкриває перетягування на столі.", "Click a card to add/remove a widget, or ⚙ in its top-right corner for size & detail settings. F2 opens desktop layout editing."), 13, WW)) { c.Text(l, X0 + 2, y + 14, 13, Theme.InkSecondary, 1); y += 19; }
+            foreach (string l in Note.Wrap(c, T("Натисніть картку, щоб додати чи прибрати віджет; ⚙ у куті — розмір і деталі. Ctrl+Alt+E або кнопка нижче — перетягування на столі.", "Click a card to add or remove a widget; ⚙ in its corner sets size and details. Ctrl+Alt+E or the button below edits the desktop."), 13, WW)) { c.Text(l, X0 + 2, y + 14, 13, Theme.InkSecondary, 1); y += 19; }
             y += 10;
-            Theme.Button(c, ui, "wedit", X0, y, 250, 38, desk.EditMode ? T("Завершити редагування (F2)", "Finish editing (F2)") : T("Редагувати на столі (F2)", "Edit on desktop (F2)"), () => { desk.Command("edit"); View.Dirty = true; }, Ico.Pen, primary: !desk.EditMode, selected: desk.EditMode);
-            y += 46;
+            string weLbl = desk.EditMode ? T("Завершити редагування", "Finish editing") : T("Редагувати на столі", "Edit on desktop");
+            Theme.Button(c, ui, "wedit", X0, y, Theme.ButtonWidth(c, weLbl, Ico.Pen), 38, weLbl,() => { desk.Command("edit"); View.Dirty = true; }, Ico.Pen, primary: !desk.EditMode, selected: desk.EditMode);
+            HighlightIf("wedit", y, 38); y += 46;
             Switch("clean", T("Чистий стіл", "Clean desktop"), T("тимчасово приховує всі віджети без видалення розкладки", "temporarily hides all widgets without deleting your layout"), C.CleanDesktop, () => { desk.SetCleanDesktop(!C.CleanDesktop); View.Dirty = true; }, ref y);
             y += 8;
         }

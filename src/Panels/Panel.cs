@@ -11,7 +11,7 @@ sealed partial class Panel
     readonly Dictionary<string, Target> thumbs = new(); string text = ""; int caret; double blink;
     public Panel(App a, Desk d) { app = a; desk = d; C = a.C; }
     public bool Moving => (page == "onboard" && onbStep == 2 && Array.Exists(onbWalls, k => !thumbs.ContainsKey(k))) || (page != "onboard" && (MathF.Abs(scroll - scrollTo) > .5f || page == "wall" && thumbs.Count < Scenes.All.Length + Scenes.UserDefs.Count || page == "prof" && thumbWant));
-    string sel = ""; bool sure, resetSure, thumbWant;
+    string sel = ""; bool sure, resetSure, quitSure, thumbWant;
     readonly List<string> wallFiles = new();
     volatile List<GeoCity> wxCities = new(); volatile bool wxSearching; string wxErr = ""; int wxReq;
     string searchText = ""; int searchCaret, searchSel; bool searchFocus;
@@ -45,7 +45,7 @@ sealed partial class Panel
     {
         widSel = p.StartsWith("wid:") ? p.Substring(4) : ""; if (widSel != "") p = "wid";
         if (p == "dock") p = "ctrl";
-        page = p; scroll = scrollTo = 0; scrolledToHit = false; text = p == "note" ? C.Note : ""; caret = text.Length; sel = ""; sure = false; resetSure = false; searchText = ""; searchCaret = 0; searchSel = 0; searchFocus = false; wxCities = new(); wxErr = ""; wxSearching = false; diagSaved = ""; desk.Prof.Watch = p == "prof" && View != null; app.Animate(); if (View != null) View.Dirty = true;
+        page = p; scroll = scrollTo = 0; scrolledToHit = false; text = p == "note" ? C.Note : ""; caret = text.Length; sel = ""; sure = false; resetSure = false; quitSure = false; searchText = ""; searchCaret = 0; searchSel = 0; searchFocus = false; wxCities = new(); wxErr = ""; wxSearching = false; diagSaved = ""; desk.Prof.Watch = p == "prof" && View != null; app.Animate(); if (View != null) View.Dirty = true;
         if (p == "wall") { wallFiles.Clear(); wallFiles.AddRange(Scenes.UserWallpapers(Scenes.WallpapersDir(app.P.DataDir))); }
         if (p == "prof") desk.Shell.Tasks?.Ask("wins");
     }
@@ -233,8 +233,7 @@ sealed partial class Panel
         new("wid", "wedit", "Режим редагування столу", "Edit desktop mode", "Віджети · сітка", "Widgets · grid", "edit mode move resize редагувати перетягування", false),
         new("wid", "lock", "Закріпити віджети", "Lock widgets", "Віджети", "Widgets", "lock закріпити замок", false),
         new("wid:wx", "wxip", "Місто погоди та IP-геолокація", "Weather city & IP geolocation", "Віджети · погода", "Widgets · weather", "weather city location ip geo погода місто геолокація", false),
-        new("look", "st", "Стиль віджетів (Yamato Graphite / пресети)", "Widget style (Yamato Graphite / presets)", "Вигляд", "Appearance", "style graphite ios pixel nothing тема вигляд", false),
-        new("look", "pal", "Кольори й акценти віджетів", "Widget colours & accents", "Вигляд", "Appearance", "palette color two mono кольори палітра акцент", false),
+       new("look", "pal", "Кольори й акценти віджетів", "Widget colours & accents", "Вигляд", "Appearance", "palette color two mono style theme graphite кольори палітра акцент стиль тема вигляд", false),
         new("look", "zoom", "Масштаб віджетів", "Widget zoom size", "Вигляд", "Appearance", "zoom size масштаб розмір віджетів", false),
         new("look", "glow", "Кольорове світіння скла", "Coloured glass glow", "Вигляд · Експерт", "Appearance · Expert", "glow світіння скло", true),
         new("look", "titles", "Назви під віджетами", "Titles under widgets", "Вигляд · Експерт", "Appearance · Expert", "titles назви підписи", true),
@@ -331,7 +330,7 @@ sealed partial class Panel
     {
         var tabs = new (string id, string label)[]
         {
-            ("look", T("Стиль і кольори", "Style & colours")),
+            ("look", T("Кольори й розмір", "Colours & size")),
             ("clock", T("Годинник", "Clock")),
             ("viz", T("Звук і спектр", "Sound & visuals")),
         };
@@ -347,23 +346,7 @@ sealed partial class Panel
     static readonly (uint a, uint b)[] pairs = { (0xFF22D3EE, 0xFF8B5CF6), (0xFF7C5CFF, 0xFFFF4F9A), (0xFF3FA9FF, 0xFF62F0C8), (0xFFFF8A4C, 0xFFFFD166), (0xFF38D39F, 0xFFB8F171), (0xFFFF5C7A, 0xFFFFB199), (0xFF00C2D1, 0xFF6C7BFF), (0xFFE8ECF5, 0xFF9AA8C4) };
     float Look()
     {
-        float y = 70 - scroll; AppearanceTabs(ref y); Head(T("Стиль віджетів", "Widget style"), ref y);
-        var (a0, b0) = desk.Colors(app.Views[0]);
-        {
-            float th = 104;
-            c.Rect(X0, y, WW, th, Theme.RadiusPanel, Theme.BgElevated);
-            c.Line(X0, y, WW, th, Theme.RadiusPanel, 1.5f, Theme.AccentCyan);
-            float cw = 180, ch = th - 24, r = ch * global::Yamato.Look.Round(0) * 1.15f;
-            var (ia, ib) = global::Yamato.Look.Ink(0, a0, b0);
-            float ox = c.Dx, oy = c.Dy; c.Dx += X0 + 16; c.Dy += y + 12;
-            global::Yamato.Look.Card(c, 0, cw, ch, r, 0, false, a0, b0, C.Glow, C.LiteGlass);
-            c.Text("12:45", cw / 2, ch / 2 + 6, 30, Col.White, 2, 1, 0, -.6f, Col.A(Col.Mix(ia, Col.White, .55f), .92f));
-            c.Rect(cw / 2 - 28, ch - 16, 56, 5, 2.5f, 0x26FFFFFF); c.Grad(cw / 2 - 28, ch - 16, 36, 5, 2.5f, ia, ib, 0);
-            c.Dx = ox; c.Dy = oy;
-            c.Text("Yamato Graphite", X0 + 214, y + 36, 17, Theme.InkPrimary, 3, 0, WW - 240);
-            c.Text(T("Основна дизайн-система Yamato (темна, чиста контрастна геометрія).", "Primary Yamato design system (dark crisp contrasting geometry)."), X0 + 214, y + 58, 12.5f, Theme.InkSecondary, 1, 0, WW - 240);
-            y += th + 18;
-        }
+        float y = 70 - scroll; AppearanceTabs(ref y);
         Head(T("Кольори віджетів", "Colours of the widgets"), ref y); void P(string p) { C.Palette = p; app.Save(); }
         Pick("pal", T("Колір береться з", "The colour comes from"), new (string, bool, Action)[] { (T("Шпалери", "Wallpaper"), C.Palette == "scene", () => P("scene")), (T("Два кольори", "Two colours"), C.Palette == "two", () => P("two")), (T("Спокійне скло", "Calm glass"), C.Palette == "mono", () => P("mono")) }, ref y);
         float w = (WW - 7 * 10) / 8; for (int i = 0; i < pairs.Length; i++) { var q = pairs[i]; float x = X0 + i * (w + 10); bool on = C.Palette == "two" && C.C1 == q.a && C.C2 == q.b; float h = ui.Button(c, "c" + i, x, y, w, 46, () => { C.C1 = q.a; C.C2 = q.b; P("two"); }); c.Grad(x, y, w, 46, 14, q.a, q.b, 30); if (on || h > 0) c.Line(x - 3, y - 3, w + 6, 52, 17, 2, Col.A(Col.White, on ? 1 : h * .6f)); }

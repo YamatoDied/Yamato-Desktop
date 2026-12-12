@@ -35,11 +35,20 @@ sealed class QuickPanel
         Moving = false;
     }
 
-    public static (int x, int y, int w, int h) PlaceView(View m)
+    /// <summary>the scale the sheet is drawn at: the monitor's own, made smaller when the whole sheet would not fit the work area (small or high-DPI screens), so its bottom is never cut</summary>
+    public static float FitScale(View m)
     {
         float sc = m.Scale > 0 ? m.Scale : 1;
+        int ww = m.WW > 0 ? m.WW : m.W, wh = m.WH > 0 ? m.WH : m.H;
+        float need = MathF.Max((Height + Pad * 2 + 8) / Math.Max(1, wh), (Width + Pad * 2 + 8) / Math.Max(1, ww));
+        return MathF.Max(.5f, MathF.Min(sc, 1 / need));
+    }
+
+    public static (int x, int y, int w, int h) PlaceView(View m)
+    {
+        float sc = FitScale(m);
         int wx = m.WW > 0 ? m.WX : m.X, wy = m.WH > 0 ? m.WY : m.Y, ww = m.WW > 0 ? m.WW : m.W, wh = m.WH > 0 ? m.WH : m.H;
-        float fitH = MathF.Min(Height, MathF.Max(320f, wh / sc - 24f));
+        const float fitH = Height;
         int vw = (int)MathF.Ceiling((Width + Pad * 2) * sc);
         int vh = (int)MathF.Ceiling((fitH + Pad * 2) * sc);
         int padPx = (int)MathF.Round(Pad * sc);

@@ -75,7 +75,7 @@ sealed partial class Panel
         View m0 = app.Views[0];
         string gpu = m0.GpuMs > 0 ? $" · GPU {m0.GpuMs:0.0} ms" : "";
         string mons = app.Views.Count + " " + (C.En ? (app.Views.Count == 1 ? "monitor" : "monitors") : (app.Views.Count == 1 ? "монітор" : "монітори"));
-        c.Text($"{mons} · {m0.Hz} Hz{gpu} · v5 OK", tx, y + 63, 12.5f, Theme.InkSecondary, 1, 0, tw);
+        c.Text($"{mons} · {m0.Hz} Hz{gpu} · " + AppInfo.Short, tx, y + 63, 12.5f, Theme.InkSecondary, 1, 0, tw);
         Theme.Button(c, ui, "hmedit", X0 + WW - ebw - 14, y + 33, ebw, 38, editTxt, () => { Close(); desk.Command("edit"); }, Ico.Pen, primary: true);
         y += hh + 18;
 
@@ -127,7 +127,7 @@ sealed partial class Panel
 
         // Footer bar: backup info + onboarding + safe reset
         string bak = C.BackupInfo();
-        string bakTxt = bak != "" ? T("Резервна копія: core.json.bak (", "Backup: core.json.bak (") + bak + ")" : T("Локальне збереження core.json (схема v5)", "Local storage core.json (schema v5)");
+        string bakTxt = bak != "" ? T("Резервна копія: core.json.bak (", "Backup: core.json.bak (") + bak + ")" : T("Локальне збереження core.json (схема v", "Local storage core.json (schema v") + Config.Ver + ")";
         c.Text(bakTxt, X0 + 2, y + 20, 12, Theme.InkMuted, 1, 0, WW - 330);
         float rx = X0 + WW;
         float rsw = c.Measure(resetSure ? T("Точно скинути?", "Confirm reset?") : T("Скинути до стандартних", "Reset defaults"), 13, 2) + 32;
@@ -176,11 +176,11 @@ sealed partial class Panel
 
     float ControlsPage()
     {
-        float y = 70 - scroll; Shell sh = desk.Shell; TaskSys t = sh.Tasks; void S() { app.Save(); View.Dirty = true; }
+        float y = 70 - scroll; void S() { app.Save(); View.Dirty = true; }
 
         if (!OperatingSystem.IsWindows())
         {
-            y += DrawBanner(y, Theme.AccentCyan, T("Linux-режим: глобальні хоткеї, трей, Док і Верхня панель доступні лише у Windows.", "Linux mode: global hotkeys, system tray, Dock, and Top Bar are Windows-only."), "", null);
+            y += DrawBanner(y, Theme.AccentCyan, T("Linux-режим: глобальні хоткеї й системний трей доступні лише у Windows.", "Linux mode: global hotkeys and the system tray are Windows-only."), "", null);
             const float ch = 122;
             c.Rect(X0, y, WW, ch, Theme.RadiusRow, Theme.BgElevated);
             c.Line(X0, y, WW, ch, Theme.RadiusRow, 1, Theme.BorderHairline);
@@ -227,7 +227,6 @@ sealed partial class Panel
         if (!C.SimpleMode || C.WinKeyOptIn)
             Switch("wink", T("Перехоплювати клавішу Win замість меню «Пуск»", "Intercept Win key instead of Windows Start"), T("УВАГА: за замовчуванням клавіша Win завжди належить Windows Start", "CAUTION: Win key opens Windows Start by default"), C.WinKeyOptIn, () => { C.WinKeyOptIn = !C.WinKeyOptIn; ApplyHotkeys(); }, ref y);
 
-        if (t == null && OperatingSystem.IsWindows()) { sh.Sync(); t = sh.Tasks; }
         return y;
     }
 
@@ -282,6 +281,7 @@ sealed partial class Panel
             y += 50;
         }
 
+        HighlightIf("pnew", y, 46);
         float nh = ui.Button(c, "pnew", X0, y, WW, 46, () => { Prof n = pf.Add(); sel = n.Id; text = n.Name; caret = text.Length; View.Dirty = true; });
         c.Rect(X0, y, WW, 46, Theme.RadiusRow, Col.Mix(Theme.BgElevated, Theme.BgSurfaceHover, nh));
         c.Line(X0, y, WW, 46, Theme.RadiusRow, 1, nh > 0 ? Theme.BorderSubtle : Theme.BorderHairline);
@@ -406,11 +406,11 @@ sealed partial class Panel
             }
             string bak = C.BackupInfo();
             if (bak != "") c.Text(T("Остання резервна копія: core.json.bak (", "Latest backup: core.json.bak (") + bak + ")", X0 + 4, y + 16, 12.5f, Theme.InkMuted, 1, 0, WW - 8);
-            else c.Text(T("Конфігурація v6 · безпечні значення", "Schema v6 · safe defaults"), X0 + 4, y + 16, 12.5f, Theme.InkMuted, 1, 0, WW - 8);
+            else c.Text(T("Конфігурація v", "Schema v") + Config.Ver + T(" · безпечні значення", " · safe defaults"), X0 + 4, y + 16, 12.5f, Theme.InkMuted, 1, 0, WW - 8);
             y += 30;
         }
 
-        Theme.Button(c, ui, "quit", X0, y + 6, 220, 42, T("Вимкнути Yamato Core", "Turn Yamato Core off"), () => app.P.Quit = true, null, danger: true);
+        Theme.Button(c, ui, "quit", X0, y + 6, 220, 42, quitSure ? T("Точно вимкнути?", "Really turn off?") : T("Вимкнути Yamato Core", "Turn Yamato Core off"), () => { if (!quitSure) { quitSure = true; return; } app.P.Quit = true; }, null, danger: true);
         if (!C.SimpleMode)
         {
             HighlightIf("rst", y + 6, 42);

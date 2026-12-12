@@ -60,7 +60,7 @@ sealed partial class Panel
         }
         C.Onboarded = true;
         ApplyHotkeys();
-        desk.ShowTip(T("Порада: F2 — редагувати стіл (там віджети рухаються й міняють розмір) · Ctrl+Alt+Y — палітра", "Tip: F2 — edit the desktop (widgets move and resize only there) · Ctrl+Alt+Y — Command Palette"), 7.5);
+        desk.ShowTip(T("Порада: Ctrl+Alt+E — редагувати стіл · " + C.PaletteHotkey + " — командна палітра", "Tip: Ctrl+Alt+E — edit the desktop · " + C.PaletteHotkey + " — Command Palette"), 7.5);
         if (onbStandalone) Close();
         else Go("home");
     }
@@ -69,7 +69,7 @@ sealed partial class Panel
     {
         C.Onboarded = true;
         app.Save();
-        desk.ShowTip(T("Порада: F2 — редагувати віджети · Ctrl+Alt+Y — командна палітра", "Tip: F2 — edit widgets · Ctrl+Alt+Y — Command Palette"), 6);
+        desk.ShowTip(T("Порада: Ctrl+Alt+E — редагувати стіл · " + C.PaletteHotkey + " — командна палітра", "Tip: Ctrl+Alt+E — edit the desktop · " + C.PaletteHotkey + " — Command Palette"), 6);
         if (onbStandalone) Close();
         else Go("home");
     }

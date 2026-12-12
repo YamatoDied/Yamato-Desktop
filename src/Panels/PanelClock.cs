@@ -9,7 +9,7 @@ sealed partial class Panel
     float ClockPage()
     {
         float y = 70 - scroll; AppearanceTabs(ref y); var (a0, b0) = desk.Colors(app.Views[0]); Widget clk = Widget.Get("clock"); int[] order = global::Yamato.Clock.LookOrder;
-        c.Text(T("Великий годинник над віджетами. Вигляд не залежить від стилю віджетів, крім першого.", "The big clock over the widgets. Its look does not follow the widget style, but the first one."), X0 + 2, y + 14, 13, Theme.InkSecondary, 1, 0, WW); y += 34;
+        c.Text(T("Великий годинник на столі: вигляд, формат часу й секунди.", "The big clock on the desktop: its look, time format and seconds."), X0 + 2, y + 14, 13, Theme.InkSecondary, 1, 0, WW); y += 34;
         float tw = (WW - 12) / 2, th = 116;
         for (int k = 0; k < order.Length; k++)
         {

@@ -372,6 +372,29 @@ static unsafe partial class Test
         desk.Input(v, Ev.Key, 0, 0, 6);
         Check(!desk.EditMode, "Esc exits Edit Mode");
 
+        // 2b. the Move grip of the hover bar drags a widget in Normal Mode too (it used to do nothing outside Edit Mode)
+        {
+            var t0 = new Canvas(); Ui gu = v.Ui ??= new Ui(app);
+            int gi = app.C.Places.IndexOf(pc); int gx0 = pc.X, gy0 = pc.Y; float gcx = gNo.Px(pc.X) + 10, gcy = gNo.Py(pc.Y) - 10;
+            gu.Zones.Clear(); gu.Button(t0, "tbm" + gi, gcx - 10, gcy - 10, 28, 28, null);
+            desk.Input(v, Ev.Down, gcx, gcy, 0);
+            desk.Input(v, Ev.Move, gcx + gNo.St * 4, gcy + gNo.St * 2, 0);
+            desk.Input(v, Ev.Up, gcx + gNo.St * 4, gcy + gNo.St * 2, 0);
+            Check(!desk.EditMode && (pc.X != gx0 || pc.Y != gy0), "Move grip drags the widget outside Edit Mode");
+        }
+
+        // 2c. "next" goes through the scenes and leaves a photo for the first scene
+        app.C.Scene = "own"; app.C.Own = @"C:\x.png"; desk.Command("next");
+        string firstKey = global::Yamato.Scenes.UserDefs.Count > 0 ? global::Yamato.Scenes.UserDefs[0].Key : global::Yamato.Scenes.All[0].Key;
+        Check(app.C.Own == "" && app.C.Scene == firstKey, "Command('next') from a photo goes to the first scene");
+        app.C.Scene = global::Yamato.Scenes.All[^1].Key; desk.Command("next");
+        Check(app.C.Scene == firstKey, "Command('next') wraps around");
+
+        // 2d. QuickPanel and Palette shrink to fit a small work area instead of being cut
+        var small = new View { Id = "s", W = 1366, H = 768, WW = 1366, WH = 728, Scale = 1.25f, Main = true };
+        float qs = QuickPanel.FitScale(small), ps = CommandPalette.FitScale(small);
+        Check(qs < 1.25f && (QuickPanel.Height + QuickPanel.Pad * 2) * qs <= 728 && ps <= 1.25f && (CommandPalette.Height + CommandPalette.Pad * 2) * ps <= 728 && QuickPanel.FitScale(v) == 1f, "QuickPanel/Palette FitScale keeps the whole sheet on 1366x768 @125%");
+
         // 3. CleanDesktop hides without erasing layout; Edit Mode exits CleanDesktop
         int placesBefore = app.C.Places.Count;
         desk.Command("clean");
@@ -450,7 +473,7 @@ static unsafe partial class Test
         void Render(string file, bool palette, string query, int sel)
         {
             var (vx, vy, vw, vh) = palette ? CommandPalette.PlaceView(v) : QuickPanel.PlaceView(v);
-            var center = new View { Id = palette ? "center-pal" : "center-qp", Kind = palette ? "pal" : "qp", Over = true, Mon = v, Scale = v.Scale, Hz = v.Hz, X = vx, Y = vy, W = vw, H = vh };
+            var center = new View { Id = palette ? "center-pal" : "center-qp", Kind = palette ? "pal" : "qp", Over = true, Mon = v, Scale = palette ? CommandPalette.FitScale(v) : QuickPanel.FitScale(v), Hz = v.Hz, X = vx, Y = vy, W = vw, H = vh };
             app.Desk.Shell.FakeCenter(ft, center, palette, query, sel);
             for (int i = 0; i < 4; i++) { center.Dirty = true; app.FrameOver(center, 0, -1); }   // upload app icons
             v.Dirty = true;

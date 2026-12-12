@@ -140,7 +140,7 @@ sealed partial class Desk
                     }
                     resW = bw; resH = bh; App.Animate(.3); App.Changed(); return;
                 }
-                if (editMode && !C.Locked && !C.CleanDesktop && pressed && !moved && press >= 0 && press < C.Places.Count && MathF.Abs(x - px) + MathF.Abs(y - py) > (grab ? 2 : 6) && menu == null) { Place p = C.Places[press]; GridFor(v); moved = true; drag = p; dragV = v; lastGx = lastGy = -1; spots.TryGetValue(p, out Spot s); dx = s != null ? s.X : x; dy = s != null ? s.Y : y; px = x - dx; py = y - dy; Ui.Down = ""; }
+                if ((editMode || grab) && !C.Locked && !C.CleanDesktop && pressed && !moved && press >= 0 && press < C.Places.Count && MathF.Abs(x - px) + MathF.Abs(y - py) > (grab ? 2 : 6) && menu == null) { Place p = C.Places[press]; GridFor(v); moved = true; drag = p; dragV = v; lastGx = lastGy = -1; spots.TryGetValue(p, out Spot s); dx = s != null ? s.X : x; dy = s != null ? s.Y : y; px = x - dx; py = y - dy; Ui.Down = ""; }
                 if (drag != null)
                 {
                     if (v != dragV) { drag.Mon = v.Main ? "" : v.Id; dragV = v; }
@@ -205,7 +205,7 @@ sealed partial class Desk
     public void Tick()
     {
         Panel.Tick(); Shell.Tick(); Prof.Tick(); keys.Clear();
-        if (!C.TipDrag && C.Onboarded && App.Now > 5 && C.Places.Count > 0 && Panel.View == null && !C.CleanDesktop && App.Views.Count > 0) { C.TipDrag = true; App.Save(); ShowTip(C.T("Віджети можна просто перетягувати мишкою. Наведи курсор на віджет - з'явиться панель: налаштування, розмір, видалення", "Drag widgets with the mouse. Hover a widget for its bar: settings, size, remove"), 10); }
+        if (!C.TipDrag && C.Onboarded && App.Now > 5 && C.Places.Count > 0 && Panel.View == null && !C.CleanDesktop && App.Views.Count > 0) { C.TipDrag = true; App.Save(); ShowTip(C.T("Наведи курсор на віджет — з'явиться панель: перемістити, налаштування, розмір, прибрати. Ctrl+Alt+E — редагувати весь стіл", "Hover a widget for its bar: move, settings, size, remove. Ctrl+Alt+E edits the whole desktop"), 10); }
         bool pcBig = false;
         if (!C.CleanDesktop || editMode) foreach (Place p in C.Places) { if (p.Stk != null) keys.UnionWith(p.Stk); else keys.Add(p.Key); if (p.Shown == "pc" && p.W >= 3) pcBig = true; }
         Data.PcDetailNeed = keys.Contains("pc") && (pcBig || peek?.Shown == "pc");
@@ -251,9 +251,16 @@ sealed partial class Desk
             case "ctrl": case "dock": Panel.Show("ctrl"); break;
             case "full": Shell.Full(); break;
             case "quit": App.P.Quit = true; break;
-            case "next": { int i = Array.FindIndex(Scenes.All, d => d.Key == C.Scene); C.Scene = Scenes.All[(i + 1) % Scenes.All.Length].Key; App.Save(); App.Animate(); break; }
+            case "next": NextScene(); break;
             case "lock": C.Locked = !C.Locked; App.Save(); break;
             case "auto": App.P.Autostart = !App.P.Autostart; break;
         }
+    }
+    /// <summary>the next live wallpaper: the user's own GLSL scenes first, then the built-in ones; from a photo or video it starts at the first scene</summary>
+    public void NextScene()
+    {
+        var keys = new List<string>(); foreach (var d in Scenes.UserDefs) keys.Add(d.Key); foreach (var d in Scenes.All) keys.Add(d.Key);
+        int i = C.Scene == "own" ? -1 : keys.IndexOf(C.Scene);
+        C.Own = ""; C.Scene = keys[(i + 1) % keys.Count]; App.Save(); App.Animate();
     }
 }

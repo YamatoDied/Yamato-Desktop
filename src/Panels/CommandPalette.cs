@@ -75,9 +75,18 @@ sealed class CommandPalette
 
     public void Invalidate() => builtSig = "";
 
-    public static (int x, int y, int w, int h) PlaceView(View m)
+    /// <summary>the scale the palette is drawn at: the monitor's own, smaller when it would not fit the work area</summary>
+    public static float FitScale(View m)
     {
         float sc = m.Scale > 0 ? m.Scale : 1;
+        int ww = m.WW > 0 ? m.WW : m.W, wh = m.WH > 0 ? m.WH : m.H;
+        float need = MathF.Max((Height + Pad * 2 + 8) / Math.Max(1, wh), (Width + Pad * 2 + 8) / Math.Max(1, ww));
+        return MathF.Max(.5f, MathF.Min(sc, 1 / need));
+    }
+
+    public static (int x, int y, int w, int h) PlaceView(View m)
+    {
+        float sc = FitScale(m);
         int vw = (int)MathF.Ceiling((Width + Pad * 2) * sc);
         int vh = (int)MathF.Ceiling((Height + Pad * 2) * sc);
         int padPx = (int)MathF.Round(Pad * sc);

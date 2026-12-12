@@ -239,6 +239,13 @@ static class Theme
         y += 32;
     }
 
+    /// <summary>the width a Button needs so its text is never cut: measured with the same font role the Button draws with</summary>
+    public static float ButtonWidth(Canvas c, string text, string icon = null)
+    {
+        float tw = string.IsNullOrEmpty(text) ? 0 : c.Measure(text, TypeBodyStrong.Size, TypeBodyStrong.Weight);
+        return icon == null ? tw + 32 : string.IsNullOrEmpty(text) ? 40 : tw + 48;
+    }
+
     public static void Button(Canvas c, Ui ui, string id, float x, float y, float w, float h, string text, Action onClick, string icon = null, bool primary = false, bool danger = false, bool selected = false, bool focused = false, bool enabled = true)
     {
         float prevA = c.Alpha;
