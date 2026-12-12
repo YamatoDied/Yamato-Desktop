@@ -1,0 +1,97 @@
+using System;
+using System.Collections.Generic;
+
+namespace Yamato;
+
+/// <summary>The desktop widgets: smart stacks (several widgets of one size in one place), resizing and pushing others aside.</summary>
+sealed partial class Desk
+{
+    /* ------------------------------------------------ smart stacks: several widgets of one size in one place; the wheel goes through them, "smart" shows what matters now ------------------------------------------------ */
+    /// <summary>the sizes a widget or a stack can take (a stack: the sizes all its widgets have)</summary>
+    public static (int w, int h)[] SizesOf(Place p)
+    {
+        if (p.Stk == null) { Widget w = Widget.Get(p.Key); return w != null ? w.Sizes : new[] { (1, 1) }; }
+        var l = new List<(int, int)>(); Widget f = p.Stk.Count > 0 ? Widget.Get(p.Stk[0]) : null; if (f == null) return new[] { (p.W, p.H) };
+        foreach (var s in f.Sizes) if (p.Stk.TrueForAll(k => Widget.Get(k) is Widget m && Array.IndexOf(m.Sizes, s) >= 0)) l.Add(s);
+        return l.Count > 0 ? l.ToArray() : new[] { (p.W, p.H) };
+    }
+    /// <summary>widgets that can join this place: a card with the same size, not in it yet</summary>
+    public List<Widget> Joiners(Place p)
+    {
+        var l = new List<Widget>(); foreach (Widget w in Widget.All) if (w.Card && !p.Holds(w.Key) && Array.IndexOf(w.Sizes, (p.W, p.H)) >= 0) l.Add(w); return l;
+    }
+    public void StackAdd(Place p, string k)
+    {
+        Place o = C.Places.Find(q => q != p && q.Holds(k));   // it stands somewhere else: it moves in
+        if (o != null) { if (o.Stk != null) { o.Stk.Remove(k); Unstack(o); } else C.Places.Remove(o); }
+        if (p.Stk == null) { p.Stk = new() { p.Key }; p.Key = "stack"; p.Auto = true; }
+        p.Stk.Add(k); p.At = p.Stk.Count - 1; p.Smart = ""; p.SmartHold = false; p.SmartAt = -100; App.Save(); App.Animate(.6);
+    }
+    /// <summary>the widget shown leaves the stack and stands next to it, if there is room</summary>
+    public void StackOut(Place p)
+    {
+        if (p.Stk == null) return; string k = p.Shown; int oldAt = p.At;
+        View v = ViewOf(p); Widget w = Widget.Get(k);
+        if (v == null || w == null)
+        {
+            p.Stk.Remove(k); p.At = Math.Clamp(p.At, 0, Math.Max(0, p.Stk.Count - 1)); Unstack(p);
+            App.Save(); return;
+        }
+        var s = Array.IndexOf(w.Sizes, (p.W, p.H)) >= 0 ? (p.W, p.H) : w.Sizes[0];
+        if (!Near(v, p.X + p.W * K, p.Y, s.Item1, s.Item2, null, out int x, out int y))
+        {
+            ShowTip(C.T("На столі немає місця для виймання зі стопки", "No free space on desktop to unstack"), 4);
+            return;
+        }
+        p.Stk.Remove(k); p.At = Math.Clamp(oldAt, 0, Math.Max(0, p.Stk.Count - 1)); Unstack(p);
+        C.Places.Add(new Place { Key = k, Mon = p.Mon, X = x, Y = y, W = s.Item1, H = s.Item2 });
+        App.Save(); App.Animate(.6);
+    }
+    void Unstack(Place p) { if (p.Stk == null) return; if (p.Stk.Count == 0) C.Places.Remove(p); else if (p.Stk.Count == 1) { p.Key = p.Stk[0]; p.Stk = null; p.At = 0; } }
+    bool StackWheel(Place p, int n) { int to = Math.Clamp(p.At - Math.Sign(n), 0, p.Stk.Count - 1); if (to == p.At) return false; p.At = to; if (p.Auto) p.SmartHold = true; App.Save(); return true; }
+    /// <summary>what a smart stack wants to show now: timer > reminder > playing media > morning weather; "" = nothing special</summary>
+    public string SmartWant(Place p, int hour, string today)
+    {
+        if (p.Stk == null) return "";
+        if (p.Stk.Contains("timer") && (Data.TimerOn || Data.TimerRing)) return "timer";
+        if (p.Stk.Contains("rem") && C.Rems.Exists(r => !r.Done && r.D != "" && string.CompareOrdinal(r.D, today) <= 0)) return "rem";
+        if (p.Stk.Contains("now") && Data.Playing) return "now";
+        if (p.Stk.Contains("wx") && hour >= 6 && hour < 9) return "wx";
+        return "";
+    }
+    public bool StepSmart(Place p, double now, int hour, string today)
+    {
+        if (p?.Stk == null || !p.Auto) return false;
+        string want = SmartWant(p, hour, today);
+        if (p.SmartHold)
+        {
+            if (want != "" && p.Shown == want) { p.SmartHold = false; p.Smart = want; p.SmartAt = now; }
+            return false;
+        }
+        if (want == "") { p.Smart = ""; return false; }
+        if (want == p.Smart) return false;
+        if (p.SmartAt >= 0 && now - p.SmartAt < StackCooldown) return false;
+        int i = p.Stk.IndexOf(want); p.Smart = want;
+        if (i >= 0 && i != p.At) { p.At = i; p.SmartAt = now; return true; }
+        return false;
+    }
+    public void Resize(Place p, int w, int h)
+    {
+        View v = ViewOf(p); Grid g = GridFor(v); int x = Math.Min(p.X, g.Sx - w * K), y = Math.Min(p.Y, g.Sy - h * K); if (x < 0 || y < 0) return;
+        int ow = p.W, oh = p.H; p.W = w; p.H = h;
+        if (!Push(v, p, x, y)) { p.W = ow; p.H = oh; return; }
+        App.Save(); App.Animate();
+    }
+    /// <summary>the widget gets the place, the ones that stand there step aside</summary>
+    bool Push(View v, Place p, int x, int y)
+    {
+        int ox = p.X, oy = p.Y; string om = p.Mon; p.X = x; p.Y = y; p.Mon = v.Main ? "" : v.Id; var back = new List<(Place, int, int)>();
+        foreach (Place q in C.Places)
+        {
+            if (q == p || ViewOf(q) != v || !Over(x, y, p.W, p.H, q)) continue;
+            if (Near(v, q.X, q.Y, q.W, q.H, q, out int a, out int b)) { back.Add((q, q.X, q.Y)); q.X = a; q.Y = b; }
+            else { foreach (var r in back) { r.Item1.X = r.Item2; r.Item1.Y = r.Item3; } p.X = ox; p.Y = oy; p.Mon = om; return false; }
+        }
+        return true;
+    }
+}

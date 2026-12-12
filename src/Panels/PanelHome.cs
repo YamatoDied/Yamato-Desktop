@@ -355,6 +355,43 @@ sealed partial class Panel
         HighlightIf("diag", dy0, 54);
         y += 62;
 
+        // Updates: only on this click (no background check), GitHub Releases + SHA-256 of the release's SHA256SUMS.txt (src/System/Update.cs)
+        float uy0 = y; var u = upd; int st = u.Stage; Updates.Release fr = u.Found;
+        bool canFetch = OperatingSystem.IsWindows() && fr?.SetupUrl != null;
+        string ubtn = st switch
+        {
+            1 => T("Перевіряю…", "Checking…"),
+            3 => canFetch ? T("Завантажити ", "Download ") + fr.Tag : T("Сторінка релізу", "Release page"),
+            4 => T("Завантажую…", "Downloading…"),
+            5 => T("Встановити", "Install"),
+            _ => T("Перевірити оновлення", "Check for updates"),
+        };
+        float ubw = MathF.Max(148, c.Measure(ubtn, 13, 2) + 28);
+        c.Rect(X0, y, WW, 54, Theme.RadiusRow, Theme.BgElevated);
+        c.Text(T("Оновлення · версія ", "Updates · version ") + AppInfo.Full, X0 + 16, y + 23, 14, Theme.InkPrimary, 1, 0, WW - ubw - 36);
+        string usub = st switch
+        {
+            1 => T("Запит до GitHub Releases…", "Asking GitHub Releases…"),
+            2 => T("У вас найновіша версія (", "You have the latest version (") + fr?.Tag + ")",
+            3 => T("Доступна нова версія ", "A new version is available: ") + fr?.Tag,
+            4 => T("Завантаження й перевірка SHA-256…", "Downloading and checking SHA-256…"),
+            5 => T("SHA-256 збігається: ", "SHA-256 matches: ") + System.IO.Path.GetFileName(u.Setup),
+            9 => T("Не вдалося: ", "Failed: ") + u.Note,
+            _ => T("Лише за натисканням: один запит до GitHub Releases", "Only on click: one request to GitHub Releases"),
+        };
+        c.Text(usub, X0 + 16, y + 42, 12, st is 3 or 5 ? Theme.AccentCyan : st == 9 ? Theme.StatusWarn : Theme.InkSecondary, 1, 0, WW - ubw - 36);
+        Chip("sysupd", ubtn, null, X0 + WW - ubw - 12, y + 11, false, () =>
+        {
+            void Dirty() { if (View != null) View.Dirty = true; }
+            if (u.Busy) return;
+            if (st == 3 && canFetch) u.Download(System.IO.Path.Combine(System.IO.Path.GetTempPath(), "YamatoDesktop-update"), Dirty);
+            else if (st == 3 && fr != null) app.P.OpenUrl(fr.Page);
+            else if (st == 5 && u.Setup != null) app.P.OpenUrl(u.Setup);   // the installer closes the running Yamato itself (--quit, then taskkill)
+            else u.Check(Dirty);
+        });
+        HighlightIf("upd", uy0, 54);
+        y += 62;
+
         if (!C.SimpleMode)
         {
             Pick("fps", T("Кадрів на секунду", "Frames per second"), new (string, bool, Action)[] { ("30", C.Fps == 30, () => F(30)), ("60", C.Fps == 60, () => F(60)), ("120", C.Fps == 120, () => F(120)), (T("Як екран", "Display Hz"), C.Fps == 240, () => F(240)) }, ref y);

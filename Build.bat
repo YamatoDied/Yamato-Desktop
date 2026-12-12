@@ -35,20 +35,29 @@ if errorlevel 1 (
 )
 
 if "%SKIP_TESTS%"=="1" goto :after_tests
+rem The L1 suites live only in the test build (same sources, -p:YamatoTests=true, its own obj/bin): YamatoCore.exe for users does not carry them
 echo.
+echo Building the test build...
+set "TPUB_DIR=%WORK_DIR%\publish-tests"
+dotnet publish YamatoCore.csproj -c Release -r win-x64 -p:PublishSingleFile=true -p:YamatoTests=true -p:BaseIntermediateOutputPath="%WORK_DIR%\obj-tests/" -p:BaseOutputPath="%WORK_DIR%\bin-tests/" -o "%TPUB_DIR%" --nologo -v q
+if errorlevel 1 ( echo TEST BUILD FAILED & exit /b 1 )
+set "TEXE=%TPUB_DIR%\YamatoCore.exe"
 echo Running headless tests (isolated from user profile):
-"%~dp0YamatoCore.exe" --text
+"%TEXE%" --text
 if errorlevel 1 ( echo TEST FAILED: --text & exit /b 1 )
-"%~dp0YamatoCore.exe" --test-config
+"%TEXE%" --test-config
 if errorlevel 1 ( echo TEST FAILED: --test-config & exit /b 1 )
-"%~dp0YamatoCore.exe" --test-desk
+"%TEXE%" --test-desk
 if errorlevel 1 ( echo TEST FAILED: --test-desk & exit /b 1 )
-"%~dp0YamatoCore.exe" --test-shell
+"%TEXE%" --test-shell
 if errorlevel 1 ( echo TEST FAILED: --test-shell & exit /b 1 )
-"%~dp0YamatoCore.exe" --test-panel
+"%TEXE%" --test-panel
 if errorlevel 1 ( echo TEST FAILED: --test-panel & exit /b 1 )
-"%~dp0YamatoCore.exe" --test-rel
+"%TEXE%" --test-rel
 if errorlevel 1 ( echo TEST FAILED: --test-rel & exit /b 1 )
+rem The program for users must refuse the suites (exit 2), not run them
+"%~dp0YamatoCore.exe" --test-rel > nul
+if not errorlevel 2 ( echo CHECK FAILED: YamatoCore.exe still carries the self-tests & exit /b 1 )
 if "%NO_SHOT%"=="1" ( echo ^(--no-shot: skipped the GPU shader check^) & goto :after_tests )
 "%~dp0YamatoCore.exe" --shot "%TEMP%\yamato-core-test" > "%TEMP%\yamato-core-test.txt"
 if errorlevel 1 ( type "%TEMP%\yamato-core-test.txt" & echo TEST FAILED: --shot & exit /b 1 )

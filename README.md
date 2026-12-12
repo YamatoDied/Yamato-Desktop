@@ -124,7 +124,9 @@ Build outputs are written directly to the root folder (`YamatoDesktop\`):
 
 The version lives in one place, `<Version>` in [YamatoCore.csproj](YamatoCore.csproj) (plus `assemblyIdentity` in `app.manifest`); the installer and `build-linux.sh` read it from there.
 
-CLI diagnostic/test flags: `--safe`, `--sys [--net]`, `--text`, `--test-config`, `--test-desk`, `--test-shell`, `--test-panel`, `--test-rel`, `--shot <dir>`, `--desk <dir> [--lite]`, `--bench <dir> [--lite]`.
+CLI diagnostic flags: `--safe`, `--sys [--net]`, `--shot <dir>`, `--bench <dir> [--lite]`, `--update-check` (one request to GitHub Releases).
+The self-test suites (`--text`, `--test-config`, `--test-desk`, `--test-shell`, `--test-panel`, `--test-rel`) and `--desk <dir> [--lite]` are only in the **test build** that `Build.bat` makes in `%TEMP%\YamatoDesktop\publish-tests` (`-p:YamatoTests=true`); the `YamatoCore.exe` people install does not carry them.
+CI: [.github/workflows/ci.yml](.github/workflows/ci.yml) runs the same checks on Windows and on Ubuntu (Xvfb + Mesa). Release steps: [docs/RELEASE_CHECKLIST.md](docs/RELEASE_CHECKLIST.md).
 
 ---
 

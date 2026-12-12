@@ -124,7 +124,9 @@ Build.bat --skip-tests --no-setup
 
 Версія задається в одному місці — `<Version>` у [YamatoCore.csproj](YamatoCore.csproj) (плюс `assemblyIdentity` в `app.manifest`); інсталятор і `build-linux.sh` беруть її звідти.
 
-Діагностичні прапорці запуску: `--safe`, `--sys [--net]`, `--text`, `--test-config`, `--test-desk`, `--test-shell`, `--test-panel`, `--test-rel`, `--shot <dir>`, `--desk <dir> [--lite]`, `--bench <dir> [--lite]`.
+Діагностичні прапорці запуску: `--safe`, `--sys [--net]`, `--shot <dir>`, `--bench <dir> [--lite]`, `--update-check` (один запит до GitHub Releases).
+Набори самотестів (`--text`, `--test-config`, `--test-desk`, `--test-shell`, `--test-panel`, `--test-rel`) і `--desk <dir> [--lite]` є лише в **тестовій збірці**, яку `Build.bat` робить у `%TEMP%\YamatoDesktop\publish-tests` (`-p:YamatoTests=true`); у `YamatoCore.exe` для користувачів їх немає.
+CI: [.github/workflows/ci.yml](.github/workflows/ci.yml) запускає ті самі перевірки на Windows і на Ubuntu (Xvfb + Mesa). Кроки релізу: [docs/RELEASE_CHECKLIST.md](docs/RELEASE_CHECKLIST.md).
 
 ---
 

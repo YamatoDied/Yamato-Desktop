@@ -22,13 +22,23 @@ dotnet publish YamatoCore.csproj -c Release -r "linux-$ARCH" --self-contained -p
 chmod +x "$OUT/YamatoCore"
 
 if [ "$SKIP_TESTS" = "0" ]; then
+  # The L1 suites (and --desk) live only in the test build (same sources, -p:YamatoTests=true, its own obj/bin): the binary for users does not carry them
+  TOUT="$OUT-tests"
+  echo "Publishing the test build -> $TOUT ..."
+  dotnet publish YamatoCore.csproj -c Release -r "linux-$ARCH" --self-contained -p:PublishSingleFile=true -p:YamatoTests=true \
+    -p:BaseIntermediateOutputPath="${TMPDIR:-/tmp}/YamatoDesktop/obj-tests/" -p:BaseOutputPath="${TMPDIR:-/tmp}/YamatoDesktop/bin-tests/" \
+    -o "$TOUT" --nologo -v q
+  chmod +x "$TOUT/YamatoCore"
   echo "Running L1 headless tests:"
-  "$OUT/YamatoCore" --text
-  "$OUT/YamatoCore" --test-config
-  "$OUT/YamatoCore" --test-desk
-  "$OUT/YamatoCore" --test-shell
-  "$OUT/YamatoCore" --test-panel
-  "$OUT/YamatoCore" --test-rel
+  "$TOUT/YamatoCore" --text
+  "$TOUT/YamatoCore" --test-config
+  "$TOUT/YamatoCore" --test-desk
+  "$TOUT/YamatoCore" --test-shell
+  "$TOUT/YamatoCore" --test-panel
+  "$TOUT/YamatoCore" --test-rel
+  # the binary for users must refuse the suites (exit 2), not run them
+  RC=0; "$OUT/YamatoCore" --test-rel > /dev/null || RC=$?
+  if [ "$RC" -ne 2 ]; then echo "CHECK FAILED: $OUT/YamatoCore still carries the self-tests (exit $RC)" >&2; exit 1; fi
   if [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then
     echo "Running L2 offscreen shader check (--shot):"
     # to a file first: a pipe into tail would hide a failed exit code from set -e

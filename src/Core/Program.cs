@@ -77,17 +77,24 @@ static unsafe class Program
             Log.Add("task error: " + Diagnostics.Scrub(e.Exception?.GetBaseException().Message ?? ""));
             e.SetObserved();
         };
+        if (Has("--update-check")) return Updates.Cli();   // network: one request to GitHub Releases, only on this explicit flag
+#if YAMATO_TESTS
         if (Has("--text")) return Test.LinuxText();
         if (Has("--test-config")) return Test.ConfigTests();
         if (Has("--test-desk")) return Test.DeskTests();
         if (Has("--test-shell")) return Test.ShellTests();
         if (Has("--test-panel")) return Test.PanelTests();
         if (Has("--test-rel")) return Test.ReliabilityTests();
+        if (Has("--desk")) return Test.Desktop(Pick(), Arg("--desk", "out"), Arg("--scene", "glass"), Has("--lite"));
+#else
+        // the test build only (-p:YamatoTests=true): the program people install does not carry the suites
+        if (Has("--text") || Has("--test-config") || Has("--test-desk") || Has("--test-shell") || Has("--test-panel") || Has("--test-rel") || Has("--desk"))
+        { Console.WriteLine("The self-tests and --desk are only in the test build: Build.bat (Windows) or installer/build-linux.sh (Linux)."); return 2; }
+#endif
         if (Has("--guard")) return OperatingSystem.IsWindows() && int.TryParse(Arg("--guard", ""), out int gp) ? WinTasks.Guard(gp) : 0;   // puts back the taskbar / the icons if the program is killed
         Platform p = Pick();
         if (Has("--shot")) return Test.Scenes(p, Arg("--shot", "out"), Arg("--scene", ""), float.Parse(Arg("--day", ".8"), System.Globalization.CultureInfo.InvariantCulture), float.Parse(Arg("--time", "40"), System.Globalization.CultureInfo.InvariantCulture));
         if (Has("--sys")) return Test.SysInfo(p, Has("--net"));
-        if (Has("--desk")) return Test.Desktop(p, Arg("--desk", "out"), Arg("--scene", "glass"), Has("--lite"));
         if (Has("--bench")) return Test.Bench(p, Arg("--bench", ""), Has("--lite"));
         string cmd = Has("--quit") ? "quit" : Has("--next") ? "next" : Has("--edit") ? "edit" : Has("--clean") ? "clean" : "panel"; if (!p.Single(cmd) || cmd == "quit") return 0;
         string bootLock = Path.Combine(p.DataDir, "boot.lock");

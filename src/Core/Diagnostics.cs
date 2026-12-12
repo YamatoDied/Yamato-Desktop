@@ -1,3 +1,4 @@
+#nullable enable
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -35,7 +36,7 @@ static class Diagnostics
     }
 
     /// <summary>Builds a plain-text technical snapshot without personal user data.</summary>
-    public static string BuildSnapshot(App app, Exception crash = null)
+    public static string BuildSnapshot(App? app, Exception? crash = null)
     {
         var sb = new StringBuilder();
         sb.AppendLine($"Yamato Desktop {AppInfo.Full} — Privacy-Safe Diagnostic Report");
@@ -94,7 +95,7 @@ static class Diagnostics
     }
 
     /// <summary>Writes a scrubbed report and retains at most 5 rotated files per prefix.</summary>
-    public static string WriteReport(string dir, string prefix, App app, Exception crash = null)
+    public static string WriteReport(string dir, string prefix, App? app, Exception? crash = null)
     {
         try
         {

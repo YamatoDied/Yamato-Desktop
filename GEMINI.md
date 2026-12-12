@@ -15,7 +15,7 @@
 - `wallpapers/` — 21 вбудована GPU-сцена `.glsl` (`_header.glsl`, `_grade.glsl`, `common.glsl`)
 - `installer/` — Inno Setup 6 (`Build-Installer.iss`, іконки) та Linux-скрипти (`build-linux.sh`, `install-linux.sh`, `uninstall-linux.sh`)
 - `docs/` — звіти й статус (`CURRENT_STATUS_2.0.md`, `FEATURE_STATUS_2.0.md`, `PERFORMANCE_REPORT_2.0.md`, `TEST_PLAN_2.0.md`) + `docs/specs/` (архівні специфікації Stage 0–2)
-- `Build.bat` / `YamatoCore.csproj` → збірка напряму в корінь: `YamatoCore.exe`, `YamatoDesktop-2.0-Setup.exe` та `docs\SHA256SUMS.txt` (`bin/`/`obj/` у `%TEMP%\YamatoDesktop\`)
+- `Build.bat` / `YamatoCore.csproj` → збірка напряму в корінь: `YamatoCore.exe`, `YamatoDesktop-<X.Y>-Setup.exe` та `docs\SHA256SUMS.txt` (`bin/`/`obj/` у `%TEMP%\YamatoDesktop\`)
 
 ## Автоматичне продовження за командою «Робимо далі»
 1. Обов’язково прочитай `docs/CURRENT_STATUS_2.0.md` та перевір `git status -sb`.

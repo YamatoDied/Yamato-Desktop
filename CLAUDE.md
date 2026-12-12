@@ -10,4 +10,4 @@
 - Чесні рівні L0–L5: `--desk` / `--shot` / `FakeTasks` — лише L1/L2. Ніколи не вигадуй результати тестів.
 - Версія — лише `<Version>` у `YamatoCore.csproj` (+ `assemblyIdentity` в `app.manifest`); у коді використовуй `AppInfo.Full` / `AppInfo.Short`.
 - `Build.bat` має переноси `CRLF`, `installer/*.sh` — лише `LF`.
-- Після змін: `Build.bat` (збірка + 6 L1-наборів + `--shot` + інсталятор).
+- Після змін: `Build.bat` (збірка + тестова збірка з 6 L1-наборами + `--shot` + інсталятор). Самотести й `--desk` — лише в тестовій збірці (`%TEMP%\YamatoDesktop\publish-tests`).

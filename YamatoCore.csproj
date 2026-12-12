@@ -44,8 +44,13 @@
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
     <DebugType>none</DebugType>
   </PropertyGroup>
+  <!-- The test build (-p:YamatoTests=true, Build.bat / build-linux.sh) adds the L1 suites and the desk picture set from src\Tests; the program people install has none of them -->
+  <PropertyGroup Condition="'$(YamatoTests)' == 'true'">
+    <DefineConstants>$(DefineConstants);YAMATO_TESTS</DefineConstants>
+  </PropertyGroup>
   <ItemGroup>
     <Compile Include="src\**\*.cs" />
+    <Compile Remove="src\Tests\**\*.cs" Condition="'$(YamatoTests)' != 'true'" />
     <!-- Native GPU wallpaper scenes (OpenGL 3.3) -->
     <EmbeddedResource Include="wallpapers\*.glsl" LogicalName="scenes/%(Filename).glsl" />
   </ItemGroup>

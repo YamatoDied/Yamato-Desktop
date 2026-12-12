@@ -3,7 +3,7 @@
 **Останнє оновлення:** 2026-12-12  
 **Активна гілка:** `yamato-2.0`  
 **Поточна версія:** **2.1.0** (`<Version>` у `YamatoCore.csproj` — єдине джерело; конфіг `Ver = 6`).  
-**Поточна фаза:** **Yamato 2.1 (Stages A–E) — ЗАВЕРШЕНО на L1–L3; релізна гігієна 2.1 (Фази 0–1 плану) — ЗАВЕРШЕНО.** Далі: CI та якість коду (Фаза 2), живі L4/L5 перевірки (Фаза 3). Гілку ще не запушено.
+**Поточна фаза:** **Yamato 2.1 (Stages A–E) — ЗАВЕРШЕНО на L1–L3; план 2.1: Фази 0–2 і 5 — ЗАВЕРШЕНО, Фаза 3 — лише те, що можна на цьому ПК, Фаза 4 — підготовлено, чекає дозволу власника.** Гілку ще не запушено.
 
 ---
 
@@ -250,21 +250,29 @@
     - `YamatoCore.exe`: `FileVersion 2.1.0.0`; `YamatoDesktop-2.1-Setup.exe`: `2.1.0.0`; обидва хеші з `docs/SHA256SUMS.txt` збігаються з файлами.
     - `--sys` → `exit 0`, `weather: skipped (no network without --net)`.
     - Не запускалися: `--desk`, `--bench`, живі L4/L5 сценарії, інсталятор.
+- **Фази 2–5 плану (2026-12-12):** **ЗАВЕРШЕНО в межах цього ПК** (коміти `4e0674d` і наступний; кроки назовні — лише з дозволу)
+  - **Фаза 2 — CI і якість:** [.github/workflows/ci.yml](../.github/workflows/ci.yml): Windows (`Build.bat --no-shot`) + Ubuntu 24.04 (`build-linux.sh`, `--shot` / `--desk` / `--sys` під Xvfb + Mesa llvmpipe), **ще не запускався** (гілка не запушена). `CA1416` → 0: `Win`, `WinSys`, `WinTasks` мають `[SupportedOSPlatform("windows")]`; увімкнено `TreatWarningsAsErrors`. Шляхи `bin/obj` перенесено в [Directory.Build.props](../Directory.Build.props) (усунуто `MSB3539` і появу `obj\` у корені). `Log.Once` ([Program.cs](../src/Core/Program.cs)): 44 порожні `catch` тепер пишуть перший збій кожного місця в `core.log`, решта 24 — свідоме best-effort прибирання (kill/delete/join/dispose, сам логер). `Build.bat --no-shot`; `build-linux.sh` більше не ховає збій `--shot` за конвеєром.
+  - **Фаза 3 — живі перевірки (лише доступне тут):** `--desk` (`gl error 0, layout problems 0`, 78 PNG, візуально переглянуто), `--bench` / `--bench --lite` (`OK`, Full 0.81–1.55 ms, Lite 0.61–1.07 ms, сценарії 1–5), `--sys` OK. Багатогодинний прогін, кілька моніторів, сон, Windows 10 VM, Linux VM — **не виконувалися** (немає VM/WSL; потрібна людина біля ПК).
+  - **Фаза 4 — реліз:** підготовлено [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md) (кроки, назви файлів релізу для перевірки оновлень, варіанти підпису, чернетка PR); оновлено [RELEASE-2.1.md](RELEASE-2.1.md). Push / PR / тег / Release — **не виконувалися**.
+  - **Фаза 5 — після релізу:**
+    - Перевірка оновлень [Update.cs](../src/System/Update.cs): Налаштування → Система → «Перевірити оновлення» та `--update-check`; лише за натисканням, GitHub Releases `releases/latest`, лише файли цього репозиторію, інсталятор використовується тільки при збігу SHA-256 з `SHA256SUMS.txt` релізу. Наживо перевірено шлях помилки (ліміт GitHub API), решта — L1-тестом.
+    - `Panel.cs` (714 → 405 рядків) розбито на [PanelWall.cs](../src/Panels/PanelWall.cs), [PanelWidgets.cs](../src/Panels/PanelWidgets.cs), [PanelNotes.cs](../src/Panels/PanelNotes.cs); `Desk.cs` (714 → 260) — на [DeskGrid.cs](../src/Desktop/DeskGrid.cs), [DeskStacks.cs](../src/Desktop/DeskStacks.cs), [DeskDraw.cs](../src/Desktop/DeskDraw.cs). Рядки перенесено без змін (звірено автоматично).
+    - Самотести: L1-набори й `--desk` перенесено в [src/Tests/SelfTests.cs](../src/Tests/SelfTests.cs), компілюються лише з `-p:YamatoTests=true` (власні `obj-tests`/`bin-tests`). `Build.bat` і `build-linux.sh` збирають тестову збірку, ганяють на ній 6 наборів і перевіряють, що `YamatoCore.exe` для користувачів відмовляє (`exit 2`). Виграш у розмірі малий (~25 КБ), головне — у продукті немає тестового коду.
+    - `#nullable enable` у перших файлах: `Update.cs`, `Diagnostics.cs`, `AppUse.cs`, `TaskSys.cs`, `Viz.cs`, `Look.cs`.
+  - **Фактичні результати (2026-12-12, Windows 11, RTX 3050):** `Build.bat` → `exit 0`, 0 помилок і 0 попереджень; **92/92** L1 (`--test-rel` 12 з новими `Log.Once` і `Updates`); `--shot` OK; `YamatoCore.exe --test-rel` → `exit 2`; хеші з `docs/SHA256SUMS.txt` збігаються з файлами; крос-збірка `linux-x64` → 0 попереджень (запуск на Linux тут неможливий).
 
 ---
 
 ## 2. Наступний крок (коли користувач скаже «Робимо далі» / «Роби далі»)
 
-1. **Фаза 0 (потребує дозволу власника):** `git push` гілки `yamato-2.0` (81+ коміт існує лише локально).
-2. **Фаза 2 — CI та якість коду:**
-   - GitHub Actions: Windows (збірка + 6 L1-наборів) і Ubuntu (збірка `linux-x64`, `--text`, `--shot`/`--desk` під Xvfb + Mesa llvmpipe).
-   - Позначити Windows-only код `[SupportedOSPlatform]` → 0 попереджень `CA1416`, потім `TreatWarningsAsErrors`.
-   - Замінити 66 порожніх `catch {}` на `Log.Add(...)` (спершу `WinTasks.cs`, `LinuxSys.cs`, `Unix.cs`).
-3. **Фаза 3 — живі перевірки L4/L5** за [TEST_PLAN_2.0.md](TEST_PLAN_2.0.md) і критеріями 2.1 (див. вище), Windows 10 VM, Linux VM.
+1. **Потребує дозволу власника:** `git push` гілки `yamato-2.0` → перший прогін CI; виправити те, що він знайде (особливо Linux-частина під Xvfb).
+2. **Далі за [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md) (з дозволу):** PR `yamato-2.0` → `main`, тег `v2.1.0`, GitHub Release з `YamatoDesktop-2.1-Setup.exe` + `SHA256SUMS.txt` (саме такі назви), рішення щодо підпису.
+3. **Живі L4/L5 перевірки з людиною біля ПК** за [TEST_PLAN_2.0.md](TEST_PLAN_2.0.md): багатогодинний прогін, кілька моніторів і зміна DPI, сон/пробудження, встановлення інсталятором 2.1 поверх 2.0; Windows 10 VM; Linux VM (`build-linux.sh`, `--sys`, `--desk`, `--for 10`, install/uninstall).
+4. **Після першого опублікованого релізу:** наживо перевірити «Перевірити оновлення» → завантаження → SHA-256 → встановлення.
 
 ---
 
 ## 3. Дорожня карта далі (після 2.1)
-- **Реліз 2.1 (лише за прямим дозволом власника):** PR `yamato-2.0` → `main`, тег `v2.1.0`, GitHub Release з `YamatoDesktop-2.1-Setup.exe` + `docs/SHA256SUMS.txt`; рішення щодо підпису коду (SignPath Foundation / Azure Trusted Signing).
-- **Реальний Linux L4 прогін:** `installer/build-linux.sh x64`, `--sys`, `--desk`, `--for 10`, `installer/install-linux.sh` / `installer/uninstall-linux.sh`.
-- **Після релізу:** автооновлення (GitHub Releases + перевірка SHA-256), декомпозиція `Panel.cs` / `Desk.cs`, винесення самотестів із релізного бінарника, поступове `Nullable`.
+- **Nullable:** далі невеликими файлами (`Files.cs`, `Data.cs`, `Config.cs`), кожен — окремим комітом з `Build.bat`.
+- **Подальша декомпозиція:** `WinInput.cs` (35K), `WinTasks.cs` (42K), `PanelHome.cs` (32K) — лише перенесенням цілих розділів у `partial`-файли, як `Panel`/`Desk`.
+- **Підпис коду** після рішення власника: крок підпису в `Build.bat` / CI до обчислення `SHA256SUMS.txt`.

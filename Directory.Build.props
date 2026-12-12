@@ -1,8 +1,10 @@
 <Project>
   <!-- bin/obj outside the repository (%TEMP%\YamatoDesktop). They must be set here, before the SDK is imported:
-       set later in YamatoCore.csproj, NuGet still wrote obj\ into the repository root (warning MSB3539). -->
+       set later in YamatoCore.csproj, NuGet still wrote obj\ into the repository root (warning MSB3539).
+       The test build (-p:YamatoTests=true) gets its own obj-tests / bin-tests, so the two builds never mix. -->
   <PropertyGroup>
-    <BaseIntermediateOutputPath Condition="'$(BaseIntermediateOutputPath)' == ''">$([System.IO.Path]::GetTempPath())YamatoDesktop\obj\</BaseIntermediateOutputPath>
-    <BaseOutputPath Condition="'$(BaseOutputPath)' == ''">$([System.IO.Path]::GetTempPath())YamatoDesktop\bin\</BaseOutputPath>
+    <YamatoVariant Condition="'$(YamatoTests)' == 'true'">-tests</YamatoVariant>
+    <BaseIntermediateOutputPath Condition="'$(BaseIntermediateOutputPath)' == ''">$([System.IO.Path]::GetTempPath())YamatoDesktop\obj$(YamatoVariant)\</BaseIntermediateOutputPath>
+    <BaseOutputPath Condition="'$(BaseOutputPath)' == ''">$([System.IO.Path]::GetTempPath())YamatoDesktop\bin$(YamatoVariant)\</BaseOutputPath>
   </PropertyGroup>
 </Project>

@@ -1,0 +1,236 @@
+using System;
+using System.Collections.Generic;
+
+namespace Yamato;
+
+/// <summary>The desktop widgets: drawing (widgets, hover bar, layout hint, ghosts, stacks, the widget menu).</summary>
+sealed partial class Desk
+{
+    /* ------------------------------------------------ drawing ------------------------------------------------ */
+    public (uint a, uint b) Colors(View v)
+    {
+        switch (C.Palette) { case "two": return (C.C1, C.C2); case "mono": return (0xFFB8C4D8, 0xFF8794AC); }
+        var d = Scenes.Find(App.SceneOf(v)); return App.SceneOf(v) == "own" ? (C.C1, C.C2) : (d.Accent, d.Accent2);
+    }
+    readonly List<float> box = new(); Ui ui;
+    public void Draw(View v, Canvas c)
+    {
+        ui = v.Ui ??= new Ui(App); ui.Begin(); box.Clear(); v.Slide = false; v.Dt = (float)Math.Clamp(App.Now - v.DrawAt, .004, .05); v.DrawAt = App.Now;
+        if (v == Panel.View) { Panel.Draw(c, ui); return; }
+        if (Shell.Has(v)) { Shell.Draw(v, c, ui); return; }
+        Grid g = GridFor(v); var (a, b) = Colors(v);
+        if (Viz.Draw(v, c, C, a, b)) v.Slide = true;   // the spectrum at the bottom edge, under everything; Slide keeps the frames coming while it moves
+        if (C.CleanDesktop && !editMode)
+        {
+            Toast(v, c, a, b);
+            v.Boxes = box.ToArray();
+            return;
+        }
+        (editInertUi ??= new Ui(App)).Begin(); pillQ.Clear();
+        bool wantGrid = editMode || drag != null || resizing != null; gridA += ((wantGrid ? 1f : 0f) - gridA) * MathF.Min(1, v.Dt * (C.ReducedMotion ? 40 : 11)); if (MathF.Abs((wantGrid ? 1f : 0f) - gridA) < .02f) gridA = wantGrid ? 1 : 0; else v.Slide = true;
+        if (gridA > .01f)   // while a widget is moved the blocks of the grid show, so it is clear where it will stand
+        {
+            float wr = Theme.WidgetRadius(g.S); uint gc = Col.A(0xFFFFFFFFu, .075f * gridA);
+            for (int j = 0; j < g.Ny; j++) for (int i = 0; i < g.Nx; i++) c.Line(g.Px(i * K), g.Py(j * K), g.S, g.S, wr, 1, gc);
+        }
+        DrawGhosts(v, c, g, a, b);
+        for (int pass = 0; pass < 2; pass++)
+        {
+            foreach (Place p in C.Places) if (ViewOf(p) == v && (p == drag || p == resizing) == (pass == 1) && (p == drag || p.X >= 0 && p.Y >= 0 && p.X + p.W * K <= g.Sx && p.Y + p.H * K <= g.Sy)) One(v, c, g, p, a, b);
+        }
+        foreach (var q in pillQ) Pill(v, c, g, q.p, q.idx, a, b);
+        if (peek != null && peekV == v && drag == null) PeekDraw(v, c, g, a, b);
+        if (editMode && (v.Main || App.Views.Count > 0 && v == App.Views[0])) DrawLayoutHint(v, c, a, b);
+        Toast(v, c, a, b);
+        Tip(v, c, a, b);
+        if (menu != null && menuV == v) Menu(v, c, a, b);
+        v.Boxes = box.ToArray();
+    }
+    static float Back(float t) { t -= 1; return 1 + t * t * (3.2f * t + 2.2f); }   // ease-out with a little overshoot
+    /// <summary>the id of a button of the hover bar (tb?N) or of the corner grip (edrsN) belongs to the widget N</summary>
+    static bool ToolOf(string id, int idx)
+    {
+        if (id.Length < 4) return false;
+        if (id[0] == 't' && id[1] == 'b') return int.TryParse(id.AsSpan(3), out int n) && n == idx;
+        if (id.StartsWith("edrs", StringComparison.Ordinal)) return int.TryParse(id.AsSpan(4), out int m) && m == idx;
+        return false;
+    }
+    void One(View v, Canvas c, in Grid g, Place p, uint a, uint b)
+    {
+        bool st = p.Stk != null; Widget w = Widget.Get(p.Shown); if (w == null) return;
+        int idx = C.Places.IndexOf(p); float tx = g.Px(p.X), ty = g.Py(p.Y), W = Len(g, p.W), H = Len(g, p.H); bool rm = C.ReducedMotion, dragging = p == drag, sizing = p == resizing;
+        if (!spots.TryGetValue(p, out Spot s)) spots[p] = s = new Spot { Born = App.Now + Math.Min(.6, Math.Max(0, idx) * .05) };   // a new widget pops in; the first ones one after another
+        float dt = MathF.Min(v.Dt, .033f);
+        if (dragging) { s.X = dx; s.Y = dy; s.Vx = s.Vy = 0; s.Set = true; }
+        else if (!s.Set) { s.X = tx; s.Y = ty; s.Set = true; }
+        else if (rm) { float k = MathF.Min(1, v.Dt * 28); s.X += (tx - s.X) * k; s.Y += (ty - s.Y) * k; if (MathF.Abs(tx - s.X) + MathF.Abs(ty - s.Y) < .4f) { s.X = tx; s.Y = ty; } else v.Slide = true; }
+        else
+        {   // a spring: the widget flies to its place and settles with a tiny overshoot
+            s.Vx += ((tx - s.X) * 330f - s.Vx * 27f) * dt; s.Vy += ((ty - s.Y) * 330f - s.Vy * 27f) * dt; s.X += s.Vx * dt; s.Y += s.Vy * dt;
+            if (MathF.Abs(tx - s.X) + MathF.Abs(ty - s.Y) < .35f && MathF.Abs(s.Vx) + MathF.Abs(s.Vy) < 8) { s.X = tx; s.Y = ty; s.Vx = s.Vy = 0; } else v.Slide = true;
+        }
+        string cid = st ? "wstack" + idx : "w" + p.Key; string hot = ui.Hot; bool act = hot != "" && (hot == cid || ToolOf(hot, idx));
+        float hvT = (act || editMode) && drag == null && resizing == null && menu == null && !dragging && !sizing ? 1 : 0; float hk = MathF.Min(1, dt * (rm ? 40 : 13));
+        s.Hv += (hvT - s.Hv) * hk; if (MathF.Abs(hvT - s.Hv) < .02f) s.Hv = hvT; else v.Slide = true;
+        s.Lift += ((dragging ? 1f : 0f) - s.Lift) * MathF.Min(1, dt * (rm ? 40 : 16)); if (MathF.Abs((dragging ? 1f : 0f) - s.Lift) < .01f) s.Lift = dragging ? 1 : 0; else v.Slide = true;
+        float born = rm ? 1 : (float)Math.Clamp((App.Now - s.Born) / .55, 0, 1); if (born < 1) v.Slide = true;
+        float sc = (rm ? 1 : .88f + .12f * Back(born)) * (1 + .05f * s.Lift + .012f * s.Hv), ba = rm ? 1 : MathF.Min(1, born * 3.5f);
+        float W2 = W * sc, H2 = H * sc, ox = s.X - (W2 - W) / 2, oy = s.Y - (H2 - H) / 2 - 8 * s.Lift;
+        float r = C.Style == 0 ? Theme.WidgetRadius(g.S) : g.S * Look.Round(C.Style);
+        if (dragging) { float pulse = rm ? 1 : .75f + .25f * MathF.Sin((float)App.Now * 6); c.Rect(tx, ty, W, H, r, Col.A(Theme.AccentCyan, .13f * pulse)); c.Line(tx, ty, W, H, r, 2, Col.A(Theme.BorderFocus, .6f + .4f * pulse)); v.Slide = true; }
+        if (sizing)
+        {
+            float rw = Len(g, resW), rh = Len(g, resH);
+            c.Rect(s.X, s.Y, rw, rh, r, Theme.AccentCyanSoft); c.Line(s.X, s.Y, rw, rh, r, 2, Theme.BorderFocus);
+            string rLbl = $"{resW}×{resH}"; float rbw = c.Measure(rLbl, 12, 3) + 18;
+            c.Rect(s.X + rw / 2 - rbw / 2, s.Y + rh - 30, rbw, 22, 11, Theme.BgSurfacePressed);
+            c.Line(s.X + rw / 2 - rbw / 2, s.Y + rh - 30, rbw, 22, 11, 1f, Theme.AccentCyan);
+            c.Text(rLbl, s.X + rw / 2, s.Y + rh - 15, 12, Theme.AccentCyan, 3, 1, rbw);
+        }
+        if (s.Lift > .02f) { c.Alpha = ba; c.Shadow(ox + 8, oy + 20 * s.Lift, W2 - 16, H2, r * sc, 30 * s.Lift + 6, Col.A(0xFF000000, .5f * s.Lift)); }
+        bool inert = editMode || dragging || sizing;
+        float hov = ui.Button(c, cid, s.X, s.Y, W, H, editMode ? null : () => Tap(v, p)); box.Add(s.X); box.Add(s.Y); box.Add(W); box.Add(H);
+        c.Alpha = ba; c.Dx = ox; c.Dy = oy; r *= sc;
+        if (w.Card || st) Look.Card(c, C.Style, W2, H2, r, hov, dragging, a, b, C.Glow, C.LiteGlass);
+        var (ia, ib) = Look.Ink(C.Style, a, b); var d = new Draw { C = c, Ui = inert ? editInertUi : ui, App = App, Data = Data, W = W2, H = H2, Bw = p.W, Bh = p.H, S = g.S / 172f * sc, A = ia, B = ib, Hover = hov, Style = C.Style, R = r, Light = !w.Card && s.Light };
+        if (!st) w.Draw(d); else Stack(v, c, p, s, d, r);
+        if (s.Hv > .02f || editMode) c.Line(0, 0, W2, H2, r, 1.4f, Col.A(editMode && s.Hv < .5f ? Theme.AccentCyan : Theme.BorderFocus, editMode ? .5f + .4f * s.Hv : s.Hv * .85f));
+        if (C.Titles && (w.Card || st) && !dragging)   // the name under the widget, like on the home screen of a phone
+        {
+            string nm = st ? C.T("Стопка", "Stack") : C.En ? w.En : w.Ua; c.Text(nm, W / 2, H + 14.5f, 11.5f, 0x90000000, 2, 1, W); c.Text(nm, W / 2, H + 13.5f, 11.5f, Theme.InkPrimary, 2, 1, W);
+        }
+        c.Dx = c.Dy = 0; c.NoClip(); c.Alpha = 1;
+        if (s.Hv > .02f) pillQ.Add((p, idx));
+    }
+    /// <summary>the bar over a widget the mouse is on: move, settings, size, remove; the one under the mouse tells what it does. Also the grip in the corner</summary>
+    void Pill(View v, Canvas c, in Grid g, Place p, int idx, uint a, uint b)
+    {
+        if (!spots.TryGetValue(p, out Spot s) || s.Hv < .02f) return; float W = Len(g, p.W), H = Len(g, p.H), al = s.Hv; bool canMove = !C.Locked, canSize = !C.Locked && SizesOf(p).Length > 1;
+        string sm = "tbm" + idx, sg = "tbg" + idx, ss = "tbs" + idx, sx = "tbx" + idx;
+        string lm = C.T("Перетягнути", "Move"), lg = C.T("Налаштування", "Settings"), ls = C.T("Розмір", "Resize"), lx = C.T("Прибрати", "Remove");
+        const float bh = 34, bs = 28, fs = 12.5f, gap = 2;
+        float wm = canMove ? bs + ui.Lit(sm) * (c.Measure(lm, fs, 2) + 8) : 0, wg = bs + ui.Lit(sg) * (c.Measure(lg, fs, 2) + 8), ws = canSize ? bs + ui.Lit(ss) * (c.Measure(ls, fs, 2) + 8) : 0, wx = bs + ui.Lit(sx) * (c.Measure(lx, fs, 2) + 8);
+        int n = 2 + (canMove ? 1 : 0) + (canSize ? 1 : 0); float tw = 12 + wm + wg + ws + wx + gap * (n - 1);
+        float x = Math.Clamp(s.X + W / 2 - tw / 2, 8, MathF.Max(8, v.LW - tw - 8)), y = s.Y > 54 ? s.Y - 30 : s.Y + H - 4;
+        c.Alpha = al; c.Dx = 0; c.Dy = 0;
+        c.Shadow(x, y + 6, tw, bh, bh / 2, 16, Col.A(0xFF000000, .45f)); c.Rect(x, y, tw, bh, bh / 2, Col.A(Theme.BgBase, .95f)); c.Line(x, y, tw, bh, bh / 2, 1, Col.A(Col.White, .16f));
+        ui.Button(c, "tbb" + idx, x, y, tw, bh, null); box.Add(x); box.Add(y); box.Add(tw); box.Add(bh);
+        float bx = x + 6, by = y + (bh - bs) / 2 + .5f;
+        void Btn(string id, string ico, string lbl, float bw, bool danger, Action click)
+        {
+            float h = ui.Button(c, id, bx, by, bw, bs, click); uint hc = danger ? Theme.StatusError : Theme.AccentCyan, ink = Col.Mix(Theme.InkPrimary, danger ? Col.White : Theme.InkOnAccent, h);
+            if (h > 0) c.Rect(bx, by, bw, bs, bs / 2, Col.A(hc, MathF.Min(1, h * 1.2f)));
+            c.Icon(ico, bx + 6, by + 6, 16, ink);
+            if (bw > bs + 4) c.Text(lbl, bx + 26, by + bs / 2 + 4.5f, fs, Col.A(ink, MathF.Min(1, (bw - bs) / 24f)), 2, 0, bw - 30);
+            bx += bw + gap;
+        }
+        if (canMove) Btn(sm, Ico.Move, lm, wm, false, null);
+        Btn(sg, Ico.Gear, lg, wg, false, () => Settings(p));
+        if (canSize) Btn(ss, Ico.Size, ls, ws, false, null);
+        Btn(sx, Ico.Close, lx, wx, true, () => { Remove(p); App.Changed(); });
+        if (canSize)   // a grip in the corner: pull it to make the widget bigger or smaller
+        {
+            float gh = ui.Button(c, "edrs" + idx, s.X + W - 30, s.Y + H - 30, 28, 28, null), ga = al * (.55f + .45f * gh); uint gcol = Col.A(Col.Mix(Theme.InkPrimary, Theme.AccentCyan, gh), ga);
+            c.Hand(s.X + W - 8, s.Y + H - 22, s.X + W - 22, s.Y + H - 8, 2, gcol); c.Hand(s.X + W - 8, s.Y + H - 14, s.X + W - 14, s.Y + H - 8, 2, gcol);
+            box.Add(s.X + W - 30); box.Add(s.Y + H - 30); box.Add(28); box.Add(28);
+        }
+        c.Alpha = 1;
+    }
+    /// <summary>layout mode (F2): the grid shows and every widget has its bar; this small hint stands at the bottom, nothing sits over the icons of the desktop</summary>
+    void DrawLayoutHint(View v, Canvas c, uint a, uint b)
+    {
+        string t = C.T("Розкладка · тягни віджети мишкою · Esc — вийти", "Layout · drag the widgets · Esc to leave"), add = C.T("Віджети", "Widgets"), done = C.T("Готово", "Done");
+        float fs = 13.5f, tw = c.Measure(t, fs, 1), aw = c.Measure(add, 13, 2) + 40, dw = c.Measure(done, 13, 2) + 36, hh = 46, ww = tw + aw + dw + 58, x = (v.LW - ww) / 2;
+        float wBot = v.WH > 0 ? (v.WY - v.Y + v.WH) / v.Scale : v.LH, y = wBot - BottomOf(C.DockOn) - hh - 22;
+        Theme.SurfaceL2(c, x, y, ww, hh, hh / 2, a, b, C.LiteGlass, C.Glow); c.Line(x, y, ww, hh, hh / 2, 1.3f, Col.A(Theme.BorderFocus, .8f));
+        ui.Button(c, "ebbar", x, y, ww, hh, null); box.Add(x); box.Add(y); box.Add(ww); box.Add(hh);
+        c.Dot(x + 20, y + hh / 2, 4.5f, Theme.AccentCyan); c.Text(t, x + 34, y + hh / 2 + 5, fs, Theme.InkPrimary, 1, 0, tw + 2);
+        float rx = x + ww - 6 - dw; Theme.Button(c, ui, "ebdone", rx, y + 6, dw, hh - 12, done, () => SetEditMode(false), Ico.Check, primary: true);
+        rx -= aw + 6; Theme.Button(c, ui, "ebadd", rx, y + 6, aw, hh - 12, add, () => Panel.Show("wid"), Ico.Plus);
+    }
+    void DrawGhosts(View v, Canvas c, in Grid g, uint a, uint b)
+    {
+        for (int i = leaving.Count - 1; i >= 0; i--)
+        {
+            Ghost q = leaving[i]; float k = (float)((App.Now - q.T) / .3); if (k >= 1) { leaving.RemoveAt(i); continue; }
+            v.Slide = true; if (q.V != v) continue; Widget w = Widget.Get(q.P.Shown); if (w == null) continue; bool stk = q.P.Stk != null;
+            float W = Len(g, q.P.W), H = Len(g, q.P.H), sc = 1 - .07f * k, W2 = W * sc, H2 = H * sc, r = (C.Style == 0 ? Theme.WidgetRadius(g.S) : g.S * Look.Round(C.Style)) * sc;
+            c.Alpha = 1 - k * k; c.Dx = q.X - (W2 - W) / 2; c.Dy = q.Y - (H2 - H) / 2 + 12 * k;
+            if (w.Card || stk) Look.Card(c, C.Style, W2, H2, r, 0, false, a, b, C.Glow, C.LiteGlass);
+            if (!stk) { var (ia, ib) = Look.Ink(C.Style, a, b); w.Draw(new Draw { C = c, Ui = editInertUi, App = App, Data = Data, W = W2, H = H2, Bw = q.P.W, Bh = q.P.H, S = g.S / 172f * sc, A = ia, B = ib, Style = C.Style, R = r }); }
+            c.Dx = c.Dy = 0; c.NoClip(); c.Alpha = 1;
+        }
+    }
+    /// <summary>a stack: the widget shown (two while one slides up or down into the other) and a column of dots at the right edge</summary>
+    void Stack(View v, Canvas c, Place p, Spot s, Draw d, float r)
+    {
+        int n = p.Stk.Count; p.At = Math.Clamp(p.At, 0, n - 1); if (s.K < 0) s.K = p.At;
+        float k = MathF.Min(1, v.Dt * (C.ReducedMotion ? 26 : 13)); s.K += (p.At - s.K) * k; if (MathF.Abs(p.At - s.K) < .003f) s.K = p.At; else v.Slide = true;
+        int i0 = (int)MathF.Floor(s.K); float f = s.K - i0, oy = c.Dy; c.Clip(0, 0, d.W, d.H);
+        for (int j = 0; j < 2; j++)
+        {
+            int i = i0 + j; if (i < 0 || i >= n || j == 1 && f < .002f) continue; Widget m = Widget.Get(p.Stk[i]); if (m == null) continue;
+            float t = i - s.K; c.Dy = oy + t * (d.H + 12); c.Alpha = 1 - MathF.Min(1, MathF.Abs(t)) * .7f; m.Draw(d);
+        }
+        c.Dy = oy; c.Alpha = 1; c.NoClip();
+        if (n < 2) return;
+        float sc = d.S, gap = 9 * sc, x = d.W - 8 * sc, y0 = d.H / 2 - (n - 1) * gap / 2;
+        bool autoOn = p.Auto && !p.SmartHold;
+        c.Icon(autoOn ? Ico.Bolt : Ico.Lock, x - 5 * sc, y0 - 15 * sc, 10 * sc, autoOn ? (p.Smart != "" ? Theme.AccentCyan : Col.A(Theme.AccentCyan, .65f)) : Col.A(Theme.InkSecondary, .75f));
+        for (int i = 0; i < n; i++)
+        {
+            float on = MathF.Max(0, 1 - MathF.Abs(i - s.K));
+            uint dc = Col.Mix(Col.A(Theme.InkMuted, .68f), autoOn ? Theme.AccentCyan : Theme.InkPrimary, on);
+            c.Dot(x, y0 + i * gap, (2.2f + on * .9f) * sc, dc);
+        }
+    }
+    void Menu(View v, Canvas c, uint a, uint b)
+    {
+        Place m = menu; bool st = m.Stk != null; Widget w = Widget.Get(m.Shown); if (w == null) { menu = null; return; }
+        var rows = new List<(string id, string ico, string t, Action f, int on)>();   // on: -1 a plain row, 0 / 1 a switch
+        string title;
+        if (menuMode == "add")
+        {
+            title = C.T("Додати в стопку", "Add to the stack");
+            foreach (Widget j in Joiners(m)) { string k = j.Key; rows.Add(("mj" + k, Ico.Plus, C.En ? j.En : j.Ua, () => { StackAdd(m, k); menu = null; menuMode = ""; }, Has(k) ? -2 : -1)); }   // -2: it stands on the desktop now (it moves in)
+            if (rows.Count == 0) rows.Add(("mjn", Ico.Grid, C.T("Немає віджетів цього розміру", "No widgets of this size"), null, -1));
+            rows.Add(("mjb", Ico.Prev, C.T("Назад", "Back"), () => menuMode = "", -1));
+        }
+        else
+        {
+            title = st ? C.T($"Стопка · {m.Stk.Count} відж.", $"Stack · {m.Stk.Count} widgets") : C.En ? w.En : w.Ua;
+            rows.Add(("medit", Ico.Pen, editMode ? C.T("Завершити редагування", "Finish editing") : C.T("Редагувати стіл", "Edit desktop"), () => { menu = null; SetEditMode(!editMode); }, -1));
+            rows.Add(("mset", Ico.Gear, C.T("Налаштування віджета", "Widget settings"), () => { menu = null; Settings(m); }, -1));
+            if (w.Card) rows.Add(("madd", Ico.Layers, st ? C.T("Додати в стопку…", "Add to the stack…") : C.T("Зробити стопку…", "Make a stack…"), () => menuMode = "add", -1));
+            if (st)
+            {
+                string al = m.Auto && !m.SmartHold ? C.T("Розумний вибір (Авто)", "Smart pick (Auto)") : m.Auto ? C.T("Розумний вибір (Пауза)", "Smart pick (Paused)") : C.T("Зафіксовано (Авто вимк.)", "Pinned (Auto off)");
+                rows.Add(("mauto", m.Auto ? Ico.Bolt : Ico.Lock, al, () => { if (m.Auto && m.SmartHold) { m.SmartHold = false; m.Smart = ""; m.SmartAt = -100; } else { m.Auto = !m.Auto; m.Smart = ""; m.SmartHold = false; m.SmartAt = -100; } App.Save(); }, m.Auto && !m.SmartHold ? 1 : 0));
+                rows.Add(("mout", Ico.Out, C.T("Вийняти зі стопки", "Take out of the stack"), () => { StackOut(m); menu = null; }, -1));
+            }
+            rows.Add(("mclean", Ico.Eye, C.T("Сховати всі віджети", "Hide all widgets"), () => { menu = null; SetCleanDesktop(true); }, -1));
+            rows.Add(("mdel", Ico.Trash, st ? C.T("Прибрати стопку", "Remove the stack") : C.T("Прибрати віджет", "Remove widget"), () => { Remove(m); menu = null; App.Save(); }, -1));
+        }
+        var sizes = menuMode == "" ? SizesOf(m) : Array.Empty<(int w, int h)>();
+        float mw = 252, top = sizes.Length > 0 ? 86 : 48, mh = top + rows.Count * 36 + 8, x = Math.Clamp(menuX, 10, v.LW - mw - 10), y = Math.Clamp(menuY, 10, v.LH - mh - 10);
+        Theme.SurfaceL2(c, x, y, mw, mh, Theme.RadiusOverlay, a, b, C.LiteGlass, C.Glow); ui.Button(c, "menu", x, y, mw, mh, null); box.Add(x); box.Add(y); box.Add(mw); box.Add(mh);
+        c.Text(title, x + 18, y + 30, 14, Theme.InkPrimary, 2, 0, mw - 36);
+        float bx = x + 14;
+        foreach (var s in sizes)
+        {
+            string id = "ms" + s.w + s.h; int sw = s.w, sh = s.h; bool on = m.W == s.w && m.H == s.h; float h = ui.Button(c, id, bx, y + 42, 34, 34, () => { Resize(m, sw, sh); });
+            c.Rect(bx, y + 42, 34, 34, 10, on ? Col.A(Theme.AccentCyan, .9f) : Col.A(Col.White, .1f + h * .12f)); float k = 5.2f; c.Rect(bx + 17 - s.w * k / 2, y + 59 - s.h * k / 2, s.w * k - 1, s.h * k - 1, 1.6f, on ? Theme.InkOnAccent : Theme.InkPrimary); bx += 38;
+        }
+        float ry = y + top;
+        foreach (var r in rows)
+        {
+            Action f = r.f; float h = ui.Button(c, r.id, x + 8, ry, mw - 16, 34, f == null ? null : () => { f(); App.Animate(); App.Changed(); });
+            c.Rect(x + 8, ry, mw - 16, 34, 12, Col.A(Col.White, f == null ? 0 : h * .14f)); c.Icon(r.ico, x + 18, ry + 8, 18, f == null ? Theme.InkMuted : Theme.InkSecondary); c.Text(r.t, x + 46, ry + 22, 13.5f, f == null ? Theme.InkMuted : Theme.InkPrimary, 1, 0, mw - (r.on >= 0 ? 104 : 60));
+            if (r.on == -2) c.Text(C.T("на столі", "on desktop"), x + mw - 18, ry + 22, 11.5f, Theme.InkMuted, 1, 2);
+            if (r.on >= 0) { float sx = x + mw - 52; c.Rect(sx, ry + 8, 34, 18, 9, r.on == 1 ? Theme.AccentCyan : 0x40FFFFFFu); c.Dot(sx + (r.on == 1 ? 25 : 9), ry + 17, 7, r.on == 1 ? Theme.InkOnAccent : Theme.InkPrimary); }
+            ry += 36;
+        }
+    }
+    /// <summary>tests: the menu of a widget open at x, y ("" or "add")</summary>
+    public void Pose(Place p, string mode, float x, float y) { menu = p; menuMode = mode; menuV = App.Views[0]; menuX = x; menuY = y; }
+}

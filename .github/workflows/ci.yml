@@ -18,7 +18,7 @@ concurrency:
 
 jobs:
   windows:
-    name: Windows x64 (build, 6 L1 suites, installer)
+    name: Windows x64 (build, test build + 6 L1 suites, installer)
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
@@ -27,7 +27,7 @@ jobs:
         with:
           dotnet-version: '10.0.x'
       # 0 warnings is enforced by TreatWarningsAsErrors in YamatoCore.csproj
-      - name: Build.bat (publish, 6 L1 suites, Inno Setup installer if the runner has it)
+      - name: Build.bat (publish, test build + 6 L1 suites, Inno Setup installer if the runner has it)
         shell: cmd
         run: Build.bat --no-shot
       # Hosted Windows runners have no GPU / OpenGL 3.3 driver: informational only, it does not fail the build
@@ -49,7 +49,7 @@ jobs:
             docs/SHA256SUMS.txt
 
   linux:
-    name: Linux x64 (build, 6 L1 suites, L2 under Xvfb + Mesa)
+    name: Linux x64 (build, test build + 6 L1 suites, L2 under Xvfb + Mesa)
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
@@ -70,8 +70,8 @@ jobs:
             fonts-dejavu-core fonts-liberation
       - name: build-linux.sh (publish, 6 L1 suites, L2 --shot under Xvfb)
         run: xvfb-run -a -s "-screen 0 1920x1080x24" sh installer/build-linux.sh
-      - name: L2 --desk under Xvfb (offscreen desktop composition)
-        run: xvfb-run -a -s "-screen 0 1920x1080x24" out/linux-x64/YamatoCore --desk /tmp/yamato-desk
+      - name: L2 --desk under Xvfb (offscreen desktop composition; in the test build)
+        run: xvfb-run -a -s "-screen 0 1920x1080x24" out/linux-x64-tests/YamatoCore --desk /tmp/yamato-desk
       - name: L2 --sys (system telemetry, no network)
         run: xvfb-run -a -s "-screen 0 1920x1080x24" out/linux-x64/YamatoCore --sys
       - uses: actions/upload-artifact@v4

@@ -23,20 +23,21 @@
 ```cmd
 Build.bat
 ```
-До складу `Build.bat` входять:
+До складу `Build.bat` входять (набори 1–6 — на тестовій збірці `%TEMP%\YamatoDesktop\publish-tests\YamatoCore.exe`, `-p:YamatoTests=true`; у `YamatoCore.exe` для користувачів їх немає, і `Build.bat` це перевіряє):
 1. `--text` — 10 перевірок Linux-парсерів (`/proc/stat`, `/proc/meminfo`, `playerctl`, `busctl`, `upower`, `xprop`).
 2. `--test-config` — 11 перевірок міграцій (`state.json` / `v2` / `v3` / `v4` → `v5`), відновлення з `core.json.bak` та карантину битого конфігу.
 3. `--test-desk` — 19 перевірок `GridOf` без Dock, Normal/Edit mode, Clean Desktop, пріоритетів і cooldown Smart Stacks, гео-пошуку Open-Meteo.
 4. `--test-shell` — 14 перевірок Command Center (`QuickPanel` 380×560, `CommandPalette` 580×470, калькулятор, SafeMode, `AutoHold`, opt-in `CornerTrigger`).
 5. `--test-panel` — 13 перевірок Settings (`Home`, пошук, пресети 0..2), 2-крокового Onboarding, `IpGeoConsent = false`, `Profiles.Duplicate`/`History`, `Config.ResetDefaults`.
 6. `--test-rel` — 10 перевірок надійності Stage 7 (`Platform.MonitorSig`, `App.EvalBootLock`, `App.EffectiveFps`, мульти-DPI макети 100%–200% / 1080p–4K–UW, `Diagnostics.Scrub` Windows/Linux, ZERO-PII у `Diagnostics.BuildSnapshot`, ротація краш-репортів max 5, пауза `Data`, `Win.ParseHotkey`, pause/reset сигнали).
-7. `--shot "%TEMP%\yamato-core-test"` — 21 offscreen OpenGL сцена (`error 0`).
+7. `--shot "%TEMP%\yamato-core-test"` — 21 offscreen OpenGL сцена (`error 0`), на `YamatoCore.exe` для користувачів.
+У 2.1 додано: `--test-rel` № 11 `Log.Once` і № 12 `Updates` (теги, відповідь GitHub, чужі посилання й pre-release відкидаються, рядки `SHA256SUMS`, SHA-256) — разом **92** перевірки L1. Ті самі перевірки в CI: [.github/workflows/ci.yml](../.github/workflows/ci.yml).
 
 Додаткові перевірки L2/L3 (запускаються вручну з `%TEMP%`):
 ```cmd
 YamatoCore.exe --sys
-YamatoCore.exe --desk %TEMP%\yamato-desk
-YamatoCore.exe --desk %TEMP%\yamato-desk-lite --lite
+%TEMP%\YamatoDesktop\publish-tests\YamatoCore.exe --desk %TEMP%\yamato-desk
+%TEMP%\YamatoDesktop\publish-tests\YamatoCore.exe --desk %TEMP%\yamato-desk-lite --lite
 YamatoCore.exe --bench %TEMP%\yamato-bench
 YamatoCore.exe --bench %TEMP%\yamato-bench-lite --lite
 ```
