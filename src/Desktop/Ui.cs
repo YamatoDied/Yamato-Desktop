@@ -67,7 +67,7 @@ static class Ico
     public const string Out ="M4 4h9v2H6v12h7v2H4zM15 7.5 20 12l-5 4.5V13H9v-2h6z";
     public const string File ="M6 2h8l5 5v15H6zM13 3.5V8h4.5z", Folder = "M3 5h6.5l2 2H21v12H3z", Sum = "M5 4h14v3.2h-9l5 4.8-5 4.8h9V20H5v-2.6L10.6 12 5 6.6z";
     public const string Search = "M10 3a7 7 0 0 1 5.6 11.2l5 5-1.4 1.4-5-5A7 7 0 1 1 10 3zM10 5a5 5 0 1 0 0 10 5 5 0 0 0 0-10z", Win ="M3 3h8.5v8.5H3zM12.5 3H21v8.5h-8.5zM3 12.5h8.5V21H3zM12.5 12.5H21V21h-8.5z";
-    public const string Up = "M6 15l6-6 6 6-1.6 1.6L12 12.2l-4.4 4.4z", Bt = "M11 3h2v18h-2zM13 3l5.2 5.2-1.4 1.4L13 5.8zM13 12l-1-1 6.2-5.8 1.4 1.4zM13 12l1 1-6.4 6L6.2 17.6zM13 21l5.2-5.2-1.4-1.4L13 18.2z";   // the hidden icons ("^"), Bluetooth
+    public const string Up = "M6 15l6-6 6 6-1.6 1.6L12 12.2l-4.4 4.4z", Down = "M6 9l6 6 6-6-1.6-1.6L12 11.8 7.6 7.4z", Bt = "M11 3h2v18h-2zM13 3l5.2 5.2-1.4 1.4L13 5.8zM13 12l-1-1 6.2-5.8 1.4 1.4zM13 12l1 1-6.4 6L6.2 17.6zM13 21l5.2-5.2-1.4-1.4L13 18.2z";   // the hidden icons ("^"), Bluetooth
     public const string Sliders ="M3 6h9v2H3zM16 6h5v2h-5zM12 4h4v6h-4zM3 16h4v2H3zM11 16h10v2H11zM7 14h4v6H7z";   // the control centre (two sliders)
     public const string Back ="M9 5h11a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-6-7zM11.4 8.6 10 10l2 2-2 2 1.4 1.4 2-2 2 2 1.4-1.4-2-2 2-2-1.4-1.4-2 2z";
     public const string Battery ="M3 7h15a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1zM4 9v6h13V9zM20 10h1.5v4H20z", Chart = "M4 20v-8h3.5v8zM10.25 20V4h3.5v16zM16.5 20v-5.5H20V20z", Dock = "M3 15h18v5H3zM5 9h3.5v4.5H5zM10.25 9h3.5v4.5h-3.5zM15.5 9H19v4.5h-3.5z";

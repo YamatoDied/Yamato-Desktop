@@ -95,7 +95,7 @@ sealed class Profiles
     /// <summary>a new profile of the desktop as it is now</summary>
     public Prof Add()
     {
-        Home(); int n = C.Profs.Count + 1; string name; do name = L("Профіль ", "Profile ") + n++; while (C.Profs.Exists(x => x.Name == name));
+        Home(); int n = C.Profs.Count + 1; string name; do name = L("Набір ", "Set ") + n++; while (C.Profs.Exists(x => x.Name == name));
         var p = new Prof { Id = NewId(), Name = name, Ico = "home" }; Snap(p); C.Profs.Add(p); C.ProfCur = p.Id; C.ProfBack = ""; app.Save(); return p;
     }
     /// <summary>put a ready set straight onto the desktop of now (the first run, the reset): no new profile</summary>

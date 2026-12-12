@@ -207,7 +207,7 @@ static unsafe partial class Test
         // profiles: a ready one is made from the desktop of now, switching back gives the widgets back
         { c.Places.Clear(); c.Places.AddRange(Array.ConvertAll(all[0], o => o.Copy())); int was = c.Places.Count; c.Profs.Clear(); c.ProfCur = c.ProfBack = ""; var pf = app.Desk.Prof;
           Prof g = pf.ApplySet("game"); Ok2(c.Profs.Count == 2 && c.ProfCur == g.Id && c.Style == 0 && c.Scene == "synth" && c.Places.Count == 4, "profile from a template", ref bad);
-          pf.Go(c.Profs[0]); Ok2(c.Places.Count == was && c.Style == 0, "profile: back to my desktop", ref bad); pf.ApplySet("focus"); pf.Go(c.Profs[0]); g.Apps.Add(("obs64.exe", "OBS Studio")); }
+          pf.Go(c.Profs[0]); Ok2(c.Places.Count == was && c.Style == 0, "profile: back to my desktop", ref bad); pf.ApplySet("focus"); pf.Go(c.Profs[0]); g.Apps.Add(("obs64.exe", "OBS Studio")); app.Desk.ForgetUndo(); }
         Mem("desktop"); bad += Shell(app, v, t, dir);
         bad += Stage5Shots(app, v, t, dir, all[0]);
         var q = new View { Id = "panel", W = 1410, H = 960, Scale = 1.5f }; app.Desk.Panel.View = q; t.Fit(q.W, q.H);
@@ -257,7 +257,7 @@ static unsafe partial class Test
             Check(c1.Fresh && c1.En && c1.Scene == "aurora" && c1.Style == 0 && !c1.Onboarded && !c1.IpGeoConsent && !c1.WinKeyOptIn && !c1.AltSpaceOptIn && !c1.CornerTrigger && c1.PaletteHotkey == "Ctrl+Alt+Y" && c1.Tasks.Count == 1 && c1.Done[0] && c1.Places.Exists(p => p.Key == "clock") && c1.Places.Exists(p => p.Key == "wx"), "state.json -> v5 safe defaults & import");
             c1.Save();
             var c1r = new Config(); c1r.Load(d1);
-            Check(!c1r.Fresh && c1r.Scene == "aurora" && c1r.PaletteHotkey == "Ctrl+Alt+Y" && c1r.SimpleMode && !c1r.Onboarded, "v5 roundtrip after state.json import");
+            Check(!c1r.Fresh && c1r.Scene == "aurora" && c1r.PaletteHotkey == "Ctrl+Alt+Y" && !c1r.Onboarded, "v5 roundtrip after state.json import");
 
             // 2. v2 -> v5 migration + pre-migration backup
             string d2 = Path.Combine(root, "v2"); Directory.CreateDirectory(d2);
@@ -656,28 +656,29 @@ static unsafe partial class Test
             Save(Path.Combine(dir, file), q.W, q.H);
         }
 
-        c.En = false; c.SimpleMode = true; c.ConfigRecoveredFromBackup = false;
+        c.En = false; c.ConfigRecoveredFromBackup = false;
         Render("stage6-home.png", "home", "", 3);
 
-        c.En = true; c.SimpleMode = false; c.ConfigRecoveredFromBackup = true;
+        c.En = true; c.ConfigRecoveredFromBackup = true;
         Render("stage6-home-en.png", "home", "", 3);
 
-        c.En = false; c.SimpleMode = true; c.ConfigRecoveredFromBackup = false;
+        c.En = false; c.ConfigRecoveredFromBackup = false;
         Render("stage6-search.png", "search", "lite");
 
-        c.SimpleMode = false;
+       
+        app.Desk.Panel.OpenMore("ctrl"); app.Desk.Panel.OpenMore("look");
         Render("stage6-controls-expert.png", "ctrl");
 
         Render("wid-manager.png", "wid");
         Render("wall-folder.png", "wall", "", 5);
 
-        c.SimpleMode = true;
+       
         Render("onboard-1.png", "onboard", "1");
 
         c.IpGeoConsent = false; c.WCity = "";
         Render("onboard-2.png", "onboard", "2", 5);
 
-        c.En = false; c.SimpleMode = true; c.ConfigRecoveredFromBackup = false;
+        c.En = false; c.ConfigRecoveredFromBackup = false;
         return 0;
     }
 
@@ -694,8 +695,8 @@ static unsafe partial class Test
         var desk = app.Desk = new Desk(app);
         Panel panel = desk.Panel;
 
-        // 1. Default Home page & SimpleMode
-        Check(panel.Page == "home" && app.C.SimpleMode && !app.C.IpGeoConsent, "Panel defaults to Home + SimpleMode + safe defaults");
+        // 1. Default Overview page & safe defaults
+        Check(panel.Page == "home" && !app.C.IpGeoConsent && !app.C.WinKeyOptIn && !app.C.AltSpaceOptIn, "Panel defaults to Overview + safe defaults");
 
         // 2. Settings Search across UA/EN/keywords + miss
         var hLite = panel.SearchSettings("lite");
@@ -703,11 +704,27 @@ static unsafe partial class Test
         var hHk = panel.SearchSettings("ctrl+alt+y");
         var hWx = panel.SearchSettings("місто");
         var hMiss = panel.SearchSettings("zzzz999");
-        Check(hLite.Exists(h => h.Page == "home" && h.Key == "lite")
+        Check(hLite.Exists(h => h.Page == "sys" && h.Key == "lite")
             && hClk.Exists(h => h.Page == "clock")
             && hHk.Exists(h => h.Page == "ctrl" && h.Key == "palhk")
             && hWx.Exists(h => h.Page == "wid:wx")
             && hMiss.Count == 0, "Settings Search finds UA/EN/hotkey hits cleanly and 0 on miss");
+
+        // 2b. the settings registry: every setting field of Config has a row in the search (or is named as state), every row's page exists,
+        //     and a hit for a "More" setting opens that section
+        {
+            var named = new HashSet<string>(Panel.NotSettings);
+            foreach (var sd in Panel.Settings) foreach (string fld in sd.Fields.Split(',', StringSplitOptions.RemoveEmptyEntries)) named.Add(fld.Trim());
+            var missing = new List<string>();
+            foreach (var fi in typeof(Config).GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance))
+                if ((fi.FieldType.IsPrimitive || fi.FieldType == typeof(string)) && !fi.IsInitOnly && !named.Contains(fi.Name)) missing.Add(fi.Name);
+            var badField = new List<string>();
+            foreach (string n in named) if (typeof(Config).GetField(n) == null) badField.Add(n);
+            bool pagesOk = Array.TrueForAll(Panel.Settings, sd => Array.IndexOf(Panel.Pages, sd.Page.Split(':')[0]) >= 0 && (!sd.Page.StartsWith("wid:") || Widget.Get(sd.Page.Substring(4)) != null));
+            Check(missing.Count == 0 && badField.Count == 0 && pagesOk, "Settings registry covers every Config setting, names only real fields and real pages" + (missing.Count + badField.Count > 0 ? " (missing: " + string.Join(",", missing) + "; unknown: " + string.Join(",", badField) + ")" : ""));
+            var glowHit = panel.SearchSettings("glow").Find(h => h.Key == "glow");
+            Check(glowHit.Adv && glowHit.Page == "look", "Search: a 'More' setting is found and marked");
+        }
 
         // 3. ApplyPreset(0..3)
         panel.ApplyPreset(0);

@@ -25,6 +25,7 @@ sealed partial class Desk
     sealed class UndoSnap { public string Ua, En; public Prof Look; public List<Prof> Profs; public string Cur, Back; public double T; public View V; }
     UndoSnap undo; public const double UndoSec = 8;
     public bool CanUndo => undo != null && App.Now - undo.T <= UndoSec;
+    internal void ForgetUndo() => undo = null;
     public string UndoText => undo == null ? "" : C.T(undo.Ua, undo.En);
     /// <summary>keep the desktop as it is now, before a change the user may want to take back</summary>
     public void Remember(string ua, string en, View v = null)

@@ -89,19 +89,19 @@ sealed partial class Panel
             c.Text(own ? T("Своє фото чи відео", "Own picture or video") : C.En ? d.En : d.Ua, x + tw / 2, ty + th + 18, 12.5f, on ? Theme.InkPrimary : Theme.InkSecondary, on ? 2 : 1, 1, tw);
         }
         y += (Scenes.All.Length / cols + 1) * (th + 36) + 6;
+        Slide("dim", T("Затемнення", "Dim"), C.Dim / 80f, C.Dim + "%", v => C.Dim = (int)(v * 80 + .5f), ref y);
         if (C.Scene == "own")
         {
             Pick("fit", T("Розмір картинки", "Picture size"), new (string, bool, Action)[] { (T("Заповнити", "Fill"), C.Fit == 0, () => { C.Fit = 0; app.Save(); }), (T("Вмістити", "Fit"), C.Fit == 1, () => { C.Fit = 1; app.Save(); }), (T("Розтягнути", "Stretch"), C.Fit == 2, () => { C.Fit = 2; app.Save(); }) }, ref y);
             if (app.Own.Error != null) { c.Text(T("Не вдалося відкрити: ", "Cannot open: ") + app.Own.Error, X0 + 4, y + 16, 13, Theme.StatusError, 1, 0, WW); y += 30; }
         }
-        else if (!C.SimpleMode)
+        else if (More("wall", ref y))
         {
             string k = C.Scene; Tune u = C.Tunes.TryGetValue(k, out Tune w) ? w : Tune.Def;
             Slide("sp", T("Швидкість", "Speed"), u.Speed / 2, (int)(u.Speed * 100 + .5f) + "%", v => { Tune n = u; n.Speed = MathF.Round(v * 40) / 20; C.Tunes[k] = n; }, ref y);
             Slide("br", T("Яскравість", "Brightness"), (u.Bright - .3f) / 1.1f, (int)(u.Bright * 100 + .5f) + "%", v => { Tune n = u; n.Bright = .3f + v * 1.1f; C.Tunes[k] = n; }, ref y);
             Slide("sa", T("Насиченість", "Saturation"), u.Sat / 2, (int)(u.Sat * 100 + .5f) + "%", v => { Tune n = u; n.Sat = v * 2; C.Tunes[k] = n; }, ref y);
         }
-        Slide("dim", T("Затемнення", "Dim"), C.Dim / 80f, C.Dim + "%", v => C.Dim = (int)(v * 80 + .5f), ref y);
         return y;
     }
     void Thumb(Scenes.Def d)

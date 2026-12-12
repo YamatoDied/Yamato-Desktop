@@ -64,7 +64,7 @@ static class Diagnostics
             sb.AppendLine("[ConfigFlags]");
             sb.AppendLine($"Style: {c.Style}, Scene: {(c.Scene == "own" ? "<custom>" : c.Scene)}, Fps: {c.Fps}, LiteGlass: {c.LiteGlass}, ReducedMotion: {c.ReducedMotion}, Eco: {c.Eco}");
             sb.AppendLine($"Shell: WinKeyOptIn={c.WinKeyOptIn}, AltSpaceOptIn={c.AltSpaceOptIn}, CornerTrigger={c.CornerTrigger}, Palette={c.PaletteHotkey}");
-            sb.AppendLine($"Privacy: IpGeoConsent={c.IpGeoConsent}, Onboarded={c.Onboarded}, SimpleMode={c.SimpleMode}");
+            sb.AppendLine($"Privacy: IpGeoConsent={c.IpGeoConsent}, Onboarded={c.Onboarded}");
             var wkeys = new List<string>(c.Places.Count);
             foreach (Place pl in c.Places) wkeys.Add(pl.Key);
             sb.AppendLine($"Widgets ({wkeys.Count}): {string.Join(", ", wkeys)}");

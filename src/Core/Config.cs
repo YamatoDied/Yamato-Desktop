@@ -35,7 +35,7 @@ sealed class Config
     public int VizPos, VizCol, VizCount = 64, VizGain = 100, VizAlpha = 90; public bool VizMirror = true, WallMusic;   // where (0 bottom, 1 top, 2 middle), colour (0 wallpaper, 1 widgets, 2 rainbow, 3 white), bars, sensitivity %, opacity %, bass in the middle; WallMusic: the wallpapers themselves move with the music (off by default: only the visualizer scenes and the spectrum do)
     public int VizStyle = 1, VizH = 24;   // the spectrum along the bottom edge: 0 off, 1 bars, 2 round, 3 LED, 4 wave; its height in % of the screen (Viz.cs)
     public int ClockLook, Zoom = 100; public bool Titles;   // the design of the big clock (Clock.Looks), the size of the widgets in % of the usual, names under the widgets
-    public bool Onboarded, SimpleMode = true, LiteGlass, ReducedMotion, CleanDesktop, IpGeoConsent;
+    public bool Onboarded, LiteGlass, ReducedMotion, CleanDesktop, IpGeoConsent;
     public bool WinKeyOptIn, AltSpaceOptIn, CornerTrigger; public string PaletteHotkey = "Ctrl+Alt+Y", QuickPanelHotkey = "";
     public bool ConfigRecoveredFromBackup, ReadFailedWithoutBackup;
     public bool TipDrag; public int PcDetail = 1; public bool PcShowCores = true, PcShowVram = true, PcShowDiskIo = true, PcShowNet = true, PcShowProcs = true;
@@ -85,13 +85,13 @@ sealed class Config
         Style = ver < 6 ? 0 : I(o["style"], 0, 0, 3); if (ver >= 2 && ver < 6 && I(o["style"], 0, 0, 3) != 0) Log.Add("2.1 migration: widget style " + I(o["style"], 0, 0, 3) + " retired, switched to Yamato Graphite"); ClockLook = I(o["clk"], 0, 0, 60); Zoom = I(o["zoom"], 100, 80, 125); Titles = B(o["titles"], false); VizStyle = I(o["viz"], 1, 0, 9); VizH = I(o["vizh"], 24, 8, 60); VizPos = I(o["vizp"], 0, 0, 2); VizCol = I(o["vizc"], 0, 0, 3); VizCount = I(o["vizn"], 64, 16, 160); VizGain = I(o["vizg"], 100, 30, 250); VizAlpha = I(o["viza"], 90, 20, 100); VizMirror = B(o["vizm"], true); WallMusic = B(o["wmusic"], false); ProfCur = S(o["pcur"], ""); ProfBack = S(o["pback"], "");
         if (ver < 5)
         {
-            Onboarded = true; SimpleMode = true; LiteGlass = false; ReducedMotion = false; CleanDesktop = false;
+            Onboarded = true; LiteGlass = false; ReducedMotion = false; CleanDesktop = false;
             IpGeoConsent = false; WinKeyOptIn = false; AltSpaceOptIn = false; CornerTrigger = false;
             PaletteHotkey = "Ctrl+Alt+Y"; QuickPanelHotkey = "";
         }
         else
         {
-            Onboarded = B(o["onboarded"], false); TipDrag = B(o["tipdrag"], false); SimpleMode = B(o["simple"], true); LiteGlass = B(o["lite"], false); ReducedMotion = B(o["rmotion"], false); CleanDesktop = B(o["clean"], false); IpGeoConsent = B(o["ipgeo"], false);
+            Onboarded = B(o["onboarded"], false); TipDrag = B(o["tipdrag"], false); LiteGlass = B(o["lite"], false); ReducedMotion = B(o["rmotion"], false); CleanDesktop = B(o["clean"], false); IpGeoConsent = B(o["ipgeo"], false);
             var hk = o["hk"] as JsonObject;
             PaletteHotkey = S(hk?["pal"] ?? o["hk.pal"], "Ctrl+Alt+Y");
             QuickPanelHotkey = S(hk?["qp"] ?? o["hk.qp"], "");
@@ -224,7 +224,7 @@ sealed class Config
         var pco = new JsonObject { ["det"] = PcDetail, ["cores"] = PcShowCores, ["vram"] = PcShowVram, ["disk"] = PcShowDiskIo, ["net"] = PcShowNet, ["procs"] = PcShowProcs };
         var o = new JsonObject
         {
-            ["v"] = Ver, ["tipdrag"] = TipDrag, ["onboarded"] = Onboarded, ["simple"] = SimpleMode, ["lite"] = LiteGlass, ["rmotion"] = ReducedMotion, ["clean"] = CleanDesktop, ["ipgeo"] = IpGeoConsent,
+            ["v"] = Ver, ["tipdrag"] = TipDrag, ["onboarded"] = Onboarded, ["lite"] = LiteGlass, ["rmotion"] = ReducedMotion, ["clean"] = CleanDesktop, ["ipgeo"] = IpGeoConsent,
             ["lang"] = En ? "en" : "uk", ["scene"] = Scene, ["own"] = Own, ["fit"] = Fit, ["fps"] = Fps, ["dim"] = Dim, ["eco"] = Eco, ["h12"] = H12, ["sec"] = Sec, ["glow"] = Glow, ["sync"] = Sync, ["pal"] = Palette,
             ["c1"] = "#" + (C1 & 0xFFFFFF).ToString("x6"), ["c2"] = "#" + (C2 & 0xFFFFFF).ToString("x6"), ["note"] = Note, ["mon"] = mon, ["tune"] = tune, ["w"] = w, ["tasks"] = q, ["rem"] = rem, ["wx"] = wxo, ["hk"] = hk, ["qp"] = qp, ["pc"] = pco,
             ["style"] = Style, ["clk"] = ClockLook, ["zoom"] = Zoom, ["titles"] = Titles, ["viz"] = VizStyle, ["vizh"] = VizH, ["vizp"] = VizPos, ["vizc"] = VizCol, ["vizn"] = VizCount, ["vizg"] = VizGain, ["viza"] = VizAlpha, ["vizm"] = VizMirror, ["wmusic"] = WallMusic, ["prof"] = prof, ["pcur"] = ProfCur, ["pback"] = ProfBack
@@ -269,7 +269,7 @@ sealed class Config
         Fps = 240; Eco = true; Glow = true; Sync = true; H12 = false; Sec = false;
         Style = 0; ClockLook = 0; Zoom = 100; Titles = false;
         VizStyle = 1; VizH = 24; VizPos = 0; VizCol = 0; VizCount = 64; VizGain = 100; VizAlpha = 90; VizMirror = true; WallMusic = false;
-        SimpleMode = true; LiteGlass = false; ReducedMotion = false; CleanDesktop = false;
+        LiteGlass = false; ReducedMotion = false; CleanDesktop = false;
         IpGeoConsent = false; WCity = ""; WLat = double.NaN; WLon = double.NaN; WF = false;
         WinKeyOptIn = false; AltSpaceOptIn = false; CornerTrigger = false;
         PaletteHotkey = "Ctrl+Alt+Y"; QuickPanelHotkey = "";

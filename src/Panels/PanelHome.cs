@@ -50,46 +50,18 @@ sealed partial class Panel
         // the ready sets: one click switches the whole desktop (and the desktop of now stays, "Undo" brings it back at once)
         Head(T("НАБОРИ", "SETS"), ref y);
         y = SetGrid(y, "hmset", ref made);
-        // Core toggles
-        Head(T("ОСНОВНІ ПАРАМЕТРИ", "CORE SETTINGS"), ref y);
-        bool win = OperatingSystem.IsWindows();
-        Switch("auto",
-            win ? T("Запускати разом із Windows", "Start with Windows") : T("Запускати разом із системою", "Start with system"),
-            win ? T("без браузера; Windows Taskbar і клавіша Win лишаються незмінними", "no browser; Windows Taskbar & Win key stay default") : T("без браузера; XDG autostart (~/.config/autostart/yamato-core.desktop)", "no browser; XDG autostart (~/.config/autostart/yamato-core.desktop)"),
-            app.P.Autostart, () => { app.P.Autostart = !app.P.Autostart; View.Dirty = true; }, ref y);
-        Switch("lite", T("Легке скло (Lite Glass)", "Lite Glass mode"), T("матова прозорість без GPU-розмиття для слабших відеокарт і економії", "matte translucency without GPU blur for laptops and battery"), C.LiteGlass, () => { C.LiteGlass = !C.LiteGlass; app.Save(); }, ref y);
-        Switch("rmot", T("Зменшення руху (Reduced Motion)", "Reduced Motion"), T("спрощені й миттєві переходи панелей та віджетів", "faster transitions for panels and widgets"), C.ReducedMotion, () => { C.ReducedMotion = !C.ReducedMotion; app.Save(); }, ref y);
-
-        // Weather privacy quick row
-        float wy0 = y;
-        c.Rect(X0, y, WW, 54, Theme.RadiusRow, Theme.BgElevated);
-        c.Text(T("Приватність погоди (ручний вибір міста)", "Weather privacy (manual city selection)"), X0 + 16, y + 23, 14, Theme.InkPrimary, 1, 0, WW - 120);
-        string city = C.WCity != "" ? C.WCity : T("Місто не вибрано", "No city chosen");
-        string geo = C.IpGeoConsent ? T("IP-геолокація увімкнена", "IP geolocation enabled") : T("IP-геолокація вимкнена за замовчуванням", "IP geolocation disabled by default");
-        c.Text($"{city} · {geo}", X0 + 16, y + 42, 12, Theme.InkSecondary, 1, 0, WW - 120);
-        float wbw = c.Measure(T("Змінити", "Change"), 13, 2) + 28;
-        Chip("hmwx", T("Змінити", "Change"), null, X0 + WW - wbw - 12, y + 11, false, () => Go("wid:wx"));
-        HighlightIf("wxip", wy0, 54);
-        y += 66;
-
-        // Footer bar: backup info + onboarding + safe reset
-        string bak = C.BackupInfo();
-        string bakTxt = bak != "" ? T("Резервна копія: core.json.bak (", "Backup: core.json.bak (") + bak + ")" : T("Локальне збереження core.json (схема v", "Local storage core.json (schema v") + Config.Ver + ")";
-        c.Text(bakTxt, X0 + 2, y + 20, 12, Theme.InkMuted, 1, 0, WW - 330);
-        float rx = X0 + WW;
-        float rsw = c.Measure(resetSure ? T("Точно скинути?", "Confirm reset?") : T("Скинути до стандартних", "Reset defaults"), 13, 2) + 32;
-        rx -= rsw;
-        HighlightIf("rst", y, 32);
-        Chip("rst", resetSure ? T("Точно скинути?", "Confirm reset?") : T("Скинути до стандартних", "Reset defaults"), null, rx, y, resetSure, () =>
+        // the quick actions are the same commands as the Quick Panel and the tray (Commands.cs); everything else lives on its own page
+        Head(T("ШВИДКІ ДІЇ", "QUICK ACTIONS"), ref y);
+        float ax = X0;
+        foreach (string id in new[] { "clean", "next", "pausebg" })
         {
-            if (!resetSure) { resetSure = true; return; }
-            resetSure = false; desk.Remember("Налаштування скинуто", "Settings reset"); C.ResetDefaults(); ApplyPreset(0); ApplyHotkeys();
-        });
+            CommandDef d = Commands.Get(id); string cid = id;
+            ax += Chip("hmc" + id, Commands.Short(desk, d), Commands.IconOf(desk, d), ax, y, Commands.IsOn(desk, id), () => desk.Command(cid)) + 8;
+        }
         string onbTxt = T("Знайомство (Onboarding)", "Run onboarding");
-        float ow = c.Measure(onbTxt, 13, 2) + 32;
         HighlightIf("onb", y, 32);
-        Chip("onb", onbTxt, null, rx - ow - 8, y, false, () => StartOnboarding(false));
-
+        Chip("onb", onbTxt, Ico.Bolt, ax, y, false, () => StartOnboarding(false));
+        y += 6;
         return y + 46;
     }
 
@@ -187,9 +159,9 @@ sealed partial class Panel
 
         Switch("corner", T("Кутовий тригер Quick Panel", "Bottom-right corner trigger"), T("вимкнено за замовчуванням; відкриває панель при наведенні в правий нижній кут", "off by default; opens panel on dwell in bottom-right corner"), C.CornerTrigger, () => { C.CornerTrigger = !C.CornerTrigger; S(); }, ref y);
 
-        if (!C.SimpleMode || C.AltSpaceOptIn)
+        if (More("ctrl", ref y))
             Switch("altsp", T("Перехоплювати Alt+Space для Command Palette", "Capture Alt+Space for Command Palette"), T("опційно (вимкнено за замовчуванням; може заважати системному меню вікон)", "opt-in (off by default; overrides window system menu shortcut)"), C.AltSpaceOptIn, () => { C.AltSpaceOptIn = !C.AltSpaceOptIn; ApplyHotkeys(); }, ref y);
-        if (!C.SimpleMode || C.WinKeyOptIn)
+        if (more.Contains("ctrl"))
             Switch("wink", T("Перехоплювати клавішу Win замість меню «Пуск»", "Intercept Win key instead of Windows Start"), T("УВАГА: за замовчуванням клавіша Win завжди належить Windows Start", "CAUTION: Win key opens Windows Start by default"), C.WinKeyOptIn, () => { C.WinKeyOptIn = !C.WinKeyOptIn; ApplyHotkeys(); }, ref y);
 
         return y;
@@ -225,8 +197,8 @@ sealed partial class Panel
             y += rh + 8;
             if (!open) continue;
 
-            Field(y, 48, T("Назва профілю", "Profile name")); y += 58;
-            Switch("pg" + p.Id, T("Вмикати разом із грою", "Switch on with a game"), T("коли гру закрито, повернеться попередній профіль", "returns to previous profile when game exits"), p.Game, () => { q.Game = !q.Game; S(); }, ref y);
+            Field(y, 48, T("Назва набору", "Set name")); y += 58;
+            Switch("pg" + p.Id, T("Вмикати разом із грою", "Switch on with a game"), T("коли гру закрито, повернеться попередній набір", "the previous set comes back when the game exits"), p.Game, () => { q.Game = !q.Game; S(); }, ref y);
             Switch("pl" + p.Id, T("Не змінювати вміст", "Keep layout locked"), T("завжди вмикається таким, яким його збережено", "always restores exact saved widgets & scene"), p.Lock, () => { q.Lock = !q.Lock; if (q.Lock && q.Id == C.ProfCur) pf.Snap(q); S(); }, ref y);
             c.Text(T("Вмикати разом із програмою", "Trigger with applications"), X0 + 4, y + 18, 13.5f, Theme.InkSecondary, 2); y += 30;
             float x = X0;
@@ -251,14 +223,14 @@ sealed partial class Panel
         c.Rect(X0, y, WW, 46, Theme.RadiusRow, Col.Mix(Theme.BgElevated, Theme.BgSurfaceHover, nh));
         c.Line(X0, y, WW, 46, Theme.RadiusRow, 1, nh > 0 ? Theme.BorderSubtle : Theme.BorderHairline);
         c.Icon(Ico.Plus, X0 + 16, y + 13, 20, Theme.AccentCyan);
-        c.Text(T("Зберегти поточний стіл як новий профіль", "Save current desktop as new profile"), X0 + 46, y + 28, 14.5f, Theme.InkPrimary, 2); y += 60;
+        c.Text(T("Зберегти поточний стіл як новий набір", "Save the current desktop as a new set"), X0 + 46, y + 28, 14.5f, Theme.InkPrimary, 2); y += 60;
 
         Head(T("Готові набори", "Ready sets"), ref y);
         y = SetGrid(y, "pt", ref made);
         Head(T("Журнал останніх перемикань", "Recent switch log"), ref y);
         if (pf.History.Count == 0)
         {
-            c.Text(T("Перемикань у цій сесії ще не було.", "No profile switches in this session yet."), X0 + 4, y + 14, 12.5f, Theme.InkMuted, 1, 0, WW - 8);
+            c.Text(T("Перемикань у цій сесії ще не було.", "No set switches in this session yet."), X0 + 4, y + 14, 12.5f, Theme.InkMuted, 1, 0, WW - 8);
             return y + 32;
         }
         for (int i = 0; i < pf.History.Count && i < 5; i++)
@@ -279,12 +251,31 @@ sealed partial class Panel
         if (app.SafeMode)
             y += DrawBanner(y, Theme.StatusWarn, T("Safe Mode активний: хуки вимкнені, розмиття вимкнене, ліміт 30 FPS", "Safe Mode active: hooks off, blur off, 30 FPS cap"), "", null);
 
-        Pick("lang", T("Мова", "Language"), new (string, bool, Action)[] { ("Українська", !C.En, () => { C.En = false; app.Save(); }), ("English", C.En, () => { C.En = true; app.Save(); }) }, ref y);
+        // sections: language, startup, performance, monitors (only with more than one), updates, diagnostics, the danger zone
+        Head(T("МОВА", "LANGUAGE"), ref y);
+        Pick("lang", T("Мова інтерфейсу", "Interface language"), new (string, bool, Action)[] { ("Українська", !C.En, () => { C.En = false; app.Save(); }), ("English", C.En, () => { C.En = true; app.Save(); }) }, ref y);
+        Head(T("ЗАПУСК", "STARTUP"), ref y);
+        bool win = OperatingSystem.IsWindows();
+        Switch("auto", win ? T("Запускати разом із Windows", "Start with Windows") : T("Запускати разом із системою", "Start with the system"),
+            win ? T("після входу; панель задач і клавіша Win лишаються як були", "after sign-in; the taskbar and the Win key stay as they were") : T("XDG autostart (~/.config/autostart/yamato-core.desktop)", "XDG autostart (~/.config/autostart/yamato-core.desktop)"),
+            app.P.Autostart, () => { app.P.Autostart = !app.P.Autostart; View.Dirty = true; }, ref y);
+        Head(T("ПРОДУКТИВНІСТЬ", "PERFORMANCE"), ref y);
         Switch("lite", T("Легке скло (Lite Glass)", "Lite Glass mode"), T("без GPU-розмиття; знижує навантаження на вбудовану графіку", "skips GPU blur; lowers load on integrated graphics"), C.LiteGlass, () => { C.LiteGlass = !C.LiteGlass; app.Save(); }, ref y);
         Switch("rmot", T("Зменшення руху (Reduced Motion)", "Reduced Motion"), T("миттєві переходи без плавних зсувів", "instant UI transitions without slide animations"), C.ReducedMotion, () => { C.ReducedMotion = !C.ReducedMotion; app.Save(); }, ref y);
         Switch("eco", T("Економія на батареї", "Save the battery"), T("30 кадрів і без музики, коли ноутбук не заряджається", "30 frames and no music while unplugged"), C.Eco, () => { C.Eco = !C.Eco; app.Save(); }, ref y);
-        Switch("auto", T("Запускати разом із системою", OperatingSystem.IsWindows() ? "Start with Windows" : "Start with system"), "", app.P.Autostart, () => { app.P.Autostart = !app.P.Autostart; View.Dirty = true; }, ref y);
+        Pick("fps", T("Кадрів на секунду", "Frames per second"), new (string, bool, Action)[] { ("30", C.Fps == 30, () => F(30)), ("60", C.Fps == 60, () => F(60)), ("120", C.Fps == 120, () => F(120)), (T("Як екран", "Display Hz"), C.Fps == 240, () => F(240)) }, ref y);
+        if (app.Views.Count > 1)
+        {
+            Head(T("МОНІТОРИ", "MONITORS"), ref y);
+            Switch("sync", T("Однакові шпалери на всіх моніторах", "Same wallpaper on all monitors"), "", C.Sync, () => { C.Sync = !C.Sync; app.Save(); }, ref y);
+            if (!C.Sync) for (int i = 1; i < app.Views.Count; i++)
+            {
+                string id = app.Views[i].Id; int at = Array.FindIndex(Scenes.All, d => d.Key == app.SceneOf(app.Views[i])); void GoMon(int n) { C.MonScene[id] = Scenes.All[(n + Scenes.All.Length) % Scenes.All.Length].Key; app.Save(); }
+                Pick("ms" + i, T("Монітор ", "Monitor ") + (i + 1), new (string, bool, Action)[] { ("<", false, () => GoMon(at - 1)), (at < 0 ? T("Своє", "Own") : C.En ? Scenes.All[at].En : Scenes.All[at].Ua, true, () => GoMon(at + 1)), (">", false, () => GoMon(at + 1)) }, ref y);
+            }
+        }
 
+        Head(T("ДІАГНОСТИКА Й ОНОВЛЕННЯ", "DIAGNOSTICS & UPDATES"), ref y);
         float dy0 = y;
         string diagBtn = T("Зберегти діагностику", "Export diagnostics");
         float dbw = MathF.Max(148, c.Measure(diagBtn, 13, 2) + 28);
@@ -341,36 +332,23 @@ sealed partial class Panel
         HighlightIf("upd", uy0, 54);
         y += 62;
 
-        if (!C.SimpleMode)
-        {
-            Pick("fps", T("Кадрів на секунду", "Frames per second"), new (string, bool, Action)[] { ("30", C.Fps == 30, () => F(30)), ("60", C.Fps == 60, () => F(60)), ("120", C.Fps == 120, () => F(120)), (T("Як екран", "Display Hz"), C.Fps == 240, () => F(240)) }, ref y);
-            if (app.Views.Count > 1)
-            {
-                Switch("sync", T("Однакові шпалери на всіх моніторах", "Same wallpaper on all monitors"), "", C.Sync, () => { C.Sync = !C.Sync; app.Save(); }, ref y);
-                if (!C.Sync) for (int i = 1; i < app.Views.Count; i++)
-                {
-                    string id = app.Views[i].Id; int at = Array.FindIndex(Scenes.All, d => d.Key == app.SceneOf(app.Views[i])); void GoMon(int n) { C.MonScene[id] = Scenes.All[(n + Scenes.All.Length) % Scenes.All.Length].Key; app.Save(); }
-                    Pick("ms" + i, T("Монітор ", "Monitor ") + (i + 1), new (string, bool, Action)[] { ("<", false, () => GoMon(at - 1)), (at < 0 ? T("Своє", "Own") : C.En ? Scenes.All[at].En : Scenes.All[at].Ua, true, () => GoMon(at + 1)), (">", false, () => GoMon(at + 1)) }, ref y);
-                }
-            }
-            string bak = C.BackupInfo();
-            if (bak != "") c.Text(T("Остання резервна копія: core.json.bak (", "Latest backup: core.json.bak (") + bak + ")", X0 + 4, y + 16, 12.5f, Theme.InkMuted, 1, 0, WW - 8);
-            else c.Text(T("Конфігурація v", "Schema v") + Config.Ver + T(" · безпечні значення", " · safe defaults"), X0 + 4, y + 16, 12.5f, Theme.InkMuted, 1, 0, WW - 8);
-            y += 30;
-        }
+        string bak = C.BackupInfo();
+        if (bak != "") c.Text(T("Остання резервна копія: core.json.bak (", "Latest backup: core.json.bak (") + bak + ")", X0 + 4, y + 12, 12.5f, Theme.InkMuted, 1, 0, WW - 8);
+        else c.Text(T("Налаштування: core.json, схема v", "Settings: core.json, schema v") + Config.Ver, X0 + 4, y + 12, 12.5f, Theme.InkMuted, 1, 0, WW - 8);
+        c.Text(GL.Str(GL.RENDERER).Split('/')[0], X0 + WW - 4, y + 12, 12, Theme.InkMuted, 1, 2, WW / 2);
+        y += 30;
 
-        Theme.Button(c, ui, "quit", X0, y + 6, 220, 42, quitSure ? T("Точно вимкнути?", "Really turn off?") : T("Вимкнути Yamato Core", "Turn Yamato Core off"), () => { if (!quitSure) { quitSure = true; return; } app.P.Quit = true; }, null, danger: true);
-        if (!C.SimpleMode)
+        // the danger zone: each button asks once more before it acts; the reset can still be taken back with "Undo" (desktop and sets)
+        Head(T("НЕБЕЗПЕЧНА ЗОНА", "DANGER ZONE"), ref y);
+        string rstT = resetSure ? T("Точно скинути?", "Confirm reset?") : T("Скинути налаштування", "Reset settings"), quitT = quitSure ? T("Точно вимкнути?", "Really turn off?") : T("Вимкнути Yamato", "Turn Yamato off");
+        float rbw = Theme.ButtonWidth(c, rstT, Ico.Reset), qbw = Theme.ButtonWidth(c, quitT, Ico.Close);
+        HighlightIf("rst", y + 6, 42);
+        Theme.Button(c, ui, "sysrst", X0, y + 6, rbw, 42, rstT, () =>
         {
-            HighlightIf("rst", y + 6, 42);
-            Theme.Button(c, ui, "sysrst", X0 + 232, y + 6, 210, 42, resetSure ? T("Точно скинути?", "Confirm reset?") : T("Скинути налаштування", "Reset defaults"), () =>
-            {
-                if (!resetSure) { resetSure = true; return; }
-                resetSure = false; desk.Remember("Налаштування скинуто", "Settings reset"); C.ResetDefaults(); ApplyPreset(0); ApplyHotkeys();
-            });
-            c.Text(GL.Str(GL.RENDERER).Split('/')[0], X0 + 456, y + 31, 12, Theme.InkMuted, 1, 0, WW - 460);
-        }
-        else c.Text(GL.Str(GL.RENDERER).Split('/')[0], X0 + 240, y + 31, 12.5f, Theme.InkMuted, 1, 0, WW - 244);
-        return y + 60;
+            if (!resetSure) { resetSure = true; return; }
+            resetSure = false; desk.Remember("Налаштування скинуто", "Settings reset"); C.ResetDefaults(); ApplyPreset(0); ApplyHotkeys();
+        }, Ico.Reset, danger: resetSure);
+        Theme.Button(c, ui, "quit", X0 + rbw + 12, y + 6, qbw, 42, quitT, () => { if (!quitSure) { quitSure = true; return; } app.P.Quit = true; }, Ico.Close, danger: true);
+        c.Text(T("Задачі, нагадування й нотатка лишаються після скидання", "Tasks, reminders and the note stay after a reset"), X0 + 4, y + 72, 12, Theme.InkMuted, 1, 0, WW - 8);        return y + 96;
     }
 }

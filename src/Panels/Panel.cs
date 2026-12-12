@@ -122,11 +122,11 @@ sealed partial class Panel
 
         var menu = new (string id, string ico, string n)[]
         {
-            ("home", Ico.Screen, T("Головна", "Home")),
+            ("home", Ico.Screen, T("Огляд", "Overview")),
             ("wall", Ico.Picture, T("Шпалери", "Wallpapers")),
             ("wid", Ico.Grid, T("Віджети", "Widgets")),
             ("look", Ico.Drop, T("Вигляд", "Appearance")),
-            ("prof", Ico.User, T("Профілі", "Profiles")),
+            ("prof", Ico.User, T("Набори", "Sets")),
             ("ctrl", Ico.Sliders, T("Керування і панелі", "Controls & panels")),
             ("sys", Ico.Gear, T("Система", "System")),
         };   // 2.1: tasks, reminders and the note are desktop content, not settings: they live in their widgets and open from the Command Palette
@@ -170,11 +170,10 @@ sealed partial class Panel
         c.NoClip(); c.Dx = 0;
         DrawUndoBar();
 
-        // Top Content Header (title + inline search + Simple/Expert toggle + Close)
+        // Top Content Header (title + inline search + Close); what is rarely needed waits under "More" in its own section
         string title = searchText.Trim() != "" ? T("Пошук", "Search") : page switch { "clock" => T("Годинник", "Clock"), "viz" => T("Звук і спектр", "Sound & visuals"), _ => Array.Find(menu, m => m.id == page).n ?? "Yamato" };
         c.Text(title, 244, 44, Theme.TypeTitleLg.Size, Theme.InkPrimary, Theme.TypeTitleLg.Weight, 0, 228);
-        DrawSearchBox(480, 16, 210, 34);
-        DrawModeToggle(700, 16, 178, 34);
+        DrawSearchBox(PW - 444, 16, 380, 34);
 
         float q = ui.Button(c, "close", PW - 52, 16, 34, 34, Close); c.Dot(PW - 35, 33, 17, Col.Mix(Theme.BgSurfaceSubtle, Theme.BgSurfaceHover, q)); c.Icon(Ico.Close, PW - 44, 24, 18, Theme.InkPrimary);
     }
@@ -212,66 +211,70 @@ sealed partial class Panel
         }
     }
 
-    void DrawModeToggle(float tx, float ty, float tw, float th)
+    /// <summary>the rarely needed settings of a page wait under one "More" row (a search hit for one of them opens it)</summary>
+    readonly HashSet<string> more = new();
+    internal void OpenMore(string pg) => more.Add(pg);
+    bool More(string pg, ref float y)
     {
-        c.Rect(tx, ty, tw, th, Theme.RadiusCard, Theme.BgElevated);
-        c.Line(tx, ty, tw, th, Theme.RadiusCard, 1, Theme.BorderHairline);
-        float hw = (tw - 6) / 2;
-        DrawModeTab("pmode0", tx + 3, ty + 3, hw, th - 6, T("Простий", "Simple"), C.SimpleMode, () => { C.SimpleMode = true; app.Save(); });
-        DrawModeTab("pmode1", tx + 3 + hw, ty + 3, hw, th - 6, T("Експерт", "Expert"), !C.SimpleMode, () => { C.SimpleMode = false; app.Save(); });
+        bool open = more.Contains(pg); string t = open ? T("Менше", "Less") : T("Додатково", "More");
+        float h = ui.Button(c, "more" + pg, X0, y, WW, 40, () => { if (!more.Remove(pg)) more.Add(pg); View.Dirty = true; });
+        c.Rect(X0, y, WW, 40, Theme.RadiusRow, Col.Mix(Theme.BgSurfaceCard, Theme.BgSurfaceHover, h));
+        c.Text(t, X0 + 16, y + 25, 13, Theme.InkSecondary, 2, 0, WW - 60);
+        c.Icon(open ? Ico.Up : Ico.Down, X0 + WW - 34, y + 11, 18, Theme.InkSecondary);
+        y += 48; return open;
     }
 
-    void DrawModeTab(string id, float x, float y, float w, float h, string label, bool on, Action click)
+    public readonly record struct SearchHit(string Page, string Key, string Title, string Sub, bool Adv, int Rank);
+    /// <summary>every setting the user can change: the page and row it lives on (Key = the row id, for the highlight), its words for the search,
+    /// Adv = under "More" of its page, Fields = the Config fields it changes (an L1 test checks every setting field of Config is here)</summary>
+    internal readonly record struct SettingDef(string Page, string Key, string Ua, string En, string SubUa, string SubEn, string Keys, bool Adv, string Fields = "");
+    internal static readonly SettingDef[] Settings =
     {
-        float hv = ui.Button(c, id, x, y, w, h, click);
-        if (on) c.Rect(x, y, w, h, 6, Theme.AccentCyan);
-        else if (hv > 0) c.Rect(x, y, w, h, 6, Theme.BgSurfaceHover);
-        c.Text(label, x + w / 2, y + 19, 12, on ? Theme.InkOnAccent : Theme.InkSecondary, on ? 2 : 1, 1, w - 8);
-    }
-
-    public readonly record struct SearchHit(string Page, string Key, string Title, string Sub, bool Expert, int Rank);
-    readonly record struct SearchEntry(string Page, string Key, string Ua, string En, string SubUa, string SubEn, string Keys, bool Expert);
-    static readonly SearchEntry[] SearchCatalog =
-    {
-        new("home", "lite", "Легке скло (Lite Glass)", "Lite Glass mode", "Головна · графіка", "Home · graphics", "lite glass blur gpu слабкий ноутбук без розмиття", false),
-        new("home", "rmot", "Зменшення руху (Reduced Motion)", "Reduced Motion", "Головна · анімації", "Home · animations", "reduced motion animation анімація рух плавність", false),
-        new("home", "auto", "Запускати разом із Windows", "Start with Windows", "Головна · автозапуск", "Home · autostart", "autostart автозапуск windows boot старт", false),
-        new("home", "onb", "Майстер знайомства (Onboarding)", "Run onboarding", "Головна · старт", "Home · setup", "onboarding welcome знайомство старт пресет", false),
-        new("home", "rst", "Скинути налаштування", "Reset to defaults", "Головна · відновлення", "Home · recovery", "reset defaults скинути заводські", false),
-        new("wall", "sp", "Живі шпалери й швидкість сцени", "Live wallpapers & scene speed", "Шпалери · сцена", "Wallpapers · scene", "wallpaper scene шпалери фон відео швидкість яскравість dim", false),
-        new("wall", "dim", "Затемнення фону", "Wallpaper dim", "Шпалери", "Wallpapers", "dim brightness contrast затемнення яскравість", false),
-        new("wid", "clean", "Чистий стіл (сховати віджети)", "Clean desktop (hide widgets)", "Віджети", "Widgets", "clean hide widgets чистий стіл сховати віджети", false),
+        new("home", "onb", "Майстер знайомства (Onboarding)", "Run onboarding", "Огляд · старт", "Overview · setup", "onboarding welcome знайомство старт набір", false),
+        new("home", "hmset", "Готові набори (Щоденний, Фокус, Ігри…)", "Ready sets (Everyday, Focus, Games…)", "Огляд", "Overview", "preset set sets ready набори пресет готовий", false),
+        new("wall", "sp", "Живі шпалери: сцена, швидкість, яскравість", "Live wallpapers: scene, speed, brightness", "Шпалери · сцена", "Wallpapers · scene", "wallpaper scene шпалери фон відео швидкість яскравість насиченість", true, "Scene,Own,Fit"),
+        new("wall", "dim", "Затемнення фону", "Wallpaper dim", "Шпалери", "Wallpapers", "dim brightness contrast затемнення яскравість", false, "Dim"),
+        new("wid", "clean", "Чистий стіл (сховати віджети)", "Clean desktop (hide widgets)", "Віджети", "Widgets", "clean hide widgets чистий стіл сховати віджети", false, "CleanDesktop"),
         new("wid", "wedit", "Режим редагування столу", "Edit desktop mode", "Віджети · сітка", "Widgets · grid", "edit mode move resize редагувати перетягування", false),
-        new("wid:wx", "wxip", "Місто погоди та IP-геолокація", "Weather city & IP geolocation", "Віджети · погода", "Widgets · weather", "weather city location ip geo погода місто геолокація", false),
-        new("look", "pal", "Кольори й акценти віджетів", "Widget colours & accents", "Вигляд", "Appearance", "palette color two mono style theme graphite кольори палітра акцент стиль тема вигляд", false),
-        new("look", "zoom", "Масштаб віджетів", "Widget zoom size", "Вигляд", "Appearance", "zoom size масштаб розмір віджетів", false),
-        new("look", "glow", "Кольорове світіння скла", "Coloured glass glow", "Вигляд · Експерт", "Appearance · Expert", "glow світіння скло", true),
-        new("look", "titles", "Назви під віджетами", "Titles under widgets", "Вигляд · Експерт", "Appearance · Expert", "titles назви підписи", true),
-        new("clock", "h12", "Формат годинника і секунди", "Clock look, 12/24h & seconds", "Вигляд · годинник", "Appearance · clock", "clock годинник 12 24 seconds секунди вигляд часу", false),
-        new("viz", "viz", "Спектр звуку й реакція шпалер", "Audio spectrum & music reaction", "Вигляд · звук", "Appearance · visuals", "spectrum equalizer bars sound music спектр візуалізація звук", false),
-        new("viz", "vizn", "Тонке налаштування смужок FFT", "FFT bar count, gain & opacity", "Вигляд · Експерт", "Appearance · Expert", "fft gain sensitivity opacity bars смужки чутливість прозорість", true),
-        new("prof", "pnew", "Контекстні профілі й автоперемикання", "Contextual profiles & auto rules", "Профілі", "Profiles", "profile game auto duplicate профілі ігри робота автоперемикання", false),
-        new("ctrl", "palhk", "Гаряча клавіша Command Palette (Ctrl+Alt+Y)", "Command Palette hotkey (Ctrl+Alt+Y)", "Керування і панелі", "Controls & panels", "ctrl+alt+y palette hotkey палітра пошук комбінація", false),
-        new("ctrl", "qphk", "Гаряча клавіша Quick Panel і трей", "Quick Panel hotkey & tray", "Керування і панелі", "Controls & panels", "quick panel control center швидка панель трей", false),
-        new("ctrl", "corner", "Кутовий тригер Quick Panel", "Bottom-right corner trigger", "Керування і панелі", "Controls & panels", "corner trigger кут тригер", false),
-        new("ctrl", "altsp", "Opt-in Alt+Space для пошуку", "Opt-in Alt+Space search", "Керування · Експерт", "Controls · Expert", "alt+space opt-in пошук", true),
-        new("ctrl", "wink", "Перехоплення клавіші Win (Пуск)", "Intercept Windows key (opt-in)", "Керування · Експерт", "Controls · Expert", "win key start menu пуск клавіша він", true),
-        new("sys", "lang", "Мова інтерфейсу (Українська / English)", "Interface language", "Система", "System", "language uk en мова українська english", false),
-        new("sys", "diag", "Зберегти діагностику (без приватних даних)", "Export privacy-safe diagnostics", "Система", "System", "diag crash log report діагностика звіт збій", false),
-        new("sys", "upd", "Перевірити оновлення (GitHub Releases, SHA-256)", "Check for updates (GitHub Releases, SHA-256)", "Система", "System", "update updates version release github оновлення версія реліз", false),
-        new("sys", "fps", "Ліміт кадрів (FPS) і батарея", "Frame rate limit (FPS) & eco mode", "Система · Експерт", "System · Expert", "fps 30 60 120 240 eco battery кадри батарея", true),
-        new("sys", "sync", "Мультимоніторність (спільна/окрема сцена)", "Multi-monitor scene sync", "Система · Експерт", "System · Expert", "monitor multi sync монітор кілька екранів", true),
-        new("tasks", "tasks", "Список задач (Todo)", "Tasks checklist", "Мої записи", "My notes", "tasks todo задачі справи", false),
+        new("wid:wx", "wxip", "Місто погоди, °F та IP-геолокація", "Weather city, °F & IP geolocation", "Віджети · погода", "Widgets · weather", "weather city location ip geo fahrenheit погода місто геолокація фаренгейт", false, "WCity,IpGeoConsent,WF"),
+        new("wid:pc", "pcdet", "Віджет «Комп’ютер»: детальність і що показувати", "Computer widget: detail and what to show", "Віджети · комп’ютер", "Widgets · computer", "pc cpu gpu ram vram disk net cores процесор відеокарта пам'ять ядра мережа диск", false, "PcDetail,PcShowCores,PcShowVram,PcShowDiskIo,PcShowNet,PcShowProcs"),
+        new("look", "pal", "Кольори й акценти віджетів", "Widget colours & accents", "Вигляд", "Appearance", "palette color two mono style theme graphite кольори палітра акцент стиль тема вигляд", false, "Palette,C1,C2"),
+        new("look", "zoom", "Розмір віджетів", "Widget size", "Вигляд", "Appearance", "zoom size масштаб розмір віджетів", false, "Zoom"),
+        new("look", "glow", "Кольорове світіння скла", "Coloured glass glow", "Вигляд · додатково", "Appearance · more", "glow світіння скло", true, "Glow"),
+        new("look", "titles", "Назви під віджетами", "Titles under widgets", "Вигляд · додатково", "Appearance · more", "titles назви підписи", true, "Titles"),
+        new("clock", "h12", "Годинник: вигляд, 12/24 год і секунди", "Clock look, 12/24h & seconds", "Вигляд · годинник", "Appearance · clock", "clock годинник 12 24 seconds секунди вигляд часу", false, "ClockLook,H12,Sec"),
+        new("viz", "viz", "Спектр звуку й реакція шпалер", "Audio spectrum & music reaction", "Вигляд · звук", "Appearance · sound", "spectrum equalizer bars sound music спектр візуалізація звук музика", false, "VizStyle,WallMusic"),
+        new("viz", "vizn", "Спектр: де, кольори, висота, смужки, чутливість", "Spectrum: where, colours, height, bars, gain", "Вигляд · звук · додатково", "Appearance · sound · more", "fft gain sensitivity opacity bars height position смужки чутливість прозорість висота", true, "VizPos,VizCol,VizMirror,VizH,VizCount,VizGain,VizAlpha"),
+        new("prof", "pnew", "Набори й автоперемикання", "Sets & auto switching", "Набори", "Sets", "profile profiles set game auto duplicate профілі набори ігри робота автоперемикання", false),
+        new("ctrl", "palhk", "Гаряча клавіша Command Palette (Ctrl+Alt+Y)", "Command Palette hotkey (Ctrl+Alt+Y)", "Керування і панелі", "Controls & panels", "ctrl+alt+y palette hotkey палітра пошук комбінація", false, "PaletteHotkey"),
+        new("ctrl", "qphk", "Гаряча клавіша Quick Panel і трей", "Quick Panel hotkey & tray", "Керування і панелі", "Controls & panels", "quick panel control center швидка панель трей", false, "QuickPanelHotkey"),
+        new("ctrl", "corner", "Кутовий тригер Quick Panel", "Bottom-right corner trigger", "Керування і панелі", "Controls & panels", "corner trigger кут тригер", false, "CornerTrigger"),
+        new("ctrl", "altsp", "Alt+Space для пошуку", "Alt+Space search", "Керування · додатково", "Controls · more", "alt+space opt-in пошук", true, "AltSpaceOptIn"),
+        new("ctrl", "wink", "Перехоплення клавіші Win (Пуск)", "Intercept Windows key", "Керування · додатково", "Controls · more", "win key start menu пуск клавіша він", true, "WinKeyOptIn"),
+        new("sys", "lang", "Мова інтерфейсу (Українська / English)", "Interface language", "Система · мова", "System · language", "language uk en мова українська english", false, "En"),
+        new("sys", "auto", "Запускати разом із системою", "Start with the system", "Система · запуск", "System · startup", "autostart автозапуск windows boot старт", false),
+        new("sys", "lite", "Легке скло (Lite Glass)", "Lite Glass mode", "Система · продуктивність", "System · performance", "lite glass blur gpu слабкий ноутбук без розмиття", false, "LiteGlass"),
+        new("sys", "rmot", "Зменшення руху (Reduced Motion)", "Reduced Motion", "Система · продуктивність", "System · performance", "reduced motion animation анімація рух плавність", false, "ReducedMotion"),
+        new("sys", "eco", "Економія на батареї", "Save the battery", "Система · продуктивність", "System · performance", "eco battery laptop батарея ноутбук економія", false, "Eco"),
+        new("sys", "fps", "Кадрів на секунду (FPS)", "Frames per second (FPS)", "Система · продуктивність", "System · performance", "fps 30 60 120 240 кадри частота", false, "Fps"),
+        new("sys", "sync", "Кілька моніторів: спільна чи окрема сцена", "Several monitors: one scene or each its own", "Система · монітори", "System · monitors", "monitor multi sync монітор кілька екранів", false, "Sync"),
+        new("sys", "upd", "Перевірити оновлення (GitHub Releases, SHA-256)", "Check for updates (GitHub Releases, SHA-256)", "Система · оновлення", "System · updates", "update updates version release github оновлення версія реліз", false),
+        new("sys", "diag", "Зберегти діагностику (без приватних даних)", "Export privacy-safe diagnostics", "Система · діагностика", "System · diagnostics", "diag crash log report backup діагностика звіт збій резервна копія", false),
+        new("sys", "rst", "Скинути налаштування", "Reset to defaults", "Система · небезпечна зона", "System · danger zone", "reset defaults скинути заводські", false),
+        new("tasks", "tasks", "Список задач", "Tasks checklist", "Мої записи", "My notes", "tasks todo задачі справи", false),
         new("rem", "rem", "Нагадування", "Reminders", "Мої записи", "My notes", "reminders нагадування календар", false),
-        new("note", "note", "Нотатка робочого столу", "Desktop note", "Мої записи", "My notes", "note нотатка текст", false),
+        new("note", "note", "Нотатка робочого столу", "Desktop note", "Мої записи", "My notes", "note нотатка текст", false, "Note"),
     };
+    /// <summary>Config fields that are state, not settings (the L1 registry test skips them)</summary>
+    internal static readonly string[] NotSettings = { "Style", "Onboarded", "ConfigRecoveredFromBackup", "ReadFailedWithoutBackup", "TipDrag", "ProfCur", "ProfBack", "WLat", "WLon" };
+    internal static readonly string[] Pages = { "home", "wall", "wid", "look", "clock", "viz", "prof", "ctrl", "sys", "tasks", "rem", "note" };
 
     public List<SearchHit> SearchSettings(string raw)
     {
         string q = (raw ?? "").Trim();
         var list = new List<SearchHit>();
         if (q == "") return list;
-        foreach (SearchEntry e in SearchCatalog)
+        foreach (SettingDef e in Settings)
         {
             string t = C.En ? e.En : e.Ua;
             string alt = C.En ? e.Ua : e.En;
@@ -279,7 +282,7 @@ sealed partial class Panel
             if (Shell.Fits(t, q, out int r1)) rank = Math.Min(rank, r1);
             if (Shell.Fits(alt, q, out int r2)) rank = Math.Min(rank, r2 + 1);
             if (Shell.Fits(e.Keys, q, out int r3)) rank = Math.Min(rank, r3 + 2);
-            if (rank < 99) list.Add(new SearchHit(e.Page, e.Key, t, T(e.SubUa, e.SubEn), e.Expert, rank));
+            if (rank < 99) list.Add(new SearchHit(e.Page, e.Key, t, T(e.SubUa, e.SubEn), e.Adv, rank));
         }
         list.Sort((a, b) => a.Rank != b.Rank ? a.Rank - b.Rank : string.Compare(a.Title, b.Title, StringComparison.CurrentCultureIgnoreCase));
         if (list.Count > 8) list.RemoveRange(8, list.Count - 8);
@@ -288,7 +291,7 @@ sealed partial class Panel
 
     void ActivateSearchHit(SearchHit h)
     {
-        if (h.Expert && C.SimpleMode) C.SimpleMode = false;
+        if (h.Adv) more.Add(h.Page.Split(':')[0]);
         searchText = ""; searchCaret = 0; searchSel = 0; searchFocus = false;
         highlightKey = h.Key; highlightUntil = app.Now + 3.5; scrolledToHit = false;
         Go(h.Page);
@@ -310,7 +313,7 @@ sealed partial class Panel
         for (int i = 0; i < hits.Count; i++)
         {
             SearchHit hit = hits[i];
-            Theme.Row(c, ui, "pshit" + i, X0, y, WW, 48, hit.Title, hit.Sub, Ico.Search, () => ActivateSearchHit(hit), selected: i == searchSel, rightText: hit.Expert ? T("Експерт", "Expert") : T("Відкрити →", "Open →"));
+            Theme.Row(c, ui, "pshit" + i, X0, y, WW, 48, hit.Title, hit.Sub, Ico.Search, () => ActivateSearchHit(hit), selected: i == searchSel, rightText: hit.Adv ? T("Додатково", "More") : T("Відкрити →", "Open →"));
             y += 54;
         }
         return y;
@@ -361,10 +364,10 @@ sealed partial class Panel
         Pick("pal", T("Колір береться з", "The colour comes from"), new (string, bool, Action)[] { (T("Шпалери", "Wallpaper"), C.Palette == "scene", () => P("scene")), (T("Два кольори", "Two colours"), C.Palette == "two", () => P("two")), (T("Спокійне скло", "Calm glass"), C.Palette == "mono", () => P("mono")) }, ref y);
         float w = (WW - 7 * 10) / 8; for (int i = 0; i < pairs.Length; i++) { var q = pairs[i]; float x = X0 + i * (w + 10); bool on = C.Palette == "two" && C.C1 == q.a && C.C2 == q.b; float h = ui.Button(c, "c" + i, x, y, w, 46, () => { C.C1 = q.a; C.C2 = q.b; P("two"); }); c.Grad(x, y, w, 46, 14, q.a, q.b, 30); if (on || h > 0) c.Line(x - 3, y - 3, w + 6, 52, 17, 2, Col.A(Col.White, on ? 1 : h * .6f)); }
         y += 60;
-        if (!C.SimpleMode) Switch("glow", T("Кольорове світіння скла", "Coloured glass glow"), "", C.Glow, () => { C.Glow = !C.Glow; app.Save(); }, ref y);
         Head(T("Розмір", "Size"), ref y);
         Slide("zoom", T("Розмір віджетів", "Widget size"), (C.Zoom - 80) / 45f, C.Zoom + "%", v => { int z = 80 + (int)MathF.Round(v * 9) * 5; if (z != C.Zoom) { C.Zoom = z; desk.Arrange(); } }, ref y);
-        if (!C.SimpleMode || C.Titles) Switch("titles", T("Назви під віджетами", "Names under the widgets"), T("як на екрані телефона", "like on the home screen of a phone"), C.Titles, () => { C.Titles = !C.Titles; app.Save(); }, ref y);
+        if (More("look", ref y)) Switch("glow", T("Кольорове світіння скла", "Coloured glass glow"), T("м’який відблиск кольорів шпалер на краях віджетів", "a soft glow of the wallpaper colours on the widget edges"), C.Glow, () => { C.Glow = !C.Glow; app.Save(); }, ref y);
+        if (more.Contains("look")) Switch("titles", T("Назви під віджетами", "Names under the widgets"), T("як на екрані телефона", "like on the home screen of a phone"), C.Titles, () => { C.Titles = !C.Titles; app.Save(); }, ref y);
         return y;
     }
     /// <summary>a small rounded button with a word (and an icon); its width</summary>

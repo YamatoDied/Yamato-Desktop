@@ -12,7 +12,7 @@ sealed partial class Panel
         (string, bool, Action)[] P(string[] ua, string[] en, Func<int> cur, Action<int> set) { string[] n = C.En ? en : ua; var l = new (string, bool, Action)[n.Length]; for (int i = 0; i < n.Length; i++) { int q = i; l[i] = (n[i], cur() == q, () => { set(q); app.Save(); }); } return l; }
         Switch("wmus", T("Шпалери реагують на музику", "Wallpapers react to music"), T("вимкнено: шпалери спокійні. «Крапки» й «Еквалайзер» грають завжди", "off: wallpapers stay calm. “Dots” and “Equalizer” always play"), C.WallMusic, () => { C.WallMusic = !C.WallMusic; app.Save(); }, ref y);
         Pick("viz", T("Спектр на екрані", "Spectrum on the screen"), P(Viz.Ua, Viz.En, () => C.VizStyle, q => C.VizStyle = q), ref y);
-        if (C.VizStyle > 0 && !C.SimpleMode)
+        if (C.VizStyle > 0 && More("viz", ref y))
         {
             Pick("vizp", T("Де", "Where"), P(Viz.PosUa, Viz.PosEn, () => C.VizPos, q => C.VizPos = q), ref y);
             Pick("vizc", T("Кольори", "Colours"), P(Viz.ColUa, Viz.ColEn, () => C.VizCol, q => C.VizCol = q), ref y);
