@@ -20,6 +20,10 @@ sealed class Prof
 {
     public string Id = "", Name = "", Ico = "home", Tp = "", Scene = "glass", Own = "", Pal = "scene"; public int Fit, Style, Dim; public uint C1 = 0xFF22D3EE, C2 = 0xFF8B5CF6; public bool Glow = true, Game, Lock;
     // what a ready preset or a saved desktop also keeps: -1 = not kept (an old profile leaves the current value alone)
+    public int Trigger, Priority = 1, StartHour = 9, EndHour = 18, Days;
+    public int FrameLimit;
+    public bool Lite, SaveBattery, Hidden, Sync = true;
+    public readonly Dictionary<string, string> Screens = new();
     public int PcDetail = -1, ClockLook = -1, Zoom = -1, VizStyle = -1, VizPos = -1, VizCol = -1, VizH = -1; public bool Titles, VizMirror = true, Rich;   // Rich: it holds the extra fields above
     public List<Place> Places = new(); public readonly List<(string exe, string name)> Apps = new();
 }
@@ -27,7 +31,7 @@ sealed class Prof
 /// <summary>The settings (core.json next to the settings of the web version). On the first start the wallpaper, the colours and the language are taken from there.</summary>
 sealed class Config
 {
-    public bool En, Sync = true, Glow = true, Sec; public string Scene = "glass", Own = "", Palette = "scene"; public int Fit, Fps = 240, Dim; public bool Eco = true, H12;
+    public bool En, Sync = true, Glow = true, Sec; public string Scene = "glass", Own = "", Palette = "scene"; public int Fit, Fps = 60, Dim; public bool Eco = true, H12;
     public uint C1 = 0xFF22D3EE, C2 = 0xFF8B5CF6; public readonly Dictionary<string, Tune> Tunes = new(); public readonly Dictionary<string, string> MonScene = new(); public readonly List<Place> Places = new();
     public readonly List<string> Tasks = new(); public readonly List<bool> Done = new(); public string Note = ""; public readonly List<Rem> Rems = new();
     public double WLat = double.NaN, WLon = double.NaN; public string WCity = ""; public bool WF;   // вибране місто погоди (NaN = не обрано) та Фаренгейти
@@ -38,6 +42,7 @@ sealed class Config
     public bool Onboarded, LiteGlass, ReducedMotion, CleanDesktop, IpGeoConsent;
     public bool WinKeyOptIn, AltSpaceOptIn, CornerTrigger; public string PaletteHotkey = "Ctrl+Alt+Y", QuickPanelHotkey = "";
     public bool ConfigRecoveredFromBackup, ReadFailedWithoutBackup;
+    public bool LightPanel, AutoAccent = true;
     public bool RememberApps, TrackActivity = true, SearchFiles = true;
     public bool TipDrag; public int PcDetail = 1; public bool PcShowCores = true, PcShowVram = true, PcShowDiskIo = true, PcShowNet = true, PcShowProcs = true;
     public readonly List<Prof> Profs = new(); public string ProfCur = "", ProfBack = "";   // active profile and restore target
@@ -99,6 +104,7 @@ sealed class Config
     {
         int bk = ver < 3 ? Desk.K : ver < 4 ? Desk.K / 2 : 1;   // version 2 counted the places in whole blocks, version 3 in half blocks
         En = S(o["lang"], "uk") == "en"; Scene = Wallpaper(S(o["scene"], "glass")); Own = S(o["own"], ""); Fit = I(o["fit"], 0, 0, 2); Fps = I(o["fps"], 240, 15, 240); Dim = I(o["dim"], 0, 0, 80); Eco = B(o["eco"], true); H12 = B(o["h12"], false); Sec = B(o["sec"], false);
+        LightPanel = B(o["lightPanel"], false); AutoAccent = B(o["autoAccent"], true);
         RememberApps = B(o["rememberApps"], false);
         TrackActivity = B(o["activity"], true);
         SearchFiles = B(o["fileSearch"], true);
@@ -138,6 +144,11 @@ sealed class Config
             var f = new Prof { Id = S(p["id"], ""), Name = S(p["n"], "?"), Ico = S(p["ic"], "home"), Tp = S(p["tp"], ""), Scene = S(p["sc"], "glass"), Own = S(p["own"], ""), Pal = S(p["pal"], "scene"), Fit = I(p["fit"], 0, 0, 2), Style = ver < 6 ? 0 : I(p["st"], 0, 0, 3), Dim = I(p["dim"], 0, 0, 80),
                 C1 = Col.Hex(S(p["c1"], ""), C1), C2 = Col.Hex(S(p["c2"], ""), C2), Glow = B(p["gl"], true), Game = B(p["g"], false), Lock = B(p["lk"], false),
                 PcDetail = I(p["pc"], -1, -1, 2), ClockLook = I(p["ck"], -1, -1, 60), Zoom = I(p["zm"], -1, -1, 125), VizStyle = I(p["vs"], -1, -1, 9), VizPos = I(p["vp"], -1, -1, 2), VizCol = I(p["vc"], -1, -1, 3), VizH = I(p["vh"], -1, -1, 60), Titles = B(p["tt"], false), VizMirror = B(p["vm"], true), Rich = B(p["rich"], false) };
+            f.Trigger = I(p["trigger"], 0, 0, 6); f.Priority = I(p["priority"], 1, 0, 2);
+            f.StartHour = I(p["start"], 9, 0, 23); f.EndHour = I(p["end"], 18, 0, 23); f.Days = I(p["days"], 0, 0, 2);
+            f.FrameLimit = I(p["fps"], 0, 0, 240); f.Lite = B(p["lite"], false);
+            f.Hidden = B(p["hide"], false); f.SaveBattery = B(p["eco"], true); f.Sync = B(p["sync"], true);
+            if (p["screens"] is JsonObject screens) foreach (var kv in screens) f.Screens[kv.Key] = Wallpaper(S(kv.Value, "glass"));
             if (p["w"] is JsonArray pw) f.Places = PlacesOf(pw, ver < 4 ? Desk.K / 2 : 1);
             if (p["ap"] is JsonArray ap) foreach (JsonNode a in ap) if (a is JsonArray qa && qa.Count >= 2 && S(qa[0], "") != "") f.Apps.Add((S(qa[0], "").ToLowerInvariant(), S(qa[1], "")));
             Profs.Add(f);
@@ -227,7 +238,13 @@ sealed class Config
         foreach (Prof f in Profs)
         {
             var ap = new JsonArray(); foreach (var a in f.Apps) ap.Add((JsonNode)new JsonArray(a.exe, a.name));
-            prof.Add((JsonNode)new JsonObject { ["id"] = f.Id, ["n"] = f.Name, ["ic"] = f.Ico, ["tp"] = f.Tp, ["sc"] = f.Scene, ["own"] = f.Own, ["pal"] = f.Pal, ["fit"] = f.Fit, ["st"] = f.Style, ["dim"] = f.Dim, ["c1"] = "#" + (f.C1 & 0xFFFFFF).ToString("x6"), ["c2"] = "#" + (f.C2 & 0xFFFFFF).ToString("x6"), ["gl"] = f.Glow, ["g"] = f.Game, ["lk"] = f.Lock, ["w"] = PlacesJson(f.Places), ["ap"] = ap, ["pc"] = f.PcDetail, ["ck"] = f.ClockLook, ["zm"] = f.Zoom, ["vs"] = f.VizStyle, ["vp"] = f.VizPos, ["vc"] = f.VizCol, ["vh"] = f.VizH, ["tt"] = f.Titles, ["vm"] = f.VizMirror, ["rich"] = f.Rich });
+            var screens = new JsonObject();
+            foreach (var kv in f.Screens) screens[kv.Key] = kv.Value;
+            prof.Add((JsonNode)new JsonObject {
+                ["trigger"] = f.Trigger, ["priority"] = f.Priority, ["start"] = f.StartHour, ["end"] = f.EndHour, ["days"] = f.Days,
+                ["fps"] = f.FrameLimit, ["lite"] = f.Lite, ["eco"] = f.SaveBattery, ["hide"] = f.Hidden,
+                ["screens"] = screens, ["sync"] = f.Sync,
+                ["id"] = f.Id, ["n"] = f.Name, ["ic"] = f.Ico, ["tp"] = f.Tp, ["sc"] = f.Scene, ["own"] = f.Own, ["pal"] = f.Pal, ["fit"] = f.Fit, ["st"] = f.Style, ["dim"] = f.Dim, ["c1"] = "#" + (f.C1 & 0xFFFFFF).ToString("x6"), ["c2"] = "#" + (f.C2 & 0xFFFFFF).ToString("x6"), ["gl"] = f.Glow, ["g"] = f.Game, ["lk"] = f.Lock, ["w"] = PlacesJson(f.Places), ["ap"] = ap, ["pc"] = f.PcDetail, ["ck"] = f.ClockLook, ["zm"] = f.Zoom, ["vs"] = f.VizStyle, ["vp"] = f.VizPos, ["vc"] = f.VizCol, ["vh"] = f.VizH, ["tt"] = f.Titles, ["vm"] = f.VizMirror, ["rich"] = f.Rich });
         }
         var wxo = new JsonObject { ["city"] = WCity, ["unit"] = WF ? "F" : "C" }; if (!double.IsNaN(WLat) && !double.IsNaN(WLon)) { wxo["lat"] = WLat; wxo["lon"] = WLon; }
         var q = new JsonArray(); if (!settingsOnly) for (int i = 0; i < Tasks.Count; i++) q.Add((JsonNode)JsonValue.Create(((i < Done.Count && Done[i]) ? "+" : "-") + Tasks[i]));
@@ -237,6 +254,7 @@ sealed class Config
         var pco = new JsonObject { ["det"] = PcDetail, ["cores"] = PcShowCores, ["vram"] = PcShowVram, ["disk"] = PcShowDiskIo, ["net"] = PcShowNet, ["procs"] = PcShowProcs };
         var o = new JsonObject
         {
+            ["lightPanel"] = LightPanel, ["autoAccent"] = AutoAccent,
             ["rememberApps"] = RememberApps, ["activity"] = TrackActivity, ["fileSearch"] = SearchFiles,
             ["v"] = Ver, ["tipdrag"] = TipDrag, ["onboarded"] = Onboarded, ["lite"] = LiteGlass, ["rmotion"] = ReducedMotion, ["clean"] = CleanDesktop, ["ipgeo"] = IpGeoConsent,
             ["lang"] = En ? "en" : "uk", ["scene"] = Scene, ["own"] = Own, ["fit"] = Fit, ["fps"] = Fps, ["dim"] = Dim, ["eco"] = Eco, ["h12"] = H12, ["sec"] = Sec, ["glow"] = Glow, ["sync"] = Sync, ["pal"] = Palette,
@@ -298,6 +316,27 @@ sealed class Config
             WriteFailed = true;
         }
     }
+    public int PowerMode => (Fps, LiteGlass, Eco) switch
+    {
+        (240, false, true) => 0,
+        (60, false, true) => 1,
+        (30, true, true) => 2,
+        _ => -1
+    };
+    public string ModeName(int mode) => mode switch
+    {
+        0 => T("Якість", "Quality"),
+        1 => T("Баланс", "Balanced"),
+        2 => T("Еко", "Eco"),
+        _ => T("Власний", "Custom")
+    };
+    public void SetPower(int mode)
+    {
+        if (mode is < 0 or > 2) return;
+        Fps = mode == 0 ? 240 : mode == 1 ? 60 : 30;
+        LiteGlass = mode == 2; Eco = true;
+    }
+
     public string T(string uk, string en) => En ? en : uk;
 
     public static bool DetectDefaultEn()
@@ -323,9 +362,10 @@ sealed class Config
     {
         Scene = "glass"; Own = ""; Fit = 0; Palette = "scene"; Dim = 0;
         C1 = 0xFF22D3EE; C2 = 0xFF8B5CF6;
-        Fps = 240; Eco = true; Glow = true; Sync = true; H12 = false; Sec = false;
+        Fps = 60; Eco = true; Glow = true; Sync = true; H12 = false; Sec = false;
         Style = 0; ClockLook = 0; Zoom = 100; Titles = false;
         VizStyle = 1; VizH = 24; VizPos = 0; VizCol = 0; VizCount = 64; VizGain = 100; VizAlpha = 90; VizMirror = true; WallMusic = false;
+        LightPanel = false; AutoAccent = true;
         RememberApps = false; TrackActivity = true; SearchFiles = true;
         LiteGlass = false; ReducedMotion = false; CleanDesktop = false;
         IpGeoConsent = false; WCity = ""; WLat = double.NaN; WLon = double.NaN; WF = false;

@@ -10,7 +10,7 @@ sealed partial class Panel
     readonly App app; readonly Desk desk; Config C => page == "onboard" && draft != null ? draft : app.C; public View View; string page = "home"; public const int PW = 940, PH = 640; float scroll, scrollTo, maxScroll; Ui ui; Canvas c;
     readonly Dictionary<string, Target> thumbs = new(); string text = ""; int caret; double blink;
     public Panel(App a, Desk d) { app = a; desk = d; }
-    public bool Moving => (page == "onboard" && onbStep == 2 && Array.Exists(onbWalls, k => !thumbs.ContainsKey(k))) || (page != "onboard" && (MathF.Abs(scroll - scrollTo) > .5f || page == "wall" && thumbs.Count < Scenes.All.Length + Scenes.UserDefs.Count || page == "prof" && thumbWant));
+    public bool Moving => (page == "onboard" && onbStep == 2 && Array.Exists(onbWalls, k => !thumbs.ContainsKey(k))) || (page != "onboard" && (MathF.Abs(scroll - scrollTo) > .5f || page == "wall" && thumbs.Count < Scenes.All.Length + Scenes.UserDefs.Count || (page is "prof" or "home") && thumbWant));
     string sel = ""; bool sure, resetSure, quitSure, thumbWant;
     readonly List<string> wallFiles = new();
     volatile List<GeoCity> wxCities = new(); volatile bool wxSearching; string wxErr = ""; int wxReq;
@@ -147,27 +147,41 @@ sealed partial class Panel
     public void Draw(Canvas cv, Ui u)
     {
         c = cv; ui = u; Pv.Begin(); (A, B) = desk.Colors(app.Views[0]);
-        if (page == "onboard") { DrawOnboarding(); FocusRing(); return; }
+        var previous = Theme.Cur;
+        Theme.Cur = Theme.Settings(C, A);
+        try { DrawSettings(); }
+        finally { Theme.Cur = previous; }
+    }
+
+    void DrawSettings()
+    {
+        if (page == "onboard") { c.Rect(0, 0, PW, PH, 14, Theme.BgBase); DrawOnboarding(); FocusRing(); return; }
         float k = C.ReducedMotion ? 1 : MathF.Min(1, View.Dt * 16); scroll += (scrollTo - scroll) * k; if (MathF.Abs(scroll - scrollTo) <= .5f) scroll = scrollTo;
         c.Rect(0, 0, PW, PH, Theme.RadiusPanel, Theme.BgBase); c.Line(0, 0, PW, PH, Theme.RadiusPanel, 1, Theme.BorderHairline);
         c.Rect(0, 0, 216, PH, 0, Theme.BgVoid); c.Rect(215, 0, 1, PH, 0, Theme.BorderSubtle);
-        c.Text("Yamato", 24, 44, Theme.TypeTitleLg.Size, Theme.InkPrimary, 3); c.Text(AppInfo.Short, 24 + c.Measure("Yamato ", Theme.TypeTitleLg.Size, 3), 44, 16, Theme.AccentCyan, 2);
+        c.Grad(22, 20, 36, 36, 11, Theme.AccentCyan, Theme.AccentViolet, 42);
+        c.Icon("M2 5h5l5 7 5-7h5l-8 11v5h-4v-5z", 27, 24, 26, 0xFF0B1728);
+        c.Text("Yamato", 70, 45, 22, Theme.InkPrimary, 3);
+        c.Text(AppInfo.Short, 158, 44, 12, Theme.InkSecondary, Theme.MonoBoldW);
 
         var menu = new (string id, string ico, string n)[]
         {
             ("home", Ico.Screen, T("Огляд", "Overview")),
             ("wall", Ico.Picture, T("Шпалери", "Wallpapers")),
             ("wid", Ico.Grid, T("Віджети", "Widgets")),
+            ("prof", Ico.Layers, T("Набори", "Sets")),
+            ("rules", Ico.Bolt, T("Автоматизація", "Automation")),
             ("look", Ico.Drop, T("Вигляд", "Appearance")),
-            ("prof", Ico.User, T("Набори", "Sets")),
+            ("power", Ico.Chart, T("Продуктивність", "Performance")),
             ("ctrl", Ico.Sliders, T("Керування і панелі", "Controls & panels")),
             ("sys", Ico.Gear, T("Система", "System")),
         };   // 2.1: tasks, reminders and the note are desktop content, not settings: they live in their widgets and open from the Command Palette
 
-        float y = 68;
+        float y = 84;
         for (int i = 0; i < menu.Length; i++)
         {
             var m = menu[i];
+            if (m.id == "look") { y += 10; c.Rect(24, y, 168, 1, 0, Theme.BorderHairline); y += 14; }
             if (m.id == "tasks") { y += 6; c.Text(T("МОЇ ЗАПИСИ", "MY NOTES"), 24, y + 16, Theme.TypeMicro.Size, Theme.InkMuted, Theme.TypeMicro.Weight, 0, 170, Theme.TypeMicro.TrackPx); y += 26; }
             string id = m.id; bool on = (id == page || id == "look" && (page is "clock" or "viz")) && searchText.Trim() == "";
             float h = ui.Button(c, "p" + id, 14, y, 188, 36, () => { searchText = ""; searchCaret = 0; searchFocus = false; Go(id); });
@@ -176,9 +190,11 @@ sealed partial class Panel
             c.Icon(m.ico, 26, y + 9, 18, on ? Theme.AccentCyan : Col.Mix(Theme.InkMuted, Theme.InkSecondary, h));
             c.Text(m.n, 54, y + 23, 13.5f, on ? Theme.InkPrimary : Col.Mix(Theme.InkSecondary, Theme.InkPrimary, h), on ? 2 : 1, 0, 140); y += 40;
         }
-        string verText = app.SafeMode ? "Safe Mode" : C.LiteGlass ? T("Легке скло", "Lite Glass") : "Yamato Graphite";
-        c.Rect(14, PH - 42, 188, 28, 7, app.SafeMode ? Col.A(Theme.StatusWarn, .16f) : Theme.BgSurfaceCard);
-        c.Text(verText, 108, PH - 24, 11.5f, app.SafeMode ? Theme.StatusWarn : Theme.InkMuted, app.SafeMode ? 2 : 1, 1, 172);
+        c.Rect(14, PH - 85, 188, 66, 12, Theme.BgElevated);
+        c.Line(14, PH - 85, 188, 66, 12, 1, Theme.BorderHairline);
+        c.Dot(31, PH - 62, 4, app.SafeMode ? Theme.StatusWarn : Theme.StatusOk);
+        c.Text(app.SafeMode ? "Safe Mode" : C.ModeName(C.PowerMode), 44, PH - 57, 14, Theme.InkPrimary, 2, 0, 145);
+        c.Text((C.LiteGlass ? "Lite" : "Glass") + "  ·  " + app.EffectiveFps(app.Views[0], false) + " FPS", 27, PH - 36, 12, Theme.InkMuted, Theme.MonoW);
 
         // Content viewport
         c.Dx = 216; c.Clip(0, 66, PW - 216, PH - 66);
@@ -194,6 +210,8 @@ sealed partial class Panel
             "prof" => ProfPage(),
             "ctrl" => ControlsPage(),
             "sys" => SysPage(),
+            "power" => PowerPage(),
+            "rules" => RulesPage(),
             "viz" => VizPage(),
             "tasks" => TaskPage(),
             "rem" => RemPage(),
@@ -288,11 +306,14 @@ sealed partial class Panel
         new("ctrl", "wink", "Перехоплення клавіші Win (Пуск)", "Intercept Windows key", "Керування · додатково", "Controls · more", "win key start menu пуск клавіша він", true, "WinKeyOptIn"),
         new("sys", "lang", "Мова інтерфейсу (Українська / English)", "Interface language", "Система · мова", "System · language", "language uk en мова українська english", false, "En"),
         new("sys", "auto", "Запускати разом із системою", "Start with the system", "Система · запуск", "System · startup", "autostart автозапуск windows boot старт", false),
-        new("sys", "lite", "Легке скло (Lite Glass)", "Lite Glass mode", "Система · продуктивність", "System · performance", "lite glass blur gpu слабкий ноутбук без розмиття", false, "LiteGlass"),
-        new("sys", "rmot", "Зменшення руху (Reduced Motion)", "Reduced Motion", "Система · продуктивність", "System · performance", "reduced motion animation анімація рух плавність", false, "ReducedMotion"),
-        new("sys", "eco", "Економія на батареї", "Save the battery", "Система · продуктивність", "System · performance", "eco battery laptop батарея ноутбук економія", false, "Eco"),
+        new("look", "uitheme", "Тема панелі", "Settings theme", "Вигляд", "Appearance", "світла темна тема акцент light dark accent", false, "LightPanel,AutoAccent"),
+        new("power", "mode", "Якість, баланс та економія", "Quality, balance and eco", "Продуктивність", "Performance", "power mode режим якість баланс еко пам’ять cpu", false),
+        new("rules", "rules", "Автоматизація наборів", "Workspace automation", "Автоматизація", "Automation", "rules schedule time автоматизація профілі час розклад умови", false),
+        new("power", "lite", "Легке скло (Lite Glass)", "Lite Glass mode", "Система · продуктивність", "System · performance", "lite glass blur gpu слабкий ноутбук без розмиття", false, "LiteGlass"),
+        new("power", "rmot", "Зменшення руху (Reduced Motion)", "Reduced Motion", "Система · продуктивність", "System · performance", "reduced motion animation анімація рух плавність", false, "ReducedMotion"),
+        new("power", "eco", "Економія на батареї", "Save the battery", "Система · продуктивність", "System · performance", "eco battery laptop батарея ноутбук економія", false, "Eco"),
         new("sys", "history", "Приватність і локальна історія", "Privacy and local history", "Система", "System", "privacy activity apps files приватність історія активність файли", false, "RememberApps,TrackActivity,SearchFiles"),
-        new("sys", "fps", "Кадрів на секунду (FPS)", "Frames per second (FPS)", "Система · продуктивність", "System · performance", "fps 30 60 120 240 кадри частота", false, "Fps"),
+        new("power", "fps", "Кадрів на секунду (FPS)", "Frames per second (FPS)", "Система · продуктивність", "System · performance", "fps 30 60 120 240 кадри частота", false, "Fps"),
         new("sys", "sync", "Кілька моніторів: спільна чи окрема сцена", "Several monitors: one scene or each its own", "Система · монітори", "System · monitors", "monitor multi sync монітор кілька екранів", false, "Sync"),
         new("sys", "upd", "Перевірити оновлення (GitHub Releases, SHA-256)", "Check for updates (GitHub Releases, SHA-256)", "Система · оновлення", "System · updates", "update updates version release github оновлення версія реліз", false),
         new("sys", "diag", "Зберегти діагностику (без приватних даних)", "Export privacy-safe diagnostics", "Система · діагностика", "System · diagnostics", "diag crash log report backup діагностика звіт збій резервна копія", false),
@@ -303,7 +324,7 @@ sealed partial class Panel
     };
     /// <summary>Config fields that are state, not settings (the L1 registry test skips them)</summary>
     internal static readonly string[] NotSettings = { "Style", "Onboarded", "ConfigRecoveredFromBackup", "ReadFailedWithoutBackup", "TipDrag", "ProfCur", "ProfBack", "WLat", "WLon" };
-    internal static readonly string[] Pages = { "home", "wall", "wid", "look", "clock", "viz", "prof", "ctrl", "sys", "tasks", "rem", "note" };
+    internal static readonly string[] Pages = { "home", "wall", "power", "rules", "wid", "look", "clock", "viz", "prof", "ctrl", "sys", "tasks", "rem", "note" };
 
     public List<SearchHit> SearchSettings(string raw)
     {
@@ -396,6 +417,12 @@ sealed partial class Panel
     float Look()
     {
         float y = 70 - scroll; AppearanceTabs(ref y);
+        Pick("uitheme", T("Тема панелі", "Settings theme"), new (string, bool, Action)[] {
+            (T("Графіт", "Graphite"), !C.LightPanel, () => { C.LightPanel = false; app.Save(); }),
+            (T("Світла", "Light"), C.LightPanel, () => { C.LightPanel = true; app.Save(); }) }, ref y);
+        Switch("accent", T("Акцент із палітри столу", "Desktop accent"),
+            T("Колір кнопок підлаштовується до шпалер або вибраної пари", "Tint controls using your wallpaper or colour pair"),
+            C.AutoAccent, () => { C.AutoAccent = !C.AutoAccent; app.Save(); }, ref y);
         Head(T("Кольори віджетів", "Colours of the widgets"), ref y); void P(string p) { C.Palette = p; app.Save(); }
         Pick("pal", T("Колір береться з", "The colour comes from"), new (string, bool, Action)[] { (T("Шпалери", "Wallpaper"), C.Palette == "scene", () => P("scene")), (T("Два кольори", "Two colours"), C.Palette == "two", () => P("two")), (T("Спокійне скло", "Calm glass"), C.Palette == "mono", () => P("mono")) }, ref y);
         float w = (WW - 7 * 10) / 8; for (int i = 0; i < pairs.Length; i++) { var q = pairs[i]; float x = X0 + i * (w + 10); bool on = C.Palette == "two" && C.C1 == q.a && C.C2 == q.b; float h = ui.Button(c, "c" + i, x, y, w, 46, () => { C.C1 = q.a; C.C2 = q.b; P("two"); }); c.Grad(x, y, w, 46, 14, q.a, q.b, 30); if (on || h > 0) c.Line(x - 3, y - 3, w + 6, 52, 17, 2, Col.A(Col.White, on ? 1 : h * .6f)); }

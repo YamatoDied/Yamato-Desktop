@@ -50,6 +50,21 @@ sealed class PaletteTheme
     public uint GlassTintL2 = 0xBE111620;
 
     public static readonly PaletteTheme GraphiteDark = new();
+    public static readonly PaletteTheme PanelDark = new()
+    {
+        BgBase = 0xFF10151F, BgVoid = 0xFF0B1019, BgElevated = 0xFF19212F,
+        InkSecondary = 0xFFB4C2D6, BorderHairline = 0x17FFFFFF, AccentViolet = 0xFFAB9CFF
+    };
+    public static readonly PaletteTheme PanelLight = new()
+    {
+        IsDark = false, BgVoid = 0xFFEAF0F6, BgBase = 0xFFF6F8FC, BgElevated = 0xFFFFFFFF,
+        BgSurfaceCard = 0xFFFDFEFF, BgSurfaceWidget = 0xFFFFFFFF, BgSurfaceSubtle = 0x0C193556,
+        BgSurfaceHover = 0x19133458, BgSurfacePressed = 0x25133458,
+        InkPrimary = 0xFF102339, InkSecondary = 0xFF405773, InkMuted = 0xFF536680,
+        InkOnAccent = 0xFFFFFFFF, BorderHairline = 0x25152B48, BorderSubtle = 0x30162C45,
+        AccentViolet = 0xFF6143AA, StatusOk = 0xFF00744D, StatusError = 0xFFAD2948, StatusWarn = 0xFF9C5206,
+        BgAbyss = 0xFFDDE6F0, BgRaised = 0xFFFFFFFF, SlabFill = 0xFFF1F5F9
+    };
 }
 
 /// <summary>Typography role in the 2.0 scale (logical dp, weight matching Font.cs, relative tracking, tabular digits flag).</summary>
@@ -75,6 +90,15 @@ readonly struct TypeRole
 static class Theme
 {
     public static PaletteTheme Cur = PaletteTheme.GraphiteDark;
+    public static PaletteTheme Settings(Config config, uint accent)
+    {
+        var p = config.LightPanel ? PaletteTheme.PanelLight : PaletteTheme.PanelDark;
+        uint basis = config.LightPanel ? 0xFF005C76 : 0xFF5ADCEE;
+        p.AccentCyan = config.AutoAccent ? Col.Mix(basis, accent | 0xFF000000u, config.LightPanel ? .18f : .38f) : basis;
+        p.AccentCyanSoft = Col.A(p.AccentCyan, config.LightPanel ? .12f : .16f);
+        p.BorderFocus = p.AccentCyan;
+        return p;
+    }
 
     // Surfaces
     public static uint BgVoid => Cur.BgVoid;
@@ -178,7 +202,7 @@ static class Theme
     }
 
     /// <summary>Picks high-contrast ink over a solid accent or surface fill.</summary>
-    public static uint InkOn(uint fill) => Col.Lum(fill) > 0.55f ? InkOnAccent : InkPrimary;
+    public static uint InkOn(uint fill) => Col.Lum(fill) > 0.52f ? 0xFF081018 : 0xFFFFFFFF;
 
     /// <summary>L1 Matte Canvas Glass for desktop widgets (or gradient fallback in Lite Glass mode).</summary>
     public static void SurfaceL1(Canvas c, float x, float y, float w, float h, float r, float hov, bool drag, uint a, uint b, bool glow, bool liteGlass)

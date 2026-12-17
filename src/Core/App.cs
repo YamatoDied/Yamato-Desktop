@@ -19,7 +19,7 @@ sealed unsafe class App
         if (P.Paused) return 0;
         int top = SafeMode ? 30 : anim ? Math.Max(60, C.Fps) : C.Fps;
         if (Battery && C.Eco) top = Math.Min(top, anim ? 60 : 30);
-        if (Game && !v.Over && v != Desk?.Panel.View) top = Math.Min(top, 30);
+        if ((Game || C.PowerMode == 2) && !v.Over && v != Desk?.Panel.View) top = Math.Min(top, 30);
         return Math.Min(top, Math.Max(30, v.Hz));
     }
 
@@ -32,7 +32,7 @@ sealed unsafe class App
         if (!P.Start(hidden)) return false;
         Scenes.Init(); Scenes.EnsureWallpapersDir(P.DataDir); Scenes.LoadUserScenes(Scenes.WallpapersDir(P.DataDir));
         Post.Init(); Canvas.Init(); C.Load(P.DataDir); Usage.Use(P.DataDir); AppUse.Load(P.DataDir); Font = new Atlas(P.Fonts(out List<string> spare), spare, OperatingSystem.IsWindows() ? Atlas.FindMono(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "Fonts")) : null); Font.Init();
-        Own = new Picture(); Desk = new Desk(this); P.Input = Desk.Input; P.Hit = Desk.Hit; P.Command = Desk.Command; if (OperatingSystem.IsWindows() && P is Win w) { w.Word = C.T; w.IsOn = id => Commands.IsOn(Desk, id); }
+        Own = new Picture(); Desk = new Desk(this); Desk.Prof.ResetSwitch(); P.Input = Desk.Input; P.Hit = Desk.Hit; P.Command = Desk.Command; if (OperatingSystem.IsWindows() && P is Win w) { w.Word = C.T; w.IsOn = id => Commands.IsOn(Desk, id); }
         if (SafeMode) P.Tasks()?.Restore();
         if (!hidden) P.SetHotkeys(C.WinKeyOptIn, C.AltSpaceOptIn, C.PaletteHotkey, C.QuickPanelHotkey);
         // Перший запуск проходить без примусового автостарту — користувач обирає в Onboarding.
@@ -155,7 +155,7 @@ sealed unsafe class App
                 if (!v.SceneOk || v.Frames % 60 == 0 || v.SW == 0) { v.SW = Math.Max(64, (int)(v.W * q)); v.SH = Math.Max(36, (int)(v.H * q)); }   // the size changes at most once a second
                 Tune t = C.Tunes.TryGetValue(d.Key, out Tune u) ? u : Tune.Def; bool probe = !v.QueryOn && v.Frames % 8 == 0;
                 if (probe) { if (v.Query == 0) { uint id; GL.GenQueries(1, &id); v.Query = id; } GL.BeginQuery(GL.TIME_ELAPSED, v.Query); }
-                DateTime n = DateTime.Now; Scenes.Render(d.Key, v.Hdr, v.Glow, v.Scene, v.SW, v.SH, wall, smx, smy, (float)(n.TimeOfDay.TotalHours / 24), t, !SafeMode);
+                DateTime n = DateTime.Now; Scenes.Render(d.Key, v.Hdr, v.Glow, v.Scene, v.SW, v.SH, wall, smx, smy, (float)(n.TimeOfDay.TotalHours / 24), t, !SafeMode && C.PowerMode != 2);
                 if (probe) { GL.EndQuery(GL.TIME_ELAPSED); v.QueryOn = true; }
                 Quality(v, now);
             }

@@ -213,7 +213,7 @@ static unsafe partial class Test
         var q = new View { Id = "panel", W = 1410, H = 960, Scale = 1.5f }; app.Desk.Panel.View = q; t.Fit(q.W, q.H);
         {   // two made-up photos in the wallpapers folder: the gallery must show real previews of them, not icons
             string wd = global::Yamato.Scenes.WallpapersDir(app.P.DataDir); Directory.CreateDirectory(wd);
-            foreach (var (src, nm) in new[] { ("desk0.png", "sample-photo-a.png"), ("clock-3.png", "sample-photo-b.png") }) { string sp = Path.Combine(dir, src); if (File.Exists(sp)) File.Copy(sp, Path.Combine(wd, nm), true); }
+            foreach (var (src, nm) in new[] { ("desk0.png", "sample-photo-a.png"), ("clock-3.png", "sample-photo-b.png") }) { string sp = Path.Combine(dir, src); if (File.Exists(sp)) File.Copy(sp, Path.Combine(wd, nm), false); }
         }
         Theme.Track = true; Theme.Overflow.Clear();   // the words of the settings pages must fit their buttons, switches and picks
         foreach (string s in new[] { "wall", "wid", "wid:wx", "wid:now", "wid:pc", "clock", "look", "prof", "ctrl", "sys", "tasks", "rem", "note" })
@@ -716,7 +716,10 @@ static unsafe partial class Test
         }
 
         c.En = false; c.ConfigRecoveredFromBackup = false;
-        Render("stage6-home.png", "home", "", 3);
+        Render("stage6-home.png", "home", "", 8);
+        c.LightPanel = true; Render("settings-light.png", "home", "", 4); c.LightPanel = false;
+        Render("performance.png", "power", "", 3);
+        Render("automation.png", "rules", "", 3);
 
         c.En = true; c.ConfigRecoveredFromBackup = true;
         Render("stage6-home-en.png", "home", "", 3);
@@ -763,7 +766,7 @@ static unsafe partial class Test
         var hHk = panel.SearchSettings("ctrl+alt+y");
         var hWx = panel.SearchSettings("місто");
         var hMiss = panel.SearchSettings("zzzz999");
-        Check(hLite.Exists(h => h.Page == "sys" && h.Key == "lite")
+        Check(hLite.Exists(h => h.Page == "power" && h.Key == "lite")
             && hClk.Exists(h => h.Page == "clock")
             && hHk.Exists(h => h.Page == "ctrl" && h.Key == "palhk")
             && hWx.Exists(h => h.Page == "wid:wx")
@@ -847,7 +850,7 @@ static unsafe partial class Test
             desk.UndoLast();
             Check(made && same && app.C.Profs.Count == 0 && app.C.ProfCur == "" && app.C.Scene == sc0 && app.C.Places.Count == w0 && !desk.CanUndo, "Sets: applied as their own set, the desktop of now kept, Undo restores it");
             bool ids = true; foreach (var s in Profiles.Sets) if (Profiles.SetOf(s.Id) != s || Array.Exists(s.Wid, x => Widget.Get(x.k) == null) || global::Yamato.Scenes.Find(s.Scene).Key != s.Scene) ids = false;
-            Check(ids && Profiles.Sets.Length == 6, "Sets: 6 sets, every widget and scene exists");
+            Check(ids && Profiles.Sets.Length == 9, "Sets: 9 sets, every widget and scene exists");
             Prof mset = desk.Prof.ApplySet("monitor"); desk.Prof.Go(app.C.Profs[0]); int n0 = app.C.Profs.Count;
             desk.Prof.Remove(mset); bool gone = app.C.Profs.Count == n0 - 1; desk.UndoLast();
             Place first = app.C.Places[0]; string fk = first.Key; desk.Remove(first); bool rm = !app.C.Places.Exists(x => x.Key == fk); desk.UndoLast();

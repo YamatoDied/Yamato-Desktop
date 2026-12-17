@@ -28,9 +28,15 @@ sealed class Profiles
             "music", "waves", "scene", 0, 1, 1, false, -1, new[] { ("clock", 4, 1), ("now", 2, 2), ("wx", 2, 1) }),
         new("monitor", "Моніторинг", "Monitoring", "Широка панель ПК, активність і батареї на темній сцені", "A wide PC panel, activity and batteries on a dark scene",
             "monitor", "blackhole", "scene", 15, 6, 0, false, 2, new[] { ("clock", 3, 1), ("pc", 4, 2), ("act", 2, 1), ("bat", 2, 1) }),
+        new("night", "Ніч", "Night", "Темний фон і годинник", "Dim wallpaper and a clock",
+            "calm", "ridges", "mono", 55, 2, 0, false, -1, new[] { ("clock", 4, 1), ("timer", 1, 1) }),
+        new("cinema", "Кіно", "Cinema", "Чистий стіл, без віджетів", "Clean desktop without widgets",
+            "cinema", "nebula", "mono", 45, 1, 0, false, -1, Array.Empty<(string, int, int)>()),
+        new("battery", "Економія", "Battery saver", "Легке скло й 30 кадрів/с", "Lite Glass and 30 FPS",
+            "battery", "glass", "mono", 15, 1, 0, false, -1, new[] { ("clock", 3, 1), ("bat", 2, 1) }),
     };
     public static SetDef SetOf(string id) => Array.Find(Sets, s => s.Id == id);
-    public static string IcoOf(string ic) => ic switch { "work" or "focus" => Ico.Check, "game" => Ico.Pad, "music" => Ico.Music, "calm" or "minimal" => Ico.Drop, "daily" => Ico.Screen, "monitor" => Ico.Chart, _ => Ico.User };
+    public static string IcoOf(string ic) => ic switch { "work" or "focus" => Ico.Check, "game" => Ico.Pad, "music" => Ico.Music, "calm" or "minimal" => Ico.Drop, "battery" => Ico.Battery, "cinema" => Ico.Play, "daily" => Ico.Screen, "monitor" => Ico.Chart, _ => Ico.User };
     public Prof Cur => C.Profs.Find(p => p.Id == C.ProfCur);
     public Prof Find(string id) => C.Profs.Find(p => p.Id == id);
     static string NewId() => Guid.NewGuid().ToString("N").Substring(0, 8);
@@ -40,6 +46,8 @@ sealed class Profiles
     {
         p.Scene = C.Scene; p.Own = C.Own; p.Fit = C.Fit; p.Pal = C.Palette; p.C1 = C.C1; p.C2 = C.C2; p.Glow = C.Glow; p.Style = C.Style; p.Dim = C.Dim;
         p.ClockLook = C.ClockLook; p.Zoom = C.Zoom; p.Titles = C.Titles; p.VizStyle = C.VizStyle; p.VizPos = C.VizPos; p.VizCol = C.VizCol; p.VizH = C.VizH; p.VizMirror = C.VizMirror; p.Rich = true;
+        p.FrameLimit = C.Fps; p.Lite = C.LiteGlass; p.SaveBattery = C.Eco; p.Hidden = C.CleanDesktop;
+        p.Sync = C.Sync; p.Screens.Clear(); foreach (var kv in C.MonScene) p.Screens[kv.Key] = kv.Value;
         p.PcDetail = C.PcDetail;
         p.Places = C.Places.ConvertAll(x => x.Copy());
     }
@@ -48,6 +56,11 @@ sealed class Profiles
         C.Scene = Config.Wallpaper(p.Scene); C.Own = p.Own; C.Fit = p.Fit; C.Palette = p.Pal; C.C1 = p.C1; C.C2 = p.C2; C.Glow = p.Glow; C.Style = p.Style; C.Dim = p.Dim;
         // what a profile also keeps since 2.2 (an older profile, Rich = false, leaves these as they are)
         if (p.ClockLook >= 0) C.ClockLook = p.ClockLook; if (p.Zoom >= 0) C.Zoom = p.Zoom; if (p.VizStyle >= 0) C.VizStyle = p.VizStyle; if (p.VizPos >= 0) C.VizPos = p.VizPos; if (p.VizCol >= 0) C.VizCol = p.VizCol; if (p.VizH >= 0) C.VizH = p.VizH;
+        if (p.FrameLimit >= 15)
+        {
+            C.Fps = p.FrameLimit; C.LiteGlass = p.Lite; C.Eco = p.SaveBattery; C.CleanDesktop = p.Hidden;
+            C.Sync = p.Sync; C.MonScene.Clear(); foreach (var kv in p.Screens) C.MonScene[kv.Key] = kv.Value;
+        }
         if (p.PcDetail >= 0) C.PcDetail = p.PcDetail;
         if (p.Rich) { C.Titles = p.Titles; C.VizMirror = p.VizMirror; }
         C.Places.Clear(); C.Places.AddRange(p.Places.ConvertAll(x => x.Copy()));
@@ -88,6 +101,10 @@ sealed class Profiles
             ClockLook = src.ClockLook, Zoom = src.Zoom, VizStyle = src.VizStyle, VizPos = src.VizPos, VizCol = src.VizCol, VizH = src.VizH, Titles = src.Titles, VizMirror = src.VizMirror, Rich = src.Rich,
             Places = src.Places.ConvertAll(x => x.Copy())
         };
+        copy.Trigger = src.Trigger; copy.Priority = src.Priority; copy.Days = src.Days;
+        copy.StartHour = src.StartHour; copy.EndHour = src.EndHour;
+        copy.Hidden = src.Hidden; copy.FrameLimit = src.FrameLimit; copy.Lite = src.Lite; copy.SaveBattery = src.SaveBattery;
+        copy.Sync = src.Sync; foreach (var kv in src.Screens) copy.Screens[kv.Key] = kv.Value;
         copy.Apps.AddRange(src.Apps);
         int at = C.Profs.IndexOf(src);
         if (at >= 0) C.Profs.Insert(at + 1, copy); else C.Profs.Add(copy);
@@ -97,7 +114,8 @@ sealed class Profiles
     /// <summary>a new profile of the desktop as it is now</summary>
     public Prof Add()
     {
-        Home(); int n = C.Profs.Count + 1; string name; do name = L("Набір ", "Set ") + n++; while (C.Profs.Exists(x => x.Name == name));
+        Prof before = Home(); if (!before.Lock) Snap(before);
+        int n = C.Profs.Count + 1; string name; do name = L("Набір ", "Set ") + n++; while (C.Profs.Exists(x => x.Name == name));
         var p = new Prof { Id = NewId(), Name = name, Ico = "home" }; Snap(p); C.Profs.Add(p); C.ProfCur = p.Id; C.ProfBack = ""; app.Save(); return p;
     }
     /// <summary>put a ready set straight onto the desktop of now (the first run, the reset): no new profile</summary>
@@ -127,6 +145,11 @@ sealed class Profiles
             if (n.Game && C.Profs.Exists(p => p.Game)) n.Game = false;
         }
         n.PcDetail = s.Pc;
+        n.FrameLimit = id is "battery" or "cinema" ? 30 : C.Fps;
+        n.Lite = id is "battery" or "cinema" || C.LiteGlass;
+        n.SaveBattery = id == "battery" || C.Eco;
+        n.Hidden = id == "cinema";
+        if (id == "night") { n.StartHour = 22; n.EndHour = 7; }
         C.Profs.Add(n); Go(n); return n;
     }
     /// <summary>the desktop kept by Desk.Remember comes back</summary>
@@ -170,12 +193,12 @@ sealed class Profiles
             if (list.Count >= limit) break;
             if (p.Tp != "") usedTpl.Add(p.Tp);
             bool active = p.Id == C.ProfCur;
-            bool autoRule = p.Game || p.Apps.Count > 0;
+            bool autoRule = p.Game || p.Apps.Count > 0 || p.Trigger > 0;
             string sub = active
                 ? (LastAuto ? L("Авто · активний", "Auto · active") : L("Активний", "Active"))
                 : p.Apps.Count > 0 ? L("Авто: ", "Auto: ") + p.Apps[0].name
                 : p.Game ? L("Авто · гра", "Auto · game")
-                : L("Мій набір", "My set");
+                : p.Trigger > 0 ? RuleName(p.Trigger) : L("Мій набір", "My set");
             list.Add(new QuickItem(p, p.Tp, p.Name, sub, IcoOf(p.Ico), active, autoRule));
         }
         foreach (SetDef s in Sets)
@@ -188,25 +211,74 @@ sealed class Profiles
         return list;
     }
     public void ToggleAutoHold() { AutoHold = !AutoHold; app.Changed(); }
+    public string RuleName(int trigger) => trigger switch
+    {
+        1 => L("Розклад", "Schedule"),
+        2 => L("На батареї", "On battery"),
+        3 => L("Від мережі", "Plugged in"),
+        4 => L("Кілька екранів", "Multiple displays"),
+        5 => L("Повний екран", "Fullscreen"),
+        6 => L("Музика", "Music playing"),
+        _ => L("Вимкнено", "Off")
+    };
+    internal static bool Scheduled(Prof p, DateTime local)
+    {
+        // A Friday evening shift continues into Saturday morning.
+        int hour = local.Hour;
+        bool wraps = p.StartHour >= p.EndHour;
+        if (wraps ? hour >= p.EndHour && hour < p.StartHour : hour < p.StartHour || hour >= p.EndHour) return false;
+        var day = wraps && hour < p.EndHour ? local.AddDays(-1).DayOfWeek : local.DayOfWeek;
+        bool weekend = day is DayOfWeek.Saturday or DayOfWeek.Sunday;
+        return p.Days == 0 || (p.Days == 2) == weekend;
+    }
+
+    internal (Prof target, string reason, bool game) Match(string exe, DateTime local)
+    {
+        bool full = app.Views.Exists(v => v.Full);
+        bool game = full && !string.IsNullOrEmpty(exe) && !notGames.Contains(exe);
+        Prof best = null; string reason = ""; int bestRank = -1; bool guessed = false;
+        foreach (Prof p in C.Profs)
+        {
+            bool direct = exe != "" && p.Apps.Exists(a => a.exe == exe);
+            bool gaming = !direct && game && p.Game;
+            bool match = direct || gaming || (p.Trigger switch
+            {
+                1 => Scheduled(p, local),
+                2 => app.Battery,
+                3 => !app.Battery,
+                4 => app.Views.Count > 1,
+                5 => full,
+                6 => desk.Data.Playing,
+                _ => false
+            });
+            if (!match) continue;
+            int rank = p.Priority * 4 + (direct ? 3 : gaming ? 2 : 1);
+            if (rank <= bestRank) continue;
+            bestRank = rank; best = p; guessed = gaming;
+            reason = direct ? exe : gaming ? L("Гра", "Game") : RuleName(p.Trigger);
+        }
+        return (best, reason, guessed);
+    }
+
     public void Tick()
     {
-        bool rules = C.Profs.Exists(p => p.Game || p.Apps.Count > 0); desk.Data.FrontNeed = rules || hot != "" || Watch;
-        string exe = desk.Data.FrontExe; if (exe != "" && !notGames.Contains(exe) && !Seen.Exists(s => s.exe == exe)) { Seen.Insert(0, (exe, desk.Data.FrontName)); if (Seen.Count > 12) Seen.RemoveAt(12); }
-        if (AutoHold || !rules && hot == "") return;
-        bool game = exe != "" && !notGames.Contains(exe) && app.Views.Exists(v => v.Full);
-        Prof m = C.Profs.Find(p => p.Apps.Exists(a => a.exe == exe)) ?? (game ? C.Profs.Find(p => p.Game) : null);
+        if (app.SafeMode) return;
+        desk.Data.FrontNeed = Watch || !AutoHold && C.Profs.Exists(p => p.Game || p.Apps.Count > 0);
+        string exe = desk.Data.FrontNeed ? desk.Data.FrontExe : "";
+        if (exe != "" && !notGames.Contains(exe) && !Seen.Exists(s => s.exe == exe)) { Seen.Insert(0, (exe, desk.Data.FrontName)); if (Seen.Count > 12) Seen.RemoveAt(12); }
+        if (AutoHold) return;
+        var (m, reason, guessed) = Match(exe, DateTime.Now);
         string id = m?.Id ?? "";
         // a rule starts at once, it ends after 12 s (Alt+Tab out of a game for a while changes nothing: every switch rebuilds the desktop)
         if (id != want) { want = id; wantAt = app.Now; }
         if (id == hot || id == "" && app.Now - wantAt < 12) return;
-        if (id != "" && m.Apps.Count == 0 && app.Now - wantAt < 3) return;   // "a game" is a guess (a full-screen program in front): it must stay in front for 3 s, a pop-up window must not change the desktop
+        if (guessed && app.Now - wantAt < 3) return;   // "a game" is a guess (a full-screen program in front): it must stay in front for 3 s, a pop-up window must not change the desktop
         string was = hot; hot = id;
         if (id != "")
         {
             if (C.ProfCur != id)
             {
                 string from = C.ProfBack != "" ? C.ProfBack : Home().Id;
-                string reason = m.Apps.Count > 0 ? (desk.Data.FrontName != "" ? desk.Data.FrontName : exe) : L("Гра / повний екран", "Game / fullscreen");
                 Go(m, true, reason); C.ProfBack = from; app.Save();
             }
         }

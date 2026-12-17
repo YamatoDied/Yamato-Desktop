@@ -208,6 +208,8 @@ sealed class Shell
     internal static readonly (string id, string ico, string ua, string en, string keys)[] Pages =
     {
         ("home", Ico.Home, "Огляд", "Overview", "overview огляд home головна старт профілі presets"),
+        ("power", Ico.Chart, "Продуктивність", "Performance", "режими баланс еко fps power"),
+        ("rules", Ico.Bolt, "Автоматизація", "Automation", "rules правила розклад schedule"),
         ("wall", Ico.Picture, "Шпалери", "Wallpapers", "wallpaper шпалери фон картинка відео video glsl"),
         ("wid", Ico.Grid, "Віджети", "Widgets", "widgets віджети додати pc моніторинг"),
         ("clock", Ico.Clock, "Годинник", "Clock", "clock годинник шрифт час font"),

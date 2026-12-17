@@ -33,24 +33,24 @@ sealed partial class Panel
         else if (C.ConfigRecoveredFromBackup)
             y += DrawBanner(y, Theme.StatusWarn, T("Конфігурацію відновлено з резервної копії core.json.bak", "Configuration recovered from backup core.json.bak"), "OK", () => { C.ConfigRecoveredFromBackup = false; app.Save(); });
 
-        // Status Hero Card (concept-settings.svg)
-        const float hh = 104;
-        c.Rect(X0, y, WW, hh, Theme.RadiusRow, Theme.BgElevated);
-        c.Line(X0, y, WW, hh, Theme.RadiusRow, 1, Theme.BorderHairline);
-        Pic(C.Scene, X0 + 14, y + 14, 136, 76, Theme.RadiusCard, ref made);
-        c.Line(X0 + 14, y + 14, 136, 76, Theme.RadiusCard, 1, Col.A(Theme.AccentCyan, .4f));
-
-        string editTxt = T("Редагувати стіл", "Edit desktop");
-        float ebw = MathF.Max(144, c.Measure(editTxt, 13.5f, 2) + 54);
-        float tx = X0 + 166, tw = WW - 166 - ebw - 24;
-        c.Text(T("Стіл активний", "Desktop active") + " · " + desk.Prof.StatusText(), tx, y + 40, 15.5f, Theme.InkPrimary, 2, 0, tw);
-        View m0 = app.Views[0];
-        string gpu = m0.GpuMs > 0 ? $" · GPU {m0.GpuMs:0.0} ms" : "";
-        string mons = app.Views.Count + " " + (C.En ? (app.Views.Count == 1 ? "monitor" : "monitors") : (app.Views.Count == 1 ? "монітор" : "монітори"));
-        c.Text($"{mons} · {m0.Hz} Hz{gpu} · " + AppInfo.Short, tx, y + 63, 12.5f, Theme.InkSecondary, 1, 0, tw);
-        Theme.Button(c, ui, "hmedit", X0 + WW - ebw - 14, y + 33, ebw, 38, editTxt, () => { Close(); desk.Command("edit"); }, Ico.Pen, primary: true);
-        y += hh + 18;
-
+        thumbWant = false;
+        OverviewHero(y, ref made);
+        y += 208;
+        for (int i = 0; i < 3; i++)
+        {
+            int mode = i;
+            float w = (WW - 20) / 3, x = X0 + i * (w + 10);
+            bool selected = mode == C.PowerMode;
+            float hover = ui.Button(c, "hmMode" + i, x, y, w, 56, () => ChooseMode(mode));
+            c.Rect(x, y, w, 56, 12, selected ? Theme.AccentCyanSoft : Col.Mix(Theme.BgElevated, Theme.BgSurfaceHover, hover));
+            c.Line(x, y, w, 56, 12, 1, selected ? Theme.AccentCyan : Theme.BorderHairline);
+            c.Icon(i == 0 ? Ico.Layers : i == 1 ? Ico.Sliders : Ico.Battery, x + 14, y + 17, 22, selected ? Theme.AccentCyan : Theme.InkSecondary);
+            c.Text(C.ModeName(i), x + 48, y + 23, 14, Theme.InkPrimary, 2);
+            string label = i == 0 ? T("Частота екрана", "Display refresh") : i == 1 ? "60 FPS  ·  Glass" : "30 FPS  ·  Lite";
+            c.Text(label, x + 48, y + 42, 12, Theme.InkSecondary, 1, 0, w - 64);
+            if (selected) c.Icon(Ico.Check, x + w - 29, y + 11, 16, Theme.AccentCyan);
+        }
+        y += 74;
         // the ready sets: one click switches the whole desktop (and the desktop of now stays, "Undo" brings it back at once)
         Head(T("НАБОРИ", "SETS"), ref y);
         y = SetGrid(y, "hmset", ref made);
@@ -62,17 +62,20 @@ sealed partial class Panel
             CommandDef d = Commands.Get(id); string cid = id;
             ax += Chip("hmc" + id, Commands.Short(desk, d), Commands.IconOf(desk, d), ax, y, Commands.IsOn(desk, id), () => desk.Command(cid)) + 8;
         }
-        string onbTxt = T("Знайомство (Onboarding)", "Run onboarding");
-        HighlightIf("onb", y, 32);
-        Chip("onb", onbTxt, Ico.Bolt, ax, y, false, () => StartOnboarding(false));
         y += 6;
         return y + 46;
     }
 
-    /// <summary>the six ready sets as cards (scene picture, name, what is in it); the one on now is marked. A click: Profiles.ApplySet</summary>
+    /// <summary>the ready sets as cards (scene picture, name, what is in it); the one on now is marked. A click: Profiles.ApplySet</summary>
     float SetGrid(float y, string idp, ref bool made)
     {
-        var sets = Profiles.Sets; float tw = (WW - 24) / 3, th = 142; string cur = desk.Prof.Cur?.Tp ?? "";
+        if (idp == "hmset")
+        {
+            // The overview keeps the first row compact. All templates and saved desktops stay in Sets.
+            float more = ui.Button(c, "hmAll", X0 + WW - 156, y - 34, 156, 28, () => Go("prof"));
+            c.Text(T("Усі набори →", "All sets →"), X0 + WW - 2, y - 14, 13, more > 0 ? Theme.InkPrimary : Theme.AccentCyan, 2, 2);
+        }
+        var sets = idp == "hmset" ? Profiles.Sets[..3] : Profiles.Sets; float tw = (WW - 24) / 3, th = 142; string cur = desk.Prof.Cur?.Tp ?? "";
         for (int i = 0; i < sets.Length; i++)
         {
             var s = sets[i]; string id = s.Id; bool on = cur == id; float x = X0 + i % 3 * (tw + 12), ty = y + i / 3 * (th + 12);
@@ -279,7 +282,7 @@ sealed partial class Panel
 
     float SysPage()
     {
-        float y = 70 - scroll; void F(int n) { C.Fps = n; app.Save(); }
+        float y = 70 - scroll;
         if (C.NewerFormat)
             y += DrawBanner(y, Theme.StatusWarn, T("Новіший формат налаштувань. Зміни не збережуться.", "Newer settings format. Changes will not be saved."), "", null);
         else if (C.WriteFailed)
@@ -295,11 +298,6 @@ sealed partial class Panel
         Switch("auto", win ? T("Запускати разом із Windows", "Start with Windows") : T("Запускати разом із системою", "Start with the system"),
             win ? T("після входу; панель задач і клавіша Win лишаються як були", "after sign-in; the taskbar and the Win key stay as they were") : T("XDG autostart (~/.config/autostart/yamato-core.desktop)", "XDG autostart (~/.config/autostart/yamato-core.desktop)"),
             app.P.Autostart, () => { app.P.Autostart = !app.P.Autostart; View.Dirty = true; }, ref y);
-        Head(T("ПРОДУКТИВНІСТЬ", "PERFORMANCE"), ref y);
-        Switch("lite", T("Легке скло (Lite Glass)", "Lite Glass mode"), T("без GPU-розмиття; знижує навантаження на вбудовану графіку", "skips GPU blur; lowers load on integrated graphics"), C.LiteGlass, () => { C.LiteGlass = !C.LiteGlass; app.Save(); }, ref y);
-        Switch("rmot", T("Зменшення руху (Reduced Motion)", "Reduced Motion"), T("миттєві переходи без плавних зсувів", "instant UI transitions without slide animations"), C.ReducedMotion, () => { C.ReducedMotion = !C.ReducedMotion; app.Save(); }, ref y);
-        Switch("eco", T("Економія на батареї", "Save the battery"), T("До 30 кадрів/с, до 60 під час взаємодії. Без аналізу аудіо", "Up to 30 FPS, 60 during interaction. Audio analysis off"), C.Eco, () => { C.Eco = !C.Eco; app.Save(); }, ref y);
-        Pick("fps", T("Кадрів на секунду", "Frames per second"), new (string, bool, Action)[] { ("30", C.Fps == 30, () => F(30)), ("60", C.Fps == 60, () => F(60)), ("120", C.Fps == 120, () => F(120)), (T("Як екран", "Display Hz"), C.Fps == 240, () => F(240)) }, ref y);
         Privacy(ref y);
         if (app.Views.Count > 1)
         {

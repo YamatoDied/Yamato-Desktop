@@ -130,7 +130,7 @@ sealed class QuickPanel
 
     void DrawProfiles(Canvas c, Ui ui, float ix, float y, float iw)
     {
-        c.Text(L("ПРОФІЛІ", "PROFILES"), ix, y + 10, 10, Theme.InkMuted, Theme.MonoBoldW, 0, iw - 90, 0.8f);
+        c.Text(L("НАБОРИ", "SETS"), ix, y + 10, 10, Theme.InkMuted, Theme.MonoBoldW, 0, iw - 90, 0.8f);
         if (desk.Prof.AutoHold || desk.Prof.LastAuto)
         {
             string tag = desk.Prof.AutoHold ? L("авто на паузі", "auto held") : L("авто-правило", "auto rule");
@@ -303,18 +303,23 @@ sealed class QuickPanel
 
     void DrawFooter(View v, Canvas c, Ui ui, float px, float py, float ix, float iw)
     {
-        // glass quality: a two-segment rail (full liquid glass / Lite matte for iGPU and batteries) + the display status in the mono voice
-        float sy = py + Height - 38, sw = 132, sh = 26;
-        c.Rect(ix, sy, sw, sh, Theme.RadiusSlab, Theme.SlabFill); c.Line(ix, sy, sw, sh, Theme.RadiusSlab, 1, Theme.SlabHairline);
-        for (int i = 0; i < 2; i++)
+        float sy = py + Height - 38, sw = 210, sh = 26;
+        c.Rect(ix, sy, sw, sh, Theme.RadiusSlab, Theme.SlabFill);
+        for (int i = 0; i < 3; i++)
         {
-            bool lite = i == 1, on = C.LiteGlass == lite; float tx = ix + i * sw / 2;
-            float hv = ui.Button(c, "qpglass" + i, tx, sy, sw / 2, sh, () => { if (C.LiteGlass != lite) { C.LiteGlass = lite; app.Save(); app.Animate(.6); } });
-            if (on) { c.Rect(tx + 1, sy + 1, sw / 2 - 2, sh - 2, Theme.RadiusSlab - 1, Theme.AccentCyanSoft); c.Rect(tx + 8, sy + sh - Theme.DatumTick, sw / 2 - 16, Theme.DatumTick, 1.5f, Theme.AccentCyan); }
-            else if (hv > 0) c.Rect(tx + 1, sy + 1, sw / 2 - 2, sh - 2, Theme.RadiusSlab - 1, Theme.BgSurfaceHover);
-            c.Text(lite ? "Lite" : L("Скло", "Glass"), tx + sw / 4, sy + 17.5f, 11, on ? Theme.InkPrimary : Theme.InkSecondary, on ? 2 : 1, 1, sw / 2 - 6);
+            int mode = i;
+            bool on = C.PowerMode == mode;
+            float tx = ix + i * sw / 3;
+            float hv = ui.Button(c, "qpMode" + i, tx, sy, sw / 3, sh, () =>
+            {
+                if (C.PowerMode == mode) return;
+                desk.Remember("Режим графіки", "Graphics mode");
+                C.SetPower(mode); app.Save();
+            });
+            if (on || hv > 0) c.Rect(tx, sy, sw / 3, sh, 6, on ? Theme.AccentCyanSoft : Theme.BgSurfaceHover);
+            c.Text(C.ModeName(mode), tx + sw / 6, sy + 17, 11.5f, on ? Theme.AccentCyan : Theme.InkSecondary, 2, 1, sw / 3 - 4);
         }
-        string status = v.Mon.Hz > 0 ? $"{v.Mon.W}×{v.Mon.H} · {v.Mon.Hz} Hz" : $"{v.Mon.W}×{v.Mon.H}";
+        string status = $"{app.EffectiveFps(v.Mon, false)} FPS";
         c.Text(status, ix + iw, sy + 17, 10.5f, Theme.InkMuted, Theme.MonoW, 2, iw - sw - 12, 0.3f);
     }
 
