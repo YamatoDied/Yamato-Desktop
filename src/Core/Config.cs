@@ -10,10 +10,10 @@ namespace Yamato;
 sealed class Place
 {
     public string Key, Mon = ""; public int X, Y, W = 1, H = 1; public List<string> Stk; public int At; public bool Auto = true; public string Smart = "";
-    public double SmartAt = -100; public bool SmartHold;
+    public double SmartAt = -100; public bool SmartHold, Pinned; public int Opacity = 100;
     public string Shown => Stk != null && Stk.Count > 0 ? Stk[Math.Clamp(At, 0, Stk.Count - 1)] : Key;
     public bool Holds(string k) => Key == k || Stk != null && Stk.Contains(k);
-    public Place Copy() => new() { Key = Key, Mon = Mon, X = X, Y = Y, W = W, H = H, Stk = Stk == null ? null : new List<string>(Stk), At = At, Auto = Auto };
+    public Place Copy() => new() { Key = Key, Mon = Mon, X = X, Y = Y, W = W, H = H, Stk = Stk == null ? null : new List<string>(Stk), At = At, Auto = Auto, Pinned = Pinned, Opacity = Opacity };
 }
 /// <summary>a profile: a whole desktop (wallpaper, colours, widget style, widgets) switched with one click or by itself (Game = with a game in front, Apps = with these programs in front: exe file names). Lock = it always comes back as it was saved</summary>
 sealed class Prof
@@ -42,6 +42,8 @@ sealed class Config
     public bool Onboarded, LiteGlass, ReducedMotion, CleanDesktop, IpGeoConsent;
     public bool WinKeyOptIn, AltSpaceOptIn, CornerTrigger; public string PaletteHotkey = "Ctrl+Alt+Y", QuickPanelHotkey = "";
     public bool ConfigRecoveredFromBackup, ReadFailedWithoutBackup;
+    public readonly List<string> Favorites = new(), RecentScenes = new();
+    public int RotateMinutes;
     public bool LightPanel, AutoAccent = true;
     public bool RememberApps, TrackActivity = true, SearchFiles = true;
     public bool TipDrag; public int PcDetail = 1; public bool PcShowCores = true, PcShowVram = true, PcShowDiskIo = true, PcShowNet = true, PcShowProcs = true;
@@ -104,6 +106,19 @@ sealed class Config
     {
         int bk = ver < 3 ? Desk.K : ver < 4 ? Desk.K / 2 : 1;   // version 2 counted the places in whole blocks, version 3 in half blocks
         En = S(o["lang"], "uk") == "en"; Scene = Wallpaper(S(o["scene"], "glass")); Own = S(o["own"], ""); Fit = I(o["fit"], 0, 0, 2); Fps = I(o["fps"], 240, 15, 240); Dim = I(o["dim"], 0, 0, 80); Eco = B(o["eco"], true); H12 = B(o["h12"], false); Sec = B(o["sec"], false);
+        Favorites.Clear(); RecentScenes.Clear();
+        static void ReadKeys(JsonNode value, List<string> dest, int max)
+        {
+            if (value is not JsonArray list) return;
+            foreach (var item in list)
+            {
+                string key = S(item, "");
+                if (dest.Count < max && !dest.Contains(key) && Array.Exists(Scenes.All, d => d.Key == key)) dest.Add(key);
+            }
+        }
+        ReadKeys(o["favorites"], Favorites, Scenes.All.Length);
+        ReadKeys(o["recent"], RecentScenes, 8);
+        RotateMinutes = I(o["rotate"], 0, 0, 1440);
         LightPanel = B(o["lightPanel"], false); AutoAccent = B(o["autoAccent"], true);
         RememberApps = B(o["rememberApps"], false);
         TrackActivity = B(o["activity"], true);
@@ -168,7 +183,7 @@ sealed class Config
         var l = new List<Place>();
         foreach (JsonNode n in w)
         {
-            if (n is not JsonObject p) continue; var q = new Place { Key = S(p["k"], ""), Mon = S(p["m"], ""), X = I(p["x"], 0, 0, 480) * bk, Y = I(p["y"], 0, 0, 320) * bk, W = I(p["w"], 1, 1, 4), H = I(p["h"], 1, 1, 4) };
+            if (n is not JsonObject p) continue; var q = new Place { Pinned = B(p["pin"], false), Opacity = I(p["opacity"], 100, 30, 100), Key = S(p["k"], ""), Mon = S(p["m"], ""), X = I(p["x"], 0, 0, 480) * bk, Y = I(p["y"], 0, 0, 320) * bk, W = I(p["w"], 1, 1, 4), H = I(p["h"], 1, 1, 4) };
             if (p["s"] is JsonArray s)
             {
                 q.Stk = new(); foreach (JsonNode k in s) { string t = S(k, ""); if (t != "" && t != "stack" && !q.Stk.Contains(t)) q.Stk.Add(t); }
@@ -185,14 +200,14 @@ sealed class Config
         var w = new JsonArray();
         foreach (Place p in l)
         {
-            var o = new JsonObject { ["k"] = p.Key, ["m"] = p.Mon, ["x"] = p.X, ["y"] = p.Y, ["w"] = p.W, ["h"] = p.H };
+            var o = new JsonObject { ["pin"] = p.Pinned, ["opacity"] = p.Opacity, ["k"] = p.Key, ["m"] = p.Mon, ["x"] = p.X, ["y"] = p.Y, ["w"] = p.W, ["h"] = p.H };
             if (p.Stk != null) { var s = new JsonArray(); foreach (string k in p.Stk) s.Add((JsonNode)JsonValue.Create(k)); o["s"] = s; o["a"] = p.At; o["au"] = p.Auto; }
             w.Add((JsonNode)o);
         }
         return w;
     }
     void Weather(JsonObject w) { double D(JsonNode n) { try { return n == null ? double.NaN : (double)n; } catch (Exception) { return double.NaN; } } WLat = D(w["lat"]); WLon = D(w["lon"]); WCity = S(w["city"], ""); WF = S(w["unit"], "C") == "F"; if (double.IsNaN(WLat) || double.IsNaN(WLon) || Math.Abs(WLat) > 90 || Math.Abs(WLon) > 180) { WLat = WLon = double.NaN; WCity = ""; } }
-    void MonTune(string key, JsonArray a) => Tunes[key] = new Tune { Speed = I(a[0], 100, 0, 300) / 100f, Zoom = I(a[1], 100, 50, 200) / 100f, Sat = I(a[2], 100, 0, 200) / 100f, Bright = I(a[3], 100, 20, 160) / 100f, C1 = Col.White, C2 = Col.White };
+    void MonTune(string key, JsonArray a) => Tunes[key] = new Tune { Speed = I(a[0], 100, 0, 300) / 100f, Zoom = I(a[1], 100, 50, 200) / 100f, Sat = I(a[2], 100, 0, 200) / 100f, Bright = I(a[3], 100, 20, 160) / 100f, C1 = a.Count >= 7 ? Col.Hex(S(a[5], "")) : Col.White, C2 = a.Count >= 7 ? Col.Hex(S(a[6], "")) : Col.White, Tint = a.Count >= 5 ? I(a[4], 0, 0, 100) / 100f : 0 };
 
     /// <summary>the first start: what the user has in the web version. Its file is only read</summary>
     void Import(JsonObject s, string dir)
@@ -232,7 +247,7 @@ sealed class Config
     internal JsonObject Snapshot(bool settingsOnly = false)
     {
         var mon = new JsonObject(); foreach (var k in MonScene) mon[k.Key] = k.Value;
-        var tune = new JsonObject(); foreach (var k in Tunes) tune[k.Key] = new JsonArray((int)(k.Value.Speed * 100 + .5f), (int)(k.Value.Zoom * 100 + .5f), (int)(k.Value.Sat * 100 + .5f), (int)(k.Value.Bright * 100 + .5f));
+        var tune = new JsonObject(); foreach (var k in Tunes) tune[k.Key] = new JsonArray((int)(k.Value.Speed * 100 + .5f), (int)(k.Value.Zoom * 100 + .5f), (int)(k.Value.Sat * 100 + .5f), (int)(k.Value.Bright * 100 + .5f), (int)(k.Value.Tint * 100 + .5f), "#" + (k.Value.C1 & 0xFFFFFF).ToString("x6"), "#" + (k.Value.C2 & 0xFFFFFF).ToString("x6"));
         var w = PlacesJson(Places);
         var prof = new JsonArray();
         foreach (Prof f in Profs)
@@ -252,8 +267,15 @@ sealed class Config
         var hk = new JsonObject { ["pal"] = PaletteHotkey, ["qp"] = QuickPanelHotkey, ["win"] = WinKeyOptIn, ["altsp"] = AltSpaceOptIn };
         var qp = new JsonObject { ["corner"] = CornerTrigger };
         var pco = new JsonObject { ["det"] = PcDetail, ["cores"] = PcShowCores, ["vram"] = PcShowVram, ["disk"] = PcShowDiskIo, ["net"] = PcShowNet, ["procs"] = PcShowProcs };
+        static JsonArray KeyList(List<string> keys)
+        {
+            var a = new JsonArray();
+            foreach (string key in keys) a.Add((JsonNode)JsonValue.Create(key));
+            return a;
+        }
         var o = new JsonObject
         {
+            ["favorites"] = KeyList(Favorites), ["recent"] = KeyList(RecentScenes), ["rotate"] = RotateMinutes,
             ["lightPanel"] = LightPanel, ["autoAccent"] = AutoAccent,
             ["rememberApps"] = RememberApps, ["activity"] = TrackActivity, ["fileSearch"] = SearchFiles,
             ["v"] = Ver, ["tipdrag"] = TipDrag, ["onboarded"] = Onboarded, ["lite"] = LiteGlass, ["rmotion"] = ReducedMotion, ["clean"] = CleanDesktop, ["ipgeo"] = IpGeoConsent,
@@ -365,6 +387,7 @@ sealed class Config
         Fps = 60; Eco = true; Glow = true; Sync = true; H12 = false; Sec = false;
         Style = 0; ClockLook = 0; Zoom = 100; Titles = false;
         VizStyle = 1; VizH = 24; VizPos = 0; VizCol = 0; VizCount = 64; VizGain = 100; VizAlpha = 90; VizMirror = true; WallMusic = false;
+        Favorites.Clear(); RecentScenes.Clear(); RotateMinutes = 0;
         LightPanel = false; AutoAccent = true;
         RememberApps = false; TrackActivity = true; SearchFiles = true;
         LiteGlass = false; ReducedMotion = false; CleanDesktop = false;

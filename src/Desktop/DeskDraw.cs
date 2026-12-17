@@ -69,7 +69,7 @@ sealed partial class Desk
             s.Vx += ((tx - s.X) * 330f - s.Vx * 27f) * dt; s.Vy += ((ty - s.Y) * 330f - s.Vy * 27f) * dt; s.X += s.Vx * dt; s.Y += s.Vy * dt;
             if (MathF.Abs(tx - s.X) + MathF.Abs(ty - s.Y) < .35f && MathF.Abs(s.Vx) + MathF.Abs(s.Vy) < 8) { s.X = tx; s.Y = ty; s.Vx = s.Vy = 0; } else v.Slide = true;
         }
-        string cid = st ? "wstack" + idx : "w" + p.Key; string hot = ui.Hot; bool act = hot != "" && (hot == cid || ToolOf(hot, idx));
+        string cid = st ? "wstack" + idx : "w" + p.Key + idx; string hot = ui.Hot; bool act = hot != "" && (hot == cid || ToolOf(hot, idx));
         float hvT = (act || editMode) && drag == null && resizing == null && menu == null && !dragging && !sizing ? 1 : 0; float hk = MathF.Min(1, dt * (rm ? 40 : 13));
         s.Hv += (hvT - s.Hv) * hk; if (MathF.Abs(hvT - s.Hv) < .02f) s.Hv = hvT; else v.Slide = true;
         s.Lift += ((dragging ? 1f : 0f) - s.Lift) * MathF.Min(1, dt * (rm ? 40 : 16)); if (MathF.Abs((dragging ? 1f : 0f) - s.Lift) < .01f) s.Lift = dragging ? 1 : 0; else v.Slide = true;
@@ -78,6 +78,16 @@ sealed partial class Desk
         float W2 = W * sc, H2 = H * sc, ox = s.X - (W2 - W) / 2, oy = s.Y - (H2 - H) / 2 - 8 * s.Lift;
         float r = C.Style == 0 ? Theme.WidgetRadius(g.S) : g.S * Look.Round(C.Style);
         if (dragging) { float pulse = rm ? 1 : .75f + .25f * MathF.Sin((float)App.Now * 6); c.Rect(tx, ty, W, H, r, Col.A(Theme.AccentCyan, .13f * pulse)); c.Line(tx, ty, W, H, r, 2, Col.A(Theme.BorderFocus, .6f + .4f * pulse)); v.Slide = true; }
+        if (dragging)
+        {
+            foreach (var other in C.Places)
+            {
+                if (other == p || ViewOf(other) != v) continue;
+                uint guide = Col.A(Theme.AccentCyan, .65f);
+                if (other.X == p.X) c.Rect(tx, 0, 1, v.LH, 0, guide);
+                if (other.Y == p.Y) c.Rect(0, ty, v.LW, 1, 0, guide);
+            }
+        }
         if (sizing)
         {
             float rw = Len(g, resW), rh = Len(g, resH);
@@ -90,7 +100,7 @@ sealed partial class Desk
         if (s.Lift > .02f) { c.Alpha = ba; c.Shadow(ox + 8, oy + 20 * s.Lift, W2 - 16, H2, r * sc, 30 * s.Lift + 6, Col.A(0xFF000000, .5f * s.Lift)); }
         bool inert = editMode || dragging || sizing;
         float hov = ui.Button(c, cid, s.X, s.Y, W, H, editMode ? null : () => Tap(v, p)); box.Add(s.X); box.Add(s.Y); box.Add(W); box.Add(H);
-        c.Alpha = ba; c.Dx = ox; c.Dy = oy; r *= sc;
+        c.Alpha = ba * p.Opacity / 100f; c.Dx = ox; c.Dy = oy; r *= sc;
         if (w.Card || st) Look.Card(c, C.Style, W2, H2, r, hov, dragging, a, b, C.Glow, C.LiteGlass);
         var (ia, ib) = Look.Ink(C.Style, a, b); var d = new Draw { C = c, Ui = inert ? editInertUi : ui, App = App, Data = Data, W = W2, H = H2, Bw = p.W, Bh = p.H, S = g.S / 172f * sc, A = ia, B = ib, Hover = hov, Style = C.Style, R = r, Light = !w.Card && s.Light };
         if (!st) w.Draw(d); else Stack(v, c, p, s, d, r);
@@ -105,7 +115,7 @@ sealed partial class Desk
     /// <summary>the bar over a widget the mouse is on: move, settings, size, remove; the one under the mouse tells what it does. Also the grip in the corner</summary>
     void Pill(View v, Canvas c, in Grid g, Place p, int idx, uint a, uint b)
     {
-        if (!spots.TryGetValue(p, out Spot s) || s.Hv < .02f) return; float W = Len(g, p.W), H = Len(g, p.H), al = s.Hv; bool canMove = true, canSize = SizesOf(p).Length > 1;
+        if (!spots.TryGetValue(p, out Spot s) || s.Hv < .02f) return; float W = Len(g, p.W), H = Len(g, p.H), al = s.Hv; bool canMove = !p.Pinned, canSize = !p.Pinned && SizesOf(p).Length > 1;
         string sm = "tbm" + idx, sg = "tbg" + idx, ss = "tbs" + idx, sx = "tbx" + idx;
         string lm = C.T("Перетягнути", "Move"), lg = C.T("Налаштування", "Settings"), ls = C.T("Розмір", "Resize"), lx = C.T("Прибрати", "Remove");
         const float bh = 34, bs = 28, fs = 12.5f, gap = 2;
@@ -201,6 +211,9 @@ sealed partial class Desk
             title = st ? C.T($"Стопка · {m.Stk.Count} відж.", $"Stack · {m.Stk.Count} widgets") : C.En ? w.En : w.Ua;
             rows.Add(("medit", Ico.Pen, editMode ? C.T("Завершити редагування", "Finish editing") : C.T("Редагувати стіл", "Edit desktop"), () => { menu = null; SetEditMode(!editMode); }, -1));
             rows.Add(("mset", Ico.Gear, C.T("Налаштування віджета", "Widget settings"), () => { menu = null; Settings(m); }, -1));
+            rows.Add(("mpin", Ico.Lock, C.T("Зафіксувати позицію", "Lock position"), () => { m.Pinned = !m.Pinned; App.Save(); }, m.Pinned ? 1 : 0));
+            rows.Add(("mcopy", Ico.Layers, C.T("Дублювати", "Duplicate"), () => { menu = null; DuplicateWidget(m); }, -1));
+            rows.Add(("mopacity", Ico.Eye, C.T("Непрозорість ", "Opacity ") + m.Opacity + "%", () => { m.Opacity = m.Opacity <= 40 ? 100 : m.Opacity - 20; App.Save(); }, -1));
             if (w.Card) rows.Add(("madd", Ico.Layers, st ? C.T("Додати в стопку…", "Add to the stack…") : C.T("Зробити стопку…", "Make a stack…"), () => menuMode = "add", -1));
             if (st)
             {
@@ -211,8 +224,8 @@ sealed partial class Desk
             rows.Add(("mclean", Ico.Eye, C.T("Сховати всі віджети", "Hide all widgets"), () => { menu = null; SetCleanDesktop(true); }, -1));
             rows.Add(("mdel", Ico.Trash, st ? C.T("Прибрати стопку", "Remove the stack") : C.T("Прибрати віджет", "Remove widget"), () => { Remove(m); menu = null; App.Save(); }, -1));
         }
-        var sizes = menuMode == "" ? SizesOf(m) : Array.Empty<(int w, int h)>();
-        float mw = 252, top = sizes.Length > 0 ? 86 : 48, mh = top + rows.Count * 36 + 8, x = Math.Clamp(menuX, 10, v.LW - mw - 10), y = Math.Clamp(menuY, 10, v.LH - mh - 10);
+        var sizes = menuMode == "" && !m.Pinned ? SizesOf(m) : Array.Empty<(int w, int h)>();
+        float mw = 252, top = sizes.Length > 0 ? 86 : 48, mh = top + rows.Count * 36 + 8, x = Math.Clamp(menuX, 10, MathF.Max(10, v.LW - mw - 10)), y = Math.Clamp(menuY, 10, MathF.Max(10, v.LH - mh - 10));
         Theme.SurfaceL2(c, x, y, mw, mh, Theme.RadiusOverlay, a, b, C.LiteGlass, C.Glow); ui.Button(c, "menu", x, y, mw, mh, null); box.Add(x); box.Add(y); box.Add(mw); box.Add(mh);
         c.Text(title, x + 18, y + 30, 14, Theme.InkPrimary, 2, 0, mw - 36);
         float bx = x + 14;

@@ -94,12 +94,19 @@ sealed partial class Panel
             if (cx > x && cx + est > maxCx) { cx = x; cy += 34; }
             cx += Chip(cid, txt, ico, cx, cy, onChip, f) + 8;
         }
-        if (p != null && p.Stk == null && g.Sizes.Length > 1) foreach (var s in g.Sizes) { int sw = s.w, sh = s.h; AddChip("wsz" + sw + sh, sw + "×" + sh, null, p.W == sw && p.H == sh, () => { desk.Resize(p, sw, sh); S(); }); }
+        if (p != null && !p.Pinned && p.Stk == null && g.Sizes.Length > 1) foreach (var s in g.Sizes) { int sw = s.w, sh = s.h; AddChip("wsz" + sw + sh, sw + "×" + sh, null, p.W == sw && p.H == sh, () => { desk.Resize(p, sw, sh); S(); }); }
         if (key == "wx") { AddChip("wxc", "°C", null, !C.WF, () => { C.WF = false; S(); }); AddChip("wxf", "°F", null, C.WF, () => { C.WF = true; S(); }); }
         if (key is "clock" or "face") AddChip("wclk", T("Вигляд годинника", "Clock look"), Ico.Clock, false, () => Go("clock"));
         if (p != null) AddChip("wrm", T("Прибрати", "Remove"), Ico.Trash, false, () => { desk.Remove(p); S(); });
         else AddChip("wad", T("Поставити на стіл", "Put on the desktop"), Ico.Plus, false, () => { desk.Toggle(key); S(); });
         y += bh + 18;
+        if (p != null)
+        {
+            Switch("pinwidget", T("Закріпити позицію", "Lock position"),
+                T("Блокує переміщення й зміну розміру", "Prevent moving and resizing"),
+                p.Pinned, () => { p.Pinned = !p.Pinned; S(); }, ref y);
+            Slide("opacity", T("Непрозорість", "Opacity"), (p.Opacity - 30) / 70f, p.Opacity + "%", f => p.Opacity = 30 + (int)(70 * f), ref y);
+        }
         if (key == "wx")
         {
             Head(T("Місто для погоди", "Weather location"), ref y);

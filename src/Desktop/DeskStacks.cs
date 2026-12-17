@@ -22,6 +22,7 @@ sealed partial class Desk
     }
     public void StackAdd(Place p, string k)
     {
+        Remember("Групування", "Group widgets");
         Place o = C.Places.Find(q => q != p && q.Holds(k));   // it stands somewhere else: it moves in
         if (o != null) { if (o.Stk != null) { o.Stk.Remove(k); Unstack(o); } else C.Places.Remove(o); }
         if (p.Stk == null) { p.Stk = new() { p.Key }; p.Key = "stack"; p.Auto = true; }
@@ -30,7 +31,7 @@ sealed partial class Desk
     /// <summary>the widget shown leaves the stack and stands next to it, if there is room</summary>
     public void StackOut(Place p)
     {
-        if (p.Stk == null) return; string k = p.Shown; int oldAt = p.At;
+        if (p.Stk == null) return; Remember("Вийняти зі стопки", "Unstack"); string k = p.Shown; int oldAt = p.At;
         View v = ViewOf(p); Widget w = Widget.Get(k);
         if (v == null || w == null)
         {
@@ -78,6 +79,8 @@ sealed partial class Desk
     public void Resize(Place p, int w, int h)
     {
         View v = ViewOf(p); Grid g = GridFor(v); int x = Math.Min(p.X, g.Sx - w * K), y = Math.Min(p.Y, g.Sy - h * K); if (x < 0 || y < 0) return;
+        if (p.Pinned || w == p.W && h == p.H) return;
+        Remember("Розмір віджета", "Resize widget");
         int ow = p.W, oh = p.H; p.W = w; p.H = h;
         if (!Push(v, p, x, y)) { p.W = ow; p.H = oh; return; }
         App.Save(); App.Animate();
@@ -89,7 +92,7 @@ sealed partial class Desk
         foreach (Place q in C.Places)
         {
             if (q == p || ViewOf(q) != v || !Over(x, y, p.W, p.H, q)) continue;
-            if (Near(v, q.X, q.Y, q.W, q.H, q, out int a, out int b)) { back.Add((q, q.X, q.Y)); q.X = a; q.Y = b; }
+            if (!q.Pinned && Near(v, q.X, q.Y, q.W, q.H, q, out int a, out int b)) { back.Add((q, q.X, q.Y)); q.X = a; q.Y = b; }
             else { foreach (var r in back) { r.Item1.X = r.Item2; r.Item1.Y = r.Item3; } p.X = ox; p.Y = oy; p.Mon = om; return false; }
         }
         return true;

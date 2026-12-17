@@ -100,12 +100,23 @@ sealed partial class Desk
         }
         return o;
     }    public bool Has(string key) => C.Places.Exists(p => p.Holds(key));
+    public bool DuplicateWidget(Place source)
+    {
+        View v = ViewOf(source);
+        if (v == null || !Near(v, source.X + K, source.Y, source.W, source.H, null, out int x, out int y))
+        {
+            ShowTip(C.T("Бракує місця для копії", "No room for another copy")); return false;
+        }
+        Remember("Копія віджета", "Duplicate widget", v);
+        var copy = source.Copy(); copy.Pinned = false; copy.X = x; copy.Y = y;
+        C.Places.Add(copy); App.Save(); App.Animate(); return true;
+    }
     public void Toggle(string key)
     {
         Place s = C.Places.Find(p => p.Stk != null && p.Stk.Contains(key)); int i = C.Places.FindIndex(p => p.Key == key);
-        if (s != null) { s.Stk.Remove(key); Unstack(s); }
+        if (s != null) { Remember("Стопка", "Stack"); s.Stk.Remove(key); Unstack(s); }
         else if (i >= 0) Remove(C.Places[i]);
-        else if (App.Views.Count > 0) { Widget w = Widget.Get(key); View v = App.Views[0]; Grid g = GridFor(v); if (Near(v, (g.Sx - w.Sizes[0].w * K) / 2, (g.Sy - w.Sizes[0].h * K) / 2, w.Sizes[0].w, w.Sizes[0].h, null, out int x, out int y)) C.Places.Add(new Place { Key = key, X = x, Y = y, W = w.Sizes[0].w, H = w.Sizes[0].h }); }
+        else if (App.Views.Count > 0) { Remember("Додано віджет", "Add widget"); Widget w = Widget.Get(key); View v = App.Views[0]; Grid g = GridFor(v); if (Near(v, (g.Sx - w.Sizes[0].w * K) / 2, (g.Sy - w.Sizes[0].h * K) / 2, w.Sizes[0].w, w.Sizes[0].h, null, out int x, out int y)) C.Places.Add(new Place { Key = key, X = x, Y = y, W = w.Sizes[0].w, H = w.Sizes[0].h }); }
         menu = null; App.Save();
     }
     public void SetEditMode(bool on)
@@ -125,7 +136,8 @@ sealed partial class Desk
     }
     public void Tidy()
     {
-        foreach (Place p in C.Places) { if (p.X < 0 || p.Y < 0) continue; p.X = (p.X + K / 2) / K * K; p.Y = (p.Y + K / 2) / K * K; }
+        Remember("Вирівнювання", "Align widgets");
+        foreach (Place p in C.Places) { if (p.Pinned || p.X < 0 || p.Y < 0) continue; p.X = (p.X + K / 2) / K * K; p.Y = (p.Y + K / 2) / K * K; }
         Arrange(); App.Save(); App.Animate(.5);
     }
     public void TestEdit(bool on, bool picker = false) { editMode = on; peek = null; menu = null; }

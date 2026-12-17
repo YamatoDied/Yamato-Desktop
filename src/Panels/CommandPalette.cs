@@ -183,7 +183,7 @@ sealed class CommandPalette
             foreach (var d in Scenes.All)
             {
                 string k = d.Key;
-                TryCmd(C.En ? d.En : d.Ua, L("шпалери", "wallpaper") + " " + d.Key, new Entry { Group = 2, GroupUa = gu, GroupEn = ge, Title = C.En ? d.En : d.Ua, Sub = C.Scene == k ? L("Активні шпалери", "Active wallpaper") : L("Застосувати шпалери", "Apply wallpaper"), Ico = Ico.Picture, Hint = L("Сцена", "Scene"), Keep = true, Run = () => { C.Scene = k; C.Own = ""; app.Save(); app.Animate(); Invalidate(); } });
+                TryCmd(C.En ? d.En : d.Ua, L("шпалери", "wallpaper") + " " + d.Key, new Entry { Group = 2, GroupUa = gu, GroupEn = ge, Title = C.En ? d.En : d.Ua, Sub = C.Scene == k ? L("Активні шпалери", "Active wallpaper") : L("Застосувати шпалери", "Apply wallpaper"), Ico = Ico.Picture, Hint = L("Сцена", "Scene"), Keep = true, Run = () => { desk.SelectScene(k); Invalidate(); } });
             }
             foreach (Widget w in Widget.All)
             {

@@ -7,8 +7,30 @@ namespace Yamato;
 /// <summary>Settings: the wallpaper page, the thumbnails of the scenes and of the user's own wallpapers, picking a picture.</summary>
 sealed partial class Panel
 {
+    int galleryFilter;
+    bool livePreview;
+    double previewAt;
+    readonly Target preview = new();
+
+    List<Scenes.Def> Gallery()
+    {
+        var result = new List<Scenes.Def>();
+        if (galleryFilter is 1 or 2)
+        {
+            foreach (string key in galleryFilter == 1 ? C.Favorites : C.RecentScenes)
+                if (Array.Find(Scenes.All, d => d.Key == key) is Scenes.Def def) result.Add(def);
+        }
+        else foreach (var d in Scenes.All)
+        {
+            bool warm = (d.Accent >> 16 & 255) > (d.Accent & 255);
+            if (galleryFilter == 0 || galleryFilter == 3 && warm || galleryFilter == 4 && !warm) result.Add(d);
+        }
+        return result;
+    }
+
     float Wall()
     {
+        thumbWant = livePreview = false;
         float y = 70 - scroll; int cols = 4; float tw = (WW - 12 * (cols - 1)) / cols, th = tw * .5625f; bool made = false;
         string wallDir = Scenes.WallpapersDir(app.P.DataDir);
         // Folder bar for user wallpapers (.png/.jpg/.mp4/.glsl)
@@ -25,14 +47,25 @@ sealed partial class Panel
             Scenes.LoadUserScenes(wallDir);
             wallFiles.Clear(); wallFiles.AddRange(Scenes.UserWallpapers(wallDir));
             foreach (Target target in thumbs.Values) target.Free();
-            thumbs.Clear(); FreeOwnThumbs();
+            thumbs.Clear(); preview.Free(); FreeOwnThumbs();
             if (View != null) View.Dirty = true;
         });
         Chip("wdir_pick", pLbl, null, X0 + WW - rw - pwBtn - 18, y + 12, false, PickOwn);
         Chip("wdir_open", oLbl, Ico.Folder, X0 + WW - rw - pwBtn - owBtn - 26, y + 12, false, () => { Scenes.EnsureWallpapersDir(app.P.DataDir); app.P.OpenUrl(wallDir); });
         y += 66;
 
-        int uCount = Scenes.UserDefs.Count + wallFiles.Count;
+        float filterX = X0;
+        string[] filters = { T("Усі", "All"), T("Улюблені", "Favourites"), T("Недавні", "Recent"), T("Теплі", "Warm"), T("Холодні", "Cool") };
+        for (int i = 0; i < filters.Length; i++)
+        {
+            int filter = i;
+            filterX += Chip("filter" + i, filters[i], null, filterX, y, galleryFilter == i, () =>
+            {
+                galleryFilter = filter; scroll = scrollTo = 0;
+            }) + 8;
+        }
+        y += 44;
+        int uCount = galleryFilter == 0 ? Scenes.UserDefs.Count + wallFiles.Count : 0;
         if (uCount > 0)
         {
             Head(T("МОЇ ШПАЛЕРИ З ПАПКИ", "MY WALLPAPERS FOLDER"), ref y);
@@ -42,7 +75,7 @@ sealed partial class Panel
                 if (uiIdx < Scenes.UserDefs.Count)
                 {
                     var ud = Scenes.UserDefs[uiIdx]; bool on = C.Scene == ud.Key && C.Own == "";
-                    float h = ui.Button(c, "us_" + uiIdx, x, ty, tw, th + 26, () => { C.Own = ""; C.Scene = ud.Key; app.Save(); });
+                    float h = ui.Button(c, "us_" + uiIdx, x, ty, tw, th + 26, () => { desk.SelectScene(ud.Key); });
                     if (thumbs.TryGetValue(ud.Key, out Target ut)) c.Image(ut.Tex, x, ty, tw, th, Theme.RadiusCard, 0, 1, 1, 0);
                     else { c.Rect(x, ty, tw, th, Theme.RadiusCard, Theme.BgElevated); if (!made) { made = true; Thumb(ud); } }
                     c.Rect(x + 8, ty + 8, 42, 18, 5, 0xBF0A0E16u);
@@ -57,7 +90,7 @@ sealed partial class Panel
                     string ext = System.IO.Path.GetExtension(path).ToLowerInvariant();
                     bool isVid = ext is ".mp4" or ".mkv" or ".webm" or ".mov" or ".avi" or ".wmv";
                     bool on = C.Scene == "own" && string.Equals(C.Own, path, StringComparison.OrdinalIgnoreCase);
-                    float h = ui.Button(c, "uf_" + uiIdx, x, ty, tw, th + 26, () => { C.Own = path; C.Scene = "own"; app.Save(); });
+                    float h = ui.Button(c, "uf_" + uiIdx, x, ty, tw, th + 26, () => { desk.Remember("Шпалери", "Wallpaper"); C.Own = path; C.Scene = "own"; app.Save(); });
                     if (OwnThumb(path, isVid, out uint otx, out int ow, out int oh))
                     {   // a real preview (photo: decoded once at thumbnail size; video: its first frame), cropped to fill the 16:9 tile
                         float ta = tw / th, ia = ow / (float)Math.Max(1, oh), u0 = 0, u1 = 1, v0 = 0, v1 = 1;
@@ -79,17 +112,60 @@ sealed partial class Panel
             y += ((uCount + cols - 1) / cols) * (th + 36) + 8;
         }
 
-        Head(T("ЖИВІ GPU-СЦЕНИ (21)", "BUILT-IN GPU SCENES (21)"), ref y);
-        for (int i = 0; i <= Scenes.All.Length; i++)
+        var gallery = Gallery();
+        Head(T("ЖИВІ СЦЕНИ", "LIVE SCENES") + "   /   " + gallery.Count, ref y);
+        for (int i = 0; i < gallery.Count; i++)
         {
-            float x = X0 + i % cols * (tw + 12), ty = y + i / cols * (th + 36); bool own = i == 0; var d = own ? null : Scenes.All[i - 1]; bool on = own ? C.Scene == "own" : C.Scene == d.Key && C.Own == ""; float h = ui.Button(c, "s" + i, x, ty, tw, th + 26, () => { if (own) PickOwn(); else { C.Own = ""; C.Scene = d.Key; app.Save(); } });
-            if (own) { c.Grad(x, ty, tw, th, Theme.RadiusCard, Col.A(Theme.AccentCyan, .42f), Col.A(Theme.AccentViolet, .42f), 45); c.Icon(Ico.Plus, x + tw / 2 - 15, ty + th / 2 - 15, 30, Theme.InkPrimary); }
+            var d = gallery[i];
+            float x = X0 + i % cols * (tw + 12), ty = y + i / cols * (th + 36);
+            bool on = C.Scene == d.Key;
+            string id = "scene_" + d.Key;
+            float hover = ui.Button(c, id, x, ty, tw, th + 26, () => desk.SelectScene(d.Key));
+            bool animate = ui.Hot == id && !C.ReducedMotion && !C.LiteGlass && !app.SafeMode && !app.Battery && !app.Game;
+            if (animate)
+            {
+                livePreview = true;
+                if (app.Now >= previewAt || preview.Tex == 0)
+                {
+                    previewAt = app.Now + 1.0 / 24;
+                    Scenes.Render(d.Key, preview, 320, 180, app.Now + 40, .5f, .5f, .8f,
+                        C.Tunes.TryGetValue(d.Key, out var tune) ? tune : Tune.Def);
+                }
+            }
+            if (animate) c.Image(preview.Tex, x, ty, tw, th, Theme.RadiusCard, 0, 1, 1, 0);
             else if (thumbs.TryGetValue(d.Key, out Target t)) c.Image(t.Tex, x, ty, tw, th, Theme.RadiusCard, 0, 1, 1, 0);
-            else { c.Rect(x, ty, tw, th, Theme.RadiusCard, Theme.BgElevated); if (!made) { made = true; Thumb(d); } }
-            if (on) c.Line(x - 2, ty - 2, tw + 4, th + 4, Theme.RadiusCard + 2, 2f, Theme.AccentCyan); else if (h > 0) c.Line(x, ty, tw, th, Theme.RadiusCard, 1.5f, Col.A(Theme.BorderHairline, .6f + h));
-            c.Text(own ? T("Своє фото чи відео", "Own picture or video") : C.En ? d.En : d.Ua, x + tw / 2, ty + th + 18, 12.5f, on ? Theme.InkPrimary : Theme.InkSecondary, on ? 2 : 1, 1, tw);
+            else
+            {
+                c.Rect(x, ty, tw, th, Theme.RadiusCard, Theme.BgElevated);
+                thumbWant = true;
+                if (!made) { made = true; Thumb(d); }
+            }
+            bool favorite = C.Favorites.Contains(d.Key);
+            float fav = ui.Button(c, "fav_" + d.Key, x + tw - 34, ty + 4, 30, 30, () =>
+            {
+                if (!C.Favorites.Remove(d.Key)) C.Favorites.Add(d.Key);
+                app.Save();
+            });
+            c.Dot(x + tw - 19, ty + 19, 13, 0xBA0B1019);
+            c.Icon("M12 2l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z", x + tw - 27, ty + 11, 16,
+                favorite ? 0xFFFFCF68 : fav > 0 ? Col.White : 0x98FFFFFF);
+            if (on || hover > 0) c.Line(x - 2, ty - 2, tw + 4, th + 4, Theme.RadiusCard + 2, on ? 2 : 1, Theme.AccentCyan);
+            c.Text(C.En ? d.En : d.Ua, x + 2, ty + th + 18, 12.5f, on ? Theme.AccentCyan : Theme.InkSecondary, on ? 2 : 1, 0, tw - 6);
         }
-        y += (Scenes.All.Length / cols + 1) * (th + 36) + 6;
+        y += ((gallery.Count + cols - 1) / cols) * (th + 36) + 6;
+        if (gallery.Count == 0)
+        {
+            c.Text(galleryFilter == 1 ? T("Позначте сцени зіркою, щоб створити добірку.", "Star scenes to make a playlist.")
+                : T("Виберіть сцену в розділі «Усі».", "Choose a scene in All."), X0 + 4, y + 22, 14, Theme.InkSecondary);
+            y += 60;
+        }
+        Head(T("АВТОЗМІНА СЦЕН", "ROTATION"), ref y);
+        Pick("rotate", C.Favorites.Count == 0 ? T("Усі вбудовані", "All built-ins") : T("Улюблені", "Favourites"),
+            new (string, bool, Action)[] {
+                (T("Вимк.", "Off"), C.RotateMinutes == 0, () => { C.RotateMinutes = 0; app.Save(); }),
+                ("15 min", C.RotateMinutes == 15, () => { C.RotateMinutes = 15; app.Save(); }),
+                ("1 h", C.RotateMinutes == 60, () => { C.RotateMinutes = 60; app.Save(); }),
+                ("6 h", C.RotateMinutes == 360, () => { C.RotateMinutes = 360; app.Save(); }) }, ref y);
         Slide("dim", T("Затемнення", "Dim"), C.Dim / 80f, C.Dim + "%", v => C.Dim = (int)(v * 80 + .5f), ref y);
         if (C.Scene == "own")
         {
@@ -100,6 +176,11 @@ sealed partial class Panel
         {
             string k = C.Scene; Tune u = C.Tunes.TryGetValue(k, out Tune w) ? w : Tune.Def;
             Slide("sp", T("Швидкість", "Speed"), u.Speed / 2, (int)(u.Speed * 100 + .5f) + "%", v => { Tune n = u; n.Speed = MathF.Round(v * 40) / 20; C.Tunes[k] = n; }, ref y);
+            Slide("scenezoom", T("Масштаб", "Zoom"), (u.Zoom - .5f) / 1.5f, (int)(u.Zoom * 100) + "%", v => { Tune n = u; n.Zoom = .5f + v * 1.5f; C.Tunes[k] = n; }, ref y);
+            Slide("tint", T("Тонування кольорами віджетів", "Widget colour tint"), u.Tint, (int)(u.Tint * 100) + "%", v =>
+            {
+                Tune n = u; n.Tint = v; n.C1 = A; n.C2 = B; C.Tunes[k] = n;
+            }, ref y);
             Slide("br", T("Яскравість", "Brightness"), (u.Bright - .3f) / 1.1f, (int)(u.Bright * 100 + .5f) + "%", v => { Tune n = u; n.Bright = .3f + v * 1.1f; C.Tunes[k] = n; }, ref y);
             Slide("sa", T("Насиченість", "Saturation"), u.Sat / 2, (int)(u.Sat * 100 + .5f) + "%", v => { Tune n = u; n.Sat = v * 2; C.Tunes[k] = n; }, ref y);
         }
@@ -160,6 +241,7 @@ sealed partial class Panel
         if (f == null) return;
         picked = null;
         if (pickerOwner != C || f.Length == 0) return;
+        if (page != "onboard") desk.Remember("Шпалери", "Wallpaper");
         C.Own = f; C.Scene = "own";
         if (page == "onboard") onbWallPicked = true;
         else app.Save();

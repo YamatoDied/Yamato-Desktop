@@ -176,16 +176,16 @@ sealed partial class Desk
                     }
                     resW = bw; resH = bh; App.Animate(.3); App.Changed(); return;
                 }
-                if ((editMode || grab) && !C.CleanDesktop && pressed && !moved && press >= 0 && press < C.Places.Count && MathF.Abs(x - px) + MathF.Abs(y - py) > (grab ? 2 : 6) && menu == null) { Place p = C.Places[press]; GridFor(v); moved = true; drag = p; dragV = v; lastGx = lastGy = -1; spots.TryGetValue(p, out Spot s); dx = s != null ? s.X : x; dy = s != null ? s.Y : y; px = x - dx; py = y - dy; Ui.Down = ""; }
+                if ((editMode || grab) && !C.CleanDesktop && pressed && !moved && press >= 0 && press < C.Places.Count && MathF.Abs(x - px) + MathF.Abs(y - py) > (grab ? 2 : 6) && menu == null) { Place p = C.Places[press]; if (p.Pinned) return; Remember("Переміщення", "Move", v); GridFor(v); moved = true; drag = p; dragV = v; lastGx = lastGy = -1; spots.TryGetValue(p, out Spot s); dx = s != null ? s.X : x; dy = s != null ? s.Y : y; px = x - dx; py = y - dy; Ui.Down = ""; }
                 if (drag != null)
                 {
-                    if (v != dragV) { drag.Mon = v.Main ? "" : v.Id; dragV = v; }
+                    if (v != dragV && (GridFor(v).Sx < drag.W * K || GridFor(v).Sy < drag.H * K)) return;
                     dx = x - px; dy = y - py; Grid g = GridFor(v); int gx = Math.Clamp((int)MathF.Round((dx - g.X) / g.St), 0, g.Sx - drag.W * K), gy = Math.Clamp((int)MathF.Round((dy - g.Y) / g.St), 0, g.Sy - drag.H * K);
                     // the neighbours never move while a widget is dragged (pushing them made them bounce like ping-pong): it only takes the free place nearest to the mouse, next to them
                     if (gx != lastGx || gy != lastGy || v != lastGv)
                     {
                         lastGx = gx; lastGy = gy; lastGv = v; Grid gg = GridFor(v);
-                        if (Free(v, gg, gx, gy, drag.W, drag.H, drag) || Near(v, gx, gy, drag.W, drag.H, drag, out gx, out gy)) { drag.X = gx; drag.Y = gy; drag.Mon = v.Main ? "" : v.Id; }
+                        if (Free(v, gg, gx, gy, drag.W, drag.H, drag) || Near(v, gx, gy, drag.W, drag.H, drag, out gx, out gy)) { dragV = v; drag.X = gx; drag.Y = gy; drag.Mon = v.Main ? "" : v.Id; }
                     }
                     App.Animate(.5); App.Changed(); return;
                 }
@@ -200,6 +200,7 @@ sealed partial class Desk
                 string zid = z >= 0 ? Ui.Zones[z].Id : ""; grab = false;
                 if (zid.Length > 4 && (zid.StartsWith("edrs") || zid.StartsWith("tbs")) && int.TryParse(zid.AsSpan(zid[0] == 'e' ? 4 : 3), out int ri) && ri >= 0 && ri < C.Places.Count)
                 {
+                    if (C.Places[ri].Pinned) { pressed = false; return; }
                     resizing = C.Places[ri]; resizeV = v; resW = resizing.W; resH = resizing.H; press = -1; menu = null; peek = null;
                     App.Animate(.2); App.Changed(); return;
                 }
@@ -242,7 +243,7 @@ sealed partial class Desk
     {
         if (redo != null && !CanRedo) { redo = null; App.Changed(); }
         if (Panel.View != null && Panel.Page is "power" or "home") Panel.View.Dirty = true;
-        Panel.Tick(); Shell.Tick(); Prof.Tick(); keys.Clear();
+        Panel.Tick(); Shell.Tick(); Prof.Tick(); RotateScene(); keys.Clear();
         if (!C.TipDrag && C.Onboarded && App.Now > 5 && C.Places.Count > 0 && Panel.View == null && !C.CleanDesktop && App.Views.Count > 0) { C.TipDrag = true; App.Save(); ShowTip(C.T("Наведи курсор на віджет — з'явиться панель: перемістити, налаштування, розмір, прибрати. Ctrl+Alt+E — редагувати весь стіл", "Hover a widget for its bar: move, settings, size, remove. Ctrl+Alt+E edits the whole desktop"), 10); }
         bool pcBig = false;
         if (!C.CleanDesktop || editMode) foreach (Place p in C.Places) { if (p.Stk != null) keys.UnionWith(p.Stk); else keys.Add(p.Key); if (p.Shown == "pc" && p.W >= 3) pcBig = true; }
@@ -303,10 +304,42 @@ sealed partial class Desk
         }
     }
     /// <summary>the next live wallpaper: the user's own GLSL scenes first, then the built-in ones; from a photo or video it starts at the first scene</summary>
+    double rotateAt;
+    string lastScene = "";
+    int lastInterval;
+    public void SelectScene(string key)
+    {
+        if (C.Scene != key) Remember("Шпалери", "Wallpaper");
+        C.Scene = key; C.Own = "";
+        if (Array.Exists(Scenes.All, d => d.Key == key))
+        {
+            C.RecentScenes.Remove(key); C.RecentScenes.Insert(0, key);
+            if (C.RecentScenes.Count > 8) C.RecentScenes.RemoveAt(8);
+        }
+        rotateAt = 0;
+        App.Save(); App.Animate();
+    }
+    void RotateScene()
+    {
+        if (C.RotateMinutes <= 0 || C.Scene == "own" || C.Scene.StartsWith("user:", StringComparison.Ordinal))
+        {
+            rotateAt = 0; return;
+        }
+        if (rotateAt == 0 || lastScene != C.Scene || lastInterval != C.RotateMinutes)
+        {
+            lastScene = C.Scene; lastInterval = C.RotateMinutes;
+            rotateAt = App.Now + C.RotateMinutes * 60;
+        }
+        if (App.Now < rotateAt || App.BgPaused || App.Game || App.SafeMode || !App.Views.Exists(v => !v.Covered)) return;
+        var playlist = C.Favorites.Count > 0 ? C.Favorites : new List<string>(Array.ConvertAll(Scenes.All, d => d.Key));
+        int next = (playlist.IndexOf(C.Scene) + 1) % playlist.Count;
+        C.Scene = playlist[next]; C.Own = "";
+        rotateAt = 0; App.Save();
+    }
     public void NextScene()
     {
         var keys = new List<string>(); foreach (var d in Scenes.UserDefs) keys.Add(d.Key); foreach (var d in Scenes.All) keys.Add(d.Key);
         int i = C.Scene == "own" ? -1 : keys.IndexOf(C.Scene);
-        C.Own = ""; C.Scene = keys[(i + 1) % keys.Count]; App.Save(); App.Animate();
+        SelectScene(keys[(i + 1) % keys.Count]);
     }
 }
