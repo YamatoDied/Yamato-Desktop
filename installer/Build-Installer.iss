@@ -45,7 +45,7 @@ MinVersion=10.0.18362
 ArchitecturesInstallIn64BitMode=x64compatible
 UninstallDisplayIcon={app}\{#AppExe}
 UninstallDisplayName={#AppName}
-CloseApplications=force
+CloseApplications=no
 RestartApplications=no
 LanguageDetectionMethod=uilanguage
 
@@ -54,6 +54,8 @@ Name: "ukrainian"; MessagesFile: "compiler:Languages\Ukrainian.isl"
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [CustomMessages]
+ukrainian.CloseFirst=Закрийте Yamato через меню в системному треї, потім повторіть спробу. Перевірте доступ на запис до папки програми.
+english.CloseFirst=Exit Yamato from its tray menu and try again. Check write access to the installation folder.
 ukrainian.TaskAutostart=Запускати Yamato Desktop разом із Windows
 english.TaskAutostart=Start Yamato Desktop with Windows
 ukrainian.AskSettings=Видалити також збережені налаштування, шпалери й прогрес?
@@ -95,24 +97,40 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueName: 
 [Run]
 Filename: "{app}\{#AppExe}"; Description: "{cm:RunApp}"; WorkingDir: "{app}"; Flags: nowait postinstall skipifsilent
 
-[UninstallRun]
-Filename: "{app}\{#AppExe}"; Parameters: "--quit"; Flags: runhidden; RunOnceId: "QuitYC"
-Filename: "taskkill"; Parameters: "/f /t /im {#AppExe}"; Flags: runhidden; RunOnceId: "KillYC"
-Filename: "{app}\{#AppExe}"; Parameters: "--guard 0"; Flags: runhidden; RunOnceId: "RestoreShellYC"
-
 [Code]
-function PrepareToInstall(var NeedsRestart: Boolean): String;
-var rc: Integer;
+{ Never address a process by its image name or send a global --quit.
+  Probe only the files in this installation. Failure leaves all processes intact. }
+function OpenExclusive(FileName: String; Access, Share, Security, Disposition, Flags, Template: LongWord): Integer;
+  external 'CreateFileW@kernel32.dll stdcall';
+function ReleaseFile(Handle: Integer): Boolean;
+  external 'CloseHandle@kernel32.dll stdcall';
+
+function Available(const Path: String): Boolean;
+var H: Integer;
 begin
-  { Gracefully stop native core if running, then clean up any remaining processes (native or legacy 1.4/1.5) }
-  if FileExists(ExpandConstant('{app}\{#AppExe}')) then begin
-    Exec(ExpandConstant('{app}\{#AppExe}'), '--quit', '', SW_HIDE, ewWaitUntilTerminated, rc);
-    Sleep(1000);
-  end;
-  Exec('taskkill', '/f /t /im {#AppExe}', '', SW_HIDE, ewWaitUntilTerminated, rc);
-  Exec('taskkill', '/f /t /im {#LegacyExe}', '', SW_HIDE, ewWaitUntilTerminated, rc);
-  Sleep(400);
+  Result := True;
+  if not FileExists(Path) then exit;
+  H := OpenExclusive(Path, $40000000, 0, 0, 3, 0, 0);
+  Result := H <> -1;
+  if Result then ReleaseFile(H);
+end;
+
+function CanChangeFiles(): Boolean;
+begin
+  Result := Available(ExpandConstant('{app}\{#AppExe}')) and
+            Available(ExpandConstant('{app}\{#LegacyExe}'));
+end;
+
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+begin
   Result := '';
+  if not CanChangeFiles() then Result := CustomMessage('CloseFirst');
+end;
+
+function InitializeUninstall(): Boolean;
+begin
+  Result := CanChangeFiles();
+  if not Result and not UninstallSilent then MsgBox(CustomMessage('CloseFirst'), mbError, MB_OK);
 end;
 
 procedure RestoreShellRegistryFlags();
@@ -130,6 +148,7 @@ procedure CurUninstallStepChanged(S: TUninstallStep);
 var d: String;
 begin
   if S = usPostUninstall then begin
+    if FindWindowByClassName('YamatoCoreWnd') <> 0 then exit;
     RestoreShellRegistryFlags();
     d := ExpandConstant('{localappdata}\YamatoDesktop');
     if DirExists(d) and (not UninstallSilent) then

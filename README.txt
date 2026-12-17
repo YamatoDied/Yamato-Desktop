@@ -1,4 +1,4 @@
-YAMATO DESKTOP 2.1 — ШВИДКИЙ ДОВІДНИК / QUICK GUIDE
+YAMATO DESKTOP 2.2 — ШВИДКИЙ ДОВІДНИК / QUICK GUIDE
 ===================================================
 
 ЯК ЗАПУСТИТИ / HOW TO RUN

@@ -47,7 +47,8 @@ sealed class Config
     public bool NewerFormat => loadedVer > Ver;
     public bool WriteFailed { get; private set; }
     internal static string Wallpaper(string key) => key == "own" || key.StartsWith("user:", StringComparison.Ordinal) ? key : Scenes.Find(key).Key;
-    public const int Ver = 7;   // 1: state.json. 2: whole blocks. 3: half blocks. 4: Desk.K steps. 5: Yamato 2.0 schema + safe defaults. 6: Yamato 2.1: borrowed styles (iOS/Pixel/Nothing) retired, one Graphite look. 7: 2.2: the retired dock / top bar and settings no screen used are no longer kept
+    public const int Ver = 8; // 8: workspace rules, power presets, history controls.
+       // 1: state.json. 2: whole blocks. 3: half blocks. 4: Desk.K steps. 5: Yamato 2.0 schema + safe defaults. 6: Yamato 2.1: borrowed styles (iOS/Pixel/Nothing) retired, one Graphite look. 7: 2.2: the retired dock / top bar and settings no screen used are no longer kept
 
     static bool B(JsonNode n, bool d) { try { return n == null ? d : n.GetValueKind() == JsonValueKind.True || n.GetValueKind() != JsonValueKind.False && n.GetValueKind() == JsonValueKind.Number && (double)n != 0; } catch (Exception) { return d; } }
     static int I(JsonNode n, int d, int lo, int hi) { try { return n == null ? d : Math.Clamp((int)(double)n, lo, hi); } catch (Exception) { return d; } }

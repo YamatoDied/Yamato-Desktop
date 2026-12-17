@@ -1,21 +1,23 @@
-# Yamato Desktop 2.1
+# Yamato Desktop 2.2
+
+**2.2 · local build.** System settings expose separate switches for file search, activity and app ranking, plus history removal. Ranking is off by default. If enabled, path hashes, counts and last launch times are retained for 30 days. The activity widget tracks app names for a day. The file index stays in memory.
 
 <div align="center">
 
 **A native interactive desktop for Windows 10 / 11: GPU wallpapers, glassy widgets and a keyboard-first Command Center under your desktop icons — with zero browser dependencies.**
 
-[![Version](https://img.shields.io/badge/version-2.1.0-22D3EE.svg?style=for-the-badge)](docs/RELEASE-2.1.md)
-[![Platform](https://img.shields.io/badge/Windows-10%20%7C%2011%20x64-0078D6.svg?style=for-the-badge&logo=windows)](docs/RELEASE-2.1.md)
+[![Version](https://img.shields.io/badge/version-2.2.0-22D3EE.svg?style=for-the-badge)](docs/RELEASE-2.2.md)
+[![Platform](https://img.shields.io/badge/Windows-10%20%7C%2011%20x64-0078D6.svg?style=for-the-badge&logo=windows)](docs/RELEASE-2.2.md)
 [![Runtime](https://img.shields.io/badge/.NET%2010-OpenGL%203.3%20%2B%20DXGI-8B5CF6.svg?style=for-the-badge)](YamatoCore.csproj)
 [![License](https://img.shields.io/badge/license-GPL--3.0-2ea44f.svg?style=for-the-badge)](LICENSE)
 
-[**Release Notes (2.1)**](docs/RELEASE-2.1.md) • [Folder Layout](#folder-layout) • [Features](#features) • [Performance](#performance) • [Build & Install](#build-from-source) • [Українською](README.uk.md)
+[**Release Notes (2.2)**](docs/RELEASE-2.2.md) • [Folder Layout](#folder-layout) • [Features](#features) • [Performance](#performance) • [Build & Install](#build-from-source) • [Українською](README.uk.md)
 
 </div>
 
 ---
 
-## What Yamato Desktop 2.1 Is
+## What Yamato Desktop 2.2 Is
 
 Yamato Desktop renders live GPU wallpapers and interactive desktop widgets **behind your Windows desktop icons** (`Progman` / `WorkerW` via `OpenGL 3.3` + `DXGI` / DirectComposition), alongside an independent **Command Center** (`Quick Panel` and `Command Palette`).
 
@@ -30,7 +32,7 @@ Unlike Yamato 1.x (`.NET Framework` + WebView2/Edge host), the native core runs 
 ```text
 YamatoDesktop/
 ├── src/                  Native .NET 10 C# core grouped by domain:
-│   ├── Core/             Entry point, config v6, profiles, diagnostics, test runner
+│   ├── Core/             Entry point, config v8, profiles, diagnostics, test runner
 │   ├── Engine/           OpenGL 3.3, Canvas, Font, Media decoder, GPU shaders (Scene.cs)
 │   ├── Desktop/          Grid canvas, Edit Mode, Smart Stacks, Yamato Graphite Theme
 │   ├── Widgets/          14 widgets (including Pro PC monitoring & Open-Meteo weather)
@@ -42,7 +44,7 @@ YamatoDesktop/
 ├── installer/            Windows Inno Setup 6 script, icons & Linux build/install scripts
 ├── docs/                 Status, benchmarks, test plan, release notes & docs/specs/
 ├── YamatoCore.exe        Ready-to-run native binary (built by Build.bat)
-├── YamatoDesktop-2.1-Setup.exe  Windows installer (built by Build.bat)
+├── YamatoDesktop-2.2-Setup.exe  Windows installer (built by Build.bat)
 ├── YamatoCore.csproj     Single native .NET 10 project
 └── Build.bat             Canonical build, test & installer script
 ```
@@ -84,7 +86,7 @@ Yamato leaves standard Windows behaviour intact:
 - **Zero hotkey hooks in fullscreen apps/games** (`FullInFront()` bypass + automatic 30 FPS cap on background monitors).
 - **Diagnostics without PII**: Crash and system reports redact user/machine paths and exclude notes, tasks, reminders, weather city, media paths, and pinned apps.
 
-Network requests occur only when you use Weather city search/forecast (`geocoding-api.open-meteo.com`, `api.open-meteo.com`) or explicitly opt into IP location (`ipwho.is`, falling back to `ipapi.co`). The `--sys` diagnostic never locates by IP and touches the network only with `--net` (a forecast for a fixed city).
+Manual update checks and downloads contact GitHub Releases. Other network requests occur when you use Weather city search/forecast (`geocoding-api.open-meteo.com`, `api.open-meteo.com`) or explicitly opt into IP location (`ipwho.is`, falling back to `ipapi.co`). The `--sys` diagnostic never locates by IP and touches the network only with `--net` (a forecast for a fixed city).
 
 ---
 
@@ -110,7 +112,7 @@ When windows cover a monitor or Windows enters Sleep / Lock, Yamato suspends ren
 **Prerequisites (Windows x64):** [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) (plus optional [Inno Setup 6](https://jrsoftware.org/isinfo.php) to compile the installer).
 
 ```cmd
-:: Build YamatoCore.exe + YamatoDesktop-2.1-Setup.exe right in root + run all L1/L2 tests:
+:: Build YamatoCore.exe + YamatoDesktop-2.2-Setup.exe right in root + run all L1/L2 tests:
 Build.bat
 
 :: Build YamatoCore.exe only (skip installer / tests):
@@ -119,7 +121,7 @@ Build.bat --skip-tests --no-setup
 
 Build outputs are written directly to the root folder (`YamatoDesktop\`):
 - `YamatoCore.exe` (self-contained single-file Windows x64 executable)
-- `YamatoDesktop-2.1-Setup.exe` (when Inno Setup 6 is installed)
+- `YamatoDesktop-2.2-Setup.exe` (when Inno Setup 6 is installed)
 - `docs\SHA256SUMS.txt` (SHA-256 checksums in `sha256sum -c` format)
 
 The version lives in one place, `<Version>` in [YamatoCore.csproj](YamatoCore.csproj) (plus `assemblyIdentity` in `app.manifest`); the installer and `build-linux.sh` read it from there.

@@ -30,6 +30,18 @@ jobs:
       - name: Build.bat (publish, test build + 6 L1 suites, Inno Setup installer if the runner has it)
         shell: cmd
         run: Build.bat --no-shot
+      - name: Validate this build's artifacts and run audit scenarios
+        shell: pwsh
+        run: |
+          $files = @(Get-Item YamatoCore.exe) + @(Get-ChildItem YamatoDesktop-*-Setup.exe)
+          $sums = @(Get-Content docs/SHA256SUMS.txt)
+          if ($sums.Count -ne $files.Count) { throw 'Unexpected checksum manifest' }
+          foreach ($file in $files) {
+            $hash = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash
+            if ($sums -notcontains "$hash  $($file.Name)") { throw "Hash mismatch for $file" }
+          }
+          pwsh -File .\docs\audit-2026-12-17\Run.ps1
+          if ($LASTEXITCODE -ne 0) { throw 'Audit regression' }
       # Hosted Windows runners have no GPU / OpenGL 3.3 driver: informational only, it does not fail the build
       - name: L2 --shot (informational, no GPU on hosted runners)
         shell: cmd
@@ -42,7 +54,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: yamato-windows-x64
-          if-no-files-found: warn
+          if-no-files-found: error
           path: |
             YamatoCore.exe
             YamatoDesktop-*-Setup.exe

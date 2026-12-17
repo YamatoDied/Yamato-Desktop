@@ -1,21 +1,23 @@
-# Yamato Desktop 2.1
+# Yamato Desktop 2.2
+
+**2.2 · локальна збірка.** У системних налаштуваннях можна окремо вимкнути пошук файлів, облік активності та ранжування програм і видалити історію. Ранжування початково вимкнено. За згодою зберігаються хеші шляхів, кількість і час запусків за останні 30 днів. Активність віджета містить імена програм за добу. Індекс файлів існує лише в пам’яті.
 
 <div align="center">
 
 **Нативний інтерактивний робочий стіл для Windows 10 / 11: живі GPU-шпалери, скляні віджети та Command Center під іконками робочого столу — без браузера й WebView2.**
 
-[![Version](https://img.shields.io/badge/version-2.1.0-22D3EE.svg?style=for-the-badge)](docs/RELEASE-2.1.md)
-[![Platform](https://img.shields.io/badge/Windows-10%20%7C%2011%20x64-0078D6.svg?style=for-the-badge&logo=windows)](docs/RELEASE-2.1.md)
+[![Version](https://img.shields.io/badge/version-2.2.0-22D3EE.svg?style=for-the-badge)](docs/RELEASE-2.2.md)
+[![Platform](https://img.shields.io/badge/Windows-10%20%7C%2011%20x64-0078D6.svg?style=for-the-badge&logo=windows)](docs/RELEASE-2.2.md)
 [![Runtime](https://img.shields.io/badge/.NET%2010-OpenGL%203.3%20%2B%20DXGI-8B5CF6.svg?style=for-the-badge)](YamatoCore.csproj)
 [![License](https://img.shields.io/badge/license-GPL--3.0-2ea44f.svg?style=for-the-badge)](LICENSE)
 
-[**Нотатки до релізу (2.1)**](docs/RELEASE-2.1.md) • [Структура папок](#структура-папок) • [Можливості](#можливості) • [Швидкодія](#швидкодія) • [Збірка з вихідного коду](#збірка-з-вихідного-коду) • [English](README.md)
+[**Нотатки до релізу (2.2)**](docs/RELEASE-2.2.md) • [Структура папок](#структура-папок) • [Можливості](#можливості) • [Швидкодія](#швидкодія) • [Збірка з вихідного коду](#збірка-з-вихідного-коду) • [English](README.md)
 
 </div>
 
 ---
 
-## Що таке Yamato Desktop 2.1
+## Що таке Yamato Desktop 2.2
 
 **Yamato Desktop** — це нативна програма для Windows 10 / 11, яка працює безпосередньо на `OpenGL 3.3` + `DXGI / DirectComposition` за вашими стандартними іконками столу (`Progman` / `WorkerW`) та надає незалежний **Command Center** (`Quick Panel` і `Command Palette`).
 
@@ -30,7 +32,7 @@
 ```text
 YamatoDesktop/
 ├── src/                  Нативне ядро .NET 10, згруповане за призначенням:
-│   ├── Core/             Запуск, конфіг v6, профілі, діагностика, автотести
+│   ├── Core/             Запуск, конфіг v8, профілі, діагностика, автотести
 │   ├── Engine/           OpenGL 3.3, Canvas, Font, відеодекодер, GPU-сцени (Scene.cs)
 │   ├── Desktop/          Сітка столу, Edit Mode, смарт-стопки, дизайн-система Yamato Graphite
 │   ├── Widgets/          Усі 14 віджетів (включно з детальним моніторингом ПК та погодою)
@@ -42,7 +44,7 @@ YamatoDesktop/
 ├── installer/            Скрипт інсталятора Inno Setup 6, іконки та Linux-скрипти збірки
 ├── docs/                 Статус, бенчмарки, тест-план, нотатки релізу і docs/specs/
 ├── YamatoCore.exe        Готовий запускний файл (збирається Build.bat)
-├── YamatoDesktop-2.1-Setup.exe  Інсталятор Windows (збирається Build.bat)
+├── YamatoDesktop-2.2-Setup.exe  Інсталятор Windows (збирається Build.bat)
 ├── YamatoCore.csproj     Єдиний нативний проєкт .NET 10
 └── Build.bat             Єдина команда збірки, тестів і створення інсталятора
 ```
@@ -84,7 +86,7 @@ YamatoDesktop/
 - **Повноекранний бар’єр (`FullInFront()`)**: у повноекранних іграх і відео жодні хоткеї Yamato не спрацьовують, а фонові монітори обмежуються до `30 FPS`.
 - **Чисті звіти без приватних даних**: експорт діагностики та краш-репорти маскують локальні шляхи/імена користувача і виключають нотатки, задачі, нагадування, місто, власні файли та закріплені програми.
 
-Зовнішні запити виконуються лише при пошуку/оновленні погоди (`geocoding-api.open-meteo.com`, `api.open-meteo.com`) або при явному ввімкненні IP-локації (`ipwho.is`, резервно `ipapi.co`). Діагностика `--sys` не визначає місце за IP взагалі, а до мережі звертається лише з прапорцем `--net` (прогноз для фіксованого міста).
+За запитом користувача перевірка оновлень і завантаження звертаються до GitHub Releases. Інші зовнішні запити виконуються при пошуку/оновленні погоди (`geocoding-api.open-meteo.com`, `api.open-meteo.com`) або при явному ввімкненні IP-локації (`ipwho.is`, резервно `ipapi.co`). Діагностика `--sys` не визначає місце за IP взагалі, а до мережі звертається лише з прапорцем `--net` (прогноз для фіксованого міста).
 
 ---
 
@@ -110,7 +112,7 @@ YamatoDesktop/
 **Вимоги (Windows x64):** [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) (та опційно [Inno Setup 6](https://jrsoftware.org/isinfo.php) для інсталятора).
 
 ```cmd
-:: Збірка YamatoCore.exe + YamatoDesktop-2.1-Setup.exe прямо в корінь + автотести:
+:: Збірка YamatoCore.exe + YamatoDesktop-2.2-Setup.exe прямо в корінь + автотести:
 Build.bat
 
 :: Швидка збірка лише YamatoCore.exe без тестів і інсталятора:
@@ -119,7 +121,7 @@ Build.bat --skip-tests --no-setup
 
 Готові файли з’являються прямо в корені (`YamatoDesktop\`):
 - `YamatoCore.exe` (один self-contained exe під Windows x64)
-- `YamatoDesktop-2.1-Setup.exe` (якщо встановлено Inno Setup 6)
+- `YamatoDesktop-2.2-Setup.exe` (якщо встановлено Inno Setup 6)
 - `docs\SHA256SUMS.txt` (SHA-256 суми у форматі `sha256sum -c`)
 
 Версія задається в одному місці — `<Version>` у [YamatoCore.csproj](YamatoCore.csproj) (плюс `assemblyIdentity` в `app.manifest`); інсталятор і `build-linux.sh` беруть її звідти.

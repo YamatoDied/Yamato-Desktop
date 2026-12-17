@@ -20,6 +20,7 @@ shift
 goto :parse_args
 :after_args
 
+set "SETUP="
 set "WORK_DIR=%TEMP%\YamatoDesktop"
 set "PUB_DIR=%WORK_DIR%\publish"
 set "OBJ_DIR=%WORK_DIR%\obj/"
@@ -57,14 +58,14 @@ if errorlevel 1 ( echo TEST FAILED: --test-panel & exit /b 1 )
 if errorlevel 1 ( echo TEST FAILED: --test-rel & exit /b 1 )
 rem The program for users must refuse the suites (exit 2), not run them
 "%~dp0YamatoCore.exe" --test-rel > nul
-if not errorlevel 2 ( echo CHECK FAILED: YamatoCore.exe still carries the self-tests & exit /b 1 )
+if not "%ERRORLEVEL%"=="2" ( echo CHECK FAILED: expected release refusal with exit code 2 & exit /b 1 )
 if "%NO_SHOT%"=="1" ( echo ^(--no-shot: skipped the GPU shader check^) & goto :after_tests )
 "%~dp0YamatoCore.exe" --shot "%TEMP%\yamato-core-test" > "%TEMP%\yamato-core-test.txt"
 if errorlevel 1 ( type "%TEMP%\yamato-core-test.txt" & echo TEST FAILED: --shot & exit /b 1 )
 type "%TEMP%\yamato-core-test.txt" | findstr /c:"FAILED" /c:"OK"
 :after_tests
 
-if not "%DO_SETUP%"=="1" goto :after_setup
+if not "%DO_SETUP%"=="1" goto :hashes
 set "ISCC="
 for %%p in ("%ProgramFiles(x86)%\Inno Setup 6\ISCC.exe" "%ProgramFiles%\Inno Setup 6\ISCC.exe" "%LocalAppData%\Programs\Inno Setup 6\ISCC.exe") do if exist "%%~p" set "ISCC=%%~p"
 if not defined ISCC (
@@ -73,7 +74,7 @@ if not defined ISCC (
     exit /b 1
   )
   echo ^(Inno Setup 6 not found: built YamatoCore.exe without Setup.exe^)
-  goto :after_setup
+  goto :hashes
 )
 echo.
 echo Building installer...
@@ -81,13 +82,15 @@ echo Building installer...
 if errorlevel 1 ( echo INSTALLER BUILD FAILED & exit /b 1 )
 rem The installer is named after the exe's version (major.minor), whose one source is <Version> in YamatoCore.csproj
 set "VER_MM="
-for /f "usebackq delims=" %%v in (`powershell -NoProfile -Command "$v=(Get-Item -LiteralPath '%~dp0YamatoCore.exe').VersionInfo; '' + $v.FileMajorPart + '.' + $v.FileMinorPart"`) do set "VER_MM=%%v"
+for /f "usebackq delims=" %%v in (`powershell -NoProfile -Command "$v=[Diagnostics.FileVersionInfo]::GetVersionInfo([IO.Path]::GetFullPath('YamatoCore.exe')); '' + $v.FileMajorPart + '.' + $v.FileMinorPart"`) do set "VER_MM=%%v"
+if not defined VER_MM ( echo CANNOT READ VERSION & exit /b 1 )
 set "SETUP=YamatoDesktop-%VER_MM%-Setup.exe"
 if not exist "%~dp0%SETUP%" ( echo INSTALLER NOT FOUND: %SETUP% & exit /b 1 )
-rem One "hash  name" line per file (the sha256sum -c format)
-powershell -NoProfile -Command "Set-Location -LiteralPath '%~dp0'; Get-FileHash -Algorithm SHA256 -LiteralPath 'YamatoCore.exe','%SETUP%' | ForEach-Object { $_.Hash.ToLower() + '  ' + (Split-Path -Leaf $_.Path) } | Set-Content -Encoding ASCII 'docs\SHA256SUMS.txt'"
-if errorlevel 1 ( echo SHA256SUMS FAILED & exit /b 1 )
 echo Installer: %~dp0%SETUP%
+:hashes
+rem Write only the files produced by this invocation, including single-exe builds.
+powershell -NoProfile -Command "$ErrorActionPreference='Stop'; $files=@('YamatoCore.exe'); if($env:SETUP){$files+=$env:SETUP}; $sha=[Security.Cryptography.SHA256]::Create(); $lines=foreach($file in $files){$stream=[IO.File]::OpenRead($file); try{[BitConverter]::ToString($sha.ComputeHash($stream)).Replace('-','').ToLowerInvariant()+'  '+$file}finally{$stream.Dispose()}}; [IO.File]::WriteAllLines('docs\SHA256SUMS.txt',[string[]]$lines,[Text.Encoding]::ASCII)"
+if errorlevel 1 ( echo SHA256SUMS FAILED & exit /b 1 )
 echo SHA-256 sums: %~dp0docs\SHA256SUMS.txt
 :after_setup
 
