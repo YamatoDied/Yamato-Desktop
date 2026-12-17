@@ -43,7 +43,7 @@ sealed class Data
     public void Need(HashSet<string> l)
     {
         panelSensors = app.Desk.Shell.IsQuickOpen;
-        bool pc = l.Contains("pc"), now = l.Contains("now"), bat = l.Contains("bat"), wx = l.Contains("wx"), act = l.Contains("act"), s = !panelSensors && !app.Views.Exists(v => !v.Covered), wakeUp = pc && !needPc || now && !needNow || bat && !needBat || wx && !needWx || sleep && !s; needPc = pc; needNow = now; needBat = bat; needWx = wx; sleep = s;
+        bool pc = l.Contains("pc"), now = l.Contains("now"), bat = l.Contains("bat"), wx = l.Contains("wx"), act = app.C.TrackActivity && l.Contains("act"), s = !panelSensors && !app.Views.Exists(v => !v.Covered), wakeUp = pc && !needPc || now && !needNow || bat && !needBat || wx && !needWx || sleep && !s; needPc = pc; needNow = now; needBat = bat; needWx = wx; sleep = s;
         if (needAct && !act) Usage.Pause(); needAct = act;   // counted only while the widget is on the desktop (also while the monitor is covered: that is when the programs are used)
         if (!th.IsAlive && (pc || now || bat || wx || act || FrontNeed)) try { th.Start(); } catch (ThreadStateException) { }
         if (wakeUp) wake.Set();
@@ -59,7 +59,7 @@ sealed class Data
             if (paused) { wake.WaitOne(2000); continue; }
             try
             {
-                if (needAct && Environment.TickCount64 - actAt >= 2900) { actAt = Environment.TickCount64; Activity(); }
+                if (needAct && app.C.TrackActivity && Environment.TickCount64 - actAt >= 2900) { actAt = Environment.TickCount64; Activity(); }
                 if (FrontNeed && Environment.TickCount64 - frontAt >= 1900) { frontAt = Environment.TickCount64; string[] f = sys.Front(); string e = f == null || f.Length < 3 || f[2] == null ? "" : System.IO.Path.GetFileName(f[2]).ToLowerInvariant(); if (e != "") FrontName = f[0]; FrontExe = e; }
                 if (!sleep)
                 {

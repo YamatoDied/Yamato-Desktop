@@ -31,7 +31,15 @@ static class Usage
     }
     /// <summary>the widget left the desktop: the next tick starts a new step</summary>
     public static void Pause() { lock (lk) { at = 0; Cur = ""; Save(); } }
-    public static void Clear() { lock (lk) { Load(); rows.Clear(); dirty = true; Save(); } }
+    public static int Revision { get; private set; }
+    public static bool Clear()
+    {
+        lock (lk)
+        {
+            Load(); rows.Clear(); at = 0; Cur = ""; dirty = true; Revision++; Save();
+            return !dirty || fake;
+        }
+    }
     static void Old(int min) { foreach (string k in new List<string>(rows.Keys)) { Row r = rows[k]; foreach (int s in new List<int>(r.S.Keys)) if (s <= min) r.S.Remove(s); if (r.S.Count == 0) rows.Remove(k); } }
     static void Load()
     {
@@ -118,6 +126,7 @@ sealed class Act : Widget
         Hours(d, u, p, p + 74 * s, d.W - p * 2, 70 * s);
         List(d, u, p, p + 176 * s, d.W - p * 2, d.H - p * 1.5f - 176 * s, 8);
     }
+    static int revision;
     static Usage.Sum sum = new(); static long readAt = -100000;
     /// <summary>"3 г 12 хв", "42 хв", "<1 хв"</summary>
     public static string Dur(bool en, int sec) { int m = sec / 60, h = m / 60; m %= 60; return h > 0 ? (en ? $"{h}h {m}m" : $"{h} г {m} хв") : m > 0 ? (en ? $"{m}m" : $"{m} хв") : (en ? "<1m" : "<1 хв"); }
@@ -125,7 +134,7 @@ sealed class Act : Widget
     static uint ColOf(in Draw d, int i) => i switch { 0 => Col.Mix(d.A, Theme.InkPrimary, .15f), 1 => Col.Mix(d.B, Theme.InkPrimary, .15f), 2 => Theme.StatusOk, 3 => Theme.StatusWarn, 4 => 0xFF6BC5FF, _ => Theme.InkMuted };
     public override void Draw(in Draw d)
     {
-        if (Environment.TickCount64 - readAt > 20000 || d.App.NoSave) { sum = Usage.Read(); readAt = Environment.TickCount64; }
+        if (Usage.Revision != revision || Environment.TickCount64 - readAt > 20000 || d.App.NoSave) { revision = Usage.Revision; sum = Usage.Read(); readAt = Environment.TickCount64; }
         Canvas c = d.C; float p = Pad(d), s = d.S; bool en = d.App.C.En; Usage.Sum u = sum; uint soft = Col.A(Col.Mix(d.A, Theme.InkPrimary, .55f), .95f);
         if (u.Today < 60)
         {

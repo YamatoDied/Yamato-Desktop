@@ -15,11 +15,18 @@ static class Files
     const int Max = 25000, Depth = 5;
     static readonly HashSet<string> skip = new(StringComparer.OrdinalIgnoreCase) { "node_modules", "AppData", "$RECYCLE.BIN", "System Volume Information", "__pycache__", "obj", "bin", ".git", "Cache", "cache", "site-packages", "Windows", "Program Files", "Program Files (x86)", "Packages", ".venv", "venv", "dist", "build", "target", ".vs", ".idea", ".cache" };
 
+    static readonly object indexLock = new();
+    static int revision;
+    public static void Clear()
+    {
+        lock (indexLock) { revision++; all = Array.Empty<Item>(); builtAt = long.MinValue / 2; Gen++; }
+    }
     public static void Warm()
     {
         if (Environment.TickCount64 - builtAt < 600000 || Interlocked.Exchange(ref busy, 1) == 1) return;
         builtAt = Environment.TickCount64; Gen++;
-        new Thread(() => { try { Build(); } catch (Exception e) { Log.Add("files: " + e.Message); } finally { busy = 0; Gen++; } }) { IsBackground = true, Name = "files", Priority = ThreadPriority.BelowNormal }.Start();
+        int request = revision;
+        new Thread(() => { try { Build(request); } catch (Exception e) { Log.Add("files: " + e.Message); } finally { busy = 0; Gen++; } }) { IsBackground = true, Name = "files", Priority = ThreadPriority.BelowNormal }.Start();
     }
     /// <summary>tests: made-up files instead of the user's</summary>
     public static void Fake(params string[] paths) { var l = new List<Item>(); foreach (string p in paths) l.Add(new Item(Path.GetFileName(p), p, Path.GetFileName(Path.GetDirectoryName(p)) ?? "", 0, false)); all = l.ToArray(); builtAt = Environment.TickCount64; Gen++; }
@@ -33,7 +40,7 @@ static class Files
         Add(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures)); Add(Environment.GetFolderPath(Environment.SpecialFolder.MyMusic)); Add(Environment.GetFolderPath(Environment.SpecialFolder.MyVideos));
         return l;
     }
-    static void Build()
+    static void Build(int request)
     {
         var o = new List<Item>(); var opt = new EnumerationOptions { IgnoreInaccessible = true, AttributesToSkip = FileAttributes.Hidden | FileAttributes.System | FileAttributes.ReparsePoint, RecurseSubdirectories = false };
         foreach (var (root, rname) in Roots())
@@ -41,6 +48,7 @@ static class Files
             var queue = new Queue<(string d, string where, int depth)>(); queue.Enqueue((root, rname, 0));
             while (queue.Count > 0 && o.Count < Max)
             {
+                if (request != Volatile.Read(ref revision)) return;
                 var (d, where, depth) = queue.Dequeue();
                 try
                 {
@@ -56,7 +64,8 @@ static class Files
                 catch (Exception err) { Log.Once("files: scan folder", err); }
             }
         }
-        all = o.ToArray(); builtAt = Environment.TickCount64; Log.Add($"files: {o.Count} names read");
+        lock (indexLock) { if (request != revision) return; all = o.ToArray(); builtAt = Environment.TickCount64; }
+        Log.Add($"files: {o.Count} names read");
     }
     /// <summary>the best n: the name begins with the word, then a word in the name begins with it, then anywhere; newer first</summary>
     public static List<(string n, string p, string where, bool dir)> Find(string q, int n)

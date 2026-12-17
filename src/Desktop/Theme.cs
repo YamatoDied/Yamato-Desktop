@@ -26,7 +26,7 @@ sealed class PaletteTheme
     // Ink & borders
     public uint InkPrimary = 0xF4F4F7FC;
     public uint InkSecondary = 0xB8CBD5E1;
-    public uint InkMuted = 0x7894A3B8;
+    public uint InkMuted = 0xFF9BAEC3;
     public uint InkOnAccent = 0xFF081018;
     public uint InkLightBg = 0xF210141C;
     public uint BorderHairline = 0x1EFFFFFF;

@@ -126,8 +126,8 @@ sealed class Shell
         string q = (rawQuery ?? "").Trim();
         foreach (TApp a in T.Apps)
         {
-            if (q == "") l.Add((0, AppUse.Score(a.Path), a));
-            else if (Fits(a.Name, q, out int r)) l.Add((r, AppUse.Score(a.Path), a));
+            if (q == "") l.Add((0, C.RememberApps ? AppUse.Score(a.Path) : 0, a));
+            else if (Fits(a.Name, q, out int r)) l.Add((r, C.RememberApps ? AppUse.Score(a.Path) : 0, a));
         }
         l.Sort((x, y) =>
         {
@@ -145,8 +145,7 @@ sealed class Shell
     {
         if (string.IsNullOrWhiteSpace(path)) return;
         EnsureTasks();
-        AppUse.Bump(path);
-        T?.Launch(path);
+        if (T?.Launch(path) == true && C.RememberApps && !app.NoSave) AppUse.Bump(path);
     }
 
     internal void UploadIcons()

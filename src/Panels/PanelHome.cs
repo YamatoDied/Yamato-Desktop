@@ -249,6 +249,34 @@ sealed partial class Panel
         return y;
     }
 
+    bool clearSure;
+    string clearResult = "";
+    void Privacy(ref float y)
+    {
+        Head(T("ПРИВАТНІСТЬ", "PRIVACY"), ref y);
+        Switch("history", T("Враховувати запуски програм", "Rank apps by launches"),
+            T("Лише з Yamato. Локальні хеші шляхів за 30 днів.", "Yamato launches only. Local path hashes for 30 days."),
+            C.RememberApps, () => { C.RememberApps = !C.RememberApps; app.Save(); }, ref y);
+        Switch("track", T("Активність за добу", "Daily activity"),
+            T("Назви програм і час лише за наявності віджета", "App names and time only while the widget is in use"),
+            C.TrackActivity, () => { C.TrackActivity = !C.TrackActivity; app.Save(); }, ref y);
+        Switch("fileindex", T("Пошук у моїх папках", "Search my folders"),
+            T("До 25 000 назв і шляхів у пам’яті. Вимкнення очищає індекс.", "Up to 25,000 names and paths in memory. Turn off to clear."),
+            C.SearchFiles, () => { C.SearchFiles = !C.SearchFiles; if (!C.SearchFiles) Files.Clear(); app.Save(); }, ref y);
+        Theme.Button(c, ui, "privacyclear", X0, y, 248, 36,
+            clearSure ? T("Видалити обидві історії?", "Delete both histories?") : T("Очистити локальну історію", "Clear local history"), () =>
+            {
+                if (!clearSure) { clearSure = true; return; }
+                clearSure = false;
+                bool cleared = AppUse.Clear() & Usage.Clear();
+                clearResult = cleared ? T("Історію очищено", "History cleared") : T("Не всі файли вдалося очистити", "Some files could not be cleared");
+                app.Changed();
+            }, Ico.Trash);
+        if (clearSure) Theme.Button(c, ui, "keepHistory", X0 + 262, y, 134, 36, T("Скасувати", "Cancel"), () => clearSure = false);
+        else c.Text(clearResult, X0 + 262, y + 23, 13, Theme.InkSecondary, 1, 0, WW - 270);
+        y += 56;
+    }
+
     float SysPage()
     {
         float y = 70 - scroll; void F(int n) { C.Fps = n; app.Save(); }
@@ -272,6 +300,7 @@ sealed partial class Panel
         Switch("rmot", T("Зменшення руху (Reduced Motion)", "Reduced Motion"), T("миттєві переходи без плавних зсувів", "instant UI transitions without slide animations"), C.ReducedMotion, () => { C.ReducedMotion = !C.ReducedMotion; app.Save(); }, ref y);
         Switch("eco", T("Економія на батареї", "Save the battery"), T("До 30 кадрів/с, до 60 під час взаємодії. Без аналізу аудіо", "Up to 30 FPS, 60 during interaction. Audio analysis off"), C.Eco, () => { C.Eco = !C.Eco; app.Save(); }, ref y);
         Pick("fps", T("Кадрів на секунду", "Frames per second"), new (string, bool, Action)[] { ("30", C.Fps == 30, () => F(30)), ("60", C.Fps == 60, () => F(60)), ("120", C.Fps == 120, () => F(120)), (T("Як екран", "Display Hz"), C.Fps == 240, () => F(240)) }, ref y);
+        Privacy(ref y);
         if (app.Views.Count > 1)
         {
             Head(T("МОНІТОРИ", "MONITORS"), ref y);

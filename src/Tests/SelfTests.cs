@@ -38,7 +38,7 @@ static unsafe partial class Test
         var kRet = Unix.MapKey(0xff0d, 0, false); var kPaste = Unix.MapKey(0x76, 0, true); var kUk = Unix.MapKey(0, 0x0407, false);
         var kBad = Unix.MapKey(0, 7, false); var kSur = Unix.MapKey(0, 0xD800, false);
         Ok(kL.ok && kL.ev == Ev.Key && kL.code == 1 && kR.code == 2 && kU.code == 7 && kD.code == 8 && kEsc.code == 6 &&
-           kTab.ok && kTab.code == 11 && kLTab.ok && kLTab.code == 11 && kPgU.code == 9 && kPgD.code == 10 &&
+           kTab.ok && kTab.code == 11 && kLTab.ok && kLTab.code == 12 && kPgU.code == 9 && kPgD.code == 10 &&
            kBs.ok && kBs.ev == Ev.Char && kBs.code == 8 && kRet.code == 13 && kPaste.ev == Ev.Char && kPaste.code == 22 &&
            kUk.ok && kUk.chars == "Ї" && !kBad.ok && !kSur.ok, "Unix.MapKey: arrows/Tab/PgUp/PgDn/Ctrl+V/UTF-32 Cyrillic");
 
@@ -235,7 +235,7 @@ static unsafe partial class Test
     /// Skipped: buttons that touch the real system (autostart, global hotkeys, network, file dialogs, Explorer) or close the test window.</summary>
     static int ButtonAudit(App app, View q, Target t)
     {
-        string[] skip = { "close", "quit", "hmedit", "auto", "palhk", "qphk", "altsp", "wink", "sysupd", "sysdiag", "wdir_pick", "wdir_open", "wxgo", "wxip", "s0" };
+        string[] skip = { "privacyclear", "close", "quit", "hmedit", "auto", "palhk", "qphk", "altsp", "wink", "sysupd", "sysdiag", "wdir_pick", "wdir_open", "wxgo", "wxip", "s0" };
         bool Skip(string id) { string bare = id.TrimEnd('0', '1', '2', '3', '4', '5', '6', '7', '8', '9').TrimEnd('_'); return Array.IndexOf(skip, id) >= 0 || Array.IndexOf(skip, bare) >= 0; }
         var fl = System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
         string Fp()

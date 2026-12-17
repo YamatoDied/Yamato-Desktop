@@ -361,7 +361,7 @@ sealed unsafe partial class Win
             case 0x202: W32.ReleaseCapture(); Add(panel, Ev.Up, x, y, 0); return true;
             case 0x20A: Add(panel, Ev.Wheel, 0, 0, (short)(w >> 16 & 0xFFFF) / 120); return true;
             case 0x102: Add(panel, Ev.Char, 0, 0, (int)w); return true;
-            case 0x100: { int k = (int)w switch { 0x25 => 1, 0x27 => 2, 0x24 => 3, 0x23 => 4, 0x2E => 5, 0x1B => 6, 0x26 => 7, 0x28 => 8, _ => 0 }; if (k > 0) Add(panel, Ev.Key, 0, 0, k); return k > 0; }
+            case 0x100: { int k = (int)w switch { 0x25 => 1, 0x27 => 2, 0x24 => 3, 0x23 => 4, 0x2E => 5, 0x1B => 6, 0x26 => 7, 0x28 => 8, 0x21 => 9, 0x22 => 10, 9 => GetKeyState(0x10) < 0 ? 12 : 11, _ => 0 }; if (k > 0) Add(panel, Ev.Key, 0, 0, k); return k > 0; }
             case 0x10: Add(panel, Ev.Key, 0, 0, 6); return true;
         }
         return false;

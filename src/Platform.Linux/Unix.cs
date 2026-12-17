@@ -187,7 +187,7 @@ abstract unsafe class Unix : Platform
     /// <summary>maps X11 / xkbcommon key symbols to settings/UI input events</summary>
     public static (bool ok, Ev ev, int code, string chars) MapKey(uint sym, uint uni, bool ctrl)
     {
-        int k = sym switch { 0xff51 or 0xff96 => 1, 0xff53 or 0xff98 => 2, 0xff50 or 0xff95 => 3, 0xff57 or 0xff9c => 4, 0xffff or 0xff9f => 5, 0xff1b => 6, 0xff52 or 0xff97 => 7, 0xff54 or 0xff99 => 8, 0xff55 or 0xff9a => 9, 0xff56 or 0xff9b => 10, 0xff09 or 0xfe20 => 11, _ => 0 };
+        int k = sym switch { 0xff51 or 0xff96 => 1, 0xff53 or 0xff98 => 2, 0xff50 or 0xff95 => 3, 0xff57 or 0xff9c => 4, 0xffff or 0xff9f => 5, 0xff1b => 6, 0xff52 or 0xff97 => 7, 0xff54 or 0xff99 => 8, 0xff55 or 0xff9a => 9, 0xff56 or 0xff9b => 10, 0xff09 => 11, 0xfe20 => 12, _ => 0 };
         if (k > 0) return (true, Ev.Key, k, null);
         if (sym == 0xff08) return (true, Ev.Char, 8, null);
         if (sym is 0xff0d or 0xff8d) return (true, Ev.Char, 13, null);

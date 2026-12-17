@@ -174,18 +174,19 @@ sealed unsafe class WinTasks : TaskSys
             catch (Exception e) { Log.Add("tool " + file + ": " + e.Message); }
         });
     }
-    public override void Launch(string path)
+    public override bool Launch(string path)
     {
-        if (string.IsNullOrWhiteSpace(path)) return;
+        if (string.IsNullOrWhiteSpace(path)) return false;
         string p = path.Trim();
         try
         {
             var seen = new HashSet<nint>(); foreach (TWin w in Wins) seen.Add(w.H); before = seen; launchAt = Environment.TickCount64; raising = true; N.AllowSetForegroundWindow(-1); wake.Set();
             bool safeShellUri = p.StartsWith(@"shell:AppsFolder\", StringComparison.OrdinalIgnoreCase) || p.StartsWith("ms-settings:", StringComparison.OrdinalIgnoreCase);
-            if (!safeShellUri && !File.Exists(p) && !Directory.Exists(p)) return;
+            if (!safeShellUri && !File.Exists(p) && !Directory.Exists(p)) return false;
             using var proc = Process.Start(new ProcessStartInfo(p) { UseShellExecute = true });
+            return true;
         }
-        catch (Exception e) { Log.Add("start: " + e.Message); }
+        catch (Exception e) { Log.Add("start: " + e.Message); return false; }
     }
 
     /* ------------------------------------------------ the programs of the list ------------------------------------------------ */

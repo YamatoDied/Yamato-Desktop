@@ -59,7 +59,7 @@ sealed class CommandPalette
         scroll = 0;
         builtSig = "";
         if (shell.Tasks != null && shell.Tasks.Apps.Count == 0) shell.Tasks.Ask("apps");
-        Files.Warm();
+        if (C.SearchFiles && !app.NoSave) Files.Warm();
         Build();
     }
 
@@ -111,7 +111,7 @@ sealed class CommandPalette
     {
         TaskSys T = shell.Tasks;
         string q = query.Trim();
-        string sig = $"{T?.Apps.Count ?? 0}|{filter}|{q}|{Files.Gen}|{AppUse.Ver}|{C.Profs.Count}|{C.Scene}|{C.Places.Count}|{C.ProfCur}|{C.CleanDesktop}|{app.BgPaused}|{desk.EditMode}|{C.En}";
+        string sig = $"{T?.Apps.Count ?? 0}|{filter}|{q}|{Files.Gen}|{AppUse.Ver}|{C.RememberApps}|{C.SearchFiles}|{C.Profs.Count}|{C.Scene}|{C.Places.Count}|{C.ProfCur}|{C.CleanDesktop}|{app.BgPaused}|{desk.EditMode}|{C.En}";
         if (sig == builtSig) return;
         builtSig = sig;
 
@@ -204,7 +204,7 @@ sealed class CommandPalette
             }
 
             // 4) Files from Files.Find
-            foreach (var f in Files.Find(q, filter == 3 ? 14 : 6))
+            if (C.SearchFiles) foreach (var f in Files.Find(q, filter == 3 ? 14 : 6))
             {
                 string path = f.p;
                 list.Add(new Entry { Group = 4, GroupUa = "ФАЙЛИ", GroupEn = "FILES", Title = f.n, Sub = f.where, Ico = f.dir ? Ico.Folder : Ico.File, Hint = f.dir ? L("Папка", "Folder") : L("Файл", "File"), Run = () => T?.Launch(path) });

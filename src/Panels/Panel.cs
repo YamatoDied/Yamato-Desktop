@@ -45,6 +45,7 @@ sealed partial class Panel
     void Go(string p)
     {
         if (page == "onboard" && p != page) DiscardDraft();
+        clearSure = false; clearResult = ""; focusId = "";
         widSel = p.StartsWith("wid:") ? p.Substring(4) : ""; if (widSel != "") p = "wid";
         if (p == "dock") p = "ctrl";
         page = p; scroll = scrollTo = 0; scrolledToHit = false; text = p == "note" ? C.Note : ""; caret = text.Length; sel = ""; sure = false; resetSure = false; quitSure = false; searchText = ""; searchCaret = 0; searchSel = 0; searchFocus = false; wxCities = new(); wxErr = ""; wxSearching = false; diagSaved = ""; desk.Prof.Watch = p == "prof" && View != null; app.Animate(); if (View != null) View.Dirty = true;
@@ -52,12 +53,34 @@ sealed partial class Panel
         if (p == "prof") desk.Shell.Tasks?.Ask("wins");
     }
 
+    string focusId = "";
+    void FocusNext(Ui u, int direction)
+    {
+        int i = u.Zones.FindIndex(z => z.Id == focusId);
+        if (i < 0 && direction < 0) i = 0;
+        for (int step = 0; step < u.Zones.Count; step++)
+        {
+            i = (i + direction + u.Zones.Count) % u.Zones.Count;
+            var z = u.Zones[i];
+            if (z.H < 8 || z.Click == null && z.Drag == null || u.At(z.X + z.W / 2, z.Y + z.H / 2) != i) continue;
+            focusId = z.Id; searchFocus = z.Id == "psearch";
+            return;
+        }
+    }
+    void FocusRing()
+    {
+        if (focusId == "") return;
+        var z = ui.Zones.Find(q => q.Id == focusId);
+        if (z.Id == null) { focusId = ""; return; }
+        c.Line(z.X + 1, z.Y + 1, z.W - 2, z.H - 2, 7, 2, Theme.AccentCyan);
+    }
     public void Input(Ui u, Ev e, float x, float y, int n)
     {
         switch (e)
         {
             case Ev.Move: if (u.Move(x, y)) { app.P.Cursor(u.Hot is "" or "text" or "psearch" ? 0 : 1); View.Dirty = true; app.Animate(); } return;
             case Ev.Down:
+                focusId = "";
                 int z = u.At(x, y);
                 string zid = z >= 0 ? u.Zones[z].Id : "";
                 if (zid == "psearch") { searchFocus = true; searchCaret = searchText.Length; }
@@ -67,6 +90,8 @@ sealed partial class Panel
             case Ev.Wheel: scrollTo = Math.Clamp(scrollTo - n * 90, 0, maxScroll); break;
             case Ev.Leave: u.Leave(); break;
             case Ev.Key:
+                if (n is 11 or 12) { FocusNext(u, n == 11 ? 1 : -1); break; }
+                if (n is 9 or 10) { focusId = ""; scrollTo = Math.Clamp(scrollTo + (n == 9 ? -460 : 460), 0, maxScroll); break; }
                 if (n == 6)
                 {
                     if (searchText != "" || searchFocus) { searchText = ""; searchCaret = 0; searchSel = 0; searchFocus = false; break; }
@@ -88,6 +113,12 @@ sealed partial class Panel
                 if (n == 1) caret = Math.Max(0, caret - 1); if (n == 2) caret = Math.Min(text.Length, caret + 1); if (n == 3) caret = 0; if (n == 4) caret = text.Length;
                 if (n == 5 && caret < text.Length) { text = text.Remove(caret, 1); Typed(); } break;
             case Ev.Char:
+                if (n == 9) break;
+                if (focusId != "" && !searchFocus && n is 13 or 32)
+                {
+                    var zone = u.Zones.Find(z => z.Id == focusId);
+                    if (zone.Click != null) { zone.Click(); break; }
+                }
                 if (searchFocus)
                 {
                     if (n == 8) { if (searchCaret > 0) { searchCaret--; searchText = searchText.Remove(searchCaret, 1); searchSel = 0; } }
@@ -116,7 +147,7 @@ sealed partial class Panel
     public void Draw(Canvas cv, Ui u)
     {
         c = cv; ui = u; Pv.Begin(); (A, B) = desk.Colors(app.Views[0]);
-        if (page == "onboard") { DrawOnboarding(); return; }
+        if (page == "onboard") { DrawOnboarding(); FocusRing(); return; }
         float k = C.ReducedMotion ? 1 : MathF.Min(1, View.Dt * 16); scroll += (scrollTo - scroll) * k; if (MathF.Abs(scroll - scrollTo) <= .5f) scroll = scrollTo;
         c.Rect(0, 0, PW, PH, Theme.RadiusPanel, Theme.BgBase); c.Line(0, 0, PW, PH, Theme.RadiusPanel, 1, Theme.BorderHairline);
         c.Rect(0, 0, 216, PH, 0, Theme.BgVoid); c.Rect(215, 0, 1, PH, 0, Theme.BorderSubtle);
@@ -178,16 +209,18 @@ sealed partial class Panel
         DrawSearchBox(PW - 444, 16, 380, 34);
 
         float q = ui.Button(c, "close", PW - 52, 16, 34, 34, Close); c.Dot(PW - 35, 33, 17, Col.Mix(Theme.BgSurfaceSubtle, Theme.BgSurfaceHover, q)); c.Icon(Ico.Close, PW - 44, 24, 18, Theme.InkPrimary);
+        FocusRing();
     }
 
     /// <summary>a change that took something away (a widget, a set, the reset) can be taken back here for a few seconds, as from the pill on the desktop</summary>
     void DrawUndoBar()
     {
-        if (!desk.CanUndo) return;
-        string t = desk.UndoText, bt = T("Скасувати", "Undo"); float bw = Theme.ButtonWidth(c, bt, Ico.Undo), w = MathF.Min(PW - 216 - 48, c.Measure(t, 13, 1) + bw + 44), x = 216 + (PW - 216 - w) / 2, y = PH - 62;
+        if (!desk.CanUndo && !desk.CanRedo) return;
+        bool redo = !desk.CanUndo;
+        string t = redo ? T("Зміни скасовано", "Changes reverted") : desk.UndoText, bt = redo ? T("Повторити", "Redo") : T("Скасувати", "Undo"); float bw = Theme.ButtonWidth(c, bt, Ico.Undo), w = MathF.Min(PW - 216 - 48, c.Measure(t, 13, 1) + bw + 44), x = 216 + (PW - 216 - w) / 2, y = PH - 62;
         c.Rect(x, y, w, 46, 23, Theme.BgElevated); c.Line(x, y, w, 46, 23, 1, Theme.BorderSubtle);
         c.Text(t, x + 20, y + 28, 13, Theme.InkPrimary, 1, 0, w - bw - 40);
-        Theme.Button(c, ui, "pundo", x + w - bw - 6, y + 6, bw, 34, bt, () => desk.UndoLast(), Ico.Undo, primary: true);
+        Theme.Button(c, ui, "pundo", x + w - bw - 6, y + 6, bw, 34, bt, () => { if (redo) desk.RedoLast(); else desk.UndoLast(); }, Ico.Undo, primary: true);
         View.Dirty = true;
     }
     void DrawSearchBox(float sx, float sy, float sw, float sh)
@@ -258,6 +291,7 @@ sealed partial class Panel
         new("sys", "lite", "Легке скло (Lite Glass)", "Lite Glass mode", "Система · продуктивність", "System · performance", "lite glass blur gpu слабкий ноутбук без розмиття", false, "LiteGlass"),
         new("sys", "rmot", "Зменшення руху (Reduced Motion)", "Reduced Motion", "Система · продуктивність", "System · performance", "reduced motion animation анімація рух плавність", false, "ReducedMotion"),
         new("sys", "eco", "Економія на батареї", "Save the battery", "Система · продуктивність", "System · performance", "eco battery laptop батарея ноутбук економія", false, "Eco"),
+        new("sys", "history", "Приватність і локальна історія", "Privacy and local history", "Система", "System", "privacy activity apps files приватність історія активність файли", false, "RememberApps,TrackActivity,SearchFiles"),
         new("sys", "fps", "Кадрів на секунду (FPS)", "Frames per second (FPS)", "Система · продуктивність", "System · performance", "fps 30 60 120 240 кадри частота", false, "Fps"),
         new("sys", "sync", "Кілька моніторів: спільна чи окрема сцена", "Several monitors: one scene or each its own", "Система · монітори", "System · monitors", "monitor multi sync монітор кілька екранів", false, "Sync"),
         new("sys", "upd", "Перевірити оновлення (GitHub Releases, SHA-256)", "Check for updates (GitHub Releases, SHA-256)", "Система · оновлення", "System · updates", "update updates version release github оновлення версія реліз", false),

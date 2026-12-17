@@ -72,7 +72,7 @@ static unsafe partial class Test
             Outs = new List<TOut> { new() { Id = "1", Name = "Динаміки (Realtek Audio)", Def = true }, new() { Id = "2", Name = "OPPO Enco Buds2", Kind = 1 }, new() { Id = "3", Name = "LG ULTRAGEAR (HDMI)", Kind = 2 } };
             Vol = .62f; Langs = new List<TLang> { new() { Code = "UK", Name = "Українська" }, new() { Code = "EN", Name = "English (US)" } }; Lang = 0; Net = 2; Bat = 76; BatAc = false;
         }
-        public override void Start() { } public override void Ask(string w) { } public override void Do(string a, nint h) { } public override void Launch(string p) { } public override void Want(string k, string p) { if (!asked.Contains(k)) { asked.Add(k); wanted.Enqueue((k, p)); } }
+        public override void Start() { } public override void Ask(string w) { } public override void Do(string a, nint h) { } public override bool Launch(string p) => true; public override void Want(string k, string p) { if (!asked.Contains(k)) { asked.Add(k); wanted.Enqueue((k, p)); } }
         readonly HashSet<string> asked = new(); readonly Queue<(string k, string p)> wanted = new();
         /// <summary>a made-up icon: Spotify and Steam fill the whole picture (like Fortnite), the rest have a see-through margin</summary>
         static Pix Fake(string path)
