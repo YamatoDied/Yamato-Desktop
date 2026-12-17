@@ -144,6 +144,7 @@ sealed class Profiles
         "claude.exe", "telegram.exe", "discord.exe", "code.exe", "cursor.exe", "devenv.exe", "windowsterminal.exe", "cmd.exe", "powershell.exe", "notepad.exe", "obs64.exe", "taskmgr.exe", "systemsettings.exe",
         "snippingtool.exe", "screenclippinghost.exe", "shellexperiencehost.exe", "searchhost.exe", "startmenuexperiencehost.exe", "textinputhost.exe", "lockapp.exe", "dwm.exe", "sihost.exe" };
     string hot = "", want = ""; double wantAt; public bool Watch, AutoHold;   // Watch: the settings page of profiles is open; AutoHold: pause automatic switches from Quick Panel
+    public void ResetSwitch() { hot = C.ProfBack != "" ? C.ProfCur : ""; want = ""; wantAt = app.Now; LastReason = ""; }
     public bool LastAuto => C.ProfBack != "" || hot != "";
     public string LastReason { get; private set; } = "";
     public readonly List<(string exe, string name)> Seen = new();
@@ -156,7 +157,7 @@ sealed class Profiles
         return name + (cur == null ? " · " + L("готовий", "ready") : "");
     }
     public readonly record struct QuickItem(Prof Existing, string TplId, string Name, string Sub, string Icon, bool Active, bool AutoRule);
-    public List<QuickItem> QuickItems()
+    public List<QuickItem> QuickItems(int limit = 5)
     {
         var list = new List<QuickItem>(5);
         var usedTpl = new HashSet<string>();
@@ -166,7 +167,7 @@ sealed class Profiles
         foreach (Prof p in C.Profs) if (p != cur) ordered.Add(p);
         foreach (Prof p in ordered)
         {
-            if (list.Count >= 5) break;
+            if (list.Count >= limit) break;
             if (p.Tp != "") usedTpl.Add(p.Tp);
             bool active = p.Id == C.ProfCur;
             bool autoRule = p.Game || p.Apps.Count > 0;
@@ -179,7 +180,7 @@ sealed class Profiles
         }
         foreach (SetDef s in Sets)
         {
-            if (list.Count >= 5) break;
+            if (list.Count >= limit) break;
             if (usedTpl.Contains(s.Id)) continue;
             string sub = s.Game ? L("Набір · авто з грою", "Set · auto with a game") : L("Готовий набір", "Ready set");
             list.Add(new QuickItem(null, s.Id, C.En ? s.En : s.Ua, sub, IcoOf(s.Ico), false, s.Game));

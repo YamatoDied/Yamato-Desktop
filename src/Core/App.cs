@@ -19,7 +19,7 @@ sealed unsafe class App
         if (P.Paused) return 0;
         int top = SafeMode ? 30 : anim ? Math.Max(60, C.Fps) : C.Fps;
         if (Battery && C.Eco) top = Math.Min(top, anim ? 60 : 30);
-        if (Game && !v.Over) top = Math.Min(top, anim ? 60 : 30);
+        if (Game && !v.Over && v != Desk?.Panel.View) top = Math.Min(top, 30);
         return Math.Min(top, Math.Max(30, v.Hz));
     }
 
@@ -65,8 +65,8 @@ sealed unsafe class App
                 P.Pump(400); continue;
             }
             if (wasPaused) { wasPaused = false; lastStep = now; Desk.Data.SetPaused(false); Changed(); }
-            if (P.NeedsReset) { P.AcknowledgeReset(); Monitors(); }
-            if (now - checkAt > .5) { checkAt = now; Battery = P.OnBattery; if (P.Check(Views)) Monitors(); Desk.Tick(); bool g = P.FullFront(); if (g != Game) { Game = g; Log.Add(g ? "a fullscreen program in front: the other monitors 30 FPS" : "no fullscreen program in front"); } }
+            // Check consumes the driver loss and rebuilds the presenter before any new chains are opened.
+            if (now - checkAt > .5) { checkAt = now; Battery = P.OnBattery; if (P.Check(Views)) { P.AcknowledgeReset(); Monitors(); } Desk.Tick(); bool g = P.FullFront(); if (g != Game) { Game = g; Log.Add(g ? "a fullscreen program in front: the other monitors 30 FPS" : "no fullscreen program in front"); } }
             if (saveAt > 0 && now > saveAt)
             {
                 bool failed = C.WriteFailed;

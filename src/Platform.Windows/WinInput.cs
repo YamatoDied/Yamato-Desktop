@@ -45,7 +45,7 @@ sealed unsafe partial class Win
     volatile bool suspended, sessionLocked, displayDirty, wtsReg, stopping; int gpuRecoveries, mouseWheelAcc; long lastGpuRecovery;
     public override bool Paused => suspended || sessionLocked;
     public override bool NeedsReset => displayDirty || (dx.DeviceLost && gpuRecoveries < 2);
-    public override void AcknowledgeReset() { displayDirty = false; dx.ClearDeviceLost(); }
+    public override void AcknowledgeReset() => displayDirty = false;
     void Add(View v, Ev e, float x, float y, int n)
     {
         lock (queue) { if (e == Ev.Move && queue.Count > 0 && queue.Peek().e == Ev.Move && queue.Count == 1) queue.Clear(); queue.Enqueue((v, e, x, y, n)); if (queue.Count > 1) return; }
@@ -418,6 +418,7 @@ sealed unsafe partial class Win
                 Log.Add(ok ? "GPU recovery: DXGI presenter restarted" : "GPU recovery failed: fallback OpenGL window");
                 displayDirty = false; sig = ""; return true;
             }
+            return false; // Backoff. Leave the loss pending until the next Check.
         }
         live = new List<View>(views); var now = Monitors(); string s = MonitorSig(now); if (sig == "") sig = s;
         bool lost = views.Count == 0 || views.Exists(v => v.Wnd == 0 || !W32.IsWindow(v.Wnd)) || worker == 0 || !W32.IsWindow(worker) || !W32.IsWindowVisible(worker);

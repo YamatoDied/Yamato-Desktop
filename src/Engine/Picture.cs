@@ -16,7 +16,7 @@ abstract class Film : IDisposable
     public void Begin() { T = new Thread(() => { try { Work(); } catch (Exception e) { Error = e.Message; } }) { IsBackground = true, Name = "film" }; T.Start(); }
     protected abstract void Work();
     /// <summary>waits until this frame is due. false = stop</summary>
-    protected bool Wait(double at) { double d; while (!Stop && ((d = at - clock.Elapsed.TotalSeconds) > .001 || Pause)) { Thread.Sleep((int)Math.Clamp(d * 1000, 1, 40)); if (Pause) Shift = true; } return !Stop; }
+    protected bool Wait(double at) { double d; while (!Stop && ((d = at - clock.Elapsed.TotalSeconds) > .001 || Pause)) { Thread.Sleep(Pause ? 40 : (int)Math.Clamp(d * 1000, 1, 40)); if (Pause) Shift = true; } return !Stop; }
     protected bool Shift; protected double Time => clock.Elapsed.TotalSeconds;
     protected void Put(ref byte[] frame) { lock (Gate) { (Ready, frame) = (frame, Ready ?? Spare); Spare = null; fresh = true; } }
     bool fresh; public bool HasNew { get { lock (Gate) return fresh; } }
@@ -35,7 +35,16 @@ sealed unsafe class Picture
     static readonly string[] films = { ".mp4", ".webm", ".mkv", ".mov", ".avi", ".m4v", ".wmv" };
     public static bool IsFilm(string p) => Array.IndexOf(films, Path.GetExtension(p).ToLowerInvariant()) >= 0;
 
-    public void Free() { film?.Dispose(); film = null; GL.Drop(ref img); GL.Drop(ref ty); GL.Drop(ref tuv); rgb.Free(); path = null; Moving = false; }
+    public bool Loaded => path != null;
+    readonly object loadLock = new();
+    public void Free()
+    {
+        lock (loadLock) { loadGen++; wait = null; busy = false; Error = null; }
+        film?.Dispose(); film = null;
+        GL.Drop(ref img); GL.Drop(ref ty); GL.Drop(ref tuv); rgb.Free();
+        if (prog != 0) { GL.DeleteProgram(prog); prog = 0; }
+        path = null; Moving = false; W = H = 0;
+    }
     public void Pause(bool on) { if (film != null) film.Pause = on; }
     public bool Ready(string p)
     {
@@ -44,9 +53,23 @@ sealed unsafe class Picture
         {
             Free(); path = p; Error = null; int myGen = ++loadGen; if (!File.Exists(p)) { Error = "no file"; return false; }
             if (IsFilm(p)) { film = OperatingSystem.IsWindows() ? new MfFilm(p) : new FfFilm(p); film.Begin(); Moving = true; }
-            else { busy = true; ThreadPool.QueueUserWorkItem(_ => { try { var px = Decoder.File(p, 4096); if (loadGen == myGen) wait = px; } catch (Exception e) { if (loadGen == myGen) Error = e.Message; } if (loadGen == myGen) busy = false; }); Moving = true; }
+            else
+            {
+                busy = Moving = true;
+                ThreadPool.QueueUserWorkItem(_ =>
+                {
+                    Pix decoded = null; string error = null;
+                    try { decoded = Decoder.File(p, 4096); } catch (Exception e) { error = e.Message; }
+                    lock (loadLock)
+                    {
+                        if (loadGen != myGen) return;
+                        wait = decoded; Error = error; busy = false;
+                    }
+                });
+            }
         }
         if (film != null) { if (film.Error != null && Error == null) { Error = film.Error; Moving = false; Log.Add("video: " + Error); } Upload(); return W > 0 && rgb.Tex != 0; }
+        if (busy) return false;
         if (wait != null) { img = Load(wait, true); W = wait.W; H = wait.H; wait = null; Moving = false; Gen++; }
         else if (!busy && img == 0) Moving = false;
         return img != 0;

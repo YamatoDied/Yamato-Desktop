@@ -24,6 +24,7 @@ sealed partial class Panel
             Scenes.EnsureWallpapersDir(app.P.DataDir);
             Scenes.LoadUserScenes(wallDir);
             wallFiles.Clear(); wallFiles.AddRange(Scenes.UserWallpapers(wallDir));
+            foreach (Target target in thumbs.Values) target.Free();
             thumbs.Clear(); FreeOwnThumbs();
             if (View != null) View.Dirty = true;
         });
@@ -110,6 +111,7 @@ sealed partial class Panel
     }
     /* ------------------------------------------------ thumbnails of the user's own wallpapers (2.1) ------------------------------------------------ */
     readonly Dictionary<string, (uint tex, int w, int h)> ownTex = new(); readonly Dictionary<string, Pix> ownDone = new(); readonly HashSet<string> ownBusy = new(), ownBad = new(); readonly Dictionary<string, Picture> filmTex = new();
+    int thumbGeneration;
     const int MaxFilmThumbs = 4;   // every paused film keeps one decoded frame in video memory: only the first few get a preview
     bool OwnThumb(string path, bool film, out uint tex, out int w, out int h)
     {
@@ -124,12 +126,26 @@ sealed partial class Panel
         lock (ownDone) { if (ownDone.Remove(path, out Pix px)) ownTex[path] = (Picture.Load(px), px.W, px.H); }
         if (ownTex.TryGetValue(path, out var t)) { tex = t.tex; w = t.w; h = t.h; return true; }
         if (ownBusy.Add(path))
-            System.Threading.ThreadPool.QueueUserWorkItem(_ => { try { Pix px = Decoder.File(path, 480); lock (ownDone) ownDone[path] = px; if (View != null) View.Dirty = true; } catch (Exception e) { Log.Add("thumb: " + e.Message); lock (ownDone) ownBad.Add(path); } });
+        {
+            int generation = thumbGeneration;
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                Pix px = null;
+                try { px = Decoder.File(path, 480); }
+                catch (Exception e) { Log.Add("thumb: " + e.GetType().Name); }
+                lock (ownDone)
+                {
+                    if (generation != thumbGeneration) return;
+                    if (px != null) ownDone[path] = px; else ownBad.Add(path);
+                }
+                if (View != null) View.Dirty = true;
+            });
+        }
         return false;
     }
     void FreeOwnThumbs()
     {
-        foreach (var t in ownTex.Values) { uint x = t.tex; GL.Drop(ref x); } ownTex.Clear(); lock (ownDone) { ownDone.Clear(); ownBad.Clear(); } ownBusy.Clear();
+        foreach (var t in ownTex.Values) { uint x = t.tex; GL.Drop(ref x); } ownTex.Clear(); lock (ownDone) { thumbGeneration++; ownDone.Clear(); ownBad.Clear(); } ownBusy.Clear();
         foreach (Picture p in filmTex.Values) p.Free(); filmTex.Clear();
     }
     volatile string picked; volatile bool picking; Config pickerOwner;

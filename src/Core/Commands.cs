@@ -21,7 +21,7 @@ static class Commands
         D("clean", "Сховати віджети", "Hide widgets", "Чистий стіл: розкладка лишається", "Clean desktop: the layout stays", Ico.Eye, "clean hide show widgets чистий сховати показати віджети", keep: true,
             onUa: "Показати віджети", onEn: "Show widgets", shUa: "Сховати", shEn: "Hide", onShUa: "Показати", onShEn: "Show"),
         D("next", "Наступні шпалери", "Next wallpaper", "Перемкнути на наступну живу сцену", "Switch to the next live scene", Ico.Next, "next wallpaper scene наступні шпалери сцена фон", keep: true,
-            shUa: "Шпалери", shEn: "Wallpaper"),
+            shUa: "Далі", shEn: "Next"),
         D("pausebg", "Пауза живого фону", "Pause live background", "Заощадити ресурси відеокарти", "Lower the GPU load of the wallpaper", Ico.Pause, "pause resume wallpaper gpu пауза фон відеокарта", keep: true,
             onUa: "Відновити живий фон", onEn: "Resume live background", shUa: "Пауза фону", shEn: "Pause", onShUa: "Старт фону", onShEn: "Resume", onIco: Ico.Play),
         D("autohold", "Утримати поточний набір", "Hold the current set", "Автоперемикання за грою чи програмою стане на паузу", "Switching by game or program pauses", Ico.User, "auto hold profile set утримати набір профіль автоперемикання", keep: true, ext: false,

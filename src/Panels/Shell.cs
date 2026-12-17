@@ -208,12 +208,12 @@ sealed class Shell
 
     internal static readonly (string id, string ico, string ua, string en, string keys)[] Pages =
     {
-        ("home", Ico.Home, "Головна", "Home", "home головна старт профілі presets"),
+        ("home", Ico.Home, "Огляд", "Overview", "overview огляд home головна старт профілі presets"),
         ("wall", Ico.Picture, "Шпалери", "Wallpapers", "wallpaper шпалери фон картинка відео video glsl"),
         ("wid", Ico.Grid, "Віджети", "Widgets", "widgets віджети додати pc моніторинг"),
         ("clock", Ico.Clock, "Годинник", "Clock", "clock годинник шрифт час font"),
         ("look", Ico.Drop, "Вигляд", "Look", "look style стиль колір colour accent graphite"),
-        ("prof", Ico.Sliders, "Профілі", "Profiles", "profiles профілі ігри робота ніч"),
+        ("prof", Ico.Sliders, "Набори", "Sets", "sets набори profiles профілі ігри робота ніч"),
         ("ctrl", Ico.Bolt, "Керування", "Controls", "controls керування гарячі клавіші hotkeys tray"),
         ("tasks", Ico.Check, "Задачі", "Tasks", "tasks todo задачі список справи"),
         ("rem", Ico.Bell, "Нагадування", "Reminders", "reminders нагадування дати"),

@@ -62,11 +62,11 @@ static class Diagnostics
 
             sb.AppendLine();
             sb.AppendLine("[ConfigFlags]");
-            sb.AppendLine($"Style: {c.Style}, Scene: {(c.Scene == "own" ? "<custom>" : c.Scene)}, Fps: {c.Fps}, LiteGlass: {c.LiteGlass}, ReducedMotion: {c.ReducedMotion}, Eco: {c.Eco}");
-            sb.AppendLine($"Shell: WinKeyOptIn={c.WinKeyOptIn}, AltSpaceOptIn={c.AltSpaceOptIn}, CornerTrigger={c.CornerTrigger}, Palette={c.PaletteHotkey}");
+            sb.AppendLine($"Style: {c.Style}, Scene: {(Array.Exists(Scenes.All, d => d.Key == c.Scene) ? c.Scene : "<custom>")}, Fps: {c.Fps}, LiteGlass: {c.LiteGlass}, ReducedMotion: {c.ReducedMotion}, Eco: {c.Eco}");
+            sb.AppendLine($"Shell: WinKeyOptIn={c.WinKeyOptIn}, AltSpaceOptIn={c.AltSpaceOptIn}, CornerTrigger={c.CornerTrigger}, PaletteConfigured={c.PaletteHotkey.Length > 0}");
             sb.AppendLine($"Privacy: IpGeoConsent={c.IpGeoConsent}, Onboarded={c.Onboarded}");
             var wkeys = new List<string>(c.Places.Count);
-            foreach (Place pl in c.Places) wkeys.Add(pl.Key);
+            foreach (Place pl in c.Places) wkeys.Add(pl.Key == "stack" || Widget.Get(pl.Key) != null ? pl.Key : "<other>");
             sb.AppendLine($"Widgets ({wkeys.Count}): {string.Join(", ", wkeys)}");
 
             sb.AppendLine();
@@ -82,16 +82,26 @@ static class Diagnostics
         {
             sb.AppendLine();
             sb.AppendLine("[Crash]");
-            sb.AppendLine($"Type: {crash.GetType().FullName}");
-            sb.AppendLine($"Message: {Scrub(crash.Message)}");
-            if (!string.IsNullOrEmpty(crash.StackTrace)) sb.AppendLine(Scrub(crash.StackTrace));
-            if (crash.InnerException != null)
+            // Messages and source paths may include user content. Only include method identities and error codes.
+            int depth = 0;
+            for (Exception? e = crash; e != null && depth++ < 5; e = e.InnerException)
             {
-                sb.AppendLine($"Inner: {crash.InnerException.GetType().FullName}: {Scrub(crash.InnerException.Message)}");
-                if (!string.IsNullOrEmpty(crash.InnerException.StackTrace)) sb.AppendLine(Scrub(crash.InnerException.StackTrace));
+                sb.AppendLine($"{e.GetType().FullName} 0x{e.HResult:X8}");
+                foreach (var frame in new StackTrace(e, false).GetFrames())
+                {
+                    var method = FrameName(frame);
+                    if (method != "") sb.AppendLine(method);
+                }
             }
         }
         return sb.ToString();
+    }
+
+    [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2026", Justification = "Best effort method names. Missing metadata is acceptable.")]
+    static string FrameName(StackFrame frame)
+    {
+        var m = frame.GetMethod();
+        return m?.DeclaringType?.Namespace == "Yamato" ? $"{m.DeclaringType.Name}.{m.Name}" : "";
     }
 
     /// <summary>Writes a scrubbed report and retains at most 5 rotated files per prefix.</summary>

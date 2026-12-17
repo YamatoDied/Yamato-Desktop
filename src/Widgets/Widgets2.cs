@@ -98,23 +98,35 @@ sealed class Calc : Widget
     public static double Eval(string s)
     {
         int i = 0; s = s.Replace(" ", "").Replace(',', '.');
-        double Num() { int a = i; while (i < s.Length && (char.IsDigit(s[i]) || s[i] == '.')) i++; return a == i || !double.TryParse(s.AsSpan(a, i - a), NumberStyles.Float, CultureInfo.InvariantCulture, out double v) ? double.NaN : v; }
+        double Num()
+        {
+            int a = i;
+            while (i < s.Length && (char.IsDigit(s[i]) || s[i] == '.')) i++;
+            if (i < s.Length && s[i] is 'e' or 'E')
+            {
+                i++;
+                if (i < s.Length && s[i] is '+' or '-') i++;
+                while (i < s.Length && char.IsDigit(s[i])) i++;
+            }
+            return a == i || !double.TryParse(s.AsSpan(a, i - a), NumberStyles.Float, CultureInfo.InvariantCulture, out double v) ? double.NaN : v;
+        }
         double Atom()
         {
             if (i < s.Length && (s[i] == '-' || s[i] == '−')) { i++; return -Atom(); }
-            double v; if (i < s.Length && s[i] == '(') { i++; v = Sum(); if (i < s.Length && s[i] == ')') i++; } else v = Num();
+            double v; if (i < s.Length && s[i] == '(') { i++; v = Sum(); if (i >= s.Length || s[i] != ')') return double.NaN; i++; } else v = Num();
             while (i < s.Length && s[i] == '%') { i++; v /= 100; }
             return v;
         }
         double Pow() { double v = Atom(); if (i < s.Length && s[i] == '^') { i++; return Math.Pow(v, Pow()); } return v; }
         double Mul() { double v = Pow(); while (i < s.Length && (s[i] is '×' or '*' or '÷' or '/')) { char o = s[i++]; double b = Pow(); v = o is '×' or '*' ? v * b : v / b; } return v; }
         double Sum() { double v = Mul(); while (i < s.Length && (s[i] is '+' or '−' or '-')) { char o = s[i++]; double b = Mul(); v = o == '+' ? v + b : v - b; } return v; }
-        if (s == "") return double.NaN; double r = Sum(); return i == s.Length ? r : double.NaN;
+        if (s.Length is 0 or > 512) return double.NaN; double r = Sum(); return i == s.Length ? r : double.NaN;
     }
     /// <summary>1 234,5 : spaces between thousands, a comma</summary>
     public static string Nice(double v)
     {
-        if (double.IsNaN(v) || double.IsInfinity(v)) return ""; v = Math.Round(v, 10); if (Math.Abs(v) >= 1e15 || v != 0 && Math.Abs(v) < 1e-9) return v.ToString("0.######E0", CultureInfo.InvariantCulture).Replace('.', ',');
+        if (double.IsNaN(v) || double.IsInfinity(v)) return "";
+        if (Math.Abs(v) >= 1e15 || v != 0 && Math.Abs(v) < 1e-6) return v.ToString("R", CultureInfo.InvariantCulture).Replace('.', ',');
         string t = v.ToString("0.##########", CultureInfo.InvariantCulture); int dot = t.IndexOf('.'); string a = dot < 0 ? t : t.Substring(0, dot), b = dot < 0 ? "" : "," + t.Substring(dot + 1); bool neg = a.StartsWith('-'); if (neg) a = a.Substring(1);
         for (int k = a.Length - 3; k > 0; k -= 3) a = a.Insert(k, " "); return (neg ? "−" : "") + a + b;
     }

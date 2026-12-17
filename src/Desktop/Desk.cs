@@ -22,24 +22,46 @@ sealed partial class Desk
     /* ------------------------------------------------ remove with "undo", the settings of a widget, the "more" card ------------------------------------------------ */
     /// <summary>"undo" for every change that takes something away: a widget or a stack removed, a set applied, a set deleted, the settings reset.
     /// The whole desktop (widgets, wallpaper, look) and the list of sets are kept for 8 seconds; the pill at the bottom of the screen (and the bar in the settings) brings them back</summary>
-    sealed class UndoSnap { public string Ua, En; public Prof Look; public List<Prof> Profs; public string Cur, Back; public double T; public View V; }
-    UndoSnap undo; public const double UndoSec = 8;
+    sealed class UndoSnap { public string Ua, En; public string Settings; public double T; public View V; }
+    UndoSnap undo, redo; public const double UndoSec = 8;
     public bool CanUndo => undo != null && App.Now - undo.T <= UndoSec;
-    internal void ForgetUndo() => undo = null;
+    internal void ForgetUndo() => undo = redo = null;
+    public bool CanRedo => redo != null && App.Now - redo.T <= UndoSec;
+    UndoSnap Capture(string ua, string en, View v) => new()
+    {
+        Ua = ua, En = en, Settings = C.Snapshot(true).ToJsonString(), T = App.Now, V = v
+    };
     public string UndoText => undo == null ? "" : C.T(undo.Ua, undo.En);
     /// <summary>keep the desktop as it is now, before a change the user may want to take back</summary>
     public void Remember(string ua, string en, View v = null)
     {
-        var look = new Prof(); Prof.Snap(look);
-        undo = new UndoSnap { Ua = ua, En = en, Look = look, Profs = new List<Prof>(C.Profs), Cur = C.ProfCur, Back = C.ProfBack, T = App.Now, V = v };
+        redo = null;
+        undo = Capture(ua, en, v);
         App.Animate(.4); App.Changed();
     }
     /// <summary>bring back the desktop kept by Remember</summary>
     public void UndoLast()
     {
-        UndoSnap u = undo; undo = null; if (u == null) return;
-        BeginSwap(); C.Profs.Clear(); C.Profs.AddRange(u.Profs); C.ProfCur = u.Cur; C.ProfBack = u.Back; Prof.Restore(u.Look);
-        Arrange(); EndSwap(); App.Save(); App.Animate(.8); App.Changed(); if (Panel.View != null) Panel.View.Dirty = true;
+        if (!CanUndo) return;
+        redo = Capture(undo.Ua, undo.En, undo.V);
+        RestoreSnapshot(undo); undo = null;
+    }
+    public void RedoLast()
+    {
+        if (!CanRedo) return;
+        undo = Capture(redo.Ua, redo.En, redo.V);
+        RestoreSnapshot(redo); redo = null;
+    }
+    void RestoreSnapshot(UndoSnap snap)
+    {
+        BeginSwap();
+        var keys = (C.WinKeyOptIn, C.AltSpaceOptIn, C.PaletteHotkey, C.QuickPanelHotkey);
+        var weather = (C.WCity, C.WLat, C.WLon, C.IpGeoConsent);
+        C.RestoreSettings(snap.Settings);
+        Prof.ResetSwitch();
+        if (keys != (C.WinKeyOptIn, C.AltSpaceOptIn, C.PaletteHotkey, C.QuickPanelHotkey)) Panel.ApplyHotkeys();
+        if (weather != (C.WCity, C.WLat, C.WLon, C.IpGeoConsent)) { Data.Wx = null; Data.WxAgain(); }
+        Arrange(); EndSwap(); App.Save(); App.Animate(.8); App.Changed();
     }
     /// <summary>the widget goes; for 8 seconds a pill at the bottom can bring it back</summary>
     public void Remove(Place p)
@@ -225,7 +247,12 @@ sealed partial class Desk
         Data.PcDetailNeed = keys.Contains("pc") && (pcBig || peek?.Shown == "pc");
         if (Shell.IsQuickOpen) { keys.Add("now"); keys.Add("pc"); }
         if (Shell.IsQuickOpen) Shell.Center.Dirty = true;
-        Data.Need(keys); App.Own.Pause(App.BgPaused || !App.Views.Exists(v => !v.Covered));
+        Data.Need(keys);
+        if (App.Own?.Loaded == true)
+        {
+            if (App.SafeMode || !App.Views.Exists(v => App.SceneOf(v) == "own")) App.Own.Free();
+            else App.Own.Pause(App.BgPaused || !App.Views.Exists(v => !v.Covered && App.SceneOf(v) == "own"));
+        }
         if (C.CleanDesktop && !editMode)
         {
             if (undo != null && App.Now - undo.T > UndoSec - .5) { App.Animate(.6); if (App.Now - undo.T > UndoSec + .1) { undo = null; App.Changed(); } }

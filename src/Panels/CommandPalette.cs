@@ -150,7 +150,7 @@ sealed class CommandPalette
                         Title = "= " + s,
                         Sub = L("Enter — продовжити обчислення з цим числом", "Enter to continue calculating from result"),
                         Ico = Ico.Sum, Hint = "Calc", Keep = true,
-                        Run = () => { query = s.Replace(" ", "").Replace('−', '-'); sel = 0; scroll = 0; Invalidate(); }
+                        Run = () => { query = r.ToString("R", System.Globalization.CultureInfo.InvariantCulture); sel = 0; scroll = 0; Invalidate(); }
                     });
                 }
             }
@@ -164,7 +164,7 @@ sealed class CommandPalette
             const string gu = "КОМАНДИ Й НАЛАШТУВАННЯ", ge = "COMMANDS & SETTINGS";
             foreach (CommandDef d in Commands.All) { if (d.Id == "palette") continue; CommandDef dd = d; TryCmd(Commands.Title(desk, dd) + " " + L(dd.Ua, dd.En), dd.Keys, CmdEntry(dd, 2, gu, ge)); }
 
-            foreach (var qitem in desk.Prof.QuickItems())
+            foreach (var qitem in desk.Prof.QuickItems(int.MaxValue))
             {
                 var qi = qitem;
                 TryCmd(qi.Name, L("профіль", "profile") + " " + qi.Name, new Entry
@@ -183,7 +183,7 @@ sealed class CommandPalette
             foreach (var d in Scenes.All)
             {
                 string k = d.Key;
-                TryCmd(C.En ? d.En : d.Ua, L("шпалери", "wallpaper") + " " + d.Key, new Entry { Group = 2, GroupUa = gu, GroupEn = ge, Title = C.En ? d.En : d.Ua, Sub = C.Scene == k ? L("Активні шпалери", "Active wallpaper") : L("Застосувати шпалери", "Apply wallpaper"), Ico = Ico.Picture, Hint = L("Сцена", "Scene"), Keep = true, Run = () => { C.Scene = k; app.Save(); app.Animate(); Invalidate(); } });
+                TryCmd(C.En ? d.En : d.Ua, L("шпалери", "wallpaper") + " " + d.Key, new Entry { Group = 2, GroupUa = gu, GroupEn = ge, Title = C.En ? d.En : d.Ua, Sub = C.Scene == k ? L("Активні шпалери", "Active wallpaper") : L("Застосувати шпалери", "Apply wallpaper"), Ico = Ico.Picture, Hint = L("Сцена", "Scene"), Keep = true, Run = () => { C.Scene = k; C.Own = ""; app.Save(); app.Animate(); Invalidate(); } });
             }
             foreach (Widget w in Widget.All)
             {
