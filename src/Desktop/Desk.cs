@@ -242,7 +242,7 @@ sealed partial class Desk
     public void Tick()
     {
         if (redo != null && !CanRedo) { redo = null; App.Changed(); }
-        if (Panel.View != null && Panel.Page is "power" or "home") Panel.View.Dirty = true;
+        if (Panel.View != null && Panel.Page is ("power" or "home")) Panel.View.Dirty = true;
         Panel.Tick(); Shell.Tick(); Prof.Tick(); RotateScene(); keys.Clear();
         if (!C.TipDrag && C.Onboarded && App.Now > 5 && C.Places.Count > 0 && Panel.View == null && !C.CleanDesktop && App.Views.Count > 0) { C.TipDrag = true; App.Save(); ShowTip(C.T("Наведи курсор на віджет — з'явиться панель: перемістити, налаштування, розмір, прибрати. Ctrl+Alt+E — редагувати весь стіл", "Hover a widget for its bar: move, settings, size, remove. Ctrl+Alt+E edits the whole desktop"), 10); }
         bool pcBig = false;

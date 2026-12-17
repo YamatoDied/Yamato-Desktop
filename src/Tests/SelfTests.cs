@@ -215,6 +215,28 @@ static unsafe partial class Test
             string wd = global::Yamato.Scenes.WallpapersDir(app.P.DataDir); Directory.CreateDirectory(wd);
             foreach (var (src, nm) in new[] { ("desk0.png", "sample-photo-a.png"), ("clock-3.png", "sample-photo-b.png") }) { string sp = Path.Combine(dir, src); if (File.Exists(sp)) File.Copy(sp, Path.Combine(wd, nm), false); }
         }
+        // Real hit testing + press and release, including the wizard exit after changing the draft.
+        bool PressControl(string id)
+        {
+            q.Dirty = true; app.Frame(q, app.Now, true, t.Fb);
+            var z = q.Ui.Zones.Find(z => z.Id == id);
+            if (z.Id == null) return false;
+            float x = z.X + z.W / 2, y = z.Y + z.H / 2;
+            int index = q.Ui.At(x, y);
+            if (index < 0 || q.Ui.Zones[index].Id != id) return false;
+            app.Desk.Panel.Input(q.Ui, Ev.Down, x, y, 0);
+            app.Desk.Panel.Input(q.Ui, Ev.Up, x, y, 0);
+            return true;
+        }
+        c.Onboarded = true;
+        string beforeSetup = c.Snapshot().ToJsonString();
+        app.Desk.Panel.StartOnboarding();
+        Ok2(PressControl("onbpr2") && PressControl("onbnext") && PressControl("onblite") && PressControl("onbclose")
+            && c.Snapshot().ToJsonString() == beforeSetup, "Wizard cancel leaves the complete settings unchanged", ref bad);
+        app.Desk.Panel.Test("home");
+        Ok2(PressControl("hmMode2") && c.PowerMode == 2 && PressControl("pundo") && c.Snapshot().ToJsonString() == beforeSetup,
+            "Mode selection and Undo work through the real panel input path", ref bad);
+        app.Desk.ForgetUndo();
         Theme.Track = true; Theme.Overflow.Clear();   // the words of the settings pages must fit their buttons, switches and picks
         foreach (string s in new[] { "wall", "wid", "wid:wx", "wid:now", "wid:pc", "clock", "look", "prof", "ctrl", "sys", "tasks", "rem", "note" })
         {
@@ -235,7 +257,7 @@ static unsafe partial class Test
     /// Skipped: buttons that touch the real system (autostart, global hotkeys, network, file dialogs, Explorer) or close the test window.</summary>
     static int ButtonAudit(App app, View q, Target t)
     {
-        string[] skip = { "privacyclear", "close", "quit", "hmedit", "auto", "palhk", "qphk", "altsp", "wink", "sysupd", "sysdiag", "wdir_pick", "wdir_open", "wxgo", "wxip", "s0" };
+        string[] skip = { "pundo", "privacyclear", "close", "quit", "hmedit", "auto", "palhk", "qphk", "altsp", "wink", "sysupd", "sysdiag", "wdir_pick", "wdir_open", "wxgo", "wxip", "s0" };
         bool Skip(string id) { string bare = id.TrimEnd('0', '1', '2', '3', '4', '5', '6', '7', '8', '9').TrimEnd('_'); return Array.IndexOf(skip, id) >= 0 || Array.IndexOf(skip, bare) >= 0; }
         var fl = System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
         string Fp()
@@ -251,6 +273,7 @@ static unsafe partial class Test
                     else if (v is System.Collections.IEnumerable en) { int n = 0; sb.Append(f.Name).Append('#'); foreach (object x in en) { n++; if (x is string || x != null && x.GetType().IsPrimitive) sb.Append(x).Append(','); } sb.Append(n).Append(';'); }
                 }
             }
+            sb.Append(app.C.Snapshot().ToJsonString());
             Dump(app.C, typeof(Config)); Dump(app.Desk.Panel, typeof(Panel)); Dump(app.Desk, typeof(Desk)); Dump(app.Desk.Prof, typeof(Profiles)); Dump(app.Desk.Shell, typeof(Shell));
             foreach (Place p in app.C.Places) sb.Append(p.Key).Append(p.X).Append(',').Append(p.Y).Append(',').Append(p.W).Append(p.H).Append(p.Stk?.Count).Append(';');
             foreach (var kv in app.C.Tunes) sb.Append(kv.Key).Append(kv.Value.Speed).Append(kv.Value.Bright).Append(kv.Value.Sat).Append(';');
@@ -259,13 +282,23 @@ static unsafe partial class Test
             sb.Append(app.BgPaused).Append(app.Desk.EditMode);
             return sb.ToString();
         }
-        List<Ui.Zone> Draw(string page) { app.Desk.Panel.Test(page); q.Dirty = true; app.Frame(q, app.Now, true, t.Fb); return Live(); }
+        List<Ui.Zone> Draw(string page) { app.Desk.ForgetUndo(); app.Desk.Panel.Test(page); q.Dirty = true; app.Frame(q, app.Now, true, t.Fb); return Live(); }
         List<Ui.Zone> Live() { var z = new List<Ui.Zone>(); foreach (Ui.Zone x in q.Ui.Zones) if (x.Click != null && x.Id != null && !Skip(x.Id)) z.Add(x); return z; }
         List<Ui.Zone> Again() { q.Dirty = true; app.Frame(q, app.Now, true, t.Fb); return Live(); }
-        bool Changes(Ui.Zone z) { string a = Fp(); z.Click(); return Fp() != a; }
+        bool Changes(Ui.Zone z)
+        {
+            float x = z.X + z.W / 2, y = z.Y + z.H / 2;
+            int index = q.Ui.At(x, y);
+            if (index < 0 || q.Ui.Zones[index].Id != z.Id) return false;
+            string before = Fp();
+            app.Desk.Panel.Input(q.Ui, Ev.Down, x, y, 0);
+            app.Desk.Panel.Input(q.Ui, Ev.Up, x, y, 0);
+            return Fp() != before;
+        }
         int dead = 0, clicked = 0;
         foreach (string page in new[] { "home", "wall", "wid", "wid:wx", "wid:now", "wid:pc", "clock", "look", "viz", "prof", "ctrl", "sys", "tasks", "rem", "note" })
         {
+            app.Desk.ForgetUndo();
             var ids = Draw(page).ConvertAll(z => z.Id); var still = new List<string>();
             foreach (string id in ids) { var z = Draw(page).Find(x => x.Id == id); if (z.Id == null) continue; clicked++; if (!Changes(z)) still.Add(id); }
             foreach (string id in still)
@@ -353,6 +386,35 @@ static unsafe partial class Test
                 && File.Exists(Path.Combine(d7, "core.backup-v6.json")) && j7.Contains("\"v\":" + Config.Ver) && !j7.Contains("\"dock\"") && !j7.Contains("\"music\"") && !j7.Contains("\"clks\"") && !j7.Contains("\"vizs\"") && !j7.Contains("\"cs\""),
                 "v6 -> v7: dead keys dropped, backup kept, clock / zoom / rich profile kept");
 
+            string roundDir = Directory.CreateDirectory(Path.Combine(root, "workspace")).FullName;
+            var settings = new Config(); settings.Load(roundDir);
+            settings.Scene = "own"; settings.Own = "missing.mp4"; settings.LightPanel = true;
+            settings.Favorites.Add("aurora"); settings.RotateMinutes = 15; settings.SetPower(2);
+            settings.Profs.Add(new Prof { Id = "night", Trigger = 1, StartHour = 22, EndHour = 7, Days = 1, Priority = 2, FrameLimit = 30, Lite = true });
+            settings.Places.Add(new Place { Key = "now", Pinned = true, Opacity = 60 });
+            settings.Save();
+            var readBack = new Config(); readBack.Load(roundDir);
+            Check(readBack.Scene == "own" && readBack.Own == "missing.mp4" && readBack.PowerMode == 2 && readBack.LightPanel
+                && readBack.Favorites.Contains("aurora") && readBack.RotateMinutes == 15
+                && readBack.Profs.Exists(p => p.Trigger == 1 && p.StartHour == 22 && p.EndHour == 7 && p.Days == 1 && p.Priority == 2)
+                && readBack.Places.Exists(p => p.Pinned && p.Opacity == 60), "Workspace, media, preferences, playlist and automation survive reload");
+            string name = Path.Combine(roundDir, "core.json");
+            string next = "{\"v\":" + (Config.Ver + 1) + ",\"unknown\":true}";
+            File.WriteAllText(name, next);
+            var future = new Config(); future.Load(roundDir); future.ResetDefaults(); future.Save(); future.Save();
+            Check(future.NewerFormat && File.ReadAllText(name) == next, "Unknown newer version is read-only even on reset");
+            string denied = Directory.CreateDirectory(Path.Combine(root, "denied")).FullName;
+            string main = Path.Combine(denied, "core.json");
+            string old = "{\"v\":5,\"note\":\"safe\"}";
+            File.WriteAllText(main, old);
+            string obstacle = Path.Combine(denied, "core.backup-v5.json");
+            Directory.CreateDirectory(obstacle);
+            var retry = new Config(); retry.Load(denied); retry.Save();
+            Check(retry.WriteFailed && File.ReadAllText(main) == old, "Failed migration backup leaves the original intact");
+            Directory.Delete(obstacle);
+            retry.Save();
+            Check(!retry.WriteFailed && File.ReadAllText(obstacle).Contains("safe"), "Saving retries when the obstacle disappears");
+
             // 5. Corrupt core.json recovery from .bak + quarantine, and double-corrupt protection
             string d5 = Path.Combine(root, "corrupt"); Directory.CreateDirectory(d5);
             File.WriteAllText(Path.Combine(d5, "core.json"), "{broken json!!!");
@@ -365,6 +427,10 @@ static unsafe partial class Test
                 && Yamato.Scenes.WallpapersDir(d5) == Path.Combine(d5, "wallpapers")
                 && File.Exists(Path.Combine(d5, "wallpapers", "README.txt")), "ResetDefaults clears recovery flags & EnsureWallpapersDir creates wallpapers/README.txt");
 
+            c5.Save();
+            File.WriteAllText(Path.Combine(d5, "core.json"), "{bad");
+            var recovered = new Config(); recovered.Load(d5);
+            Check(recovered.Note == "safe" && recovered.ConfigRecoveredFromBackup, "A second failure after reset still recovers a valid backup");
             string d6 = Path.Combine(root, "double"); Directory.CreateDirectory(d6);
             File.WriteAllText(Path.Combine(d6, "core.json"), "{broken");
             File.WriteAllText(Path.Combine(d6, "core.json.bak"), "{also broken");
@@ -858,6 +924,32 @@ static unsafe partial class Test
             app.C.Profs.Clear(); app.C.ProfCur = app.C.ProfBack = "";
         }
 
+        var night = new Prof { Id = "n", Name = "Night", Trigger = 1, Days = 1, StartHour = 22, EndHour = 7 };
+        var friday = new DateTime(2026, 12, 18, 22, 0, 0);
+        Check(Profiles.Scheduled(night, friday) && Profiles.Scheduled(night, friday.AddHours(8))
+            && !Profiles.Scheduled(night, friday.AddHours(9)) && !Profiles.Scheduled(night, friday.AddDays(1)),
+            "Schedule handles Friday night through Saturday and an exclusive end time");
+        app.C.Profs.Add(night);
+        var music = new Prof { Id = "m", Name = "Media", Trigger = 6, Priority = 2 };
+        app.C.Profs.Add(music); desk.Data.Playing = true;
+        Check(desk.Prof.Match("", friday).target == music, "Higher priority wins across workspace triggers");
+        desk.Data.Playing = false;
+        Check(desk.Prof.Match("", friday).target == night, "Lower priority resumes when the stronger condition ends");
+        Check(desk.Prof.QuickItems().Count == 5 && desk.Prof.QuickItems(int.MaxValue).Exists(item => item.TplId == "monitor"),
+            "Compact panel is bounded and the palette includes all templates");
+        app.C.Profs.Clear();
+        app.C.Places.Clear();
+        var pin = new Place { Key = "pc", Pinned = true, W = 1, H = 1 };
+        app.C.Places.Add(pin); desk.Resize(pin, 2, 2);
+        Check(pin.W == 1 && desk.DuplicateWidget(pin) && app.C.Places.Count == 2 &&
+            !app.C.Places[1].Pinned && (app.C.Places[1].X != pin.X || app.C.Places[1].Y != pin.Y),
+            "Position lock prevents resize and a duplicate occupies another slot");
+        desk.UndoLast(); bool undone = app.C.Places.Count == 1;
+        desk.RedoLast();
+        Check(undone && app.C.Places.Count == 2, "Undo and redo restore independent layouts");
+        Check(Calc.Eval(Calc.Nice(1e-11) + "*2") == 2e-11 && double.IsNaN(Calc.Eval("(2+3")),
+            "Scientific notation round-trips and broken expressions are rejected");
+
         // 8. Config.ResetDefaults preserves personal Tasks/Rems/Note and restores safe v5 defaults
         app.C.Tasks.Add("Keep task"); app.C.Done.Add(false);
         app.C.Rems.Add(new Rem { T = "Keep rem", D = "2026-12-10" });
@@ -960,6 +1052,11 @@ static unsafe partial class Test
             && !snap.Contains("SECRET_PHOTO") && !snap.Contains("SECRET_APP") && !snap.Contains("SECRET_EXE"),
             "Diagnostics.BuildSnapshot excludes notes, tasks, reminders, city, media paths, profile names and programs");
         app.C.Scene = "glass"; app.C.Own = ""; app.C.Profs.RemoveAll(x => x.Id == "sx");
+
+        app.C.Scene = "user:privateproject";
+        string filtered = Diagnostics.BuildSnapshot(app, new IOException(@"D:\private\photo.jpg", new Exception("/mnt/secret/foo")));
+        Check(!filtered.Contains("privateproject") && !filtered.Contains("photo.jpg") && !filtered.Contains("secret/foo"), "Diagnostic and crash reports omit scene names and arbitrary exception content");
+        app.C.Scene = "glass";
 
         // 7. Diagnostics.WriteReport writes scrubbed crash report & caps rotated files at 5
         string diagDir = Path.Combine(Path.GetTempPath(), "yamato-diag-test-" + Guid.NewGuid().ToString("N"));

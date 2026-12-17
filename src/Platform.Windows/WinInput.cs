@@ -441,8 +441,8 @@ sealed unsafe partial class Win
     const string RUN = @"Software\Microsoft\Windows\CurrentVersion\Run";
     public override bool Autostart
     {
-        get { using var k = Registry.CurrentUser.OpenSubKey(RUN); return k?.GetValue("YamatoCore") != null; }
-        set { using var k = Registry.CurrentUser.CreateSubKey(RUN); if (value) k.SetValue("YamatoCore", "\"" + Environment.ProcessPath + "\""); else k.DeleteValue("YamatoCore", false); }
+        get { if (TestDirectory != null) return false; using var k = Registry.CurrentUser.OpenSubKey(RUN); return k?.GetValue("YamatoCore") != null; }
+        set { if (TestDirectory != null) return; using var k = Registry.CurrentUser.CreateSubKey(RUN); if (value) k.SetValue("YamatoCore", "\"" + Environment.ProcessPath + "\""); else k.DeleteValue("YamatoCore", false); }
     }
     public override string PickPicture()
     {
