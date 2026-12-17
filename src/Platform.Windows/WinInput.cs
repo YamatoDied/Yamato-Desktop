@@ -99,6 +99,7 @@ sealed unsafe partial class Win
     public override bool FullFront() => FullInFront();
     public override void SetHotkeys(bool winKey, bool altSpace, string palette, string quickPanel)
     {
+        if (TestDirectory != null) return;
         winKeyOptIn = winKey; altSpaceOptIn = altSpace;
         if (helper == 0) return;
         if (regPalette) { W32.UnregisterHotKey(helper, HK_PALETTE); regPalette = false; }

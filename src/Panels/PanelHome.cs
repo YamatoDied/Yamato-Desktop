@@ -22,7 +22,11 @@ sealed partial class Panel
     {
         float y = 70 - scroll; bool made = false;
 
-        if (app.SafeMode)
+        if (C.NewerFormat)
+            y += DrawBanner(y, Theme.StatusWarn, T("Новіший формат налаштувань. Зміни не збережуться.", "Newer settings format. Changes will not be saved."), "", null);
+        else if (C.WriteFailed)
+            y += DrawBanner(y, Theme.StatusError, T("Зміни не збережено. Повторюємо запис.", "Changes not saved. Retrying."), T("Повторити", "Retry"), app.Save);
+        else if (app.SafeMode)
             y += DrawBanner(y, Theme.StatusWarn, T("Активний Safe Mode (30 FPS, без хуків і розмиття)", "Safe Mode active (30 FPS, hooks and blur disabled)"), "", null);
         else if (C.ReadFailedWithoutBackup)
             y += DrawBanner(y, Theme.StatusError, T("Не вдалося прочитати core.json (збереження призупинено)", "Failed to read core.json (saving paused to protect data)"), T("Скинути", "Reset"), () => { C.ResetDefaults(); ApplyPreset(0); ApplyHotkeys(); });
@@ -248,7 +252,11 @@ sealed partial class Panel
     float SysPage()
     {
         float y = 70 - scroll; void F(int n) { C.Fps = n; app.Save(); }
-        if (app.SafeMode)
+        if (C.NewerFormat)
+            y += DrawBanner(y, Theme.StatusWarn, T("Новіший формат налаштувань. Зміни не збережуться.", "Newer settings format. Changes will not be saved."), "", null);
+        else if (C.WriteFailed)
+            y += DrawBanner(y, Theme.StatusError, T("Зміни не збережено. Повторюємо запис.", "Changes not saved. Retrying."), T("Повторити", "Retry"), app.Save);
+        else if (app.SafeMode)
             y += DrawBanner(y, Theme.StatusWarn, T("Safe Mode активний: хуки вимкнені, розмиття вимкнене, ліміт 30 FPS", "Safe Mode active: hooks off, blur off, 30 FPS cap"), "", null);
 
         // sections: language, startup, performance, monitors (only with more than one), updates, diagnostics, the danger zone

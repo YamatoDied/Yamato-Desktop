@@ -103,7 +103,7 @@ sealed unsafe partial class Win : Platform
     nint rc, timer, helper; static readonly W32.WndProc proc = Proc; static Win me;   // the delegate must stay alive
     const uint CHILD = 0x40000000, POPUP = 0x80000000, VISIBLE = 0x10000000, CLIPS = 0x06000000, EX = 0x08000080;   // tool window, no activate
 
-    public override string DataDir => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "YamatoDesktop");
+    public override string DataDir => TestDirectory ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "YamatoDesktop");
     public override string[] Fonts(out List<string> spare)
     {
         string d = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "Fonts") + "\\"; spare = new() { d + "segoeui.ttf", d + "arial.ttf", d + "seguisym.ttf", d + "msgothic.ttc", d + "malgun.ttf", d + "msyh.ttc", d + "leelawui.ttf", d + "nirmala.ttc" };
@@ -134,7 +134,7 @@ sealed unsafe partial class Win : Platform
     {
         me = this; nint inst = W32.GetModuleHandleW(null);
         fixed (char* n = "YamatoCoreWnd") { var c = new W32.WNDCLASS { Style = 0x23, Proc = Marshal.GetFunctionPointerForDelegate(proc), Inst = inst, Cursor = W32.LoadCursorW(0, 32512), Name = n }; W32.RegisterClassW(ref c); }
-        helper = W32.CreateWindowExW(EX, "YamatoCoreWnd", "Yamato Core", POPUP, 0, 0, 1, 1, 0, 0, inst, 0);
+        helper = W32.CreateWindowExW(EX, "YamatoCoreWnd", hidden ? "Yamato preview" : "Yamato Core", POPUP, 0, 0, 1, 1, 0, 0, inst, 0);
         nint dc = W32.GetDC(helper); Format(dc);
         nint old = W32.wglCreateContext(dc); if (old == 0) return false; W32.wglMakeCurrent(dc, old);
         var create = (delegate* unmanaged<nint, nint, int*, nint>)W32.wglGetProcAddress("wglCreateContextAttribsARB");

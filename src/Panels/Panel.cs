@@ -7,9 +7,9 @@ namespace Yamato;
 /// <summary>The settings & onboarding window (`940x640 dp`, Yamato Graphite L2).</summary>
 sealed partial class Panel
 {
-    readonly App app; readonly Desk desk; readonly Config C; public View View; string page = "home"; public const int PW = 940, PH = 640; float scroll, scrollTo, maxScroll; Ui ui; Canvas c;
+    readonly App app; readonly Desk desk; Config C => page == "onboard" && draft != null ? draft : app.C; public View View; string page = "home"; public const int PW = 940, PH = 640; float scroll, scrollTo, maxScroll; Ui ui; Canvas c;
     readonly Dictionary<string, Target> thumbs = new(); string text = ""; int caret; double blink;
-    public Panel(App a, Desk d) { app = a; desk = d; C = a.C; }
+    public Panel(App a, Desk d) { app = a; desk = d; }
     public bool Moving => (page == "onboard" && onbStep == 2 && Array.Exists(onbWalls, k => !thumbs.ContainsKey(k))) || (page != "onboard" && (MathF.Abs(scroll - scrollTo) > .5f || page == "wall" && thumbs.Count < Scenes.All.Length + Scenes.UserDefs.Count || page == "prof" && thumbWant));
     string sel = ""; bool sure, resetSure, quitSure, thumbWant;
     readonly List<string> wallFiles = new();
@@ -31,6 +31,7 @@ sealed partial class Panel
     }
     public void Close()
     {
+        DiscardDraft();
         if (View == null) return; desk.Prof.Watch = false; app.P.Current(View); foreach (Target t in thumbs.Values) t.Free(); thumbs.Clear(); FreeOwnThumbs(); View.Free(); app.P.Close(View); View = null; app.P.Current(app.Views[0]);
         var used = new HashSet<string>(); foreach (View v in app.Views) used.Add(app.SceneOf(v)); Scenes.Keep(used); app.Changed();
     }
@@ -43,6 +44,7 @@ sealed partial class Panel
     string widSel = "";   // "wid:key": the page of the widgets opens with this widget picked (two clicks on it on the desktop)
     void Go(string p)
     {
+        if (page == "onboard" && p != page) DiscardDraft();
         widSel = p.StartsWith("wid:") ? p.Substring(4) : ""; if (widSel != "") p = "wid";
         if (p == "dock") p = "ctrl";
         page = p; scroll = scrollTo = 0; scrolledToHit = false; text = p == "note" ? C.Note : ""; caret = text.Length; sel = ""; sure = false; resetSure = false; quitSure = false; searchText = ""; searchCaret = 0; searchSel = 0; searchFocus = false; wxCities = new(); wxErr = ""; wxSearching = false; diagSaved = ""; desk.Prof.Watch = p == "prof" && View != null; app.Animate(); if (View != null) View.Dirty = true;

@@ -132,11 +132,21 @@ sealed partial class Panel
         foreach (var t in ownTex.Values) { uint x = t.tex; GL.Drop(ref x); } ownTex.Clear(); lock (ownDone) { ownDone.Clear(); ownBad.Clear(); } ownBusy.Clear();
         foreach (Picture p in filmTex.Values) p.Free(); filmTex.Clear();
     }
-    volatile string picked; bool picking;
+    volatile string picked; volatile bool picking; Config pickerOwner;
     void PickOwn()
     {
-        if (picking) return; picking = true;
+        if (picking || picked != null) return; pickerOwner = C; picking = true;
         var t = new Thread(() => { try { picked = app.P.PickPicture(); } catch (Exception e) { Log.Add("file dialog: " + e.Message); } picking = false; }) { IsBackground = true }; if (OperatingSystem.IsWindows()) t.SetApartmentState(ApartmentState.STA); t.Start();
     }
-    public void Tick() { string f = picked; if (f == null) return; picked = null; C.Own = f; C.Scene = "own"; if (page == "onboard") onbWallPicked = true; app.Save(); if (View != null) View.Dirty = true; }
+    public void Tick()
+    {
+        string f = picked;
+        if (f == null) return;
+        picked = null;
+        if (pickerOwner != C || f.Length == 0) return;
+        C.Own = f; C.Scene = "own";
+        if (page == "onboard") onbWallPicked = true;
+        else app.Save();
+        if (View != null) View.Dirty = true;
+    }
 }

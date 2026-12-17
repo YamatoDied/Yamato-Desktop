@@ -20,7 +20,7 @@ sealed class Prof
 {
     public string Id = "", Name = "", Ico = "home", Tp = "", Scene = "glass", Own = "", Pal = "scene"; public int Fit, Style, Dim; public uint C1 = 0xFF22D3EE, C2 = 0xFF8B5CF6; public bool Glow = true, Game, Lock;
     // what a ready preset or a saved desktop also keeps: -1 = not kept (an old profile leaves the current value alone)
-    public int ClockLook = -1, Zoom = -1, VizStyle = -1, VizPos = -1, VizCol = -1, VizH = -1; public bool Titles, VizMirror = true, Rich;   // Rich: it holds the extra fields above
+    public int PcDetail = -1, ClockLook = -1, Zoom = -1, VizStyle = -1, VizPos = -1, VizCol = -1, VizH = -1; public bool Titles, VizMirror = true, Rich;   // Rich: it holds the extra fields above
     public List<Place> Places = new(); public readonly List<(string exe, string name)> Apps = new();
 }
 
@@ -42,6 +42,10 @@ sealed class Config
     public readonly List<Prof> Profs = new(); public string ProfCur = "", ProfBack = "";   // active profile and restore target
     string file; bool fresh; public bool Fresh => fresh;
     int loadedVer;
+    bool protectBackup;
+    public bool NewerFormat => loadedVer > Ver;
+    public bool WriteFailed { get; private set; }
+    internal static string Wallpaper(string key) => key == "own" || key.StartsWith("user:", StringComparison.Ordinal) ? key : Scenes.Find(key).Key;
     public const int Ver = 7;   // 1: state.json. 2: whole blocks. 3: half blocks. 4: Desk.K steps. 5: Yamato 2.0 schema + safe defaults. 6: Yamato 2.1: borrowed styles (iOS/Pixel/Nothing) retired, one Graphite look. 7: 2.2: the retired dock / top bar and settings no screen used are no longer kept
 
     static bool B(JsonNode n, bool d) { try { return n == null ? d : n.GetValueKind() == JsonValueKind.True || n.GetValueKind() != JsonValueKind.False && n.GetValueKind() == JsonValueKind.Number && (double)n != 0; } catch (Exception) { return d; } }
@@ -53,6 +57,7 @@ sealed class Config
     {
         file = Path.Combine(dir, "core.json");
         ConfigRecoveredFromBackup = false; ReadFailedWithoutBackup = false;
+        protectBackup = false; WriteFailed = false;
         bool mainExists = File.Exists(file);
         JsonObject o = Read(file);
         if (mainExists && o == null)
@@ -65,21 +70,22 @@ sealed class Config
             }
             catch (Exception err) { Log.Once("config: keep corrupt copy", err); }
             o = Read(file + ".bak");
-            if (o != null) { ConfigRecoveredFromBackup = true; Log.Add("core.json corrupt, recovered from core.json.bak"); }
-            else { ReadFailedWithoutBackup = true; Log.Add("core.json corrupt and no valid backup; refusing silent overwrite"); return; }
+            if (o != null) { protectBackup = ConfigRecoveredFromBackup = true; Log.Add("core.json corrupt, recovered from core.json.bak"); }
+            else { protectBackup = true; ReadFailedWithoutBackup = true; Log.Add("core.json corrupt and no valid backup; refusing silent overwrite"); return; }
         }
         else if (!mainExists)
         {
             o = Read(file + ".bak");
-            if (o != null) { ConfigRecoveredFromBackup = true; Log.Add("core.json missing, recovered from core.json.bak"); }
+            if (o != null) { protectBackup = ConfigRecoveredFromBackup = true; Log.Add("core.json missing, recovered from core.json.bak"); }
         }
+        if (o == null && File.Exists(file + ".bak")) { protectBackup = ReadFailedWithoutBackup = true; return; }
         int ver = o == null ? 0 : I(o["v"], 1, 0, 99);
         loadedVer = ver;
         if (ver < 2) { fresh = true; Import(Read(Path.Combine(dir, "state.json")), dir); Onboarded = false; IpGeoConsent = false; WinKeyOptIn = false; AltSpaceOptIn = false; CornerTrigger = false; PaletteHotkey = "Ctrl+Alt+Y"; return; }
         int bk = ver < 3 ? Desk.K : ver < 4 ? Desk.K / 2 : 1;   // version 2 counted the places in whole blocks, version 3 in half blocks
-        En = S(o["lang"], "uk") == "en"; Scene = Scenes.Find(S(o["scene"], "glass")).Key; Own = S(o["own"], ""); Fit = I(o["fit"], 0, 0, 2); Fps = I(o["fps"], 240, 15, 240); Dim = I(o["dim"], 0, 0, 80); Eco = B(o["eco"], true); H12 = B(o["h12"], false); Sec = B(o["sec"], false);
+        En = S(o["lang"], "uk") == "en"; Scene = Wallpaper(S(o["scene"], "glass")); Own = S(o["own"], ""); Fit = I(o["fit"], 0, 0, 2); Fps = I(o["fps"], 240, 15, 240); Dim = I(o["dim"], 0, 0, 80); Eco = B(o["eco"], true); H12 = B(o["h12"], false); Sec = B(o["sec"], false);
         Glow = B(o["glow"], true); Sync = B(o["sync"], true); Palette = S(o["pal"], "scene"); C1 = Col.Hex(S(o["c1"], ""), C1); C2 = Col.Hex(S(o["c2"], ""), C2); Note = S(o["note"], "");
-        if (o["mon"] is JsonObject m) foreach (var k in m) MonScene[k.Key] = Scenes.Find(S(k.Value, "glass")).Key;
+        if (o["mon"] is JsonObject m) foreach (var k in m) MonScene[k.Key] = Wallpaper(S(k.Value, "glass"));
         if (o["tune"] is JsonObject t) foreach (var k in t) if (k.Value is JsonArray a && a.Count >= 4) MonTune(k.Key, a);
         if (o["w"] is JsonArray w) Places.AddRange(PlacesOf(w, bk));
         Style = ver < 6 ? 0 : I(o["style"], 0, 0, 3); if (ver >= 2 && ver < 6 && I(o["style"], 0, 0, 3) != 0) Log.Add("2.1 migration: widget style " + I(o["style"], 0, 0, 3) + " retired, switched to Yamato Graphite"); ClockLook = I(o["clk"], 0, 0, 60); Zoom = I(o["zoom"], 100, 80, 125); Titles = B(o["titles"], false); VizStyle = I(o["viz"], 1, 0, 9); VizH = I(o["vizh"], 24, 8, 60); VizPos = I(o["vizp"], 0, 0, 2); VizCol = I(o["vizc"], 0, 0, 3); VizCount = I(o["vizn"], 64, 16, 160); VizGain = I(o["vizg"], 100, 30, 250); VizAlpha = I(o["viza"], 90, 20, 100); VizMirror = B(o["vizm"], true); WallMusic = B(o["wmusic"], false); ProfCur = S(o["pcur"], ""); ProfBack = S(o["pback"], "");
@@ -113,7 +119,7 @@ sealed class Config
         {
             var f = new Prof { Id = S(p["id"], ""), Name = S(p["n"], "?"), Ico = S(p["ic"], "home"), Tp = S(p["tp"], ""), Scene = S(p["sc"], "glass"), Own = S(p["own"], ""), Pal = S(p["pal"], "scene"), Fit = I(p["fit"], 0, 0, 2), Style = loadedVer < 6 ? 0 : I(p["st"], 0, 0, 3), Dim = I(p["dim"], 0, 0, 80),
                 C1 = Col.Hex(S(p["c1"], ""), C1), C2 = Col.Hex(S(p["c2"], ""), C2), Glow = B(p["gl"], true), Game = B(p["g"], false), Lock = B(p["lk"], false),
-                ClockLook = I(p["ck"], -1, -1, 60), Zoom = I(p["zm"], -1, -1, 125), VizStyle = I(p["vs"], -1, -1, 9), VizPos = I(p["vp"], -1, -1, 2), VizCol = I(p["vc"], -1, -1, 3), VizH = I(p["vh"], -1, -1, 60), Titles = B(p["tt"], false), VizMirror = B(p["vm"], true), Rich = B(p["rich"], false) };
+                PcDetail = I(p["pc"], -1, -1, 2), ClockLook = I(p["ck"], -1, -1, 60), Zoom = I(p["zm"], -1, -1, 125), VizStyle = I(p["vs"], -1, -1, 9), VizPos = I(p["vp"], -1, -1, 2), VizCol = I(p["vc"], -1, -1, 3), VizH = I(p["vh"], -1, -1, 60), Titles = B(p["tt"], false), VizMirror = B(p["vm"], true), Rich = B(p["rich"], false) };
             if (p["w"] is JsonArray pw) f.Places = PlacesOf(pw, ver < 4 ? Desk.K / 2 : 1);
             if (p["ap"] is JsonArray ap) foreach (JsonNode a in ap) if (a is JsonArray qa && qa.Count >= 2 && S(qa[0], "") != "") f.Apps.Add((S(qa[0], "").ToLowerInvariant(), S(qa[1], "")));
             Profs.Add(f);
@@ -193,20 +199,8 @@ sealed class Config
     }
     public const int FirstGl = 225;   // the place of "Aurora fjord" in the list of scenes.js
 
-    public void Save()
+    internal JsonObject Snapshot()
     {
-        if (ReadFailedWithoutBackup || string.IsNullOrEmpty(file)) return;
-        try
-        {
-            if (loadedVer >= 2 && loadedVer < Ver && File.Exists(file))
-            {
-                string dir = Path.GetDirectoryName(file) ?? ".";
-                string bak = Path.Combine(dir, $"core.backup-v{loadedVer}.json");
-                if (!File.Exists(bak)) File.Copy(file, bak, false);
-                loadedVer = Ver;
-            }
-        }
-        catch (Exception e) { Log.Add("backup before upgrade: " + e.Message); }
         var mon = new JsonObject(); foreach (var k in MonScene) mon[k.Key] = k.Value;
         var tune = new JsonObject(); foreach (var k in Tunes) tune[k.Key] = new JsonArray((int)(k.Value.Speed * 100 + .5f), (int)(k.Value.Zoom * 100 + .5f), (int)(k.Value.Sat * 100 + .5f), (int)(k.Value.Bright * 100 + .5f));
         var w = PlacesJson(Places);
@@ -214,7 +208,7 @@ sealed class Config
         foreach (Prof f in Profs)
         {
             var ap = new JsonArray(); foreach (var a in f.Apps) ap.Add((JsonNode)new JsonArray(a.exe, a.name));
-            prof.Add((JsonNode)new JsonObject { ["id"] = f.Id, ["n"] = f.Name, ["ic"] = f.Ico, ["tp"] = f.Tp, ["sc"] = f.Scene, ["own"] = f.Own, ["pal"] = f.Pal, ["fit"] = f.Fit, ["st"] = f.Style, ["dim"] = f.Dim, ["c1"] = "#" + (f.C1 & 0xFFFFFF).ToString("x6"), ["c2"] = "#" + (f.C2 & 0xFFFFFF).ToString("x6"), ["gl"] = f.Glow, ["g"] = f.Game, ["lk"] = f.Lock, ["w"] = PlacesJson(f.Places), ["ap"] = ap, ["ck"] = f.ClockLook, ["zm"] = f.Zoom, ["vs"] = f.VizStyle, ["vp"] = f.VizPos, ["vc"] = f.VizCol, ["vh"] = f.VizH, ["tt"] = f.Titles, ["vm"] = f.VizMirror, ["rich"] = f.Rich });
+            prof.Add((JsonNode)new JsonObject { ["id"] = f.Id, ["n"] = f.Name, ["ic"] = f.Ico, ["tp"] = f.Tp, ["sc"] = f.Scene, ["own"] = f.Own, ["pal"] = f.Pal, ["fit"] = f.Fit, ["st"] = f.Style, ["dim"] = f.Dim, ["c1"] = "#" + (f.C1 & 0xFFFFFF).ToString("x6"), ["c2"] = "#" + (f.C2 & 0xFFFFFF).ToString("x6"), ["gl"] = f.Glow, ["g"] = f.Game, ["lk"] = f.Lock, ["w"] = PlacesJson(f.Places), ["ap"] = ap, ["pc"] = f.PcDetail, ["ck"] = f.ClockLook, ["zm"] = f.Zoom, ["vs"] = f.VizStyle, ["vp"] = f.VizPos, ["vc"] = f.VizCol, ["vh"] = f.VizH, ["tt"] = f.Titles, ["vm"] = f.VizMirror, ["rich"] = f.Rich });
         }
         var wxo = new JsonObject { ["city"] = WCity, ["unit"] = WF ? "F" : "C" }; if (!double.IsNaN(WLat) && !double.IsNaN(WLon)) { wxo["lat"] = WLat; wxo["lon"] = WLon; }
         var q = new JsonArray(); for (int i = 0; i < Tasks.Count; i++) q.Add((JsonNode)JsonValue.Create(((i < Done.Count && Done[i]) ? "+" : "-") + Tasks[i]));
@@ -229,17 +223,60 @@ sealed class Config
             ["c1"] = "#" + (C1 & 0xFFFFFF).ToString("x6"), ["c2"] = "#" + (C2 & 0xFFFFFF).ToString("x6"), ["note"] = Note, ["mon"] = mon, ["tune"] = tune, ["w"] = w, ["tasks"] = q, ["rem"] = rem, ["wx"] = wxo, ["hk"] = hk, ["qp"] = qp, ["pc"] = pco,
             ["style"] = Style, ["clk"] = ClockLook, ["zoom"] = Zoom, ["titles"] = Titles, ["viz"] = VizStyle, ["vizh"] = VizH, ["vizp"] = VizPos, ["vizc"] = VizCol, ["vizn"] = VizCount, ["vizg"] = VizGain, ["viza"] = VizAlpha, ["vizm"] = VizMirror, ["wmusic"] = WallMusic, ["prof"] = prof, ["pcur"] = ProfCur, ["pback"] = ProfBack
         };
+        return o;
+    }
+
+    static void WriteAtomic(string path, string json)
+    {
+        string temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
         {
-            string t = file + ".tmp";
-            using (var fs = new FileStream(t, FileMode.Create, FileAccess.Write, FileShare.None))
-            using (var sw = new StreamWriter(fs, System.Text.Encoding.UTF8)) { sw.Write(o.ToJsonString()); sw.Flush(); fs.Flush(true); }
-            if (File.Exists(file) && !ConfigRecoveredFromBackup) File.Copy(file, file + ".bak", true);
-            File.Move(t, file, true);
-            ConfigRecoveredFromBackup = false;
-            fresh = false;
+            using (var stream = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            using (var writer = new StreamWriter(stream, new System.Text.UTF8Encoding(false)))
+            {
+                writer.Write(json);
+                writer.Flush();
+                stream.Flush(true);
+            }
+            if (Read(temp) == null) throw new IOException("Invalid configuration");
+            File.Move(temp, path, true);
         }
-        catch (Exception e) { Log.Add("settings not saved: " + e.Message); }
+        finally { if (File.Exists(temp)) File.Delete(temp); }
+    }
+
+    public void Save()
+    {
+        if (ReadFailedWithoutBackup || NewerFormat || string.IsNullOrEmpty(file)) return;
+        try
+        {
+            string json = Snapshot().ToJsonString();
+            // Dismissing a notification or resetting settings must never authorize copying a corrupt main file.
+            string source = protectBackup ? file + ".bak" : file;
+            if (File.Exists(source))
+            {
+                var previous = Read(source);
+                if (previous == null && !protectBackup) throw new IOException("Settings changed or unreadable");
+                if (previous != null)
+                {
+                    if (I(previous["v"], 1, 0, 99) > Ver) throw new IOException("Newer file on disk");
+                    string prior = previous.ToJsonString();
+                    if (loadedVer >= 2 && loadedVer < Ver)
+                    {
+                        string bak = Path.Combine(Path.GetDirectoryName(file) ?? ".", $"core.backup-v{loadedVer}.json");
+                        if (Read(bak) == null) WriteAtomic(bak, prior);
+                    }
+                    if (!protectBackup) WriteAtomic(file + ".bak", prior);
+                }
+            }
+            WriteAtomic(file, json);
+            loadedVer = Ver;
+            protectBackup = ConfigRecoveredFromBackup = WriteFailed = fresh = false;
+        }
+        catch (Exception e)
+        {
+            if (!WriteFailed) Log.Add("settings not saved: " + e.Message);
+            WriteFailed = true;
+        }
     }
     public string T(string uk, string en) => En ? en : uk;
 

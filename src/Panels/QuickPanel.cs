@@ -190,9 +190,9 @@ sealed class QuickPanel
         for (int i = 0; i < 3; i++)
         {
             var q = cells[i]; float tx = ix + i * cw + (i == 0 ? 0 : 10), w = cw - (i == 0 || i == 2 ? 10 : 20) + (i == 1 ? 0 : 0);
-            bool ok = q.v >= 0; float f = ok ? Math.Clamp(q.v / 100f, 0, 1) : 0;
+            bool ok = float.IsFinite(q.v) && q.v >= 0 && dt.SensorsCurrent; float f = ok ? Math.Clamp(q.v, 0, 1) : 0;
             c.Text(q.n, tx, gy + 11, 10, Theme.InkMuted, Theme.MonoW, 0, w, 0.5f);
-            c.Text(ok ? (int)(q.v + .5f) + "%" : "–", tx + w, gy + 13, 14, f > .9f ? Theme.StatusError : Theme.InkPrimary, Theme.MonoBoldW, 2, w);
+            c.Text(ok ? (int)(100 * f + .5f) + "%" : "–", tx + w, gy + 13, 14, f > .9f ? Theme.StatusError : Theme.InkPrimary, Theme.MonoBoldW, 2, w);
             c.Rect(tx, gy + 22, w, 3, 1.5f, Theme.BgAbyss);
             if (f > 0.01f) c.Rect(tx, gy + 22, MathF.Max(3, w * f), 3, 1.5f, f > .9f ? Theme.StatusError : q.col);
         }

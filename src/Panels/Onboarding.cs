@@ -7,7 +7,18 @@ namespace Yamato;
 sealed partial class Panel
 {
     int onbStep = 1, onbPreset;
-    bool onbStandalone, onbWallPicked;
+    bool onbStandalone, onbWallPicked, startWithSystem, initialStart;
+    Config draft;
+    void DiscardDraft()
+    {
+        if (draft == null) return;
+        draft = null;
+        wxReq++;
+        if (page == "onboard") page = "home";
+    }
+    string StarterTip() => OperatingSystem.IsWindows()
+        ? T("Ctrl+Alt+E — редагувати стіл · ", "Ctrl+Alt+E — edit desktop · ") + C.PaletteHotkey + T(" — палітра команд", " — command palette")
+        : T("Змінюйте шпалери й віджети в налаштуваннях Yamato", "Manage wallpapers and widgets in Yamato settings");
 
     static readonly string[] onbWalls = { "glass", "aurora", "waves", "rain" };
 
@@ -29,6 +40,13 @@ sealed partial class Panel
 
     public void StartOnboarding(bool standalone = false)
     {
+        var current = app.C;
+        draft = new Config
+        {
+            En = current.En, WCity = current.WCity, WLat = current.WLat, WLon = current.WLon,
+            IpGeoConsent = current.IpGeoConsent, LiteGlass = current.LiteGlass, Scene = Profiles.Sets[0].Scene
+        };
+        initialStart = startWithSystem = !app.NoSave && app.P.Autostart;
         onbStandalone = standalone;
         onbStep = 1;
         onbPreset = 0;
@@ -50,26 +68,34 @@ sealed partial class Panel
 
     public void CompleteOnboarding()
     {
-        if (!onbWallPicked) ApplyPreset(onbPreset);
-        else
-        {
-            string sc = C.Scene, own = C.Own; int fit = C.Fit, dim = C.Dim;
-            ApplyPreset(onbPreset);
-            C.Scene = sc; C.Own = own; C.Fit = fit; C.Dim = dim;
-            desk.Arrange(); app.Save();
-        }
+        Config chosen = draft;
+        if (chosen == null) return;
+        DiscardDraft();
+        var set = desk.Prof.ApplySet(Profiles.Sets[onbPreset].Id, separate: true);
+        C.En = chosen.En;
+        C.WCity = chosen.WCity; C.WLat = chosen.WLat; C.WLon = chosen.WLon;
+        C.IpGeoConsent = chosen.IpGeoConsent;
+        C.LiteGlass = chosen.LiteGlass;
+        if (onbWallPicked) { C.Scene = chosen.Scene; C.Own = chosen.Own; C.Fit = chosen.Fit; }
+        if (set != null) desk.Prof.Snap(set);
+        if (initialStart != startWithSystem && !app.NoSave) app.P.Autostart = startWithSystem;
         C.Onboarded = true;
+        desk.Data.Wx = null;
+        desk.Data.WxAgain();
         ApplyHotkeys();
-        desk.ShowTip(T("Порада: Ctrl+Alt+E — редагувати стіл · " + C.PaletteHotkey + " — командна палітра", "Tip: Ctrl+Alt+E — edit the desktop · " + C.PaletteHotkey + " — Command Palette"), 7.5);
-        if (onbStandalone) Close();
-        else Go("home");
+        FinishWizard();
     }
 
     public void SkipOnboarding()
     {
-        C.Onboarded = true;
-        app.Save();
-        desk.ShowTip(T("Порада: Ctrl+Alt+E — редагувати стіл · " + C.PaletteHotkey + " — командна палітра", "Tip: Ctrl+Alt+E — edit the desktop · " + C.PaletteHotkey + " — Command Palette"), 6);
+        DiscardDraft();
+        if (!C.Onboarded) { C.Onboarded = true; app.Save(); }
+        FinishWizard();
+    }
+
+    void FinishWizard()
+    {
+        desk.ShowTip(StarterTip(), 6);
         if (onbStandalone) Close();
         else Go("home");
     }
@@ -87,8 +113,8 @@ sealed partial class Panel
         DrawStepPill(CX + 366, 20, 184, 32, "2", T("Шпалери і запуск", "Wallpapers & launch"), onbStep == 2, NextOnboardStep);
 
         // Quick UA | EN pills right in the header for instant accessibility
-        LangPill("onbua", "UA", !C.En, CX + CW - 144, 20, () => { C.En = false; app.Save(); });
-        LangPill("onben", "EN", C.En, CX + CW - 94, 20, () => { C.En = true; app.Save(); });
+        LangPill("onbua", "UA", !C.En, CX + CW - 144, 20, () => { C.En = false; });
+        LangPill("onben", "EN", C.En, CX + CW - 94, 20, () => { C.En = true; });
 
         float q = ui.Button(c, "onbclose", PW - 52, 20, 34, 34, SkipOnboarding);
         c.Rect(PW - 52, 20, 34, 34, 9, Col.A(Col.White, q > 0 ? .08f : .03f));
@@ -124,8 +150,8 @@ sealed partial class Panel
 
         var cards = new (string title, string sub, string tag, uint accent, int[] blocks)[]
         {
-            (T("Баланс", "Balance"), T("Скло · Годинник, Музика, ПК, Погода", "Glass · Clock, Music, PC, Weather"), T("Рекомендовано", "Recommended"), Theme.AccentCyan, new[] { 4, 2, 1, 1 }),
-            (T("Робота і фокус", "Work & Focus"), T("Aurora · Задачі, Нагадування, Таймер", "Aurora · Tasks, Reminders, Timer"), T("Продуктивність", "Focus"), 0xFF38D39F, new[] { 4, 2, 2, 1 }),
+            (T("Баланс", "Balance"), T("Годинник, музика, погода й задачі", "Clock, music, weather and tasks"), T("Рекомендовано", "Recommended"), Theme.AccentCyan, new[] { 4, 2, 1, 1 }),
+            (T("Робота і фокус", "Work & Focus"), T("Задачі, нагадування й таймер", "Tasks, reminders and timer"), T("Продуктивність", "Focus"), 0xFF38D39F, new[] { 4, 2, 2, 1 }),
             (T("Мінімал", "Minimal"), T("Чиста сцена й великий годинник", "Clean scene & large clock only"), T("Легкість", "Clean"), 0xFFE8ECF5, new[] { 4, 0, 0, 0 }),
             (T("Ігри + Моніторинг", "Gaming + Monitor"), T("ПК 3×2 (CPU/GPU/VRAM) + Музика", "PC 3×2 (CPU/GPU/VRAM) + Music"), T("Максимум даних", "Telemetry"), Theme.AccentViolet, new[] { 4, 3, 2, 0 }),
         };
@@ -141,7 +167,7 @@ sealed partial class Panel
             {
                 onbPreset = idx;
                 onbWallPicked = false;
-                ApplyPreset(idx);
+                C.Scene = Profiles.Sets[idx].Scene; C.Own = "";
                 if (View != null) View.Dirty = true;
             });
             c.Rect(px, py, cardW, cardH, Theme.RadiusPanel, on ? Theme.AccentCyanSoft : Col.A(Col.White, hv > 0 ? .05f : .025f));
@@ -166,8 +192,8 @@ sealed partial class Panel
             c.Text(cards[idx].tag.ToUpperInvariant(), tx, py + 24, 10, on ? Theme.AccentCyan : Theme.InkMuted, 2, 0, tw - 24, 0.8f);
             if (on) c.Icon(Ico.Check, px + cardW - 30, py + 16, 16, Theme.AccentCyan);
             c.Text(C.En ? Profiles.Sets[idx].En : Profiles.Sets[idx].Ua, tx, py + 48, 16.5f, Theme.InkPrimary, 3, 0, tw);
-            c.Text(C.En ? Profiles.Sets[idx].SubEn : Profiles.Sets[idx].SubUa, tx, py + 72, 12, Theme.InkSecondary, 1, 0, tw);
-            c.Text(idx == 3 ? T("Багато даних про CPU/GPU/RAM", "Rich CPU/GPU/RAM live charts") : idx == 0 ? T("Готовий баланс стилю і користі", "Balanced look & daily utility") : idx == 1 ? T("Нічого зайвого для задач", "Focused daily workspace") : T("Максимум простору шпалер", "Maximum wallpaper space"), tx, py + 98, 11.5f, Theme.InkMuted, 1, 0, tw);
+            c.Text(cards[idx].sub, tx, py + 72, 12, Theme.InkSecondary, 1, 0, tw);
+            c.Text(idx == 3 ? T("Автоперемикання під час гри", "Switches automatically in games") : idx == 0 ? T("Готовий баланс стилю і користі", "Balanced look & daily utility") : idx == 1 ? T("Нічого зайвого для задач", "Focused daily workspace") : T("Максимум простору шпалер", "Maximum wallpaper space"), tx, py + 98, 11.5f, Theme.InkMuted, 1, 0, tw);
         }
 
         // Compact trust & simplicity strip
@@ -177,9 +203,9 @@ sealed partial class Panel
         c.Text(T("БЕЗПЕЧНО ДЛЯ СИСТЕМИ ТА ЗРОЗУМІЛО З ПЕРШОЇ СЕКУНДИ", "SYSTEM-SAFE DEFAULTS · READY IN SECONDS"), cx + 18, ay + 24, 10.5f, Theme.InkMuted, 2, 0, cw - 36, 0.9f);
         var guarantees = new (string ico, string title, string sub)[]
         {
-            (Ico.Win, T("Windows як завжди", "Windows untouched"), T("Панель задач і клавіша Win працюють штатно", "Taskbar and Win key keep standard behavior")),
-            (Ico.Lock, T("Повна приватність", "Private by default"), T("Без акаунтів · IP-гео вимкнена", "No accounts · IP geo off by default")),
-            (Ico.Folder, T("Прості шпалери", "Easy wallpapers"), T("Окрема папка для фото/відео + 21 GPU-сцена", "Dedicated folder for photos/videos + 21 GPU scenes")),
+            (Ico.Win, T("Системні клавіші", "System shortcuts"), T("Звичне керування збережено", "Standard controls stay available")),
+            (Ico.Lock, T("Приватність", "Privacy"), T("Без акаунта · IP-гео за згодою", "No account · optional IP location")),
+            (Ico.Folder, T("Прості шпалери", "Easy wallpapers"), T("Ваші фото й відео або 21 сцена", "Your photos, videos or 21 scenes")),
         };
         float gw = (cw - 36) / 3;
         for (int i = 0; i < 3; i++)
@@ -230,7 +256,7 @@ sealed partial class Panel
                 C.Own = "";
                 C.Scene = k;
                 onbWallPicked = true;
-                app.Save();
+
                 app.Animate(.4);
                 if (View != null) View.Dirty = true;
             });
@@ -271,7 +297,7 @@ sealed partial class Panel
         Chip("onbwxclr", clrLbl, null, cx + cw - clrW - 14, qy, false, () =>
         {
             C.WCity = ""; C.WLat = C.WLon = double.NaN;
-            desk.Data.Wx = null; app.Save();
+
         });
         for (int i = 0; i < onbQuickCities.Length; i++)
         {
@@ -283,7 +309,7 @@ sealed partial class Panel
             qx += Chip("onbqc" + i, cityLabel, picked ? Ico.Check : null, qx, qy, picked, () =>
             {
                 C.WLat = qc.lat; C.WLon = qc.lon; C.WCity = cityLabel;
-                desk.Data.Wx = null; app.Save(); desk.Data.WxAgain();
+
             });
         }
 
@@ -304,7 +330,7 @@ sealed partial class Panel
                 {
                     C.WLat = gc.Lat; C.WLon = gc.Lon; C.WCity = gc.Name;
                     wxCities = new(); text = ""; caret = 0; wxErr = "";
-                    desk.Data.Wx = null; app.Save(); desk.Data.WxAgain();
+
                 });
                 rx += w;
                 if (rx > cx + cw - 120) break;
@@ -312,24 +338,24 @@ sealed partial class Panel
         }
         else c.Text(T("Оберіть місто вище або знайдіть потрібне за назвою", "Pick a city above or search any location by name"), cx + 18, ry + 11, 11.5f, Theme.InkMuted, 1, 0, cw - 36);
 
-        c.Text(T("Автовизначення за IP вимкнено для приватності (опційно праворуч):", "IP auto-location stays off for privacy (optional opt-in on the right):"), cx + 18, wy + wh - 15, 11.5f, Theme.InkMuted, 1, 0, cw - 170);
+        c.Text(T("Визначення міста за IP звертається до зовнішньої служби", "IP location uses an external service"), cx + 18, wy + wh - 15, 11.5f, Theme.InkMuted, 1, 0, cw - 170);
         string ipLbl = C.IpGeoConsent ? T("IP-гео: увімк.", "IP geo: ON") : T("IP-гео: вимк.", "IP geo: OFF");
-        Chip("onbip", ipLbl, null, cx + cw - 144, wy + wh - 33, C.IpGeoConsent, () => { C.IpGeoConsent = !C.IpGeoConsent; app.Save(); });
+        Chip("onbip", ipLbl, null, cx + cw - 144, wy + wh - 33, C.IpGeoConsent, () => { C.IpGeoConsent = !C.IpGeoConsent; });
 
         // Section C: 2 clean side-by-side toggles (Autostart + Lite Glass)
         float swW = (cw - 14) / 2, sy1 = 490, sy2 = 490;
         Theme.Switch(c, ui, "onbauto", cx, 490, swW,
-            T("Запускати разом із Windows", OperatingSystem.IsWindows() ? "Start with Windows" : "Start with system"),
+            T("Запускати після входу", "Start at sign-in"),
             T("фоновий старт після входу в систему", "launch cleanly after sign-in"),
-            app.P.Autostart, () => { app.P.Autostart = !app.P.Autostart; if (View != null) View.Dirty = true; }, ref sy1);
+            startWithSystem, () => { startWithSystem = !startWithSystem; if (View != null) View.Dirty = true; }, ref sy1);
         Theme.Switch(c, ui, "onblite", cx + swW + 14, 490, swW,
             T("Легке скло (Lite Glass)", "Lite Glass mode"),
             T("без розмиття фону для макс. FPS", "skips backdrop blur for max speed"),
-            C.LiteGlass, () => { C.LiteGlass = !C.LiteGlass; app.Save(); }, ref sy2);
+            C.LiteGlass, () => { C.LiteGlass = !C.LiteGlass; }, ref sy2);
 
         // Footer bar
         c.Rect(cx, PH - 78, cw, 1, .5f, Theme.BorderHairline);
         Theme.Button(c, ui, "onbback", cx, PH - 60, 140, 40, T("← Назад", "← Back"), () => { onbStep = 1; if (View != null) View.Dirty = true; });
-        Theme.Button(c, ui, "onbgo", cx + cw - 206, PH - 60, 206, 40, T("Запустити Yamato", "Launch Yamato"), CompleteOnboarding, Ico.Check, primary: true);
+        Theme.Button(c, ui, "onbgo", cx + cw - 206, PH - 60, 206, 40, T("Застосувати", "Apply workspace"), CompleteOnboarding, Ico.Check, primary: true);
     }
 }

@@ -223,7 +223,8 @@ sealed partial class Desk
         bool pcBig = false;
         if (!C.CleanDesktop || editMode) foreach (Place p in C.Places) { if (p.Stk != null) keys.UnionWith(p.Stk); else keys.Add(p.Key); if (p.Shown == "pc" && p.W >= 3) pcBig = true; }
         Data.PcDetailNeed = keys.Contains("pc") && (pcBig || peek?.Shown == "pc");
-        if (Shell.IsQuickOpen) keys.Add("now");
+        if (Shell.IsQuickOpen) { keys.Add("now"); keys.Add("pc"); }
+        if (Shell.IsQuickOpen) Shell.Center.Dirty = true;
         Data.Need(keys); App.Own.Pause(App.BgPaused || !App.Views.Exists(v => !v.Covered));
         if (C.CleanDesktop && !editMode)
         {

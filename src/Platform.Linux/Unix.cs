@@ -70,7 +70,7 @@ abstract unsafe class Unix : Platform
     protected void Drain() { while (cmds.TryDequeue(out string c)) Command(c); while (queue.TryDequeue(out var q)) Input(q.v, q.e, q.x, q.y, q.n); }
     protected void OpenWake() { if (wakeFd < 0) wakeFd = Lx.eventfd(0, 0x800 | 0x80000); }   // non-blocking, closed on exec
 
-    public override string DataDir { get { string x = Environment.GetEnvironmentVariable("XDG_DATA_HOME"); return Path.Combine(string.IsNullOrEmpty(x) ? Path.Combine(Lx.Home, ".local", "share") : x, "YamatoDesktop"); } }   // the same folder the Linux scripts use
+    public override string DataDir { get { if (TestDirectory != null) return TestDirectory; string x = Environment.GetEnvironmentVariable("XDG_DATA_HOME"); return Path.Combine(string.IsNullOrEmpty(x) ? Path.Combine(Lx.Home, ".local", "share") : x, "YamatoDesktop"); } }   // the same folder the Linux scripts use
     public override void OpenUrl(string s) => Lx.Spawn("xdg-open", s);
 
     /* ------------------------------------------------ fonts: what fontconfig chooses, only TrueType outlines (the reader takes no CFF) ------------------------------------------------ */

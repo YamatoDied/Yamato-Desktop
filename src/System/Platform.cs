@@ -50,6 +50,8 @@ abstract class Platform
     public virtual bool Pointer(out int x, out int y) { x = y = 0; return false; }
     public virtual bool Single(string cmd) => true;                     // false: the program already runs, it got the command
     public abstract string[] Fonts(out List<string> spare);             // light, regular, semibold, bold
+    protected string TestDirectory { get; private set; }
+    public void IsolateTests() => TestDirectory = System.IO.Directory.CreateTempSubdirectory("Yamato-preview-").FullName;
     public abstract string DataDir { get; }
     public abstract void OpenUrl(string s);
     public virtual bool Autostart { get => false; set { } }

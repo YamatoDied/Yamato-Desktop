@@ -40,13 +40,15 @@ sealed class Profiles
     {
         p.Scene = C.Scene; p.Own = C.Own; p.Fit = C.Fit; p.Pal = C.Palette; p.C1 = C.C1; p.C2 = C.C2; p.Glow = C.Glow; p.Style = C.Style; p.Dim = C.Dim;
         p.ClockLook = C.ClockLook; p.Zoom = C.Zoom; p.Titles = C.Titles; p.VizStyle = C.VizStyle; p.VizPos = C.VizPos; p.VizCol = C.VizCol; p.VizH = C.VizH; p.VizMirror = C.VizMirror; p.Rich = true;
+        p.PcDetail = C.PcDetail;
         p.Places = C.Places.ConvertAll(x => x.Copy());
     }
     void Load(Prof p)
     {
-        C.Scene = p.Scene == "own" && p.Own != "" ? "own" : Scenes.Find(p.Scene).Key; C.Own = p.Own; C.Fit = p.Fit; C.Palette = p.Pal; C.C1 = p.C1; C.C2 = p.C2; C.Glow = p.Glow; C.Style = p.Style; C.Dim = p.Dim;
+        C.Scene = Config.Wallpaper(p.Scene); C.Own = p.Own; C.Fit = p.Fit; C.Palette = p.Pal; C.C1 = p.C1; C.C2 = p.C2; C.Glow = p.Glow; C.Style = p.Style; C.Dim = p.Dim;
         // what a profile also keeps since 2.2 (an older profile, Rich = false, leaves these as they are)
         if (p.ClockLook >= 0) C.ClockLook = p.ClockLook; if (p.Zoom >= 0) C.Zoom = p.Zoom; if (p.VizStyle >= 0) C.VizStyle = p.VizStyle; if (p.VizPos >= 0) C.VizPos = p.VizPos; if (p.VizCol >= 0) C.VizCol = p.VizCol; if (p.VizH >= 0) C.VizH = p.VizH;
+        if (p.PcDetail >= 0) C.PcDetail = p.PcDetail;
         if (p.Rich) { C.Titles = p.Titles; C.VizMirror = p.VizMirror; }
         C.Places.Clear(); C.Places.AddRange(p.Places.ConvertAll(x => x.Copy()));
     }
@@ -73,7 +75,7 @@ sealed class Profiles
     public Prof Duplicate(Prof src)
     {
         if (src == null) return null;
-        if (src == Cur) Snap(src);
+        if (src == Cur && !src.Lock) Snap(src);
         string baseName = src.Name + L(" (копія)", " (copy)");
         string name = baseName; int n = 2;
         while (C.Profs.Exists(x => x.Name == name)) name = $"{baseName} {n++}";
@@ -82,7 +84,7 @@ sealed class Profiles
             Id = NewId(), Name = name, Ico = src.Ico, Tp = "",
             Scene = src.Scene, Own = src.Own, Fit = src.Fit, Pal = src.Pal,
             C1 = src.C1, C2 = src.C2, Glow = src.Glow, Style = src.Style, Dim = src.Dim,
-            Game = src.Game, Lock = src.Lock,
+            Game = src.Game, Lock = src.Lock, PcDetail = src.PcDetail,
             ClockLook = src.ClockLook, Zoom = src.Zoom, VizStyle = src.VizStyle, VizPos = src.VizPos, VizCol = src.VizCol, VizH = src.VizH, Titles = src.Titles, VizMirror = src.VizMirror, Rich = src.Rich,
             Places = src.Places.ConvertAll(x => x.Copy())
         };
@@ -107,16 +109,25 @@ sealed class Profiles
     }
     /// <summary>a ready set from the settings, the Command Palette or the Quick Panel: its set (profile) is switched on, made the first time.
     /// The desktop of now is kept ("My desktop" or its own set) and the change can be taken back with "Undo"</summary>
-    public Prof ApplySet(string id)
+    public Prof ApplySet(string id, bool separate = false)
     {
         SetDef s = SetOf(id); if (s == null) return null;
-        Prof ex = C.Profs.Find(p => p.Tp == id); if (ex != null && ex == Cur) return ex;
+        Prof previous = C.Profs.Find(p => p.Tp == id);
+        Prof ex = separate ? null : previous; if (ex != null && ex == Cur) return ex;
         desk.Remember("Набір: " + s.Ua, "Set: " + s.En);
         if (ex != null) { Go(ex); return ex; }
         Home();
         var n = new Prof { Id = NewId(), Name = C.En ? s.En : s.Ua, Ico = s.Ico, Tp = s.Id, Scene = s.Scene, Pal = s.Pal, Dim = s.Dim, Style = 0, Game = s.Game, C1 = C.C1, C2 = C.C2, Glow = C.Glow,
             ClockLook = s.Clock, VizStyle = s.Viz, Titles = C.Titles, VizMirror = C.VizMirror, Rich = true, Places = desk.Lay(s.Wid) };
-        C.Profs.Add(n); if (s.Pc >= 0) C.PcDetail = s.Pc; Go(n); return n;
+        if (previous != null)
+        {
+            n.Tp = "";
+            string label = n.Name; int number = 2;
+            while (C.Profs.Exists(p => p.Name == n.Name)) n.Name = label + " " + number++;
+            if (n.Game && C.Profs.Exists(p => p.Game)) n.Game = false;
+        }
+        n.PcDetail = s.Pc;
+        C.Profs.Add(n); Go(n); return n;
     }
     /// <summary>the desktop kept by Desk.Remember comes back</summary>
     public void Restore(Prof p) => Load(p);

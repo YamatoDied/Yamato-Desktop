@@ -25,6 +25,7 @@ sealed unsafe class App
 
     public bool Start(bool hidden)
     {
+        if (hidden) P.IsolateTests();
         if (!string.IsNullOrEmpty(LogDir)) Log.Open(LogDir);
         else if (!hidden) Log.Open(P.DataDir);
         if (SafeMode) Log.Add(AutoSafe ? "Safe Mode enabled automatically after repeated startup crashes" : "Safe Mode enabled (--safe)");
@@ -33,7 +34,7 @@ sealed unsafe class App
         Post.Init(); Canvas.Init(); C.Load(P.DataDir); Usage.Use(P.DataDir); AppUse.Load(P.DataDir); Font = new Atlas(P.Fonts(out List<string> spare), spare, OperatingSystem.IsWindows() ? Atlas.FindMono(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "Fonts")) : null); Font.Init();
         Own = new Picture(); Desk = new Desk(this); P.Input = Desk.Input; P.Hit = Desk.Hit; P.Command = Desk.Command; if (OperatingSystem.IsWindows() && P is Win w) { w.Word = C.T; w.IsOn = id => Commands.IsOn(Desk, id); }
         if (SafeMode) P.Tasks()?.Restore();
-        P.SetHotkeys(C.WinKeyOptIn, C.AltSpaceOptIn, C.PaletteHotkey, C.QuickPanelHotkey);
+        if (!hidden) P.SetHotkeys(C.WinKeyOptIn, C.AltSpaceOptIn, C.PaletteHotkey, C.QuickPanelHotkey);
         // Перший запуск проходить без примусового автостарту — користувач обирає в Onboarding.
         return true;
     }
@@ -53,7 +54,7 @@ sealed unsafe class App
     public void Run()
     {
         Monitors();
-        if (!C.Onboarded && !SafeMode && !Report && !NoSave) { Desk.Panel.StartOnboarding(true); Desk.Panel.Show(); }
+        if (!C.Onboarded && !C.ReadFailedWithoutBackup && !C.NewerFormat && !SafeMode && !Report && !NoSave) { Desk.Panel.StartOnboarding(true); Desk.Panel.Show(); }
         while (!P.Quit)
         {
             double now = Now, next = now + .5;
@@ -66,7 +67,13 @@ sealed unsafe class App
             if (wasPaused) { wasPaused = false; lastStep = now; Desk.Data.SetPaused(false); Changed(); }
             if (P.NeedsReset) { P.AcknowledgeReset(); Monitors(); }
             if (now - checkAt > .5) { checkAt = now; Battery = P.OnBattery; if (P.Check(Views)) Monitors(); Desk.Tick(); bool g = P.FullFront(); if (g != Game) { Game = g; Log.Add(g ? "a fullscreen program in front: the other monitors 30 FPS" : "no fullscreen program in front"); } }
-            if (saveAt > 0 && now > saveAt) { saveAt = 0; C.Save(); }
+            if (saveAt > 0 && now > saveAt)
+            {
+                bool failed = C.WriteFailed;
+                C.Save();
+                saveAt = C.WriteFailed ? now + 5 : 0;
+                if (failed != C.WriteFailed) { if (!failed) Desk.ShowTip(C.T("Не вдалося зберегти зміни. Повтор через 5 с", "Save failed. Retrying in 5s")); Changed(); }
+            }
             float dt = (float)Math.Min(.1, now - lastStep); lastStep = now; Scenes.Reacts = C.WallMusic; Music.Step(dt); Desk.Step(dt);
             all.Clear(); all.AddRange(Views); if (Desk.Panel.View != null) all.Add(Desk.Panel.View); Desk.Shell.Add(all);
             foreach (View v in all)
