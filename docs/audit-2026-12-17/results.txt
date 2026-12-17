@@ -1,0 +1,78 @@
+Yamato Desktop | 29fb686 | 2026-12-17 | Windows x64 | .NET SDK 10.0.301
+Run.ps1 -GL -Video   (expected exit 1 on audited revision)
+
+T01 FAIL photo after reload: scene=glass, path retained=True, fit=1
+T02 FAIL future schema after two saves: v=7, key in main=False, in .bak=False
+T03 PASS recovery without pressing OK preserves the valid backup
+T04 FAIL undo reset: scene=ocean, fps=240, lite=False, city='', key=Ctrl+Alt+Y, monitors=0
+T05 FAIL undo game set: PcDetail 0 -> 2
+T06 FAIL duplicate current locked set: source ocean -> waves
+T07 FAIL onboarding Games: scene=synth, profiles with Game rule=0
+T08 FAIL custom GLSL name in exported report=True
+T09 FAIL synthetic media path in crash report=True
+T10 FAIL fullscreen background target on 144 Hz: static=30, animation=60
+T11 FAIL device-loss flag: NeedsReset=True, still pending before Win.Check=False
+T12 FAIL recovery + OK: valid main=True, backup='{broken'
+T13 FAIL repeat wizard -> Minimal -> Skip: scene=ridges, note widget=False, undo=False
+T14 FAIL refresh: old textures alive=21/21, cached=0, glErr=0
+T15 FAIL Quick Panel CPU 10% vs 37%: identical readout pixels=True, glErr=0
+T17 FAIL after switching from MP4 to glass, decoded another frame=True
+T16 FAIL calculator 1/100000000000 -> 0
+Checks=17, passed=1, failed=16
+
+Offscreen checks on isolated data | --desk
+button audit: 284 clicked, 0 dead (skipped: system / network / dialogs)
+gl error 0, layout problems 0
+
+--bench
+Yamato Desktop 2.1.0 Benchmark (Full Graphite)
+Renderer: NVIDIA GeForce RTX 3050 Laptop GPU/PCIe/SSE2
+1. Clean desktop (1080p, clock)              avg   1,29 ms  p95   1,93 ms  glErr 0
+2. Typical desktop (1080p, Balance 5)        avg   1,22 ms  p95   1,90 ms  glErr 0
+3. Control Center (QuickPanel + 1080p)       avg   1,43 ms  p95   2,08 ms  glErr 0
+4. Dual monitor (1080p@60 + 1080p@144)       avg   1,62 ms  p95   2,56 ms  glErr 0
+5. 4K HiDPI (3840x2160 @ 200% DPI)           avg   1,60 ms  p95   2,09 ms  glErr 0
+6. Covered desktop (idle skip)                skip=True  fps=60
+7. Fullscreen game cap (other monitor)        effectiveFps=30 Hzcap=60
+8. Battery Eco (unplugged)                    effectiveFps=30 eco=True
+9. 400-frame soak (0,5 s)               f50=216/108(h0) -> f200=198/108(h0) -> f400=195/105(h0) MB; steady f200->400=-3/-3(h0) MB  glErr 0
+OK
+
+--bench --lite
+Yamato Desktop 2.1.0 Benchmark (Lite Glass)
+Renderer: NVIDIA GeForce RTX 3050 Laptop GPU/PCIe/SSE2
+1. Clean desktop (1080p, clock)              avg   0,94 ms  p95   1,33 ms  glErr 0
+2. Typical desktop (1080p, Balance 5)        avg   0,88 ms  p95   1,23 ms  glErr 0
+3. Control Center (QuickPanel + 1080p)       avg   1,21 ms  p95   2,20 ms  glErr 0
+4. Dual monitor (1080p@60 + 1080p@144)       avg   1,32 ms  p95   1,84 ms  glErr 0
+5. 4K HiDPI (3840x2160 @ 200% DPI)           avg   1,17 ms  p95   1,56 ms  glErr 0
+6. Covered desktop (idle skip)                skip=True  fps=60
+7. Fullscreen game cap (other monitor)        effectiveFps=30 Hzcap=60
+8. Battery Eco (unplugged)                    effectiveFps=30 eco=True
+9. 400-frame soak (0,5 s)               f50=205/97(h0) -> f200=204/98(h0) -> f400=186/96(h0) MB; steady f200->400=-18/-2(h0) MB  glErr 0
+OK
+
+--shot
+NVIDIA Corporation | NVIDIA GeForce RTX 3050 Laptop GPU/PCIe/SSE2 | 3.3.0 NVIDIA 621.40
+glass        0,91 ms  error 0  native
+aurora       1,84 ms  error 0  native
+silk         0,77 ms  error 0  native
+waves        0,86 ms  error 0  native
+ocean        0,75 ms  error 0  native
+dunes        1,27 ms  error 0  native
+nebula       2,99 ms  error 0  native
+blackhole    2,48 ms  error 0  native
+blaze        2,41 ms  error 0  native
+liquid       1,22 ms  error 0  native
+rain         2,00 ms  error 0  native
+bokeh        4,08 ms  error 0  native
+synth        0,59 ms  error 0  native
+lava         0,69 ms  error 0  native
+dots         0,32 ms  error 0  native
+mesh         0,56 ms  error 0  native
+eq           0,38 ms  error 0  native
+ridges       1,34 ms  error 0  native
+clouds       0,59 ms  error 0  native
+warp         0,83 ms  error 0  native
+crystal      0,90 ms  error 0  native
+OK
