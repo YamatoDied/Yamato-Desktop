@@ -24,7 +24,7 @@ static class Commands
             shUa: "Далі", shEn: "Next"),
         D("pausebg", "Пауза живого фону", "Pause live background", "Заощадити ресурси відеокарти", "Lower the GPU load of the wallpaper", Ico.Pause, "pause resume wallpaper gpu пауза фон відеокарта", keep: true,
             onUa: "Відновити живий фон", onEn: "Resume live background", shUa: "Пауза фону", shEn: "Pause", onShUa: "Старт фону", onShEn: "Resume", onIco: Ico.Play),
-        D("autohold", "Утримати поточний набір", "Hold the current set", "Автоперемикання за грою чи програмою стане на паузу", "Switching by game or program pauses", Ico.User, "auto hold profile set утримати набір профіль автоперемикання", keep: true, ext: false,
+        D("autohold", "Утримати поточний стіл", "Hold the current desktop", "Автоперемикання за грою чи програмою стане на паузу", "Switching by game or program pauses", Ico.User, "auto hold profile set утримати набір профіль автоперемикання", keep: true, ext: false,
             onUa: "Увімкнути автоперемикання", onEn: "Resume auto switching"),
         D("quickpanel", "Центр керування", "Control Center", "Набори, медіа, звук і швидкі дії", "Sets, media, sound and quick actions", Ico.Sliders, "quick panel control center швидкі центр керування", keep: true),
         D("palette", "Палітра команд", "Command Palette", "Пошук програм, файлів, команд і калькулятор", "Search apps, files, commands and calculate", Ico.Search, "palette search command палітра пошук"),

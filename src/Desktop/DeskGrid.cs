@@ -72,6 +72,7 @@ sealed partial class Desk
     }
     void First()
     {
+        C.ClockLook = Profiles.Sets[0].Clock;
         C.Places.AddRange(Lay(Profiles.Sets[0].Wid));
         App.Save();
     }
@@ -117,8 +118,13 @@ sealed partial class Desk
         {
             if (Seat(slot, slot.w, slot.h)) continue;
             var sizes = Widget.Get(slot.k).Sizes;
-            for (int area = slot.w * slot.h - 1; area > 0; area--)
-                if (Array.Exists(sizes, s => s.w * s.h == area && s.w <= slot.w && s.h <= slot.h && Seat(slot, s.w, s.h))) break;
+            bool placed = false;
+            for (int area = slot.w * slot.h - 1; area > 0 && !placed; area--)
+                foreach (var s in sizes)
+                {
+                    if (s.w * s.h != area || s.w > slot.w || s.h > slot.h) continue;
+                    if (Seat(slot, s.w, s.h)) { placed = true; break; }
+                }
         }
         if (result.Count < slots.Length && g.Nx * g.Ny >= slots.Length + 1)
         {

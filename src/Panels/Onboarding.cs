@@ -20,7 +20,7 @@ sealed partial class Panel
         ? T("Ctrl+Alt+E — редагувати стіл · ", "Ctrl+Alt+E — edit desktop · ") + C.PaletteHotkey + T(" — палітра команд", " — command palette")
         : T("Змінюйте шпалери й віджети в налаштуваннях Yamato", "Manage wallpapers and widgets in Yamato settings");
 
-    static readonly string[] onbWalls = { "glass", "aurora", "waves", "rain" };
+    static readonly string[] onbWalls = { "glass", "aurora", "ridges", "synth" };
 
     public int OnboardStep => onbStep;
     public int OnboardPreset => onbPreset;
@@ -71,7 +71,7 @@ sealed partial class Panel
         Config chosen = draft;
         if (chosen == null) return;
         DiscardDraft();
-        var set = desk.Prof.ApplySet(Profiles.Sets[onbPreset].Id, separate: true);
+        var set = desk.Prof.ApplySet(Profiles.Sets[onbPreset].Id, separate: true, english: chosen.En);
         C.En = chosen.En;
         C.WCity = chosen.WCity; C.WLat = chosen.WLat; C.WLon = chosen.WLon;
         C.IpGeoConsent = chosen.IpGeoConsent;

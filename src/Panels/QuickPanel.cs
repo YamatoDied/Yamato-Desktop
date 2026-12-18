@@ -147,7 +147,8 @@ sealed class QuickPanel
 
     void DrawProfiles(Canvas c, Ui ui, float ix, float y, float iw)
     {
-        c.Text(L("НАБОРИ", "SETS"), ix, y + 10, 10, Theme.InkMuted, Theme.MonoBoldW, 0, iw - 90, 0.8f);
+        float browse = ui.Button(c, "qpPresets", ix, y - 7, 135, 25, () => { shell.CloseCenter(); desk.Panel.Show("presets"); });
+        c.Text(L("УСІ ПРЕСЕТИ →", "ALL PRESETS →"), ix, y + 10, 11, browse > 0 ? Theme.InkPrimary : Theme.AccentCyan, 2, 0, iw - 110, .65f);
         if (desk.Prof.AutoHold || desk.Prof.LastAuto)
         {
             string tag = desk.Prof.AutoHold ? L("авто на паузі", "auto held") : L("авто-правило", "auto rule");

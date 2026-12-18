@@ -86,11 +86,11 @@ sealed partial class Panel
             c.Text(T("Спочатку збережіть робочий стіл", "Save a workspace first"), X0, y + 22, 19, Theme.InkPrimary, 2);
             c.Text(T("Кожен стіл зберігає фон, віджети й режим графіки.", "Each desktop keeps your wallpaper, widgets and graphics mode."),
                 X0, y + 52, 14, Theme.InkSecondary, 1);
-            Theme.Button(c, ui, "ruleCreate", X0, y + 76, 218, 40, T("Створити набір", "Create a set"), () => ruleId = pf.Add().Id, Ico.Plus, primary: true);
+            Theme.Button(c, ui, "ruleCreate", X0, y + 76, 218, 40, T("Зберегти стіл", "Save desktop"), () => ruleId = pf.Add().Id, Ico.Plus, primary: true);
             return y + 140;
         }
         y += 14;
-        Head(T("ЯКИЙ НАБІР УВІМКНУТИ", "WORKSPACE TO ACTIVATE"), ref y);
+        Head(T("ЯКИЙ СТІЛ УВІМКНУТИ", "WORKSPACE TO ACTIVATE"), ref y);
         Prof p = pf.Find(ruleId) ?? pf.Cur ?? C.Profs[0];
         float x = X0;
         foreach (var item in C.Profs)

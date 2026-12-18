@@ -11,8 +11,8 @@ sealed partial class Clock : Widget
     /// <summary>the size is worked out from the widest time of this shape ("12:34" -> "00:00"), so it does not grow and shrink with the time</summary>
     static string Wide(string s) => new string(Array.ConvertAll(s.ToCharArray(), ch => char.IsDigit(ch) ? '0' : ch));
     /* ------------------------------------------------ the designs of the big clock (Config.ClockLook; 0 = as the widget style). Only append: the number is saved ------------------------------------------------ */
-    public static readonly string[] LookUa = { "Як стиль віджетів", "Рідке скло", "Тонкий", "Стовпчиком", "Перекидний", "Неон", "Табло", "Крапки", "Збоку", "Словами", "Орбіта", "Меридіан", "Редакція", "Вокзал", "Панорама", "Вежа", "Дует", "Дихання" };
-    public static readonly string[] LookEn = { "As the widget style", "Liquid glass", "Thin", "Stacked", "Flip", "Neon", "LCD", "Dots", "Side", "In words", "Orbit", "Meridian", "Editorial", "Station", "Panorama", "Tower", "Duet", "Breath" };
+    public static readonly string[] LookUa = { "Горизонт", "Рідке скло", "Тонкий", "Стовпчиком", "Перекидний", "Неон", "Табло", "Крапки", "Збоку", "Словами", "Орбіта", "Меридіан", "Редакція", "Вокзал", "Панорама", "Вежа", "Дует", "Дихання" };
+    public static readonly string[] LookEn = { "Horizon", "Liquid glass", "Thin", "Stacked", "Flip", "Neon", "LCD", "Dots", "Side", "In words", "Orbit", "Meridian", "Editorial", "Station", "Panorama", "Tower", "Duet", "Breath" };
     /// <summary>the order in the settings: the best looking first</summary>
     public static readonly int[] LookOrder = { 11, 14, 10, 13, 12, 17, 15, 16, 0, 1, 2, 3, 8, 4, 5, 7, 6, 9 };
     public static int Force = -1;   // the settings draw every design in a small preview

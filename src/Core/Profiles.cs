@@ -36,7 +36,7 @@ sealed class Profiles
             "monitor", "blackhole", "scene", 15, 6, 0, false, 2,
             [new("clock",4,1,.5f,1,-2,-1), new("pc",4,2,.5f,1,2), new("act",2,1,.5f,1,-3), new("bat",2,1,.5f,1,-1)]),
         new("night", "Ніч", "Night", "Приглушене місячне світло й таймер для читання", "A quiet reading timer in the moonlight",
-            "calm", "lunar", "mono", 28, 2, 0, false, -1, [new("clock",4,1,.5f,.1f), new("timer",1,1,.5f,.88f)]),
+            "calm", "lunar", "mono", 28, 2, 0, false, -1, [new("clock",4,1,.72f,.18f), new("timer",1,1,.5f,.88f)]),
         new("cinema", "Кіно", "Cinema", "Панорама без віджетів у легкому режимі, 30 FPS", "An uninterrupted panorama in Lite at 30 FPS",
             "cinema", "local", "mono", 5, 0, 0, false, -1, []),
         new("battery", "Економія", "Battery saver", "Час і заряд в одному рядку. Легкий режим, 30 FPS", "Time and charge in one row. Lite at 30 FPS",
@@ -135,7 +135,7 @@ sealed class Profiles
     public Prof Add()
     {
         Prof before = Home(); if (!before.Lock) Snap(before);
-        int n = C.Profs.Count + 1; string name; do name = L("Набір ", "Set ") + n++; while (C.Profs.Exists(x => x.Name == name));
+        int n = C.Profs.Count + 1; string name; do name = L("Стіл ", "Desktop ") + n++; while (C.Profs.Exists(x => x.Name == name));
         var p = new Prof { Id = NewId(), Name = name, Ico = "home" }; Snap(p); C.Profs.Add(p); C.ProfCur = p.Id; C.ProfBack = ""; app.Save(); return p;
     }
     /// <summary>put a ready set straight onto the desktop of now (the first run, the reset): no new profile</summary>
@@ -150,7 +150,7 @@ sealed class Profiles
     {
         if (p == null) return false;
         if (p == Cur) { p = new Prof(); Snap(p); }
-        if (p.Scene != s.Scene || p.Pal != s.Pal || p.Dim != s.Dim || p.ClockLook != s.Clock || p.VizStyle != s.Viz
+        if (p.Scene != s.Scene || p.Pal != s.Pal || p.Zoom >= 0 && C.Zoom != p.Zoom || p.Dim != s.Dim || p.ClockLook != s.Clock || p.VizStyle != s.Viz
             || p.Style != 0 || p.Hidden != (s.Id == "cinema") || p.Screens.Count != 0 || s.Pc >= 0 && p.PcDetail != s.Pc
             || s.Id is "battery" or "cinema" && (p.FrameLimit != 30 || !p.Lite) || s.Id == "battery" && !p.SaveBattery) return false;
         var layout = desk.Lay(s.Wid);
@@ -171,23 +171,23 @@ sealed class Profiles
     }
     /// <summary>a ready set from the settings, the Command Palette or the Quick Panel: its set (profile) is switched on, made the first time.
     /// The desktop of now is kept ("My desktop" or its own set) and the change can be taken back with "Undo"</summary>
-    public Prof ApplySet(string id, bool separate = false)
+    public Prof ApplySet(string id, bool separate = false, bool? english = null)
     {
         SetDef s = SetOf(id); if (s == null) return null;
         Prof previous = C.Profs.Find(p => p.Tp == id);
         Prof ex = separate ? null : previous; if (ex != null && ex == Cur) return ex;
-        desk.Remember("Набір: " + s.Ua, "Set: " + s.En);
+        desk.Remember("Пресет «" + s.Ua + "»", "Preset · " + s.En);
         if (ex != null) { Go(ex); return ex; }
         Home();
-        var n = new Prof { Id = NewId(), Name = C.En ? s.En : s.Ua, Ico = s.Ico, Tp = s.Id, Scene = s.Scene, Pal = s.Pal, Dim = s.Dim, Style = 0, Game = s.Game, C1 = C.C1, C2 = C.C2, Glow = C.Glow,
+        var n = new Prof { Id = NewId(), Name = (english ?? C.En) ? s.En : s.Ua, Ico = s.Ico, Tp = s.Id, Scene = s.Scene, Pal = s.Pal, Dim = s.Dim, Style = 0, Game = s.Game, C1 = C.C1, C2 = C.C2, Glow = C.Glow,
             ClockLook = s.Clock, VizStyle = s.Viz, Titles = C.Titles, VizMirror = C.VizMirror, Rich = true, Zoom = C.Zoom, Places = desk.Lay(s.Wid) };
         if (previous != null)
         {
             n.Tp = "";
-            string label = n.Name; int number = 2;
-            while (C.Profs.Exists(p => p.Name == n.Name)) n.Name = label + " " + number++;
             if (n.Game && C.Profs.Exists(p => p.Game)) n.Game = false;
         }
+        string label = n.Name; int number = 2;
+        while (C.Profs.Exists(p => p.Name == n.Name)) n.Name = label + " " + number++;
         n.PcDetail = s.Pc;
         n.FrameLimit = id is "battery" or "cinema" ? 30 : C.Fps;
         n.Lite = id is "battery" or "cinema" || C.LiteGlass;
@@ -200,7 +200,7 @@ sealed class Profiles
     public void Restore(Prof p) => Load(p);
     public void Remove(Prof p)
     {
-        desk.Remember("Набір видалено: " + p.Name, "Set deleted: " + p.Name);
+        desk.Remember("Видалено стіл «" + p.Name + "»", "Desktop deleted · " + p.Name);
         C.Profs.Remove(p); if (C.ProfCur == p.Id) C.ProfCur = ""; if (C.ProfBack == p.Id) C.ProfBack = ""; if (hot == p.Id) hot = ""; app.Save();
     }    /// <summary>what the switch of a profile says under its name</summary>
     public string Note(Prof p) => p.Id == C.ProfCur ? L("Увімкнено", "On") : p.Apps.Count > 0 ? L("Разом із ", "With ") + p.Apps[0].name + (p.Apps.Count > 1 ? " +" + (p.Apps.Count - 1) : "") : p.Game ? L("Разом із грою", "With a game") : L("Натисни, щоб увімкнути", "Click to switch on");
@@ -242,14 +242,14 @@ sealed class Profiles
                 ? (LastAuto ? L("Авто · активний", "Auto · active") : L("Активний", "Active"))
                 : p.Apps.Count > 0 ? L("Авто: ", "Auto: ") + p.Apps[0].name
                 : p.Game ? L("Авто · гра", "Auto · game")
-                : p.Trigger > 0 ? RuleName(p.Trigger) : L("Мій набір", "My set");
+                : p.Trigger > 0 ? RuleName(p.Trigger) : L("Мій стіл", "My desktop");
             list.Add(new QuickItem(p, p.Tp, p.Name, sub, IcoOf(p.Ico), active, autoRule));
         }
         foreach (SetDef s in Sets)
         {
             if (list.Count >= limit) break;
             if (usedTpl.Contains(s.Id)) continue;
-            string sub = s.Game ? L("Набір · авто з грою", "Set · auto with a game") : L("Готовий набір", "Ready set");
+            string sub = s.Game ? L("Пресет · авто з грою", "Preset · auto with a game") : L("Готовий пресет", "Desktop preset");
             list.Add(new QuickItem(null, s.Id, C.En ? s.En : s.Ua, sub, IcoOf(s.Ico), false, s.Game));
         }
         return list;

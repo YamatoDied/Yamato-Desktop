@@ -254,7 +254,8 @@ static unsafe partial class Test
         Ok2(PressControl("homeSaver") && app.Saver.Active && PressControl("homeSaver") && !app.Saver.Active,
             "Overview power saver applies and restores", ref bad);
         app.Desk.Panel.Test("presets");
-        Ok2(PressControl("preset_kyoto") && c.Snapshot().ToJsonString() == beforeSetup
+        Ok2(PressControl("preset_kyoto") && PressControl("presetNext") && PressControl("presetPrevious")
+            && c.Snapshot().ToJsonString() == beforeSetup
             && PressControl("presetApply") && c.Scene == "torii" && c.ClockLook == 11 && c.Places.Count == 2
             && PressControl("pundo") && c.Snapshot().ToJsonString() == beforeSetup, "Preview is inert, Apply and Undo restore exact desktop via UI", ref bad);
         app.Desk.ForgetUndo();
@@ -938,6 +939,9 @@ static unsafe partial class Test
         Check(faces.Count == 18 && Clock.LookEn.Length == faces.Count && Clock.LookUa.Length == faces.Count &&
               Array.TrueForAll(Clock.LookOrder, i => i >= 0 && i < faces.Count), "18 localized clock designs with distinct IDs");
         Check(panel.SearchSettings("пресет").Exists(h => h.Page == "presets"), "Search opens Presets directly");
+        Check(panel.SearchSettings("Кіото").Exists(h => h.Key == "kyoto") && panel.SearchSettings("Orbit").Exists(h => h.Key == "orbit")
+            && new HashSet<string>(Panel.Featured).Count == Profiles.Sets.Length
+            && Array.TrueForAll(Profiles.Sets, item => Array.IndexOf(Panel.Featured, item.Id) >= 0), "Every preset is in the gallery and searchable in both languages");
         var compositions = new HashSet<string>();
         bool validLayouts = true;
         foreach (var (w, h, scale) in new[] { (1920,1080,1f), (1366,768,1f), (1920,1080,1.5f),

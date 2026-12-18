@@ -238,11 +238,17 @@ sealed partial class Desk
     public readonly int[] Seen = new int[9];   // the report: mouse events the widgets got, by kind (Ev)
     public void Step(float dt) { foreach (View v in App.Views) v.Ui?.Step(dt); Panel.View?.Ui?.Step(dt); Shell.Center?.Ui?.Step(dt); Shell.Step(dt); }
     int sec = -1; readonly HashSet<string> keys = new();
+    long lastPreviewTick;
     /// <summary>twice a second: what the widgets show may have changed</summary>
     public void Tick()
     {
         if (redo != null && !CanRedo) { redo = null; App.Changed(); }
         if (Panel.View != null && Panel.Page is ("power" or "home")) Panel.View.Dirty = true;
+        if (Panel.View != null && Panel.Page is ("presets" or "clock" or "onboard"))
+        {
+            long tick = DateTime.Now.Ticks / (C.Sec ? TimeSpan.TicksPerSecond : TimeSpan.TicksPerMinute);
+            if (lastPreviewTick != tick) { lastPreviewTick = tick; Panel.View.Dirty = true; }
+        }
         if (App.Saver.Poll()) App.Changed();
         Panel.Tick(); Shell.Tick(); Prof.Tick(); RotateScene(); keys.Clear();
         if (!C.TipDrag && C.Onboarded && App.Now > 5 && C.Places.Count > 0 && Panel.View == null && !C.CleanDesktop && App.Views.Count > 0) { C.TipDrag = true; App.Save(); ShowTip(C.T("Наведи курсор на віджет — з'явиться панель: перемістити, налаштування, розмір, прибрати. Ctrl+Alt+E — редагувати весь стіл", "Hover a widget for its bar: move, settings, size, remove. Ctrl+Alt+E edits the whole desktop"), 10); }

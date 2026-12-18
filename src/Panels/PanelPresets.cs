@@ -8,7 +8,7 @@ sealed partial class Panel
     string presetId = "", detailScene = "";
     float presetScroll;
     int presetFilter;
-    static readonly string[] featured = { "kyoto", "orbit", "studio", "loft", "forest", "cabin", "music", "focus", "minimal", "game", "daily", "night", "monitor", "battery", "cinema" };
+    internal static readonly string[] Featured = { "kyoto", "orbit", "studio", "loft", "forest", "cabin", "music", "focus", "minimal", "game", "daily", "night", "monitor", "battery", "cinema" };
     static int Collection(string id) => id switch
     {
         "kyoto" or "minimal" or "night" or "forest" or "cinema" => 1,
@@ -23,6 +23,19 @@ sealed partial class Panel
         if (View != null) View.Dirty = true;
     }
 
+    void BrowsePresets(int delta)
+    {
+        int i = Array.IndexOf(Featured, presetId);
+        for (int step = 0; step < Featured.Length; step++)
+        {
+            i = (i + delta + Featured.Length) % Featured.Length;
+            if (presetFilter != 0 && Collection(Featured[i]) != presetFilter) continue;
+            presetId = Featured[i]; scroll = scrollTo = 0;
+            if (View != null) View.Dirty = true;
+            break;
+        }
+    }
+
     void BackToPresets()
     {
         presetId = ""; scroll = scrollTo = presetScroll; focusId = "";
@@ -35,7 +48,7 @@ sealed partial class Panel
         bool made = false;
         float y = 74 - scroll, x = X0;
         if (Profiles.SetOf(presetId) is Profiles.SetDef selected) return PresetDetails(selected, y, ref made);
-        string[] groups = { T("Усі", "All") + " " + featured.Length, T("Спокій", "Calm"), T("Робота", "Work"), T("Дозвілля", "Play") };
+        string[] groups = { T("Усі", "All") + " " + Featured.Length, T("Спокій", "Calm"), T("Робота", "Work"), T("Дозвілля", "Play") };
         for (int i = 0; i < groups.Length; i++)
         {
             int index = i;
@@ -54,7 +67,7 @@ sealed partial class Panel
         int cols = compact ? 3 : 2, n = 0;
         float gap = compact ? 12 : 16, tw = (WW - gap * (cols - 1)) / cols;
         float ph = (tw - 12) * .5625f, th = ph + (compact ? 38 : 62);
-        foreach (string id in featured)
+        foreach (string id in Featured)
         {
             if (compact && n == 3) break;
             if (!compact && presetFilter != 0 && Collection(id) != presetFilter) continue;
@@ -83,7 +96,18 @@ sealed partial class Panel
         var saved = C.Profs.Find(p => p.Tp == s.Id);
         bool modified = saved != null && !desk.Prof.Matches(s, saved);
         bool active = saved != null && saved == desk.Prof.Cur && !modified;
-        Chip("presetBack", T("← Усі пресети", "← Presets"), null, X0, y, false, BackToPresets);
+        Chip("presetBack", T("← До галереї", "← Gallery"), null, X0, y, false, BackToPresets);
+        float mid = X0 + WW/2;
+        Theme.Button(c, ui, "presetPrevious", mid-76, y, 40, 34, "←", () => BrowsePresets(-1));
+        Theme.Button(c, ui, "presetNext", mid+36, y, 40, 34, "→", () => BrowsePresets(1));
+        int pos = 0, count = 0;
+        foreach (var id in Featured)
+            if (presetFilter == 0 || Collection(id) == presetFilter)
+            {
+                count++;
+                if (id == s.Id) pos = count;
+            }
+        c.Text($"{pos} / {count}", mid, y+22, 13, Theme.InkSecondary, 2, 1, 68);
         if (modified)
             Theme.Button(c, ui, "presetSaved", X0 + WW - 196, y, 196, 34, T("Моя версія", "My version"), () =>
             {
@@ -105,7 +129,7 @@ sealed partial class Panel
                 if (View != null) View.Dirty = true;
             }, Ico.Check, primary: true);
         else
-            Theme.Button(c, ui, "presetEdit", X0 + WW - 172, y + 4, 172, 42, T("Налаштувати", "Customize"), () => Go(s.Wid.Length == 0 ? "wall" : "clock"), Ico.Sliders);
+            Theme.Button(c, ui, "presetActive", X0 + WW - 172, y + 4, 172, 42, T("Застосовано", "Applied"), null, Ico.Check, selected: true, enabled: false);
         y += 61;
         var bg = Scenes.Find(s.Scene);
         string meta = (C.En ? bg.En : bg.Ua);
@@ -115,6 +139,14 @@ sealed partial class Panel
             : modified ? T("Ваша версія залишиться в розділі «Мої столи». Оригінал відкриється окремо.", "Your version stays in My desktops. The original will open separately.")
             : T("Попередній стіл можна повернути в розділі «Мої столи».", "Return to the previous layout from My desktops.");
         c.Text(note, X0, y + 38, 12.5f, active ? Theme.AccentCyan : Theme.InkSecondary, 1, 0, WW);
+        if (active)
+        {
+            float x = X0;
+            x += Chip("presetWall", T("Шпалери", "Wallpaper"), Ico.Picture, x, y+53, false, () => Go("wall")) + 8;
+            x += Chip("presetWidgets", T("Віджети", "Widgets"), Ico.Grid, x, y+53, false, () => Go("wid")) + 8;
+            Chip("presetClock", T("Годинник", "Clock"), Ico.Clock, x, y+53, false, () => Go("clock"));
+            y += 44;
+        }
         return y + 60;
     }
 
@@ -177,7 +209,7 @@ sealed partial class Panel
             {
                 DateTime t = DateTime.Now;
                 bool wide = bw > bh*1.4f;
-                float dx = bx + (wide ? bw*.25f : bw*.5f);
+                float dx = bx + (wide && bw >= 36 ? bw*.25f : bw*.5f);
                 if (wide || bw < 36)
                     c.Text(t.Day.ToString(),dx,by+bh*.67f,unit*.48f,Col.White,2,1);
                 if (bw >= 36)

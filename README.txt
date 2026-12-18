@@ -1,4 +1,4 @@
-YAMATO DESKTOP 2.2 — ШВИДКИЙ ДОВІДНИК / QUICK GUIDE
+YAMATO DESKTOP 2.3 — ШВИДКИЙ ДОВІДНИК / QUICK GUIDE
 ===================================================
 
 ЯК ЗАПУСТИТИ / HOW TO RUN
@@ -11,6 +11,16 @@ YamatoCore.exe — повністю автономна нативна прогр
    - Крок 1: миттєвий вибір мови (UA / EN) та 1 із 4 пресетів робочого столу.
    - Крок 2: 4 живі шпалери або власне фото/відео, папка шпалер, вибір міста погоди, автозапуск і Lite Glass.
      (IP-геолокація вимкнена за замовчуванням; стандартні Windows Taskbar і клавіша Win не змінюються.)
+
+ПРЕСЕТИ / PRESETS
+-----------------
+«Пресети» — другий пункт у налаштуваннях. Відкрийте картку, гортайте стрілками ← →,
+натисніть «Застосувати». Esc поверне до списку. Персональні версії є в «Моїх столах».
+«Годинник» — 18 циферблатів, 4 розміри й 9 позицій. «Шпалери» — 50 живих сцен.
+
+In Settings, open Presets, preview a card, then choose Apply preset.
+Use the arrow keys to browse and Esc to go back. My desktops keeps your own versions.
+Clock offers 18 faces, 4 sizes and 9 positions. Wallpapers includes 50 live scenes.
 
 ЕКОНОМІЯ ОДНИМ НАТИСКАННЯМ / POWER SAVER
 -----------------------------------------

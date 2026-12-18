@@ -121,6 +121,7 @@ sealed partial class Panel
                         u.Zones.Find(z => z.Id == focusId).Adjust?.Invoke(n);
                     break;
                 }
+                if (page == "presets" && presetId != "" && n is 1 or 2) { BrowsePresets(n == 1 ? -1 : 1); break; }
                 if (n == 1) caret = Math.Max(0, caret - 1); if (n == 2) caret = Math.Min(text.Length, caret + 1); if (n == 3) caret = 0; if (n == 4) caret = text.Length;
                 if (n == 5 && caret < text.Length) { text = text.Remove(caret, 1); Typed(); } break;
             case Ev.Char:
@@ -300,7 +301,7 @@ sealed partial class Panel
     internal static readonly SettingDef[] Settings =
     {
         new("home", "onb", "Майстер знайомства (Onboarding)", "Run onboarding", "Огляд · старт", "Overview · setup", "onboarding welcome знайомство старт набір", false),
-        new("presets", "", "Пресети робочого столу", "Desktop presets", "Пресети", "Presets", "preset set sets ready шаблони стилі набори пресет готовий фокус кіото орбіта мінімал minimal focus kyoto orbit", false),
+        new("presets", "", "Пресети робочого столу", "Desktop presets", "Пресети", "Presets", "preset set sets ready шаблони стилі набори пресет готовий", false),
         new("wall", "sp", "Живі шпалери: сцена, швидкість, яскравість", "Live wallpapers: scene, speed, brightness", "Шпалери · сцена", "Wallpapers · scene", "wallpaper scene шпалери фон відео швидкість яскравість насиченість", true, "Scene,Own,Fit"),
         new("wall", "rotate", "Улюблені та ротація сцен", "Favourites and rotation", "Шпалери", "Wallpapers", "rotate playlist favourites favorites список улюблені зміна автоматична шпалери", false, "RotateMinutes"),
         new("wall", "dim", "Затемнення фону", "Wallpaper dim", "Шпалери", "Wallpapers", "dim brightness contrast затемнення яскравість", false, "Dim"),
@@ -312,7 +313,7 @@ sealed partial class Panel
         new("look", "zoom", "Розмір віджетів", "Widget size", "Вигляд", "Appearance", "zoom size масштаб розмір віджетів", false, "Zoom"),
         new("look", "glow", "Кольорове світіння скла", "Coloured glass glow", "Вигляд · додатково", "Appearance · more", "glow світіння скло", true, "Glow"),
         new("look", "titles", "Назви під віджетами", "Titles under widgets", "Вигляд · додатково", "Appearance · more", "titles назви підписи", true, "Titles"),
-        new("clock", "h12", "Годинник: вигляд, 12/24 год і секунди", "Clock look, 12/24h & seconds", "Вигляд · годинник", "Appearance · clock", "clock годинник 12 24 seconds секунди вигляд часу", false, "ClockLook,H12,Sec"),
+        new("clock", "h12", "Годинник: вигляд, 12/24 год і секунди", "Clock look, 12/24h & seconds", "Годинник", "Clock", "clock годинник 12 24 seconds секунди вигляд часу", false, "ClockLook,H12,Sec"),
         new("viz", "viz", "Спектр звуку й реакція шпалер", "Audio spectrum & music reaction", "Вигляд · звук", "Appearance · sound", "spectrum equalizer bars sound music спектр візуалізація звук музика", false, "VizStyle,WallMusic"),
         new("viz", "vizn", "Спектр: де, кольори, висота, смужки, чутливість", "Spectrum: where, colours, height, bars, gain", "Вигляд · звук · додатково", "Appearance · sound · more", "fft gain sensitivity opacity bars height position смужки чутливість прозорість висота", true, "VizPos,VizCol,VizMirror,VizH,VizCount,VizGain,VizAlpha"),
         new("prof", "pnew", "Мої столи й автоперемикання", "My desktops & auto switching", "Мої столи", "My desktops", "profile profiles set game auto duplicate профілі набори ігри робота автоперемикання", false),
@@ -359,6 +360,11 @@ sealed partial class Panel
             if (Shell.Fits(e.Keys, q, out int r3)) rank = Math.Min(rank, r3 + 2);
             if (rank < 99) list.Add(new SearchHit(e.Page, e.Key, t, T(e.SubUa, e.SubEn), e.Adv, rank));
         }
+        if (q.Length >= 2) foreach (var preset in Profiles.Sets)
+        {
+            if (!preset.Ua.Contains(q, StringComparison.OrdinalIgnoreCase) && !preset.En.Contains(q, StringComparison.OrdinalIgnoreCase)) continue;
+            list.Add(new SearchHit("presets", preset.Id, T(preset.Ua, preset.En), T("Пресети · перегляд", "Presets · preview"), false, 0));
+        }
         list.Sort((a, b) => a.Rank != b.Rank ? a.Rank - b.Rank : string.Compare(a.Title, b.Title, StringComparison.CurrentCultureIgnoreCase));
         if (list.Count > 8) list.RemoveRange(8, list.Count - 8);
         return list;
@@ -371,6 +377,11 @@ sealed partial class Panel
         highlightKey = h.Key; highlightUntil = app.Now + 3.5; scrolledToHit = false;
         Go(h.Page);
         if (page == "wall") wallAdjust = true;
+        if (page == "presets")
+        {
+            presetFilter = 0;
+            if (Profiles.SetOf(h.Key) != null) InspectPreset(h.Key);
+        }
     }
 
     float SearchResultsPage()
