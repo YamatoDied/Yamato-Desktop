@@ -21,7 +21,9 @@
 
 Yamato Desktop renders live GPU wallpapers and interactive desktop widgets **behind your Windows desktop icons** (`Progman` / `WorkerW` via `OpenGL 3.3` + `DXGI` / DirectComposition), alongside an independent **Command Center** (`Quick Panel` and `Command Palette`).
 
-Version **2.1** brings the **Yamato Horizon** composition (a large clock anchored bottom-left, a structural widget rail top-right), a reworked Quick Panel and Command Palette, and real previews of your own photos and videos in Settings.
+**2.2** adds a workspace preview, three graphics presets and rules for schedules, power, displays, media, games and apps. Configure the **Power saver** button in Settings, check compatibility, then enable it from Overview or Quick Panel. The defaults only affect Yamato. Optional Windows 11 efficiency, ASUS via G-Helper and RTSS actions persist after exit until restored. [Release notes](docs/RELEASE-2.2.md) · [Validation and limitations](docs/validation-2.2/README.md).
+
+Version **2.1** introduced the **Yamato Horizon** composition (a large clock anchored bottom-left, a structural widget rail top-right), a reworked Quick Panel and Command Palette, and real previews of your own photos and videos in Settings.
 
 Unlike Yamato 1.x (`.NET Framework` + WebView2/Edge host), the native core runs as a single self-contained binary **`YamatoCore.exe`** (~12 MB). No Edge, Chrome, WebView2, Electron or system .NET installation is needed.
 
