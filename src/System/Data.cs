@@ -39,10 +39,11 @@ sealed class Data
     public volatile string FrontExe = "", FrontName = ""; public volatile bool FrontNeed;
     long lastReading;
     volatile bool panelSensors;
+    public volatile bool MediaRule;
     public bool SensorsCurrent => app.NoSave || Environment.TickCount64 - System.Threading.Interlocked.Read(ref lastReading) < 3500 && lastReading != 0;
     public void Need(HashSet<string> l)
     {
-        panelSensors = app.Desk.Shell.IsQuickOpen;
+        panelSensors = app.Desk?.Shell.IsQuickOpen == true;
         bool pc = l.Contains("pc"), now = l.Contains("now"), bat = l.Contains("bat"), wx = l.Contains("wx"), act = app.C.TrackActivity && l.Contains("act"), s = !panelSensors && !app.Views.Exists(v => !v.Covered), wakeUp = pc && !needPc || now && !needNow || bat && !needBat || wx && !needWx || sleep && !s; needPc = pc; needNow = now; needBat = bat; needWx = wx; sleep = s;
         if (needAct && !act) Usage.Pause(); needAct = act;   // counted only while the widget is on the desktop (also while the monitor is covered: that is when the programs are used)
         if (!th.IsAlive && (pc || now || bat || wx || act || FrontNeed)) try { th.Start(); } catch (ThreadStateException) { }
@@ -61,6 +62,7 @@ sealed class Data
             {
                 if (needAct && app.C.TrackActivity && Environment.TickCount64 - actAt >= 2900) { actAt = Environment.TickCount64; Activity(); }
                 if (FrontNeed && Environment.TickCount64 - frontAt >= 1900) { frontAt = Environment.TickCount64; string[] f = sys.Front(); string e = f == null || f.Length < 3 || f[2] == null ? "" : System.IO.Path.GetFileName(f[2]).ToLowerInvariant(); if (e != "") FrontName = f[0]; FrontExe = e; }
+                if (needNow && (!sleep || MediaRule)) { string was = Title + Artist + Playing; sys.Media(this); if (was != Title + Artist + Playing) Fresh = true; }
                 if (!sleep)
                 {
                     if (needPc)
@@ -77,7 +79,6 @@ sealed class Data
                         HistAt = (hIdx + 1) % CpuH.Length;
                         if (PcDetailNeed || panelSensors) Fresh = true;
                     }
-                    if (needNow) { string was = Title + Artist + Playing; sys.Media(this); if (was != Title + Artist + Playing) Fresh = true; }
                     if (needBat && n % 8 == 0) { var l = sys.Batteries(); string Sig(List<Dev> x) { string s = ""; foreach (Dev d in x) s += d.N + d.P + d.Ch; return s; } if (Sig(l) != Sig(Bats)) { Bats = l; Fresh = true; } }
                     if (needWx) Weather();
                     n++;
@@ -85,7 +86,7 @@ sealed class Data
                 errs = 0;
             }
             catch (Exception e) { if (errs++ < 8) Log.Add("data: " + e.Message); }
-            wake.WaitOne(stopping ? 0 : errs > 3 ? 5000 : sleep ? 5000 : 1000);
+            wake.WaitOne(stopping ? 0 : errs > 3 ? 5000 : sleep ? (MediaRule || FrontNeed ? 2000 : 5000) : 1000);
         }
     }
     /// <summary>the program in front, unless nobody is here: no key or mouse for 3 minutes (for 3 hours while the screen is kept on and something plays: a film)</summary>

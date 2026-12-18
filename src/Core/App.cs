@@ -55,6 +55,8 @@ sealed unsafe class App
     {
         Monitors();
         if (!C.Onboarded && !C.ReadFailedWithoutBackup && !C.NewerFormat && !SafeMode && !Report && !NoSave) { Desk.Panel.StartOnboarding(true); Desk.Panel.Show(); }
+        if (!Report && !NoSave && (C.NewerFormat || C.ReadFailedWithoutBackup))
+            Desk.ShowTip(C.T("Збереження вимкнено для захисту даних. Відкрийте «Огляд».", "Saving disabled to protect your data. Open Overview."), 12);
         while (!P.Quit)
         {
             double now = Now, next = now + .5;
@@ -82,7 +84,9 @@ sealed unsafe class App
                 bool anim = now < animTo || Desk.Moving(v);
                 bool isPanel = v == Desk.Panel.View;
                 bool live = !v.Over && !isPanel && !BgPaused && (SceneOf(v) != "own" || Own.Pending || v.OwnGen != Own.Gen);   // own film: only when a new frame came; panel/dock/bar/center draw when Dirty or animating
-                int fps = EffectiveFps(v, anim); if (fps <= 0) continue;
+                int fps = EffectiveFps(v, anim);
+                if (isPanel && Desk.Panel.PreviewOnly && now >= animTo && !v.Dirty) fps = Math.Min(fps, 24);
+                if (fps <= 0) continue;
                 double gap = 1.0 / fps, due = v.Last + gap;
                 if (!live && !anim && !v.Dirty) continue;
                 if (now < due - .0006) { next = Math.Min(next, due); continue; }

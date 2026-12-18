@@ -429,6 +429,10 @@ static class Theme
         {
             onSet(Math.Clamp((a * (sw + 16) - 8) / sw, 0, 1));
             onSave?.Invoke();
+        }, key =>
+        {
+            onSet(key switch { 3 => 0, 4 => 1, 1 or 8 => Math.Max(0, val - .05f), _ => Math.Min(1, val + .05f) });
+            onSave?.Invoke();
         }) : 0f;
 
         uint a0 = accentA != 0 ? accentA : AccentCyan, b0 = accentB != 0 ? accentB : AccentViolet;

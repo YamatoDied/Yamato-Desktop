@@ -51,7 +51,7 @@ sealed partial class Panel
         onbStep = 1;
         onbPreset = 0;
         onbWallPicked = false;
-        page = "onboard";
+        page = "onboard"; focusId = ""; searchFocus = false; searchText = ""; searchCaret = searchSel = 0;
         scroll = scrollTo = 0;
         text = ""; caret = 0;
         wxCities = new(); wxErr = ""; wxSearching = false;
@@ -60,7 +60,7 @@ sealed partial class Panel
 
     public void NextOnboardStep()
     {
-        onbStep = 2;
+        onbStep = 2; focusId = "";
         text = ""; caret = 0;
         wxCities = new(); wxErr = ""; wxSearching = false;
         if (View != null) View.Dirty = true;

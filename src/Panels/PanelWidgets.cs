@@ -60,7 +60,7 @@ sealed partial class Panel
             string stTxt = !on ? T("додати", "add") : activeP?.Stk != null ? T("у стопці", "stacked") : $"{activeP?.W ?? sz.w}×{activeP?.H ?? sz.h} · " + T("на столі", "on desktop");
             c.Text(stTxt, x + 16, ty + ph + 44, 12, on ? Theme.AccentCyan : Theme.InkSecondary, on ? 2 : 1, 0, w - 64);
             c.Dot(x + w - 28, ty + ph + 26, 13, on ? Theme.AccentCyan : Theme.BgSurfacePressed); c.Icon(on ? Ico.Check : Ico.Plus, x + w - 36, ty + ph + 18, 16, on ? Theme.InkOnAccent : Theme.InkPrimary);
-            float hs = ui.Button(c, "wset_" + g.Key, x + w - 34, ty + 8, 26, 26, () => { widSel = g.Key; scroll = scrollTo = 0; View.Dirty = true; });
+            float hs = ui.Button(c, "wset_" + g.Key, x + w - 34, ty + 8, 26, 26, () => { widgetTarget = null; widSel = g.Key; scroll = scrollTo = 0; View.Dirty = true; });
             c.Dot(x + w - 21, ty + 21, 13, sel ? Theme.AccentCyan : Col.A(Col.White, hs > 0 ? .13f : .055f));
             c.Icon(Ico.Gear, x + w - 28, ty + 14, 14, sel ? Theme.InkOnAccent : Theme.InkPrimary);
         }
@@ -70,11 +70,13 @@ sealed partial class Panel
     /// <summary>the widget picked on the desktop: big preview, its sizes, what it can do</summary>
     float WidOne(Widget g, float y, uint a0, uint b0)
     {
-        Place p = C.Places.Find(q => q.Key == g.Key) ?? C.Places.Find(q => q.Holds(g.Key)); const float bh = 192; string key = g.Key; void S() { app.Save(); View.Dirty = true; }
+        Place p = widgetTarget != null && C.Places.Contains(widgetTarget) && widgetTarget.Holds(g.Key)
+            ? widgetTarget : C.Places.Find(q => q.Key == g.Key) ?? C.Places.Find(q => q.Holds(g.Key));
+        const float bh = 192; string key = g.Key; void S() { app.Save(); View.Dirty = true; }
         c.Rect(X0, y, WW, bh, Theme.RadiusWidget, Theme.BgElevated); c.Line(X0, y, WW, bh, Theme.RadiusWidget, 1.2f, Theme.BorderFocus);
         var sz = p != null && p.Stk == null ? (p.W, p.H) : First(g); Mini(g, X0 + 14, y + 14, 220, bh - 28, sz.Item1, sz.Item2, a0, b0);
         float x = X0 + 254, ty = y + 34; c.Text(C.En ? g.En : g.Ua, x, ty, 19, Theme.InkPrimary, 2, 0, WW - 300);
-        float q = ui.Button(c, "wclose", X0 + WW - 46, y + 12, 34, 34, () => { widSel = ""; View.Dirty = true; }); c.Dot(X0 + WW - 29, y + 29, 17, Col.Mix(Theme.BgSurfaceSubtle, Theme.BgSurfaceHover, q)); c.Icon(Ico.Close, X0 + WW - 38, y + 20, 18, Theme.InkPrimary);
+        float q = ui.Button(c, "wclose", X0 + WW - 46, y + 12, 34, 34, () => { widgetTarget = null; widSel = ""; View.Dirty = true; }); c.Dot(X0 + WW - 29, y + 29, 17, Col.Mix(Theme.BgSurfaceSubtle, Theme.BgSurfaceHover, q)); c.Icon(Ico.Close, X0 + WW - 38, y + 20, 18, Theme.InkPrimary);
         string note = key switch
         {
             "now" => T("Колір картки береться з обкладинки. Клік по обкладинці відкриває програму, що грає.", "The card takes the colours of the cover. A click on the cover opens the program that plays."),
@@ -97,7 +99,7 @@ sealed partial class Panel
         if (p != null && !p.Pinned && p.Stk == null && g.Sizes.Length > 1) foreach (var s in g.Sizes) { int sw = s.w, sh = s.h; AddChip("wsz" + sw + sh, sw + "×" + sh, null, p.W == sw && p.H == sh, () => { desk.Resize(p, sw, sh); S(); }); }
         if (key == "wx") { AddChip("wxc", "°C", null, !C.WF, () => { C.WF = false; S(); }); AddChip("wxf", "°F", null, C.WF, () => { C.WF = true; S(); }); }
         if (key is "clock" or "face") AddChip("wclk", T("Вигляд годинника", "Clock look"), Ico.Clock, false, () => Go("clock"));
-        if (p != null) AddChip("wrm", T("Прибрати", "Remove"), Ico.Trash, false, () => { desk.Remove(p); S(); });
+        if (p != null) AddChip("wrm", T("Прибрати", "Remove"), Ico.Trash, false, () => { desk.Remove(p); widgetTarget = null; widSel = ""; S(); });
         else AddChip("wad", T("Поставити на стіл", "Put on the desktop"), Ico.Plus, false, () => { desk.Toggle(key); S(); });
         y += bh + 18;
         if (p != null)

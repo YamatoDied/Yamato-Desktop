@@ -80,9 +80,10 @@ sealed partial class Desk
     {
         View v = ViewOf(p); Grid g = GridFor(v); int x = Math.Min(p.X, g.Sx - w * K), y = Math.Min(p.Y, g.Sy - h * K); if (x < 0 || y < 0) return;
         if (p.Pinned || w == p.W && h == p.H) return;
-        Remember("Розмір віджета", "Resize widget");
+        var before = Capture("Розмір віджета", "Resize widget", v);
         int ow = p.W, oh = p.H; p.W = w; p.H = h;
-        if (!Push(v, p, x, y)) { p.W = ow; p.H = oh; return; }
+        if (!Push(v, p, x, y)) { p.W = ow; p.H = oh; ShowTip(C.T("Бракує місця для цього розміру", "Not enough room for this size")); return; }
+        redo = null; undo = before;
         App.Save(); App.Animate();
     }
     /// <summary>the widget gets the place, the ones that stand there step aside</summary>

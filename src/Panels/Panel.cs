@@ -10,6 +10,7 @@ sealed partial class Panel
     readonly App app; readonly Desk desk; Config C => page == "onboard" && draft != null ? draft : app.C; public View View; string page = "home"; public const int PW = 940, PH = 640; float scroll, scrollTo, maxScroll; Ui ui; Canvas c;
     readonly Dictionary<string, Target> thumbs = new(); string text = ""; int caret; double blink;
     public Panel(App a, Desk d) { app = a; desk = d; }
+    public bool PreviewOnly => page == "wall" && livePreview && !thumbWant && MathF.Abs(scroll - scrollTo) <= .5f;
     public bool Moving => (page == "onboard" && onbStep == 2 && Array.Exists(onbWalls, k => !thumbs.ContainsKey(k))) || (page != "onboard" && (MathF.Abs(scroll - scrollTo) > .5f || page == "wall" && (thumbWant || livePreview) || (page is "prof" or "home") && thumbWant));
     string sel = ""; bool sure, resetSure, quitSure, thumbWant;
     readonly List<string> wallFiles = new();
@@ -19,10 +20,10 @@ sealed partial class Panel
     public string Page => page;
     string T(string uk, string en) => C.En ? en : uk;
 
-    public void Show(string p = null)
+    public void Show(string p = null, Place target = null)
     {
         if (p == "onboard") StartOnboarding(false);
-        else if (p != null) Go(p);
+        else if (p != null) { Go(p); widgetTarget = target; }
         if (View != null) { app.P.Front(View); return; }
         View m = app.Views[0]; float k = MathF.Min(m.Scale, MathF.Min(m.W / (PW + 40f), m.H / (PH + 80f)));
         View = new View { Id = "panel", W = (int)(PW * k), H = (int)(PH * k), Scale = k, Hz = m.Hz }; View.X = m.X + (m.W - View.W) / 2; View.Y = m.Y + (m.H - View.H) / 2;
@@ -41,11 +42,13 @@ sealed partial class Panel
         if (p == "search") { Go("home"); searchFocus = true; searchText = open ?? ""; searchCaret = searchText.Length; searchSel = 0; return; }
         Go(p); if (desk.Prof.Find(open) is Prof f) { sel = f.Id; text = f.Name; caret = text.Length; }
     }
+    Place widgetTarget;
     string widSel = "";   // "wid:key": the page of the widgets opens with this widget picked (two clicks on it on the desktop)
     void Go(string p)
     {
         if (page == "onboard" && p != page) DiscardDraft();
         clearSure = false; clearResult = ""; focusId = "";
+        widgetTarget = null;
         widSel = p.StartsWith("wid:") ? p.Substring(4) : ""; if (widSel != "") p = "wid";
         if (p == "dock") p = "ctrl";
         page = p; scroll = scrollTo = 0; scrolledToHit = false; text = p == "note" ? C.Note : ""; caret = text.Length; sel = ""; sure = false; resetSure = false; quitSure = false; searchText = ""; searchCaret = 0; searchSel = 0; searchFocus = false; wxCities = new(); wxErr = ""; wxSearching = false; diagSaved = ""; desk.Prof.Watch = p == "prof" && View != null; app.Animate(); if (View != null) View.Dirty = true;
@@ -62,8 +65,9 @@ sealed partial class Panel
         {
             i = (i + direction + u.Zones.Count) % u.Zones.Count;
             var z = u.Zones[i];
-            if (z.H < 8 || z.Click == null && z.Drag == null || u.At(z.X + z.W / 2, z.Y + z.H / 2) != i) continue;
+            if (z.H < 8 || z.Click == null && z.Adjust == null && z.Id != "text" || u.At(z.X + z.W / 2, z.Y + z.H / 2) != i) continue;
             focusId = z.Id; searchFocus = z.Id == "psearch";
+            if (z.Id == "text") caret = text.Length;
             return;
         }
     }
@@ -110,14 +114,20 @@ sealed partial class Panel
                     else if (n == 5 && searchCaret < searchText.Length) { searchText = searchText.Remove(searchCaret, 1); searchSel = 0; }
                     break;
                 }
+                if (focusId is not ("" or "text"))
+                {
+                    if (n is 1 or 2 or 3 or 4 or 7 or 8)
+                        u.Zones.Find(z => z.Id == focusId).Adjust?.Invoke(n);
+                    break;
+                }
                 if (n == 1) caret = Math.Max(0, caret - 1); if (n == 2) caret = Math.Min(text.Length, caret + 1); if (n == 3) caret = 0; if (n == 4) caret = text.Length;
                 if (n == 5 && caret < text.Length) { text = text.Remove(caret, 1); Typed(); } break;
             case Ev.Char:
                 if (n == 9) break;
-                if (focusId != "" && !searchFocus && n is 13 or 32)
+                if (focusId is not ("" or "text") && !searchFocus)
                 {
-                    var zone = u.Zones.Find(z => z.Id == focusId);
-                    if (zone.Click != null) { zone.Click(); break; }
+                    if (n is 13 or 32) u.Zones.Find(z => z.Id == focusId).Click?.Invoke();
+                    break;
                 }
                 if (searchFocus)
                 {
@@ -445,7 +455,7 @@ sealed partial class Panel
     void FieldAt(float fx, float y, float fw, float h, string hint)
     {
         ui.Button(c, "text", fx, y, fw, h, null); c.Rect(fx, y, fw, h, Theme.RadiusRow, Theme.BgElevated); c.Line(fx, y, fw, h, Theme.RadiusRow, 1.5f, Theme.BorderFocus); if (text == "") c.Text(hint, fx + 18, y + 30, 15, Theme.InkMuted, 1, 0, fw - 36);
-        float ly = y + 30; int at = 0; bool cur = (app.Now - blink) % 1.1 < .6; app.Animate(.6);
+        float ly = y + 30; int at = 0; bool editing = !searchFocus && focusId is "" or "text"; bool cur = editing && (app.Now - blink) % 1.1 < .6; if (editing) app.Animate(.6);
         foreach (string l in Lines(text, fw - 36)) { if (ly < y + h - 6) { c.Text(l, fx + 18, ly, 15, Theme.InkPrimary, 1); if (cur && caret >= at && caret <= at + l.Length && (caret < at + l.Length + 1)) { c.Rect(fx + 18 + c.Measure(l.Substring(0, caret - at), 15), ly - 14, 1.6f, 18, .8f, Theme.AccentCyan); cur = false; } } at += l.Length + (at + l.Length < text.Length && text[at + l.Length] is '\n' or ' ' ? 1 : 0); ly += 22; }
     }
     List<string> Lines(string t, float w)   // like Note.Wrap, but every letter keeps its number: the text cursor needs it

@@ -6,16 +6,16 @@ namespace Yamato;
 /// <summary>Buttons and other places that react to the mouse. A drawing function calls Button() where it draws one; the list is new with every drawing.</summary>
 sealed class Ui
 {
-    public struct Zone { public float X, Y, W, H; public string Id; public Action Click; public Action<float, float> Drag; }
+    public struct Zone { public float X, Y, W, H; public string Id; public Action Click; public Action<float, float> Drag; public Action<int> Adjust; }
     public readonly List<Zone> Zones = new(); public string Hot = "", Down = ""; readonly Dictionary<string, float> hov = new(); readonly List<string> stepKeys = new(); public bool Moving; public readonly App App; Action<float, float> drag; float zx, zy, zw, zh;
     public Ui(App a) { App = a; }
     public void Begin() => Zones.Clear();
     /// <summary>a place for the mouse in the coordinates of the canvas. Returns how much it is lit (0..1, moves softly)</summary>
-    public float Button(Canvas c, string id, float x, float y, float w, float h, Action click, Action<float, float> slide = null)
+    public float Button(Canvas c, string id, float x, float y, float w, float h, Action click, Action<float, float> slide = null, Action<int> adjust = null)
     {
         float x0 = x + c.Dx, y0 = y + c.Dy, x1 = x0 + w, y1 = y0 + h;
         if (c.HasClip) { x0 = MathF.Max(x0, c.ClipL); y0 = MathF.Max(y0, c.ClipT); x1 = MathF.Min(x1, c.ClipR); y1 = MathF.Min(y1, c.ClipB); }
-        if (x1 > x0 && y1 > y0) Zones.Add(new Zone { X = x0, Y = y0, W = x1 - x0, H = y1 - y0, Id = id, Click = click, Drag = slide });
+        if (x1 > x0 && y1 > y0) Zones.Add(new Zone { X = x0, Y = y0, W = x1 - x0, H = y1 - y0, Id = id, Click = click, Drag = slide, Adjust = adjust });
         return hov.TryGetValue(id, out float f) ? f : 0;
     }
     public int At(float x, float y) { for (int i = Zones.Count - 1; i >= 0; i--) { Zone z = Zones[i]; if (x >= z.X && y >= z.Y && x < z.X + z.W && y < z.Y + z.H) return i; } return -1; }

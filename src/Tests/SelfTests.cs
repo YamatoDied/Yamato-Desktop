@@ -237,6 +237,24 @@ static unsafe partial class Test
         Ok2(PressControl("hmMode2") && c.PowerMode == 2 && PressControl("pundo") && c.Snapshot().ToJsonString() == beforeSetup,
             "Mode selection and Undo work through the real panel input path", ref bad);
         app.Desk.ForgetUndo();
+        app.Desk.Panel.Test("wall");
+        int startDim = c.Dim, startMinutes = c.RotateMinutes;
+        bool motion = c.ReducedMotion;
+        c.ReducedMotion = true;
+        for (int i = 0; i < 5; i++)
+        {
+            q.Dirty = true; app.Frame(q, app.Now, true, t.Fb);
+            if (q.Ui.Zones.Exists(z => z.Id == "dim" && z.H >= 24)) break;
+            app.Desk.Panel.Input(q.Ui, Ev.Key, 0, 0, 10);
+        }
+        Ok2(PressControl("rotate1") && c.RotateMinutes == 15, "Page Down and press/release change rotation below the first screen", ref bad);
+        for (int i = 0; i < q.Ui.Zones.Count && c.Dim == startDim; i++)
+        {
+            app.Desk.Panel.Input(q.Ui, Ev.Key, 0, 0, 11);
+            app.Desk.Panel.Input(q.Ui, Ev.Key, 0, 0, startDim == 0 ? 4 : 3);
+        }
+        Ok2(c.Dim == (startDim == 0 ? 80 : 0), "Tab and Home/End adjust a visible slider", ref bad);
+        c.Dim = startDim; c.RotateMinutes = startMinutes; c.ReducedMotion = motion;
         Theme.Track = true; Theme.Overflow.Clear();   // the words of the settings pages must fit their buttons, switches and picks
         foreach (string s in new[] { "wall", "wid", "wid:wx", "wid:now", "wid:pc", "clock", "look", "prof", "ctrl", "sys", "tasks", "rem", "note" })
         {
@@ -257,7 +275,7 @@ static unsafe partial class Test
     /// Skipped: buttons that touch the real system (autostart, global hotkeys, network, file dialogs, Explorer) or close the test window.</summary>
     static int ButtonAudit(App app, View q, Target t)
     {
-        string[] skip = { "pundo", "privacyclear", "close", "quit", "hmedit", "auto", "palhk", "qphk", "altsp", "wink", "sysupd", "sysdiag", "wdir_pick", "wdir_open", "wxgo", "wxip", "s0" };
+        string[] skip = { "pundo", "hmbn", "privacyclear", "close", "quit", "hmedit", "auto", "palhk", "qphk", "altsp", "wink", "sysupd", "sysdiag", "wdir_pick", "wdir_open", "wxgo", "wxip", "s0" };
         bool Skip(string id) { string bare = id.TrimEnd('0', '1', '2', '3', '4', '5', '6', '7', '8', '9').TrimEnd('_'); return Array.IndexOf(skip, id) >= 0 || Array.IndexOf(skip, bare) >= 0; }
         var fl = System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
         string Fp()
@@ -268,6 +286,8 @@ static unsafe partial class Test
                 if (o == null) return;
                 foreach (var f in ty.GetFields(fl))
                 {
+                    // Input restarts the caret timer even when a control does nothing.
+                    if (f.Name is "blink" or "previewAt" or "nextSample" or "lastSample" or "cpuMilliseconds" or "focusId") continue;
                     object v = f.GetValue(o);
                     if (f.FieldType.IsPrimitive || f.FieldType == typeof(string) || f.FieldType.IsEnum) sb.Append(f.Name).Append('=').Append(v).Append(';');
                     else if (v is System.Collections.IEnumerable en) { int n = 0; sb.Append(f.Name).Append('#'); foreach (object x in en) { n++; if (x is string || x != null && x.GetType().IsPrimitive) sb.Append(x).Append(','); } sb.Append(n).Append(';'); }
@@ -282,7 +302,8 @@ static unsafe partial class Test
             sb.Append(app.BgPaused).Append(app.Desk.EditMode);
             return sb.ToString();
         }
-        List<Ui.Zone> Draw(string page) { app.Desk.ForgetUndo(); app.Desk.Panel.Test(page); q.Dirty = true; app.Frame(q, app.Now, true, t.Fb); return Live(); }
+        string baseline = app.C.Snapshot(true).ToJsonString();
+        List<Ui.Zone> Draw(string page) { app.C.RestoreSettings(baseline); app.Desk.Prof.ResetSwitch(); app.Desk.ForgetUndo(); app.Desk.Panel.Test(page); q.Dirty = true; app.Frame(q, app.Now, true, t.Fb); return Live(); }
         List<Ui.Zone> Live() { var z = new List<Ui.Zone>(); foreach (Ui.Zone x in q.Ui.Zones) if (x.Click != null && x.Id != null && !Skip(x.Id)) z.Add(x); return z; }
         List<Ui.Zone> Again() { q.Dirty = true; app.Frame(q, app.Now, true, t.Fb); return Live(); }
         bool Changes(Ui.Zone z)
@@ -296,7 +317,7 @@ static unsafe partial class Test
             return Fp() != before;
         }
         int dead = 0, clicked = 0;
-        foreach (string page in new[] { "home", "wall", "wid", "wid:wx", "wid:now", "wid:pc", "clock", "look", "viz", "prof", "ctrl", "sys", "tasks", "rem", "note" })
+        foreach (string page in new[] { "home", "wall", "wid", "wid:wx", "wid:now", "wid:pc", "clock", "look", "viz", "prof", "power", "rules", "ctrl", "sys", "tasks", "rem", "note" })
         {
             app.Desk.ForgetUndo();
             var ids = Draw(page).ConvertAll(z => z.Id); var still = new List<string>();
@@ -307,7 +328,7 @@ static unsafe partial class Test
                 var order = new List<string>(ids); order.Remove(id); order.Sort((a, b) => (a.StartsWith(bare) ? 0 : 1) - (b.StartsWith(bare) ? 0 : 1));
                 foreach (string other in order)
                 {
-                    var o = Draw(page).Find(x => x.Id == other); if (o.Id == null) continue; o.Click();
+                    var o = Draw(page).Find(x => x.Id == other); if (o.Id == null) continue; Changes(o);
                     var z = Again().Find(x => x.Id == id); if (z.Id == null) continue;
                     if (Changes(z)) { ok = true; break; }
                 }

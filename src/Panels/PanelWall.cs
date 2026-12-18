@@ -48,12 +48,24 @@ sealed partial class Panel
             wallFiles.Clear(); wallFiles.AddRange(Scenes.UserWallpapers(wallDir));
             foreach (Target target in thumbs.Values) target.Free();
             thumbs.Clear(); preview.Free(); FreeOwnThumbs();
+            if (app.Own?.Error != null) app.Own.Free();
+            app.Changed();
             if (View != null) View.Dirty = true;
         });
         Chip("wdir_pick", pLbl, null, X0 + WW - rw - pwBtn - 18, y + 12, false, PickOwn);
         Chip("wdir_open", oLbl, Ico.Folder, X0 + WW - rw - pwBtn - owBtn - 26, y + 12, false, () => { Scenes.EnsureWallpapersDir(app.P.DataDir); app.P.OpenUrl(wallDir); });
         y += 66;
 
+        if (C.Scene == "own" && (string.IsNullOrEmpty(C.Own) || app.Own?.Error != null))
+        {
+            bool missing = string.IsNullOrEmpty(C.Own) || app.Own?.Error == "no file";
+            y += DrawBanner(y, Theme.StatusWarn, missing
+                ? T("Файл недоступний. Під’єднайте диск і натисніть «Оновити».", "File unavailable. Reconnect your drive and press Refresh.")
+                : T("Не вдалося відкрити файл. Спробуйте інше фото чи відео.", "Unable to open this file. Try another photo or video."),
+                T("Змінити…", "Browse…"), PickOwn);
+        }
+        else if (C.Scene.StartsWith("user:", StringComparison.Ordinal) && !Scenes.Find(C.Scene).User)
+            y += DrawBanner(y, Theme.StatusWarn, T("Сцену не знайдено. Поверніть файл .glsl і натисніть «Оновити».", "Scene missing. Restore the .glsl file and press Refresh."), "", null);
         float filterX = X0;
         string[] filters = { T("Усі", "All"), T("Улюблені", "Favourites"), T("Недавні", "Recent"), T("Теплі", "Warm"), T("Холодні", "Cool") };
         for (int i = 0; i < filters.Length; i++)
@@ -90,7 +102,7 @@ sealed partial class Panel
                     string ext = System.IO.Path.GetExtension(path).ToLowerInvariant();
                     bool isVid = ext is ".mp4" or ".mkv" or ".webm" or ".mov" or ".avi" or ".wmv";
                     bool on = C.Scene == "own" && string.Equals(C.Own, path, StringComparison.OrdinalIgnoreCase);
-                    float h = ui.Button(c, "uf_" + uiIdx, x, ty, tw, th + 26, () => { desk.Remember("Шпалери", "Wallpaper"); C.Own = path; C.Scene = "own"; app.Save(); });
+                    float h = ui.Button(c, "uf_" + uiIdx, x, ty, tw, th + 26, () => { desk.Remember("Шпалери", "Wallpaper"); if (app.Own?.Error != null) app.Own.Free(); C.Own = path; C.Scene = "own"; app.Save(); });
                     if (OwnThumb(path, isVid, out uint otx, out int ow, out int oh))
                     {   // a real preview (photo: decoded once at thumbnail size; video: its first frame), cropped to fill the 16:9 tile
                         float ta = tw / th, ia = ow / (float)Math.Max(1, oh), u0 = 0, u1 = 1, v0 = 0, v1 = 1;
@@ -163,14 +175,14 @@ sealed partial class Panel
         Pick("rotate", C.Favorites.Count == 0 ? T("Усі вбудовані", "All built-ins") : T("Улюблені", "Favourites"),
             new (string, bool, Action)[] {
                 (T("Вимк.", "Off"), C.RotateMinutes == 0, () => { C.RotateMinutes = 0; app.Save(); }),
-                ("15 min", C.RotateMinutes == 15, () => { C.RotateMinutes = 15; app.Save(); }),
-                ("1 h", C.RotateMinutes == 60, () => { C.RotateMinutes = 60; app.Save(); }),
-                ("6 h", C.RotateMinutes == 360, () => { C.RotateMinutes = 360; app.Save(); }) }, ref y);
+                (T("15 хв", "15 min"), C.RotateMinutes == 15, () => { C.RotateMinutes = 15; app.Save(); }),
+                (T("1 год", "1 h"), C.RotateMinutes == 60, () => { C.RotateMinutes = 60; app.Save(); }),
+                (T("6 год", "6 h"), C.RotateMinutes == 360, () => { C.RotateMinutes = 360; app.Save(); }) }, ref y);
         Slide("dim", T("Затемнення", "Dim"), C.Dim / 80f, C.Dim + "%", v => C.Dim = (int)(v * 80 + .5f), ref y);
         if (C.Scene == "own")
         {
             Pick("fit", T("Розмір картинки", "Picture size"), new (string, bool, Action)[] { (T("Заповнити", "Fill"), C.Fit == 0, () => { C.Fit = 0; app.Save(); }), (T("Вмістити", "Fit"), C.Fit == 1, () => { C.Fit = 1; app.Save(); }), (T("Розтягнути", "Stretch"), C.Fit == 2, () => { C.Fit = 2; app.Save(); }) }, ref y);
-            if (app.Own.Error != null) { c.Text(T("Не вдалося відкрити: ", "Cannot open: ") + app.Own.Error, X0 + 4, y + 16, 13, Theme.StatusError, 1, 0, WW); y += 30; }
+
         }
         else if (More("wall", ref y))
         {
@@ -241,7 +253,7 @@ sealed partial class Panel
         if (f == null) return;
         picked = null;
         if (pickerOwner != C || f.Length == 0) return;
-        if (page != "onboard") desk.Remember("Шпалери", "Wallpaper");
+        if (page != "onboard") { desk.Remember("Шпалери", "Wallpaper"); if (app.Own?.Error != null) app.Own.Free(); }
         C.Own = f; C.Scene = "own";
         if (page == "onboard") onbWallPicked = true;
         else app.Save();

@@ -73,7 +73,7 @@ sealed partial class Desk
     public void Settings(Place p)
     {
         peek = null; menu = null; string k = p.Shown;
-        Panel.Show(k switch { "clock" or "face" => "clock", "tasks" => "tasks", "rem" => "rem", "note" => "note", _ => "wid:" + k });
+        Panel.Show(k switch { "clock" or "face" => "clock", "tasks" => "tasks", "rem" => "rem", "note" => "note", _ => "wid:" + k }, p);
     }
     Place tapP, peek; double tapAt = -10, peekT; View peekV; float pkX, pkY, pkW, pkH;
     /// <summary>a click on a widget (not on its buttons): its "more" card opens or closes; two clicks open its settings</summary>
@@ -248,7 +248,8 @@ sealed partial class Desk
         bool pcBig = false;
         if (!C.CleanDesktop || editMode) foreach (Place p in C.Places) { if (p.Stk != null) keys.UnionWith(p.Stk); else keys.Add(p.Key); if (p.Shown == "pc" && p.W >= 3) pcBig = true; }
         Data.PcDetailNeed = keys.Contains("pc") && (pcBig || peek?.Shown == "pc");
-        if (!Prof.AutoHold && C.Profs.Exists(p => p.Trigger == 6)) keys.Add("now");
+        Data.MediaRule = !App.SafeMode && !Prof.AutoHold && C.Profs.Exists(p => p.Trigger == 6);
+        if (Data.MediaRule) keys.Add("now");
         if (Shell.IsQuickOpen) { keys.Add("now"); keys.Add("pc"); }
         if (Shell.IsQuickOpen) Shell.Center.Dirty = true;
         Data.Need(keys);
