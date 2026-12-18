@@ -35,3 +35,32 @@ vec3 starField(vec2 q, float cell, float keep, float bright){
   vec3 col = mix(vec3(.66, .78, 1.0), vec3(1.0, .80, .58), h.y*h.y); col = mix(vec3(1.0), col, .35 + .6*h.z);
   return col*exp(-d*d/(size*size))*(.28 + 3.2*mag)*tw*bright;
 }
+
+// Primitives in units of the screen height. Keep the pixel footprint at thumbnail size.
+float ydDisk(vec2 p, float r){ return cover(length(p)-r,1.4*pxl()); }
+float ydBox(vec2 p, vec2 halfSize, float r){
+    vec2 q = abs(p)-halfSize+r;
+    return cover(length(max(q,0.))+min(max(q.x,q.y),0.)-r,1.35*pxl());
+}
+float ydStroke(vec2 p, vec2 a, vec2 b, float r){
+    vec2 v=b-a, d=p-a;
+    return cover(length(d-v*sat(dot(v,d)/max(dot(v,v),1e-7)))-r,1.25*pxl());
+}
+float ydHalo(vec2 p, float size){ return exp(-dot(p,p)/(size*size)); }
+float ydWave(float s, float r){ return exp(-abs(s)/r); }
+vec3 ydFinish(vec3 color, vec2 p){
+    float v = 1. - .13*smoothstep(.18,1.25,length(p));
+    return max(vec3(0.), color*v + (hs(gl_FragCoord.xy)-.5)*.017);
+}
+float ydPines(vec2 p, float density, float seed){
+    float id=floor(p.x*density);
+    vec2 q=vec2(fract(p.x*density)-.5,p.y*density);
+    float h=1.1+hsf(id+seed)*2.5, k=sat(q.y/h);
+    float w=(1.-k)*(.23+.24*fract(k*6.+.2*hsf(id)));
+    return cover(max(q.y-h,abs(q.x)-w),pxl()*density);
+}
+float ydBird(vec2 p, float wing){
+    p.x=abs(p.x);
+    float a=ydStroke(p,vec2(0),vec2(.45,.24*wing+.2),.07);
+    return max(a,ydStroke(p,vec2(.45,.24*wing+.2),vec2(1.,.27*wing+.12),.04));
+}

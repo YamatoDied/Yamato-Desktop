@@ -20,10 +20,16 @@ sealed partial class Panel
             foreach (string key in galleryFilter == 1 ? C.Favorites : C.RecentScenes)
                 if (Array.Find(Scenes.All, d => d.Key == key) is Scenes.Def def) result.Add(def);
         }
-        else foreach (var d in Scenes.All)
+        else for (int i = 0; i < Scenes.All.Length; i++)
         {
+            // Keep the on-disk scene indices stable while featuring the new collection.
+            var d = Scenes.All[(i + 21) % Scenes.All.Length];
             bool warm = (d.Accent >> 16 & 255) > (d.Accent & 255);
-            if (galleryFilter == 0 || galleryFilter == 3 && warm || galleryFilter == 4 && !warm) result.Add(d);
+            if (galleryFilter switch
+            {
+                3 => warm, 4 => !warm, 5 => d.Group == "land", 6 => d.Group == "city",
+                7 => d.Group == "space", 8 => d.Group == "design", _ => true
+            }) result.Add(d);
         }
         return result;
     }
@@ -31,7 +37,7 @@ sealed partial class Panel
     float Wall()
     {
         thumbWant = livePreview = false;
-        float y = 70 - scroll; int cols = 4; float tw = (WW - 12 * (cols - 1)) / cols, th = tw * .5625f; bool made = false;
+        float y = 70 - scroll; int cols = 3; float tw = (WW - 12 * (cols - 1)) / cols, th = tw * .5625f; bool made = false;
         string wallDir = Scenes.WallpapersDir(app.P.DataDir);
         // Folder bar for user wallpapers (.png/.jpg/.mp4/.glsl)
         c.Rect(X0, y, WW, 56, Theme.RadiusRow, Theme.BgElevated);
@@ -67,9 +73,11 @@ sealed partial class Panel
         else if (C.Scene.StartsWith("user:", StringComparison.Ordinal) && !Scenes.Find(C.Scene).User)
             y += DrawBanner(y, Theme.StatusWarn, T("Сцену не знайдено. Поверніть файл .glsl і натисніть «Оновити».", "Scene missing. Restore the .glsl file and press Refresh."), "", null);
         float filterX = X0;
-        string[] filters = { T("Усі", "All"), T("Улюблені", "Favourites"), T("Недавні", "Recent"), T("Теплі", "Warm"), T("Холодні", "Cool") };
+        string[] filters = { T("Усі", "All") + " " + Scenes.All.Length, T("Улюблені", "Favourites"), T("Недавні", "Recent"), T("Теплі", "Warm"), T("Холодні", "Cool"),
+            T("Природа", "Nature"), T("Місто", "City"), T("Космос", "Space"), T("Дизайн", "Design") };
         for (int i = 0; i < filters.Length; i++)
         {
+            if (i == 5) { filterX = X0; y += 38; }
             int filter = i;
             filterX += Chip("filter" + i, filters[i], null, filterX, y, galleryFilter == i, () =>
             {
@@ -130,6 +138,7 @@ sealed partial class Panel
         {
             var d = gallery[i];
             float x = X0 + i % cols * (tw + 12), ty = y + i / cols * (th + 36);
+            if (ty > PH + th || ty + th + 32 < -th) continue;
             bool on = C.Scene == d.Key;
             string id = "scene_" + d.Key;
             float hover = ui.Button(c, id, x, ty, tw, th + 26, () => desk.SelectScene(d.Key));

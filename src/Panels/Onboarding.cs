@@ -205,7 +205,7 @@ sealed partial class Panel
         {
             (Ico.Win, T("Системні клавіші", "System shortcuts"), T("Звичне керування збережено", "Standard controls stay available")),
             (Ico.Lock, T("Приватність", "Privacy"), T("Без акаунта · IP-гео за згодою", "No account · optional IP location")),
-            (Ico.Folder, T("Прості шпалери", "Easy wallpapers"), T("Ваші фото й відео або 21 сцена", "Your photos, videos or 21 scenes")),
+            (Ico.Folder, T("Прості шпалери", "Easy wallpapers"), T("Ваші фото й відео або 50 живих сцен", "Your photos, videos or 50 live scenes")),
         };
         float gw = (cw - 36) / 3;
         for (int i = 0; i < 3; i++)
