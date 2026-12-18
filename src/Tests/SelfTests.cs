@@ -178,7 +178,7 @@ static unsafe partial class Test
               app.Views[0] = hv; t.Fit(hs.Item1, hs.Item2);
               foreach (string pid in new[] { "def", "minimal", "monitor" })
               {
-                  c.Places.Clear(); c.Places.AddRange(app.Desk.Lay(pid == "def" ? new[] { ("clock", 4, 1), ("pc", 2, 2), ("now", 2, 1), ("tasks", 2, 1) } : Profiles.SetOf(pid).Wid));
+                  c.Places.Clear(); c.Places.AddRange(app.Desk.Lay(Profiles.SetOf(pid == "def" ? "daily" : pid).Wid));
                   app.Desk.Arrange(); hv.Dirty = true; app.Frame(hv, app.Now, true, t.Fb); System.Threading.Thread.Sleep(900);
                   for (int i = 0; i < 3; i++) { hv.Dirty = true; app.Frame(hv, app.Now, true, t.Fb); }
                   GL.BindFramebuffer(GL.FRAMEBUFFER, t.Fb); Save(Path.Combine(dir, $"horizon-{pid}-{hs.Item1}x{hs.Item2}-{hs.Item3:0.#}.png"), hs.Item1, hs.Item2);
@@ -964,7 +964,7 @@ static unsafe partial class Test
             desk.UndoLast();
             Check(made && same && app.C.Profs.Count == 0 && app.C.ProfCur == "" && app.C.Scene == sc0 && app.C.Places.Count == w0 && !desk.CanUndo, "Sets: applied as their own set, the desktop of now kept, Undo restores it");
             bool ids = true; foreach (var s in Profiles.Sets) if (Profiles.SetOf(s.Id) != s || Array.Exists(s.Wid, x => Widget.Get(x.k) == null) || global::Yamato.Scenes.Find(s.Scene).Key != s.Scene) ids = false;
-            Check(ids && Profiles.Sets.Length == 9, "Sets: 9 sets, every widget and scene exists");
+            Check(ids && Profiles.Sets.Length == 15, "Sets: 15 sets, every widget and scene exists");
             Prof mset = desk.Prof.ApplySet("monitor"); desk.Prof.Go(app.C.Profs[0]); int n0 = app.C.Profs.Count;
             desk.Prof.Remove(mset); bool gone = app.C.Profs.Count == n0 - 1; desk.UndoLast();
             Place first = app.C.Places[0]; string fk = first.Key; desk.Remove(first); bool rm = !app.C.Places.Exists(x => x.Key == fk); desk.UndoLast();

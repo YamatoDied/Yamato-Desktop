@@ -4,26 +4,27 @@ using System.Globalization;
 
 namespace Yamato;
 
-sealed class Clock : Widget
+sealed partial class Clock : Widget
 {
     public Clock() { Key = "clock"; Ua = "Годинник"; En = "Clock"; Card = false; Sizes = new[] { (4, 1), (3, 1), (2, 1), (4, 2) }; }
     public override bool Live(Config c, Data d, int s) => c.Sec || s == 0;
     /// <summary>the size is worked out from the widest time of this shape ("12:34" -> "00:00"), so it does not grow and shrink with the time</summary>
     static string Wide(string s) => new string(Array.ConvertAll(s.ToCharArray(), ch => char.IsDigit(ch) ? '0' : ch));
     /* ------------------------------------------------ the designs of the big clock (Config.ClockLook; 0 = as the widget style). Only append: the number is saved ------------------------------------------------ */
-    public static readonly string[] LookUa = { "Як стиль віджетів", "Рідке скло", "Тонкий", "Стовпчиком", "Перекидний", "Неон", "Табло", "Крапки", "Збоку", "Словами" };
-    public static readonly string[] LookEn = { "As the widget style", "Liquid glass", "Thin", "Stacked", "Flip", "Neon", "LCD", "Dots", "Side", "In words" };
+    public static readonly string[] LookUa = { "Як стиль віджетів", "Рідке скло", "Тонкий", "Стовпчиком", "Перекидний", "Неон", "Табло", "Крапки", "Збоку", "Словами", "Орбіта", "Меридіан", "Редакція", "Вокзал", "Панорама", "Вежа", "Дует", "Дихання" };
+    public static readonly string[] LookEn = { "As the widget style", "Liquid glass", "Thin", "Stacked", "Flip", "Neon", "LCD", "Dots", "Side", "In words", "Orbit", "Meridian", "Editorial", "Station", "Panorama", "Tower", "Duet", "Breath" };
     /// <summary>the order in the settings: the best looking first</summary>
-    public static readonly int[] LookOrder = { 0, 1, 2, 3, 8, 4, 5, 7, 6, 9 };
+    public static readonly int[] LookOrder = { 11, 14, 10, 13, 12, 17, 15, 16, 0, 1, 2, 3, 8, 4, 5, 7, 6, 9 };
     public static int Force = -1;   // the settings draw every design in a small preview
     /// <summary>the biggest size at which s fits w x h (cap height)</summary>
     static float Fit(Canvas c, string s, int weight, float w, float h, float track = 0) { float w1 = c.MeasureT(Wide(s), 100, weight, track * 100) / 100; return MathF.Min(w / MathF.Max(.01f, w1), h / MathF.Max(.3f, c.Font.Face(weight).CapH)); }
     public override void Draw(in Draw d)
     {
-        DateTime t = DateTime.Now; Config cf = d.App.C; string s = Time(cf, t); if (cf.Sec) s += t.Second.ToString(":00"); string date = DateText(cf.En, t); Canvas c = d.C; float x = d.W / 2;
-        int look = Force >= 0 ? Force : cf.ClockLook; if (look > 0 && look < LookUa.Length) { Designs(d, look, t, s, date); return; }
+        DateTime t = DateTime.Now; Config cf = d.App.C; string s = Time(cf, t); if (cf.Sec) s += t.Second.ToString(":00"); string date = DateText(cf.En, t) + (cf.H12 ? (t.Hour < 12 ? "  AM" : "  PM") : ""); Canvas c = d.C; float x = d.W / 2;
+        int look = Force >= 0 ? Force : cf.ClockLook; if (look >= 10 && look < LookUa.Length) { Studio(d, look, t, s, date); return; }
+        if (look > 0 && look < LookUa.Length) { Designs(d, look, t, s, date); return; }
         if (d.Style == 0) { Horizon(d, t, s, date); return; }   // 2.1: the default clock is the frameless Horizon anchor
-        uint fg = d.Light ? Theme.InkLightBg : Theme.InkPrimary, sh = d.Light ? 0x40FFFFFFu : 0x38000000u;
+        uint fg = d.Light ? Theme.InkLightBg : 0xFAFFFFFFu, sh = d.Light ? 0x40FFFFFFu : 0x38000000u;
         switch (d.Style)
         {
             case 1:   // iOS lock screen: the date above, a heavy white time
@@ -63,7 +64,7 @@ sealed class Clock : Widget
     void Horizon(in Draw d, DateTime t, string s, string date)
     {
         Canvas c = d.C; float W = d.W, H = d.H; bool lt = d.Light;
-        uint fg = lt ? Theme.InkLightBg : Theme.InkPrimary, soft = Col.A(fg, .86f), muted = Col.A(fg, .58f), sh = lt ? 0x40FFFFFFu : 0x44000000u;
+        uint fg = lt ? Theme.InkLightBg : 0xFAFFFFFFu, soft = Col.A(fg, .86f), muted = Col.A(fg, .58f), sh = lt ? 0x40FFFFFFu : 0x44000000u;
         float ds = Math.Clamp(H * .125f, 12f, 22f), pad = 2f;
         float dateY = H - 3f, lineY = dateY - ds * 1.45f, base_ = lineY - ds * .8f;
         float size = Fit(c, s, 0, W - pad * 2, MathF.Max(10, base_ - 2), -.02f), tw = c.MeasureT(s, size, 0, -size * .02f);

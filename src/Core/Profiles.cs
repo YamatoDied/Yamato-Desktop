@@ -13,27 +13,47 @@ sealed class Profiles
 
     /// <summary>a ready set: a whole desktop made for one purpose (wallpaper, colours, clock look, spectrum, widgets). Applying one never destroys the desktop of now:
     /// it becomes a set (profile) of its own and the old desktop stays as "My desktop". Clock: Clock.LookUa index; Viz: 0 off .. (Viz.cs); Pc: the PC widget detail, -1 = leave it</summary>
-    public sealed record SetDef(string Id, string Ua, string En, string SubUa, string SubEn, string Ico, string Scene, string Pal, int Dim, int Clock, int Viz, bool Game, int Pc, (string k, int w, int h)[] Wid);
+    // Ax/Ay are relative to the free space for the widget, offsets are in whole block units.
+    public readonly record struct Slot(string k, int w, int h, float Ax, float Ay, float Dx = 0, float Dy = 0);
+    public sealed record SetDef(string Id, string Ua, string En, string SubUa, string SubEn, string Ico, string Scene, string Pal, int Dim, int Clock, int Viz, bool Game, int Pc, Slot[] Wid);
     public static readonly SetDef[] Sets =
     {
-        new("daily", "Щоденний", "Everyday", "Годинник, плеєр, календар, погода й задачі", "Clock, player, calendar, weather and tasks",
-            "daily", "glass", "scene", 0, 1, 1, false, -1, new[] { ("clock", 4, 1), ("now", 2, 1), ("cal", 2, 1), ("wx", 2, 1), ("tasks", 2, 1) }),
-        new("focus", "Фокус", "Focus", "Задачі, нагадування й таймер; спокійні кольори, без спектра", "Tasks, reminders and a timer; calm colours, no spectrum",
-            "focus", "aurora", "mono", 15, 2, 0, false, -1, new[] { ("clock", 4, 1), ("tasks", 2, 2), ("rem", 2, 1), ("timer", 1, 1), ("prog", 1, 1) }),
-        new("minimal", "Мінімал", "Minimal", "Лише великий годинник і жива сцена", "Only a big clock and the live scene",
-            "minimal", "ridges", "scene", 10, 2, 0, false, -1, new[] { ("clock", 4, 2) }),
-        new("game", "Ігри", "Games", "Телеметрія ПК і музика; вмикається сам разом із грою", "PC telemetry and music; switches on with a game",
-            "game", "synth", "scene", 10, 5, 1, true, 2, new[] { ("clock", 3, 1), ("pc", 3, 2), ("now", 2, 1), ("bat", 2, 1) }),
-        new("music", "Музика", "Music", "Великий плеєр, спектр і погода", "A big player, the spectrum and the weather",
-            "music", "waves", "scene", 0, 1, 1, false, -1, new[] { ("clock", 4, 1), ("now", 2, 2), ("wx", 2, 1) }),
-        new("monitor", "Моніторинг", "Monitoring", "Широка панель ПК, активність і батареї на темній сцені", "A wide PC panel, activity and batteries on a dark scene",
-            "monitor", "blackhole", "scene", 15, 6, 0, false, 2, new[] { ("clock", 3, 1), ("pc", 4, 2), ("act", 2, 1), ("bat", 2, 1) }),
-        new("night", "Ніч", "Night", "Темний фон і годинник", "Dim wallpaper and a clock",
-            "calm", "ridges", "mono", 55, 2, 0, false, -1, new[] { ("clock", 4, 1), ("timer", 1, 1) }),
-        new("cinema", "Кіно", "Cinema", "Чистий стіл, без віджетів", "Clean desktop without widgets",
-            "cinema", "nebula", "mono", 45, 1, 0, false, -1, Array.Empty<(string, int, int)>()),
-        new("battery", "Економія", "Battery saver", "Легке скло й 30 кадрів/с", "Lite Glass and 30 FPS",
-            "battery", "glass", "mono", 15, 1, 0, false, -1, new[] { ("clock", 3, 1), ("bat", 2, 1) }),
+        new("daily", "Щоденний", "Everyday", "Час угорі й чотири картки вздовж нижнього краю", "Time above a dock of four everyday widgets",
+            "daily", "glass", "scene", 0, 14, 1, false, -1,
+            [new("clock",4,2,.5f,.12f), new("now",2,1,.5f,1,-3), new("cal",2,1,.5f,1,-1), new("wx",2,1,.5f,1,1), new("tasks",2,1,.5f,1,3)]),
+        new("focus", "Фокус", "Focus", "Ліворуч задачі, нагадування й таймер. Справа вільний простір", "Tasks, reminders and timer on the left with room to work",
+            "focus", "aurora", "mono", 15, 12, 0, false, -1,
+            [new("clock",4,1,0,.5f,0,-1), new("tasks",2,2,0,.5f,0,.5f), new("rem",2,1,0,.5f,2), new("timer",1,1,0,.5f,2,1), new("prog",1,1,0,.5f,3,1)]),
+        new("minimal", "Мінімал", "Minimal", "Лише час над хребтами в тумані", "A single clock above the misty ridges",
+            "minimal", "ridges", "scene", 14, 17, 0, false, -1, [new("clock",4,2,.5f,.42f)]),
+        new("game", "Ігри", "Games", "Показники ПК, музика й заряд. Автозапуск разом із грою", "PC stats, music and battery. Switches on with a game",
+            "game", "synth", "scene", 10, 5, 1, true, 2,
+            [new("clock",3,1,1,0), new("pc",3,2,0,0), new("now",2,1,0,1), new("bat",2,1,1,1)]),
+        new("music", "Музика", "Music", "Великий плеєр у центрі, спектр і погода", "A central record sleeve with spectrum and weather",
+            "music", "waves", "scene", 8, 16, 1, false, -1,
+            [new("clock",2,1,.5f,.5f,1,-.5f), new("now",2,2,.5f,.5f,-1), new("wx",2,1,.5f,.5f,1,.5f)]),
+        new("monitor", "Моніторинг", "Monitoring", "Єдина панель навантаження, активності й заряду внизу", "A lower console for system load, activity and battery",
+            "monitor", "blackhole", "scene", 15, 6, 0, false, 2,
+            [new("clock",4,1,.5f,1,-2,-1), new("pc",4,2,.5f,1,2), new("act",2,1,.5f,1,-3), new("bat",2,1,.5f,1,-1)]),
+        new("night", "Ніч", "Night", "Приглушене місячне світло й таймер для читання", "A quiet reading timer in the moonlight",
+            "calm", "lunar", "mono", 28, 2, 0, false, -1, [new("clock",4,1,.5f,.1f), new("timer",1,1,.5f,.88f)]),
+        new("cinema", "Кіно", "Cinema", "Панорама без віджетів у легкому режимі, 30 FPS", "An uninterrupted panorama in Lite at 30 FPS",
+            "cinema", "local", "mono", 5, 0, 0, false, -1, []),
+        new("battery", "Економія", "Battery saver", "Час і заряд в одному рядку. Легкий режим, 30 FPS", "Time and charge in one row. Lite at 30 FPS",
+            "battery", "zen", "mono", 15, 0, 0, false, -1, [new("clock",3,1,0,1), new("bat",2,1,0,1,3)]),
+        new("kyoto", "Вечір у Кіото", "Kyoto dusk", "Стрілковий циферблат і календар біля води", "An analogue dial and calendar by the water",
+            "calm", "torii", "scene", 6, 11, 0, false, -1, [new("clock",4,2,.04f,.34f), new("cal",2,1,.04f,.34f,.9f,1.5f)]),
+        new("orbit", "Орбіта", "Orbit", "Час на кільцях, заряд і прогрес дня праворуч", "Orbital time, battery and day progress on the right",
+            "monitor", "saturn", "scene", 5, 10, 0, false, -1, [new("clock",4,2,1,.5f,0,-.5f), new("bat",1,1,1,.5f,-2,1), new("prog",1,1,1,.5f,-1,1)]),
+        new("studio", "Майстерня", "Studio", "Календар, нотатник і задачі в одному органайзері", "A desktop planner for notes, tasks and events",
+            "work", "paper", "scene", 13, 4, 0, false, -1,
+            [new("clock",4,1,.5f,.5f,0,-1.5f), new("cal",2,2,.5f,.5f,-1), new("note",2,2,.5f,.5f,1), new("tasks",2,1,.5f,.5f,0,1.5f)]),
+        new("loft", "Опівнічне місто", "Midnight city", "Електронне табло, плеєр і погода під панорамою міста", "A departure board, player and forecast under the skyline",
+            "music", "metro", "scene", 4, 13, 2, false, -1, [new("clock",4,1,.5f,1), new("now",2,1,.5f,1,-3), new("wx",2,1,.5f,1,3)]),
+        new("cabin", "Зимовий ранок", "Winter morning", "Великий прогноз, час і плани на день", "A generous forecast with time and daily plans",
+            "daily", "snowfall", "mono", 8, 15, 0, false, -1, [new("clock",4,2,.5f,0), new("wx",2,2,0,1), new("tasks",2,1,1,1)]),
+        new("forest", "Лісова пауза", "Forest break", "Час словами серед сосен і маленький таймер", "Time in words among the pines with a small timer",
+            "calm", "taiga", "scene", 19, 9, 0, false, -1, [new("clock",4,2,.52f,.62f), new("timer",1,1,.52f,.62f,0,-1.5f)]),
     };
     public static SetDef SetOf(string id) => Array.Find(Sets, s => s.Id == id);
     public static string IcoOf(string ic) => ic switch { "work" or "focus" => Ico.Check, "game" => Ico.Pad, "music" => Ico.Music, "calm" or "minimal" => Ico.Drop, "battery" => Ico.Battery, "cinema" => Ico.Play, "daily" => Ico.Screen, "monitor" => Ico.Chart, _ => Ico.User };
@@ -122,8 +142,32 @@ sealed class Profiles
     public void Put(SetDef s)
     {
         if (s == null) return;
-        C.Own = ""; C.Fit = 0; C.Style = 0; C.CleanDesktop = false; C.Scene = s.Scene; C.Dim = s.Dim; C.Palette = s.Pal; C.ClockLook = s.Clock; C.VizStyle = s.Viz; if (s.Pc >= 0) C.PcDetail = s.Pc;
+        C.Own = ""; C.Fit = 0; C.Style = 0; C.CleanDesktop = s.Id == "cinema"; C.Scene = s.Scene; C.Dim = s.Dim; C.Palette = s.Pal; C.ClockLook = s.Clock; C.VizStyle = s.Viz; if (s.Pc >= 0) C.PcDetail = s.Pc;
         C.Places.Clear(); C.Places.AddRange(desk.Lay(s.Wid)); desk.Arrange(); app.Save(); app.Animate(.5);
+    }
+    // The gallery always offers the authored original. Edited copies remain available in My desktops.
+    public bool Matches(SetDef s, Prof p)
+    {
+        if (p == null) return false;
+        if (p == Cur) { p = new Prof(); Snap(p); }
+        if (p.Scene != s.Scene || p.Pal != s.Pal || p.Dim != s.Dim || p.ClockLook != s.Clock || p.VizStyle != s.Viz
+            || p.Style != 0 || p.Hidden != (s.Id == "cinema") || p.Screens.Count != 0 || s.Pc >= 0 && p.PcDetail != s.Pc
+            || s.Id is "battery" or "cinema" && (p.FrameLimit != 30 || !p.Lite) || s.Id == "battery" && !p.SaveBattery) return false;
+        var layout = desk.Lay(s.Wid);
+        if (layout.Count != p.Places.Count) return false;
+        foreach (var target in layout)
+            if (!p.Places.Exists(w => w.Key == target.Key && w.X == target.X && w.Y == target.Y &&
+                w.W == target.W && w.H == target.H && w.Mon == "" && !w.Pinned && w.Opacity == target.Opacity)) return false;
+        return true;
+    }
+    public Prof ApplyOriginal(SetDef s)
+    {
+        Prof saved = C.Profs.Find(p => p.Tp == s.Id);
+        if (saved == null || Matches(s, saved)) return ApplySet(s.Id);
+        var fresh = ApplySet(s.Id, separate: true);
+        saved.Tp = ""; fresh.Tp = s.Id;
+        app.Save();
+        return fresh;
     }
     /// <summary>a ready set from the settings, the Command Palette or the Quick Panel: its set (profile) is switched on, made the first time.
     /// The desktop of now is kept ("My desktop" or its own set) and the change can be taken back with "Undo"</summary>
@@ -136,7 +180,7 @@ sealed class Profiles
         if (ex != null) { Go(ex); return ex; }
         Home();
         var n = new Prof { Id = NewId(), Name = C.En ? s.En : s.Ua, Ico = s.Ico, Tp = s.Id, Scene = s.Scene, Pal = s.Pal, Dim = s.Dim, Style = 0, Game = s.Game, C1 = C.C1, C2 = C.C2, Glow = C.Glow,
-            ClockLook = s.Clock, VizStyle = s.Viz, Titles = C.Titles, VizMirror = C.VizMirror, Rich = true, Places = desk.Lay(s.Wid) };
+            ClockLook = s.Clock, VizStyle = s.Viz, Titles = C.Titles, VizMirror = C.VizMirror, Rich = true, Zoom = C.Zoom, Places = desk.Lay(s.Wid) };
         if (previous != null)
         {
             n.Tp = "";

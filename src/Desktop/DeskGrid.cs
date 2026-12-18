@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace Yamato;
 
-/// <summary>The desktop widgets: the grid, free places, the Horizon composition, edit / clean modes, profile swaps.</summary>
+/// <summary>The desktop widgets: the grid, free places, responsive preset compositions, edit / clean modes, profile swaps.</summary>
 sealed partial class Desk
 {
     /* ------------------------------------------------ the grid ------------------------------------------------ */
@@ -55,7 +55,7 @@ sealed partial class Desk
     {
         if (spots.Count > 0) { var dead = new List<Place>(); foreach (var k in spots.Keys) if (!C.Places.Contains(k)) dead.Add(k); foreach (Place k in dead) spots.Remove(k); }
         Zoom = Math.Clamp(C.Zoom, 80, 125) / 100f; if (App.Views.Count == 0) return;
-        if (C.Fresh && C.Places.Count == 0) First();
+        if (C.Fresh && !C.CleanDesktop && C.Places.Count == 0) First();
         bool seated = false;
         foreach (Place p in new List<Place>(C.Places))
         {
@@ -72,34 +72,87 @@ sealed partial class Desk
     }
     void First()
     {
-        C.Places.AddRange(Lay(new[] { ("clock", 4, 1), ("pc", 2, 2), ("now", 2, 1), ("tasks", 2, 1) }));
+        C.Places.AddRange(Lay(Profiles.Sets[0].Wid));
         App.Save();
     }
-    /// <summary>The Yamato Horizon composition (2.1): the clock stands bottom-left as a frameless anchor, everything else is a structural rail
-    /// that grows from the top-right corner. The rail is as wide as its widest widget (1..4 blocks), small widgets share a row, and a full rail opens a second column
-    /// to the left. The left edge and the middle stay free for the icons and the living scene. Arrange moves whatever still collides.</summary>
-    public List<Place> Lay((string k, int w, int h)[] l)
+
+    public List<Place> Lay(Profiles.Slot[] slots)
     {
-        var o = new List<Place>(); View v = App.Views.Find(x => x.Main) ?? (App.Views.Count > 0 ? App.Views[0] : null); if (v == null) return o; Grid g = GridFor(v);
-        var rail = new List<(string k, int w, int h)>(); int colW = 1, clockW = 0;
-        foreach (var t in l)
+        var view = App.Views.Find(v => v.Main) ?? (App.Views.Count > 0 ? App.Views[0] : null);
+        return view == null ? new() : Compose(GridFor(view), slots);
+    }
+
+    // The gallery, setup and live desktop all use this solver. Never mutate a saved
+    // desktop to make a preview. Exact anchors cost a single intersection test.
+    public static List<Place> Compose(Grid g, Profiles.Slot[] slots)
+    {
+        var result = new List<Place>(slots.Length);
+        bool Seat(Profiles.Slot slot, int w, int h)
         {
-            if (t.k == "clock") { clockW = Math.Min(t.w, g.Nx); int ch = Math.Min(t.h, Math.Max(1, g.Ny - 1)); o.Add(new Place { Key = t.k, X = 0, Y = g.Sy - ch * K, W = clockW, H = ch }); }
-            else { rail.Add(t); colW = Math.Max(colW, t.w); }
+            int mx = g.Sx - w * K, my = g.Sy - h * K;
+            if (mx < 0 || my < 0) return false;
+            int x = Math.Clamp((int)MathF.Round(mx * slot.Ax + slot.Dx * K), 0, mx);
+            int y = Math.Clamp((int)MathF.Round(my * slot.Ay + slot.Dy * K), 0, my);
+            bool Clear(int i, int j)
+            {
+                foreach (var p in result) if (Over(i, j, w, h, p)) return false;
+                return true;
+            }
+            int bx = x, by = y;
+            if (!Clear(x, y))
+            {
+                int best = int.MaxValue;
+                for (int j = 0; j <= my; j++) for (int i = 0; i <= mx; i++)
+                {
+                    int d = (x - i) * (x - i) + (y - j) * (y - j);
+                    if (d >= best || !Clear(i, j)) continue;
+                    bx = i; by = j; best = d;
+                }
+                if (best == int.MaxValue) return false;
+            }
+            result.Add(new Place { Key = slot.k, W = w, H = h, X = bx, Y = by });
+            return true;
         }
-        colW = Math.Clamp(colW, 1, Math.Min(4, Math.Max(1, g.Nx - 2)));
-        if (clockW > 0 && clockW + colW + 1 > g.Nx) { clockW = Math.Max(2, g.Nx - colW - 1); foreach (Place p in o) if (p.Key == "clock") p.W = Math.Min(p.W, clockW); }
-        int col = 0, y = 0, rowUsed = 0, rowH = 0, rowY = 0; int xOf(int c) => g.Sx - (c + 1) * colW * K;
-        foreach (var t in rail)
+        foreach (var slot in slots)
         {
-            int w = Math.Min(t.w, colW), h = Math.Min(t.h, g.Ny);
-            if (rowUsed > 0 && rowUsed + w <= colW && h <= rowH) { o.Add(new Place { Key = t.k, X = xOf(col) + rowUsed * K, Y = rowY, W = w, H = h }); rowUsed += w; continue; }
-            y = rowY + rowH * K; if (rowUsed == 0 && rowH == 0) y = 0;
-            if (y + h * K > g.Sy) { col++; y = 0; }
-            rowY = y; rowH = h; rowUsed = w; o.Add(new Place { Key = t.k, X = Math.Max(0, xOf(col)), Y = y, W = w, H = h });
+            if (Seat(slot, slot.w, slot.h)) continue;
+            var sizes = Widget.Get(slot.k).Sizes;
+            for (int area = slot.w * slot.h - 1; area > 0; area--)
+                if (Array.Exists(sizes, s => s.w * s.h == area && s.w <= slot.w && s.h <= slot.h && Seat(slot, s.w, s.h))) break;
         }
-        return o;
-    }    public bool Has(string key) => C.Places.Exists(p => p.Holds(key));
+        if (result.Count < slots.Length && g.Nx * g.Ny >= slots.Length + 1)
+        {
+            // Very small work areas may fragment around a centred clock. Use a compact row layout.
+            result.Clear();
+            int n = 0;
+            foreach (var slot in slots)
+            {
+                int w = slot.k == "clock" ? 2 : 1;
+                result.Add(new Place { Key = slot.k, W = w, H = 1, X = (n % g.Nx) * K, Y = (n / g.Nx) * K });
+                n += w;
+            }
+        }
+        return result;
+    }
+
+    public bool PositionClock(int anchor = -1, int width = 0, int height = 0)
+    {
+        Place p = C.Places.Find(w => w.Key == "clock");
+        if (p?.Pinned == true || p == null && Has("clock")) return false;
+        View v = p == null ? App.Views.Find(x => x.Main) ?? App.Views[0] : ViewOf(p);
+        Grid g = GridFor(v);
+        if (width == 0) { width = p?.W ?? Math.Min(g.Nx, 4); height = p?.H ?? 1; }
+        int sx = g.Sx - width * K, sy = g.Sy - height * K;
+        int tx = anchor < 0 ? (p == null ? sx / 2 : p.X + (p.W - width) * K / 2) : sx * (anchor % 3) / 2;
+        int ty = anchor < 0 ? (p == null ? sy / 2 : p.Y + (p.H - height) * K / 2) : sy * (anchor / 3) / 2;
+        if (!Near(v, tx, ty, width, height, p, out int x, out int y)) return false;
+        if (p != null && !C.CleanDesktop && p.X == x && p.Y == y && p.W == width && p.H == height) return true;
+        Remember("Положення годинника", "Clock placement");
+        if (p == null) { p = new Place { Key = "clock" }; C.Places.Add(p); }
+        p.W = width; p.H = height; p.X = x; p.Y = y;
+        C.CleanDesktop = false; Arrange(); App.Save(); App.Animate(.5); return true;
+    }
+    public bool Has(string key) => C.Places.Exists(p => p.Holds(key));
     public bool DuplicateWidget(Place source)
     {
         View v = ViewOf(source);
