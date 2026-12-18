@@ -10,7 +10,15 @@ sealed unsafe class App
 {
     public readonly Platform P; public readonly Config C = new(); public List<View> Views = new(); public Atlas Font; public Desk Desk; public readonly Stopwatch Clock = Stopwatch.StartNew();
     public double Now => Clock.Elapsed.TotalSeconds; double lastStep, checkAt, animTo, saveAt, mouseAt = -100; public Picture Own; public bool Battery, NoSave, Report, SafeMode, AutoSafe, BgPaused; public string BootLockPath, LogDir; bool bootCleared; byte[] lumScratch;
+    public readonly LaptopSaver Saver = new();
+    public bool Lite => C.LiteGlass || Saver.Lite;
     public App(Platform p) { P = p; }
+    public void ToggleSaver()
+    {
+        if (SafeMode || Report) return;
+        Saver.Toggle(C, !NoSave && !C.NewerFormat && !C.ReadFailedWithoutBackup);
+        Changed(); Animate();
+    }
     void ClearBootLock() { if (bootCleared || string.IsNullOrEmpty(BootLockPath)) return; bootCleared = true; try { if (File.Exists(BootLockPath)) File.Delete(BootLockPath); } catch (Exception err) { Log.Once("bootlock: clear", err); } }
     public static (bool safe, bool autoSafe, int nextCount) EvalBootLock(bool cliSafe, int prevCrashes) =>
         (!cliSafe && prevCrashes >= 2) ? (true, true, prevCrashes + 1) : (cliSafe, false, prevCrashes + 1);
@@ -20,6 +28,7 @@ sealed unsafe class App
         int top = SafeMode ? 30 : anim ? Math.Max(60, C.Fps) : C.Fps;
         if (Battery && C.Eco) top = Math.Min(top, anim ? 60 : 30);
         if ((Game || C.PowerMode == 2) && !v.Over && v != Desk?.Panel.View) top = Math.Min(top, 30);
+        if (Saver.Limit > 0 && !v.Over && v != Desk?.Panel.View) top = Math.Min(top, Saver.Limit);
         return Math.Min(top, Math.Max(30, v.Hz));
     }
 
@@ -34,6 +43,8 @@ sealed unsafe class App
         Post.Init(); Canvas.Init(); C.Load(P.DataDir); Usage.Use(P.DataDir); AppUse.Load(P.DataDir); Font = new Atlas(P.Fonts(out List<string> spare), spare, OperatingSystem.IsWindows() ? Atlas.FindMono(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "Fonts")) : null); Font.Init();
         Own = new Picture(); Desk = new Desk(this); Desk.Prof.ResetSwitch(); P.Input = Desk.Input; P.Hit = Desk.Hit; P.Command = Desk.Command; if (OperatingSystem.IsWindows() && P is Win w) { w.Word = C.T; w.IsOn = id => Commands.IsOn(Desk, id); }
         if (SafeMode) P.Tasks()?.Restore();
+        if (!hidden && !NoSave && !SafeMode && !Report && OperatingSystem.IsWindows())
+            Saver.Connect(new WinPower(), P.DataDir);
         if (!hidden) P.SetHotkeys(C.WinKeyOptIn, C.AltSpaceOptIn, C.PaletteHotkey, C.QuickPanelHotkey);
         // Перший запуск проходить без примусового автостарту — користувач обирає в Onboarding.
         return true;
@@ -137,7 +148,7 @@ sealed unsafe class App
             v.Frames++; bool pRedo = v.Dirty || Desk.Moving(v) || v.FontGen != Font.Gen; v.Dirty = false;
             if (pRedo) { for (int i = 0; i < 2; i++) { int g = Font.Gen; v.Canvas.Begin(Font, v.Scale); Desk.Draw(v, v.Canvas); if (g == Font.Gen) break; } v.FontGen = Font.Gen; }
             View m = Views.Count > 0 ? Views[0] : null;
-            bool skip = SafeMode || C.LiteGlass;
+            bool skip = SafeMode || Lite;
             uint pBack = m != null ? (!skip && m.Blur[1].Tex != 0 ? m.Blur[1].Tex : m.Scene.Tex) : 0;
             uint pSharp = m != null ? m.Scene.Tex : 0;
             GL.BindFramebuffer(GL.FRAMEBUFFER, target); GL.Viewport(0, 0, v.W, v.H);
@@ -159,7 +170,7 @@ sealed unsafe class App
                 if (!v.SceneOk || v.Frames % 60 == 0 || v.SW == 0) { v.SW = Math.Max(64, (int)(v.W * q)); v.SH = Math.Max(36, (int)(v.H * q)); }   // the size changes at most once a second
                 Tune t = C.Tunes.TryGetValue(d.Key, out Tune u) ? u : Tune.Def; bool probe = !v.QueryOn && v.Frames % 8 == 0;
                 if (probe) { if (v.Query == 0) { uint id; GL.GenQueries(1, &id); v.Query = id; } GL.BeginQuery(GL.TIME_ELAPSED, v.Query); }
-                DateTime n = DateTime.Now; Scenes.Render(d.Key, v.Hdr, v.Glow, v.Scene, v.SW, v.SH, wall, smx, smy, (float)(n.TimeOfDay.TotalHours / 24), t, !SafeMode && C.PowerMode != 2);
+                DateTime n = DateTime.Now; Scenes.Render(d.Key, v.Hdr, v.Glow, v.Scene, v.SW, v.SH, wall, smx, smy, (float)(n.TimeOfDay.TotalHours / 24), t, !SafeMode && !Saver.Lite && C.PowerMode != 2);
                 if (probe) { GL.EndQuery(GL.TIME_ELAPSED); v.QueryOn = true; }
                 Quality(v, now);
             }
@@ -167,7 +178,7 @@ sealed unsafe class App
         }
         v.Frames++; bool redo = v.Dirty || Desk.Moving(v) || v.FontGen != Font.Gen; v.Dirty = false;
         if (redo) { for (int i = 0; i < 2; i++) { int g = Font.Gen; v.Canvas.Begin(Font, v.Scale); Desk.Draw(v, v.Canvas); if (g == Font.Gen) break; } v.FontGen = Font.Gen; }
-        bool skipBlur = SafeMode || C.LiteGlass;
+        bool skipBlur = SafeMode || Lite;
         if (!skipBlur && (v.Canvas.N > 0 || Desk.Shell.Over(v))) Post.Blur(v.Scene, v.Blur, v.W, v.H);
         if (!skipBlur && v.Canvas.N > 0 && now - v.LumAt > 4.0 && v.Blur[3].Fb != 0) ReadLum(v, now);
         uint back = !skipBlur && v.Blur[1].Tex != 0 ? v.Blur[1].Tex : v.Scene.Tex;
@@ -189,7 +200,7 @@ sealed unsafe class App
         for (int i = 0; i < 2; i++) { int g = Font.Gen; v.Canvas.Begin(Font, v.Scale); Desk.Draw(v, v.Canvas); if (g == Font.Gen) break; }
         v.FontGen = Font.Gen;
         GL.BindFramebuffer(GL.FRAMEBUFFER, target); if (tx >= 0) GL.Viewport(tx, ty, v.W, v.H); else { GL.Viewport(0, 0, v.W, v.H); GL.ClearColor(0, 0, 0, 0); GL.Clear(0x4000); }
-        View m = v.Mon; uint back = !(SafeMode || C.LiteGlass) && m.Blur[1].Tex != 0 ? m.Blur[1].Tex : m.Scene.Tex;
+        View m = v.Mon; uint back = !(SafeMode || Lite) && m.Blur[1].Tex != 0 ? m.Blur[1].Tex : m.Scene.Tex;
         v.Canvas.Draw(v.W, v.H, back, v.X - m.X, v.Y - m.Y, m.W, m.H);
     }
     /// <summary>the graphics card says how long the scene took; a frame may take a quarter of its time (at least 2.2 ms: a fast screen must not shrink a good card's picture), else the picture gets a little smaller</summary>

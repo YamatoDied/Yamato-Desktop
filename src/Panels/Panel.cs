@@ -183,6 +183,7 @@ sealed partial class Panel
             ("rules", Ico.Bolt, T("Автоматизація", "Automation")),
             ("look", Ico.Drop, T("Вигляд", "Appearance")),
             ("power", Ico.Chart, T("Продуктивність", "Performance")),
+            ("saver", Ico.Battery, T("Економія", "Power saver")),
             ("ctrl", Ico.Sliders, T("Керування і панелі", "Controls & panels")),
             ("sys", Ico.Gear, T("Система", "System")),
         };   // 2.1: tasks, reminders and the note are desktop content, not settings: they live in their widgets and open from the Command Palette
@@ -203,8 +204,8 @@ sealed partial class Panel
         c.Rect(14, PH - 85, 188, 66, 12, Theme.BgElevated);
         c.Line(14, PH - 85, 188, 66, 12, 1, Theme.BorderHairline);
         c.Dot(31, PH - 62, 4, app.SafeMode ? Theme.StatusWarn : Theme.StatusOk);
-        c.Text(app.SafeMode ? "Safe Mode" : C.ModeName(C.PowerMode), 44, PH - 57, 14, Theme.InkPrimary, 2, 0, 145);
-        c.Text((C.LiteGlass ? "Lite" : "Glass") + "  ·  " + app.EffectiveFps(app.Views[0], false) + " FPS", 27, PH - 36, 12, Theme.InkMuted, Theme.MonoW);
+        c.Text(app.SafeMode ? "Safe Mode" : app.Saver.Active ? T("Економія", "Saver on") : C.ModeName(C.PowerMode), 44, PH - 57, 14, Theme.InkPrimary, 2, 0, 145);
+        c.Text((app.Lite ? "Lite" : "Glass") + "  ·  " + app.EffectiveFps(app.Views[0], false) + " FPS", 27, PH - 36, 12, Theme.InkMuted, Theme.MonoW);
 
         // Content viewport
         c.Dx = 216; c.Clip(0, 66, PW - 216, PH - 66);
@@ -221,6 +222,7 @@ sealed partial class Panel
             "ctrl" => ControlsPage(),
             "sys" => SysPage(),
             "power" => PowerPage(),
+            "saver" => SaverPage(),
             "rules" => RulesPage(),
             "viz" => VizPage(),
             "tasks" => TaskPage(),
@@ -320,6 +322,7 @@ sealed partial class Panel
         new("look", "uitheme", "Тема панелі", "Settings theme", "Вигляд", "Appearance", "світла темна тема акцент light dark accent", false, "LightPanel,AutoAccent"),
         new("power", "mode", "Якість, баланс та економія", "Quality, balance and eco", "Продуктивність", "Performance", "power mode режим якість баланс еко пам’ять cpu", false),
         new("rules", "rules", "Автоматизація наборів", "Workspace automation", "Автоматизація", "Automation", "rules schedule time автоматизація профілі час розклад умови", false),
+        new("saver", "saveFps", "Економія одним натисканням", "One-click power saver", "Економія", "Power saver", "battery laptop energy silent asus tuf g-helper nvidia eco intel rtss fps gpu ноутбук ігри енергозбереження відеокарта тихий", false, "SaverFps,SaverLite,SaverWindows,SaverSilent,SaverGpu,GameLimit"),
         new("power", "lite", "Легке скло (Lite Glass)", "Lite Glass mode", "Система · продуктивність", "System · performance", "lite glass blur gpu слабкий ноутбук без розмиття", false, "LiteGlass"),
         new("power", "rmot", "Зменшення руху (Reduced Motion)", "Reduced Motion", "Система · продуктивність", "System · performance", "reduced motion animation анімація рух плавність", false, "ReducedMotion"),
         new("power", "eco", "Економія на батареї", "Save the battery", "Система · продуктивність", "System · performance", "eco battery laptop батарея ноутбук економія", false, "Eco"),
@@ -335,7 +338,7 @@ sealed partial class Panel
     };
     /// <summary>Config fields that are state, not settings (the L1 registry test skips them)</summary>
     internal static readonly string[] NotSettings = { "Style", "Onboarded", "ConfigRecoveredFromBackup", "ReadFailedWithoutBackup", "TipDrag", "ProfCur", "ProfBack", "WLat", "WLon" };
-    internal static readonly string[] Pages = { "home", "wall", "power", "rules", "wid", "look", "clock", "viz", "prof", "ctrl", "sys", "tasks", "rem", "note" };
+    internal static readonly string[] Pages = { "home", "wall", "power", "saver", "rules", "wid", "look", "clock", "viz", "prof", "ctrl", "sys", "tasks", "rem", "note" };
 
     public List<SearchHit> SearchSettings(string raw)
     {

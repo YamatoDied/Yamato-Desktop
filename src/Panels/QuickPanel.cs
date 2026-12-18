@@ -72,7 +72,7 @@ sealed class QuickPanel
 
         float px = Pad, py = Pad + (C.ReducedMotion ? 0 : (1 - e) * 10);
         c.Alpha = e;
-        Theme.SurfaceL2(c, px, py, Width, Height, Theme.RadiusOverlay, a, b, C.LiteGlass, C.Glow);
+        Theme.SurfaceL2(c, px, py, Width, Height, Theme.RadiusOverlay, a, b, app.Lite, C.Glow);
         ui.Button(c, "qpsheet", px, py, Width, Height, null);
 
         const float M = 18;
@@ -83,6 +83,23 @@ sealed class QuickPanel
         DrawActions(c, ui, ix, py + 180, iw);
         DrawMediaAudio(c, ui, T, dt, ix, py + 276, iw);
         DrawTelemetry(c, dt, ix, py + 452, iw);
+        var saver = app.Saver;
+        float top = py + 506;
+        bool enabled = !app.SafeMode && !app.Report && !saver.Busy;
+        bool needsSetup = !LaptopSaver.Selected(C) && !saver.Active && !saver.Recovery;
+        void SetupSaver() { shell.CloseCenter(); desk.Panel.Show("saver"); }
+        uint accent = saver.Warning ? Theme.StatusWarn : saver.Active ? Theme.StatusOk : Theme.AccentCyan;
+        float h = ui.Button(c, "qpSaver", ix, top, iw - 38, 31, enabled ? needsSetup ? SetupSaver : app.ToggleSaver : null);
+        c.Rect(ix, top, iw - 38, 31, 8, Col.A(accent, .1f + h * .1f));
+        c.Icon(Ico.Battery, ix + 10, top + 6, 19, accent);
+        string label = saver.Busy ? L("Застосування…", "Applying…") :
+            !enabled ? L("Економія недоступна", "Power saver unavailable") :
+            saver.Recovery || saver.Active ? L("Повернути налаштування", "Restore settings") :
+            needsSetup ? L("Налаштувати економію", "Configure saver") : L("Увімкнути економію", "Enable power saver");
+        c.Text(label, ix + 38, top + 20, 12, Theme.InkPrimary, 2, 0, iw - 123);
+        if (saver.Warning) c.Icon(Ico.Warn, ix + iw - 68, top + 7, 16, accent);
+        else if (saver.Active) c.Icon(Ico.Check, ix + iw - 68, top + 7, 16, accent);
+        DrawHeadBtn(c, ui, "qpSaverSetup", ix + iw - 32, top, Ico.Sliders, false, SetupSaver);
 
         c.Rect(ix, py + Height - 46, iw, 1, .5f, Theme.BorderHairline);
         DrawFooter(v, c, ui, px, py, ix, iw);

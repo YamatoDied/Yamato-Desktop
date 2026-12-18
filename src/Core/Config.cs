@@ -31,6 +31,9 @@ sealed class Prof
 /// <summary>The settings (core.json next to the settings of the web version). On the first start the wallpaper, the colours and the language are taken from there.</summary>
 sealed class Config
 {
+    public int SaverFps = 30, GameLimit;
+    public bool SaverLite = true, SaverWindows, SaverSilent, SaverGpu;
+    public static int ValidLimit(int fps) => fps is 30 or 45 or 60 ? fps : 0;
     public bool En, Sync = true, Glow = true, Sec; public string Scene = "glass", Own = "", Palette = "scene"; public int Fit, Fps = 60, Dim; public bool Eco = true, H12;
     public uint C1 = 0xFF22D3EE, C2 = 0xFF8B5CF6; public readonly Dictionary<string, Tune> Tunes = new(); public readonly Dictionary<string, string> MonScene = new(); public readonly List<Place> Places = new();
     public readonly List<string> Tasks = new(); public readonly List<bool> Done = new(); public string Note = ""; public readonly List<Rem> Rems = new();
@@ -106,6 +109,13 @@ sealed class Config
     {
         int bk = ver < 3 ? Desk.K : ver < 4 ? Desk.K / 2 : 1;   // version 2 counted the places in whole blocks, version 3 in half blocks
         En = S(o["lang"], "uk") == "en"; Scene = Wallpaper(S(o["scene"], "glass")); Own = S(o["own"], ""); Fit = I(o["fit"], 0, 0, 2); Fps = I(o["fps"], 240, 15, 240); Dim = I(o["dim"], 0, 0, 80); Eco = B(o["eco"], true); H12 = B(o["h12"], false); Sec = B(o["sec"], false);
+        JsonObject saver = o["saver"] as JsonObject;
+        SaverFps = ValidLimit(I(saver?["fps"], 30, 0, 1000));
+        GameLimit = ValidLimit(I(saver?["games"], 0, 0, 1000));
+        SaverLite = B(saver?["lite"], true);
+        SaverWindows = B(saver?["windows"], false);
+        SaverSilent = B(saver?["silent"], false);
+        SaverGpu = B(saver?["gpu"], false);
         Favorites.Clear(); RecentScenes.Clear();
         static void ReadKeys(JsonNode value, List<string> dest, int max)
         {
@@ -275,6 +285,8 @@ sealed class Config
         }
         var o = new JsonObject
         {
+            ["saver"] = new JsonObject { ["fps"] = SaverFps, ["games"] = GameLimit, ["lite"] = SaverLite,
+                ["windows"] = SaverWindows, ["silent"] = SaverSilent, ["gpu"] = SaverGpu },
             ["favorites"] = KeyList(Favorites), ["recent"] = KeyList(RecentScenes), ["rotate"] = RotateMinutes,
             ["lightPanel"] = LightPanel, ["autoAccent"] = AutoAccent,
             ["rememberApps"] = RememberApps, ["activity"] = TrackActivity, ["fileSearch"] = SearchFiles,
@@ -387,6 +399,7 @@ sealed class Config
         Fps = 60; Eco = true; Glow = true; Sync = true; H12 = false; Sec = false;
         Style = 0; ClockLook = 0; Zoom = 100; Titles = false;
         VizStyle = 1; VizH = 24; VizPos = 0; VizCol = 0; VizCount = 64; VizGain = 100; VizAlpha = 90; VizMirror = true; WallMusic = false;
+        SaverFps = 30; GameLimit = 0; SaverLite = true; SaverWindows = SaverSilent = SaverGpu = false;
         Favorites.Clear(); RecentScenes.Clear(); RotateMinutes = 0;
         LightPanel = false; AutoAccent = true;
         RememberApps = false; TrackActivity = true; SearchFiles = true;

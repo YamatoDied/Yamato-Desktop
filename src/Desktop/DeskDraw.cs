@@ -101,7 +101,7 @@ sealed partial class Desk
         bool inert = editMode || dragging || sizing;
         float hov = ui.Button(c, cid, s.X, s.Y, W, H, editMode ? null : () => Tap(v, p)); box.Add(s.X); box.Add(s.Y); box.Add(W); box.Add(H);
         c.Alpha = ba * p.Opacity / 100f; c.Dx = ox; c.Dy = oy; r *= sc;
-        if (w.Card || st) Look.Card(c, C.Style, W2, H2, r, hov, dragging, a, b, C.Glow, C.LiteGlass);
+        if (w.Card || st) Look.Card(c, C.Style, W2, H2, r, hov, dragging, a, b, C.Glow, App.Lite);
         var (ia, ib) = Look.Ink(C.Style, a, b); var d = new Draw { C = c, Ui = inert ? editInertUi : ui, App = App, Data = Data, W = W2, H = H2, Bw = p.W, Bh = p.H, S = g.S / 172f * sc, A = ia, B = ib, Hover = hov, Style = C.Style, R = r, Light = !w.Card && s.Light };
         if (!st) w.Draw(d); else Stack(v, c, p, s, d, r);
         if (s.Hv > .02f || editMode) c.Line(0, 0, W2, H2, r, 1.4f, Col.A(editMode && s.Hv < .5f ? Theme.AccentCyan : Theme.BorderFocus, editMode ? .5f + .4f * s.Hv : s.Hv * .85f));
@@ -152,7 +152,7 @@ sealed partial class Desk
         string t = C.T("Редагування · тягни віджети мишкою · Esc — вийти", "Editing · drag the widgets · Esc to leave"), add = C.T("Додати віджет", "Add widget"), done = C.T("Готово", "Done");
         float fs = 13.5f, tw = c.Measure(t, fs, 1), aw = Theme.ButtonWidth(c, add, Ico.Plus), dw = Theme.ButtonWidth(c, done, Ico.Check), hh = 46, ww = tw + aw + dw + 58, x = (v.LW - ww) / 2;
         float wBot = v.WH > 0 ? (v.WY - v.Y + v.WH) / v.Scale : v.LH, y = wBot - BottomOf(false) - hh - 22;
-        Theme.SurfaceL2(c, x, y, ww, hh, hh / 2, a, b, C.LiteGlass, C.Glow); c.Line(x, y, ww, hh, hh / 2, 1.3f, Col.A(Theme.BorderFocus, .8f));
+        Theme.SurfaceL2(c, x, y, ww, hh, hh / 2, a, b, App.Lite, C.Glow); c.Line(x, y, ww, hh, hh / 2, 1.3f, Col.A(Theme.BorderFocus, .8f));
         ui.Button(c, "ebbar", x, y, ww, hh, null); box.Add(x); box.Add(y); box.Add(ww); box.Add(hh);
         c.Dot(x + 20, y + hh / 2, 4.5f, Theme.AccentCyan); c.Text(t, x + 34, y + hh / 2 + 5, fs, Theme.InkPrimary, 1, 0, tw + 2);
         float rx = x + ww - 6 - dw; Theme.Button(c, ui, "ebdone", rx, y + 6, dw, hh - 12, done, () => SetEditMode(false), Ico.Check, primary: true);
@@ -166,7 +166,7 @@ sealed partial class Desk
             v.Slide = true; if (q.V != v) continue; Widget w = Widget.Get(q.P.Shown); if (w == null) continue; bool stk = q.P.Stk != null;
             float W = Len(g, q.P.W), H = Len(g, q.P.H), sc = 1 - .07f * k, W2 = W * sc, H2 = H * sc, r = (C.Style == 0 ? Theme.WidgetRadius(g.S) : g.S * Look.Round(C.Style)) * sc;
             c.Alpha = 1 - k * k; c.Dx = q.X - (W2 - W) / 2; c.Dy = q.Y - (H2 - H) / 2 + 12 * k;
-            if (w.Card || stk) Look.Card(c, C.Style, W2, H2, r, 0, false, a, b, C.Glow, C.LiteGlass);
+            if (w.Card || stk) Look.Card(c, C.Style, W2, H2, r, 0, false, a, b, C.Glow, App.Lite);
             if (!stk) { var (ia, ib) = Look.Ink(C.Style, a, b); w.Draw(new Draw { C = c, Ui = editInertUi, App = App, Data = Data, W = W2, H = H2, Bw = q.P.W, Bh = q.P.H, S = g.S / 172f * sc, A = ia, B = ib, Style = C.Style, R = r }); }
             c.Dx = c.Dy = 0; c.NoClip(); c.Alpha = 1;
         }
@@ -226,7 +226,7 @@ sealed partial class Desk
         }
         var sizes = menuMode == "" && !m.Pinned ? SizesOf(m) : Array.Empty<(int w, int h)>();
         float mw = 252, top = sizes.Length > 0 ? 86 : 48, mh = top + rows.Count * 36 + 8, x = Math.Clamp(menuX, 10, MathF.Max(10, v.LW - mw - 10)), y = Math.Clamp(menuY, 10, MathF.Max(10, v.LH - mh - 10));
-        Theme.SurfaceL2(c, x, y, mw, mh, Theme.RadiusOverlay, a, b, C.LiteGlass, C.Glow); ui.Button(c, "menu", x, y, mw, mh, null); box.Add(x); box.Add(y); box.Add(mw); box.Add(mh);
+        Theme.SurfaceL2(c, x, y, mw, mh, Theme.RadiusOverlay, a, b, App.Lite, C.Glow); ui.Button(c, "menu", x, y, mw, mh, null); box.Add(x); box.Add(y); box.Add(mw); box.Add(mh);
         c.Text(title, x + 18, y + 30, 14, Theme.InkPrimary, 2, 0, mw - 36);
         float bx = x + 14;
         foreach (var s in sizes)

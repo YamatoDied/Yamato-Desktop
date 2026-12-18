@@ -133,7 +133,7 @@ sealed partial class Panel
             bool on = C.Scene == d.Key;
             string id = "scene_" + d.Key;
             float hover = ui.Button(c, id, x, ty, tw, th + 26, () => desk.SelectScene(d.Key));
-            bool animate = ui.Hot == id && !C.ReducedMotion && !C.LiteGlass && !app.SafeMode && !app.Battery && !app.Game;
+            bool animate = ui.Hot == id && !C.ReducedMotion && !app.Lite && !app.SafeMode && !app.Battery && !app.Game;
             if (animate)
             {
                 livePreview = true;

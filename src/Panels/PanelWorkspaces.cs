@@ -64,10 +64,10 @@ sealed partial class Panel
             X0 + 4, y + 16, 13, Theme.AccentCyan, 2, 0, WW - 8);
         y += 40;
         Head(T("ПРОДУКТИВНІСТЬ", "PERFORMANCE"), ref y);
-        Switch("lite", T("Легке скло (Lite Glass)", "Lite Glass mode"), T("без GPU-розмиття; знижує навантаження на вбудовану графіку", "skips GPU blur; lowers load on integrated graphics"), C.LiteGlass, () => { C.LiteGlass = !C.LiteGlass; app.Save(); }, ref y);
+        Switch("lite", T("Легке скло (Lite Glass)", "Lite Glass mode"), T("Зменшує навантаження на графіку без розмиття", "Skip blur to reduce the load on integrated graphics"), C.LiteGlass, () => { C.LiteGlass = !C.LiteGlass; app.Save(); }, ref y);
         Switch("rmot", T("Зменшення руху (Reduced Motion)", "Reduced Motion"), T("миттєві переходи без плавних зсувів", "instant UI transitions without slide animations"), C.ReducedMotion, () => { C.ReducedMotion = !C.ReducedMotion; app.Save(); }, ref y);
         Switch("eco", T("Економія на батареї", "Save the battery"), T("До 30 кадрів/с, до 60 під час взаємодії. Без аналізу аудіо", "Up to 30 FPS, 60 during interaction. Audio analysis off"), C.Eco, () => { C.Eco = !C.Eco; app.Save(); }, ref y);
-        Pick("fps", T("Кадрів на секунду", "Frames per second"), new (string, bool, Action)[] { ("30", C.Fps == 30, () => F(30)), ("60", C.Fps == 60, () => F(60)), ("120", C.Fps == 120, () => F(120)), (T("Як екран", "Display Hz"), C.Fps == 240, () => F(240)) }, ref y);
+        Pick("fps", T("Кадрів на секунду", "Frames per second"), new (string, bool, Action)[] { ("30", C.Fps == 30, () => F(30)), ("45", C.Fps == 45, () => F(45)), ("60", C.Fps == 60, () => F(60)), ("120", C.Fps == 120, () => F(120)), (T("Як екран", "Display Hz"), C.Fps == 240, () => F(240)) }, ref y);
         return y;
     }
 

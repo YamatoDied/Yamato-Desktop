@@ -77,6 +77,7 @@ static unsafe class Program
             Log.Add("task error: " + Diagnostics.Scrub(e.Exception?.GetBaseException().Message ?? ""));
             e.SetObserved();
         };
+        if (Has("--power-status")) return OperatingSystem.IsWindows() ? WinPower.Probe() : 2;
         if (Has("--update-check")) return Updates.Cli();   // network: one request to GitHub Releases, only on this explicit flag
 #if YAMATO_TESTS
         if (Has("--text")) return Test.LinuxText();
@@ -110,7 +111,7 @@ static unsafe class Program
             if (!app.Start(false)) { Log.Add("no OpenGL 3.3: the program cannot draw"); return 1; }
             if (int.TryParse(Arg("--for", ""), out int sec)) { var t = new System.Threading.Timer(_ => p.Quit = true, null, sec * 1000, -1); app.Report = true; GC.KeepAlive(t); app.Run(); GC.KeepAlive(t); } else app.Run();
         }
-        finally { activeApp = null; }
+        finally { app.Saver.Finish(); activeApp = null; }
         return 0;
     }
     /// <summary>chooses "wayland" vs "x11" backend on Linux from environment and compositor layer-shell support</summary>

@@ -237,6 +237,8 @@ static unsafe partial class Test
         Ok2(PressControl("hmMode2") && c.PowerMode == 2 && PressControl("pundo") && c.Snapshot().ToJsonString() == beforeSetup,
             "Mode selection and Undo work through the real panel input path", ref bad);
         app.Desk.ForgetUndo();
+        Ok2(PressControl("homeSaver") && app.Saver.Active && PressControl("homeSaver") && !app.Saver.Active,
+            "Overview power saver applies and restores", ref bad);
         app.Desk.Panel.Test("wall");
         int startDim = c.Dim, startMinutes = c.RotateMinutes;
         bool motion = c.ReducedMotion;
@@ -275,7 +277,7 @@ static unsafe partial class Test
     /// Skipped: buttons that touch the real system (autostart, global hotkeys, network, file dialogs, Explorer) or close the test window.</summary>
     static int ButtonAudit(App app, View q, Target t)
     {
-        string[] skip = { "pundo", "hmbn", "privacyclear", "close", "quit", "hmedit", "auto", "palhk", "qphk", "altsp", "wink", "sysupd", "sysdiag", "wdir_pick", "wdir_open", "wxgo", "wxip", "s0" };
+        string[] skip = { "homeSaver", "saverAction", "saverCheck", "saverSettings", "pundo", "hmbn", "privacyclear", "close", "quit", "hmedit", "auto", "palhk", "qphk", "altsp", "wink", "sysupd", "sysdiag", "wdir_pick", "wdir_open", "wxgo", "wxip", "s0" };
         bool Skip(string id) { string bare = id.TrimEnd('0', '1', '2', '3', '4', '5', '6', '7', '8', '9').TrimEnd('_'); return Array.IndexOf(skip, id) >= 0 || Array.IndexOf(skip, bare) >= 0; }
         var fl = System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
         string Fp()
@@ -317,7 +319,7 @@ static unsafe partial class Test
             return Fp() != before;
         }
         int dead = 0, clicked = 0;
-        foreach (string page in new[] { "home", "wall", "wid", "wid:wx", "wid:now", "wid:pc", "clock", "look", "viz", "prof", "power", "rules", "ctrl", "sys", "tasks", "rem", "note" })
+        foreach (string page in new[] { "home", "wall", "wid", "wid:wx", "wid:now", "wid:pc", "clock", "look", "viz", "prof", "power", "rules", "saver", "ctrl", "sys", "tasks", "rem", "note" })
         {
             app.Desk.ForgetUndo();
             var ids = Draw(page).ConvertAll(z => z.Id); var still = new List<string>();
@@ -413,12 +415,16 @@ static unsafe partial class Test
             settings.Favorites.Add("aurora"); settings.RotateMinutes = 15; settings.SetPower(2);
             settings.Profs.Add(new Prof { Id = "night", Trigger = 1, StartHour = 22, EndHour = 7, Days = 1, Priority = 2, FrameLimit = 30, Lite = true });
             settings.Places.Add(new Place { Key = "now", Pinned = true, Opacity = 60 });
+            settings.SaverFps = 45; settings.GameLimit = 60; settings.SaverSilent = settings.SaverWindows = true;
             settings.Save();
             var readBack = new Config(); readBack.Load(roundDir);
             Check(readBack.Scene == "own" && readBack.Own == "missing.mp4" && readBack.PowerMode == 2 && readBack.LightPanel
                 && readBack.Favorites.Contains("aurora") && readBack.RotateMinutes == 15
                 && readBack.Profs.Exists(p => p.Trigger == 1 && p.StartHour == 22 && p.EndHour == 7 && p.Days == 1 && p.Priority == 2)
                 && readBack.Places.Exists(p => p.Pinned && p.Opacity == 60), "Workspace, media, preferences, playlist and automation survive reload");
+            Check(readBack.SaverFps == 45 && readBack.GameLimit == 60 && readBack.SaverWindows && readBack.SaverSilent && !readBack.SaverGpu,
+                "The one-click plan survives reload without enabling GPU changes");
+            SaverTests(root, Check);
             string name = Path.Combine(roundDir, "core.json");
             string next = "{\"v\":" + (Config.Ver + 1) + ",\"unknown\":true}";
             File.WriteAllText(name, next);
@@ -631,6 +637,20 @@ static unsafe partial class Test
         // 1) QuickPanel UK active
         Render("stage5-quickpanel.png", false, "", 0);
 
+        var centerView = app.Desk.Shell.Center;
+        var button = centerView.Ui.Zones.Find(z => z.Id == "qpSaver");
+        bool ToggleSaver()
+        {
+            if (button.Id == null) return false;
+            float x = button.X + button.W / 2, y = button.Y + button.H / 2;
+            app.Desk.Input(centerView, Ev.Down, x, y, 0);
+            app.Desk.Input(centerView, Ev.Up, x, y, 0);
+            return true;
+        }
+        if (!(ToggleSaver() && app.Saver.Active && app.Saver.Limit == 30 && ToggleSaver() && !app.Saver.Active))
+        { Console.WriteLine("FAIL Quick Panel power saver"); return 1; }
+        Console.WriteLine("ok    Quick Panel power saver toggles through real pointer events");
+
         // 2) QuickPanel EN + held + clean desktop + paused background + muted
         c.En = true; app.Desk.Prof.AutoHold = true; app.BgPaused = true; c.CleanDesktop = true; ft.Mute = true;
         Render("stage5-quickpanel-en.png", false, "", 0);
@@ -807,6 +827,8 @@ static unsafe partial class Test
         c.LightPanel = true; Render("settings-light.png", "home", "", 4); c.LightPanel = false;
         Render("performance.png", "power", "", 3);
         Render("automation.png", "rules", "", 3);
+        Render("saver.png", "saver", "", 3);
+        c.En = true; Render("saver-en.png", "saver", "", 3); c.En = false;
 
         c.En = true; c.ConfigRecoveredFromBackup = true;
         Render("stage6-home-en.png", "home", "", 3);
@@ -959,6 +981,14 @@ static unsafe partial class Test
         Check(desk.Prof.QuickItems().Count == 5 && desk.Prof.QuickItems(int.MaxValue).Exists(item => item.TplId == "monitor"),
             "Compact panel is bounded and the palette includes all templates");
         app.C.Profs.Clear();
+        var screen = app.Views[0];
+        app.Battery = app.Game = false; app.C.SetPower(0);
+        app.C.SaverFps = 45; app.C.SaverLite = true;
+        app.ToggleSaver();
+        Check(app.Lite && app.EffectiveFps(screen, true) == 45 && app.C.Fps == 240 && !app.C.LiteGlass,
+            "Saver limits desktop animation without altering profile graphics");
+        app.C.SetPower(1); app.ToggleSaver();
+        Check(!app.Lite && app.EffectiveFps(screen, false) == 60, "Leaving saver respects changes made to the base mode");
         app.C.Places.Clear();
         var pin = new Place { Key = "pc", Pinned = true, W = 1, H = 1 };
         app.C.Places.Add(pin); desk.Resize(pin, 2, 2);

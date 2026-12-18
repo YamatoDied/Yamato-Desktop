@@ -62,6 +62,15 @@ sealed partial class Panel
             CommandDef d = Commands.Get(id); string cid = id;
             ax += Chip("hmc" + id, Commands.Short(desk, d), Commands.IconOf(desk, d), ax, y, Commands.IsOn(desk, id), () => desk.Command(cid)) + 8;
         }
+        var saver = app.Saver;
+        bool restore = saver.Active || saver.Recovery;
+        string action = saver.Busy ? T("Зачекайте…", "Working…") : restore ? T("Відновити", "Restore") : T("Економія", "Power saver");
+        ax += Chip("homeSaver", action, saver.Warning ? Ico.Warn : Ico.Battery, ax, y, restore, () =>
+        {
+            if (app.SafeMode || app.Report || !restore && !LaptopSaver.Selected(C)) Go("saver");
+            else app.ToggleSaver();
+        }) + 8;
+        Chip("homeSaverSetup", T("Дії", "Actions"), Ico.Sliders, ax, y, false, () => Go("saver"));
         y += 6;
         return y + 46;
     }
