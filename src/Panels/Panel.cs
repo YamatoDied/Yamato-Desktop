@@ -11,7 +11,7 @@ sealed partial class Panel
     readonly Dictionary<string, Target> thumbs = new(); string text = ""; int caret; double blink;
     public Panel(App a, Desk d) { app = a; desk = d; }
     public bool PreviewOnly => page == "wall" && livePreview && !thumbWant && MathF.Abs(scroll - scrollTo) <= .5f;
-    public bool Moving => (page == "onboard" && onbStep == 2 && Array.Exists(onbWalls, k => !thumbs.ContainsKey(k))) || (page != "onboard" && (MathF.Abs(scroll - scrollTo) > .5f || page == "wall" && (thumbWant || livePreview) || (page is "prof" or "home") && thumbWant));
+    public bool Moving => (page == "onboard" && onbStep == 1 && thumbWant) || (page == "onboard" && onbStep == 2 && Array.Exists(onbWalls, k => !thumbs.ContainsKey(k))) || (page != "onboard" && (MathF.Abs(scroll - scrollTo) > .5f || page == "wall" && (thumbWant || livePreview) || (page is "prof" or "home" or "presets" or "clock") && thumbWant));
     string sel = ""; bool sure, resetSure, quitSure, thumbWant;
     readonly List<string> wallFiles = new();
     volatile List<GeoCity> wxCities = new(); volatile bool wxSearching; string wxErr = ""; int wxReq;
@@ -40,7 +40,7 @@ sealed partial class Panel
     {
         if (p == "onboard") { StartOnboarding(false); onbStep = open == "2" ? 2 : 1; return; }
         if (p == "search") { Go("home"); searchFocus = true; searchText = open ?? ""; searchCaret = searchText.Length; searchSel = 0; return; }
-        Go(p); if (desk.Prof.Find(open) is Prof f) { sel = f.Id; text = f.Name; caret = text.Length; }
+        Go(p); if (p == "presets" && Profiles.SetOf(open) != null) presetId = open; if (desk.Prof.Find(open) is Prof f) { sel = f.Id; text = f.Name; caret = text.Length; }
     }
     Place widgetTarget;
     string widSel = "";   // "wid:key": the page of the widgets opens with this widget picked (two clicks on it on the desktop)
@@ -48,11 +48,11 @@ sealed partial class Panel
     {
         if (page == "onboard" && p != page) DiscardDraft();
         clearSure = false; clearResult = ""; focusId = "";
-        widgetTarget = null;
+        widgetTarget = null; presetId = ""; presetScroll = 0; clockNotice = "";
         widSel = p.StartsWith("wid:") ? p.Substring(4) : ""; if (widSel != "") p = "wid";
         if (p == "dock") p = "ctrl";
         page = p; scroll = scrollTo = 0; scrolledToHit = false; text = p == "note" ? C.Note : ""; caret = text.Length; sel = ""; sure = false; resetSure = false; quitSure = false; searchText = ""; searchCaret = 0; searchSel = 0; searchFocus = false; wxCities = new(); wxErr = ""; wxSearching = false; diagSaved = ""; desk.Prof.Watch = p == "prof" && View != null; app.Animate(); if (View != null) View.Dirty = true;
-        if (p == "wall") { wallFiles.Clear(); wallFiles.AddRange(Scenes.UserWallpapers(Scenes.WallpapersDir(app.P.DataDir))); }
+        if (p == "wall") { wallAdjust = false; wallFiles.Clear(); wallFiles.AddRange(Scenes.UserWallpapers(Scenes.WallpapersDir(app.P.DataDir))); }
         if (p == "prof") desk.Shell.Tasks?.Ask("wins");
     }
 
@@ -100,6 +100,7 @@ sealed partial class Panel
                 {
                     if (searchText != "" || searchFocus) { searchText = ""; searchCaret = 0; searchSel = 0; searchFocus = false; break; }
                     if (page == "onboard") { SkipOnboarding(); return; }
+                    if (page == "presets" && presetId != "") { BackToPresets(); break; }
                     Close(); return;
                 }
                 if (searchFocus)
@@ -177,9 +178,11 @@ sealed partial class Panel
         var menu = new (string id, string ico, string n)[]
         {
             ("home", Ico.Screen, T("Огляд", "Overview")),
+            ("presets", Ico.Layers, T("Пресети", "Presets")),
             ("wall", Ico.Picture, T("Шпалери", "Wallpapers")),
             ("wid", Ico.Grid, T("Віджети", "Widgets")),
-            ("prof", Ico.Layers, T("Набори", "Sets")),
+            ("clock", Ico.Clock, T("Годинник", "Clock")),
+            ("prof", Ico.User, T("Мої столи", "My desktops")),
             ("rules", Ico.Bolt, T("Автоматизація", "Automation")),
             ("look", Ico.Drop, T("Вигляд", "Appearance")),
             ("power", Ico.Chart, T("Продуктивність", "Performance")),
@@ -188,18 +191,18 @@ sealed partial class Panel
             ("sys", Ico.Gear, T("Система", "System")),
         };   // 2.1: tasks, reminders and the note are desktop content, not settings: they live in their widgets and open from the Command Palette
 
-        float y = 84;
+        float y = 76;
         for (int i = 0; i < menu.Length; i++)
         {
             var m = menu[i];
             if (m.id == "look") { y += 10; c.Rect(24, y, 168, 1, 0, Theme.BorderHairline); y += 14; }
             if (m.id == "tasks") { y += 6; c.Text(T("МОЇ ЗАПИСИ", "MY NOTES"), 24, y + 16, Theme.TypeMicro.Size, Theme.InkMuted, Theme.TypeMicro.Weight, 0, 170, Theme.TypeMicro.TrackPx); y += 26; }
-            string id = m.id; bool on = (id == page || id == "look" && (page is "clock" or "viz")) && searchText.Trim() == "";
+            string id = m.id; bool on = (id == page || id == "look" && page == "viz") && searchText.Trim() == "";
             float h = ui.Button(c, "p" + id, 14, y, 188, 36, () => { searchText = ""; searchCaret = 0; searchFocus = false; Go(id); });
             c.Rect(14, y, 188, 36, Theme.RadiusCard, on ? Theme.AccentCyanSoft : Col.A(Theme.BgSurfaceHover, h));
             if (on) c.Rect(14, y + 8, 3, 20, 1.5f, Theme.AccentCyan);
             c.Icon(m.ico, 26, y + 9, 18, on ? Theme.AccentCyan : Col.Mix(Theme.InkMuted, Theme.InkSecondary, h));
-            c.Text(m.n, 54, y + 23, 13.5f, on ? Theme.InkPrimary : Col.Mix(Theme.InkSecondary, Theme.InkPrimary, h), on ? 2 : 1, 0, 140); y += 40;
+            c.Text(m.n, 54, y + 23, 13.5f, on ? Theme.InkPrimary : Col.Mix(Theme.InkSecondary, Theme.InkPrimary, h), on ? 2 : 1, 0, 140); y += 37;
         }
         c.Rect(14, PH - 85, 188, 66, 12, Theme.BgElevated);
         c.Line(14, PH - 85, 188, 66, 12, 1, Theme.BorderHairline);
@@ -214,6 +217,7 @@ sealed partial class Panel
         else end = page switch
         {
             "home" => HomePage(),
+            "presets" => PresetsPage(),
             "wall" => Wall(),
             "wid" => Wid(),
             "clock" => ClockPage(),
@@ -296,7 +300,7 @@ sealed partial class Panel
     internal static readonly SettingDef[] Settings =
     {
         new("home", "onb", "Майстер знайомства (Onboarding)", "Run onboarding", "Огляд · старт", "Overview · setup", "onboarding welcome знайомство старт набір", false),
-        new("home", "hmset", "Готові набори (Щоденний, Фокус, Ігри…)", "Ready sets (Everyday, Focus, Games…)", "Огляд", "Overview", "preset set sets ready набори пресет готовий", false),
+        new("presets", "", "Пресети робочого столу", "Desktop presets", "Пресети", "Presets", "preset set sets ready шаблони стилі набори пресет готовий фокус кіото орбіта мінімал minimal focus kyoto orbit", false),
         new("wall", "sp", "Живі шпалери: сцена, швидкість, яскравість", "Live wallpapers: scene, speed, brightness", "Шпалери · сцена", "Wallpapers · scene", "wallpaper scene шпалери фон відео швидкість яскравість насиченість", true, "Scene,Own,Fit"),
         new("wall", "rotate", "Улюблені та ротація сцен", "Favourites and rotation", "Шпалери", "Wallpapers", "rotate playlist favourites favorites список улюблені зміна автоматична шпалери", false, "RotateMinutes"),
         new("wall", "dim", "Затемнення фону", "Wallpaper dim", "Шпалери", "Wallpapers", "dim brightness contrast затемнення яскравість", false, "Dim"),
@@ -311,7 +315,7 @@ sealed partial class Panel
         new("clock", "h12", "Годинник: вигляд, 12/24 год і секунди", "Clock look, 12/24h & seconds", "Вигляд · годинник", "Appearance · clock", "clock годинник 12 24 seconds секунди вигляд часу", false, "ClockLook,H12,Sec"),
         new("viz", "viz", "Спектр звуку й реакція шпалер", "Audio spectrum & music reaction", "Вигляд · звук", "Appearance · sound", "spectrum equalizer bars sound music спектр візуалізація звук музика", false, "VizStyle,WallMusic"),
         new("viz", "vizn", "Спектр: де, кольори, висота, смужки, чутливість", "Spectrum: where, colours, height, bars, gain", "Вигляд · звук · додатково", "Appearance · sound · more", "fft gain sensitivity opacity bars height position смужки чутливість прозорість висота", true, "VizPos,VizCol,VizMirror,VizH,VizCount,VizGain,VizAlpha"),
-        new("prof", "pnew", "Набори й автоперемикання", "Sets & auto switching", "Набори", "Sets", "profile profiles set game auto duplicate профілі набори ігри робота автоперемикання", false),
+        new("prof", "pnew", "Мої столи й автоперемикання", "My desktops & auto switching", "Мої столи", "My desktops", "profile profiles set game auto duplicate профілі набори ігри робота автоперемикання", false),
         new("ctrl", "palhk", "Гаряча клавіша Command Palette (Ctrl+Alt+Y)", "Command Palette hotkey (Ctrl+Alt+Y)", "Керування і панелі", "Controls & panels", "ctrl+alt+y palette hotkey палітра пошук комбінація", false, "PaletteHotkey"),
         new("ctrl", "qphk", "Гаряча клавіша Quick Panel і трей", "Quick Panel hotkey & tray", "Керування і панелі", "Controls & panels", "quick panel control center швидка панель трей", false, "QuickPanelHotkey"),
         new("ctrl", "corner", "Кутовий тригер Quick Panel", "Bottom-right corner trigger", "Керування і панелі", "Controls & panels", "corner trigger кут тригер", false, "CornerTrigger"),
@@ -338,7 +342,7 @@ sealed partial class Panel
     };
     /// <summary>Config fields that are state, not settings (the L1 registry test skips them)</summary>
     internal static readonly string[] NotSettings = { "Style", "Onboarded", "ConfigRecoveredFromBackup", "ReadFailedWithoutBackup", "TipDrag", "ProfCur", "ProfBack", "WLat", "WLon" };
-    internal static readonly string[] Pages = { "home", "wall", "power", "saver", "rules", "wid", "look", "clock", "viz", "prof", "ctrl", "sys", "tasks", "rem", "note" };
+    internal static readonly string[] Pages = { "home", "presets", "wall", "power", "saver", "rules", "wid", "look", "clock", "viz", "prof", "ctrl", "sys", "tasks", "rem", "note" };
 
     public List<SearchHit> SearchSettings(string raw)
     {
@@ -366,6 +370,7 @@ sealed partial class Panel
         searchText = ""; searchCaret = 0; searchSel = 0; searchFocus = false;
         highlightKey = h.Key; highlightUntil = app.Now + 3.5; scrolledToHit = false;
         Go(h.Page);
+        if (page == "wall") wallAdjust = true;
     }
 
     float SearchResultsPage()
@@ -415,7 +420,6 @@ sealed partial class Panel
         var tabs = new (string id, string label)[]
         {
             ("look", T("Кольори й розмір", "Colours & size")),
-            ("clock", T("Годинник", "Clock")),
             ("viz", T("Звук і спектр", "Sound & visuals")),
         };
         float x = X0;

@@ -108,7 +108,7 @@ sealed partial class Panel
         c.Text("Yamato", CX, 44, 21, Theme.InkPrimary, 3);
         c.Text(AppInfo.Short, CX +c.Measure("Yamato ", 21, 3), 44, 15, Theme.AccentCyan, 2);
 
-        DrawStepPill(CX + 168, 20, 168, 32, "1", T("Мова і набір", "Language & set"), onbStep == 1, () => { onbStep = 1; if (View != null) View.Dirty = true; });
+        DrawStepPill(CX + 168, 20, 168, 32, "1", T("Мова й пресет", "Language & preset"), onbStep == 1, () => { onbStep = 1; if (View != null) View.Dirty = true; });
         c.Rect(CX + 342, 35, 18, 2, 1, Theme.BorderSubtle);
         DrawStepPill(CX + 366, 20, 184, 32, "2", T("Шпалери і запуск", "Wallpapers & launch"), onbStep == 2, NextOnboardStep);
 
@@ -146,14 +146,15 @@ sealed partial class Panel
     void DrawOnboardStep1(float cx, float cw)
     {
         c.Text(T("Налаштуй робочий стіл за 1 хвилину", "Set up your desktop in 1 minute"), cx, 106, 22, Theme.InkPrimary, 3, 0, cw);
-        c.Text(T("Крок 1 із 2 · Оберіть стартовий режим одним кліком — пізніше усе легко змінити", "Step 1 of 2 · Pick a starting mode in 1 click — you can customize anything later"), cx, 130, 13, Theme.InkSecondary, 1, 0, cw);
+        c.Text(T("Крок 1 із 2 · Оберіть перший стіл. Усі 15 варіантів доступні в розділі «Пресети».", "Step 1 of 2 · Choose your first desktop. All 15 layouts are available in Presets."), cx, 130, 13, Theme.InkSecondary, 1, 0, cw);
 
-        var cards = new (string title, string sub, string tag, uint accent, int[] blocks)[]
+        thumbWant = false; bool made = false;
+        var cards = new (string sub, string tag)[]
         {
-            (T("Баланс", "Balance"), T("Годинник, музика, погода й задачі", "Clock, music, weather and tasks"), T("Рекомендовано", "Recommended"), Theme.AccentCyan, new[] { 4, 2, 1, 1 }),
-            (T("Робота і фокус", "Work & Focus"), T("Задачі, нагадування й таймер", "Tasks, reminders and timer"), T("Продуктивність", "Focus"), 0xFF38D39F, new[] { 4, 2, 2, 1 }),
-            (T("Мінімал", "Minimal"), T("Чиста сцена й великий годинник", "Clean scene & large clock only"), T("Легкість", "Clean"), 0xFFE8ECF5, new[] { 4, 0, 0, 0 }),
-            (T("Ігри + Моніторинг", "Gaming + Monitor"), T("ПК 3×2 (CPU/GPU/VRAM) + Музика", "PC 3×2 (CPU/GPU/VRAM) + Music"), T("Максимум даних", "Telemetry"), Theme.AccentViolet, new[] { 4, 3, 2, 0 }),
+            (T("Годинник, музика, погода й задачі", "Clock, music, weather and tasks"), T("Рекомендовано", "Recommended")),
+            (T("Задачі, нагадування й таймер", "Tasks, reminders and timer"), T("Продуктивність", "Focus")),
+            (T("Чиста сцена й великий годинник", "Clean scene & large clock only"), T("Легкість", "Clean")),
+            (T("ПК 3×2 (CPU/GPU/VRAM) + Музика", "PC 3×2 (CPU/GPU/VRAM) + Music"), T("Максимум даних", "Telemetry")),
         };
 
         float cardW = (cw - 14) / 2, cardH = 122, cy0 = 152;
@@ -173,21 +174,8 @@ sealed partial class Panel
             c.Rect(px, py, cardW, cardH, Theme.RadiusPanel, on ? Theme.AccentCyanSoft : Col.A(Col.White, hv > 0 ? .05f : .025f));
             c.Line(px, py, cardW, cardH, Theme.RadiusPanel, on ? 1.8f : 1f, on ? Theme.AccentCyan : Theme.BorderSubtle);
 
-            // Mini desktop wireframe preview on the left of each preset card
-            float mx = px + 16, my = py + 18, mw = 104, mh = 66;
-            // the Horizon composition in miniature: the clock anchored bottom-left on its datum line, the structural rail growing from the top-right corner
-            c.Rect(mx, my, mw, mh, Theme.RadiusSlab, Col.A(cards[idx].accent, .09f));
-            c.Line(mx, my, mw, mh, Theme.RadiusSlab, 1f, Col.A(cards[idx].accent, .36f));
-            c.Rect(mx + 8, my + mh - 20, 40, 8, 2, Col.A(Col.White, .30f));
-            c.Rect(mx + 8, my + mh - 10, 40, 1, 0, Col.A(Col.White, .22f)); c.Rect(mx + 8, my + mh - 11, 12, Theme.DatumTick, 1.5f, Theme.AccentCyan);
-            float ry0 = my + 7, rw0 = cards[idx].blocks[1] >= 3 ? 40 : 28;
-            for (int ri = 1; ri < 4; ri++)
-            {
-                int bv = cards[idx].blocks[ri]; if (bv == 0) continue;
-                float rh = bv >= 3 ? 26 : bv == 2 ? 14 : 10;
-                c.Rect(mx + mw - 8 - rw0, ry0, rw0, rh, 3, Col.A(ri == 1 ? cards[idx].accent : Col.White, ri == 1 ? .44f : .18f)); ry0 += rh + 4;
-            }
-
+            float mx = px + 12, my = py + 20, mw = 144, mh = 81;
+            PresetPreview(Profiles.Sets[idx], mx, my, mw, mh, 9, ref made);
             float tx = mx + mw + 16, tw = cardW - mw - 46;
             c.Text(cards[idx].tag.ToUpperInvariant(), tx, py + 24, 10, on ? Theme.AccentCyan : Theme.InkMuted, 2, 0, tw - 24, 0.8f);
             if (on) c.Icon(Ico.Check, px + cardW - 30, py + 16, 16, Theme.AccentCyan);

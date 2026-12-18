@@ -6,7 +6,7 @@ void main(){
     float t = T;
     vec2 q=p-vec2(.21+.025*sin(.11*t),.03);
     vec3 c=mix(vec3(.996,.69,.41),vec3(.41,.23,.39),smoothstep(0.,.48,q.y));
-    c+=vec3(.5,.49,.3)*ydDisk(q-vec2(.035,.105),.073);
+    c+=vec3(.5,.49,.3)*ydDisk(q-vec2(.019,.033),.049);
     float d=max(q.y+.04,0.);
     for(int i=0;i<5;i++){
         float k=float(i);

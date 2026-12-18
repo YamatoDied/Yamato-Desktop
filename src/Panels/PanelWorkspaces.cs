@@ -84,7 +84,7 @@ sealed partial class Panel
         {
             y += 26;
             c.Text(T("Спочатку збережіть робочий стіл", "Save a workspace first"), X0, y + 22, 19, Theme.InkPrimary, 2);
-            c.Text(T("Набір зберігає фон, віджети та режим графіки.", "A set keeps your wallpaper, widgets and graphics mode."),
+            c.Text(T("Кожен стіл зберігає фон, віджети й режим графіки.", "Each desktop keeps your wallpaper, widgets and graphics mode."),
                 X0, y + 52, 14, Theme.InkSecondary, 1);
             Theme.Button(c, ui, "ruleCreate", X0, y + 76, 218, 40, T("Створити набір", "Create a set"), () => ruleId = pf.Add().Id, Ico.Plus, primary: true);
             return y + 140;
@@ -174,28 +174,15 @@ sealed partial class Panel
         if (main.Scene.Tex != 0 && !app.NoSave) c.Image(main.Scene.Tex, x, top, width, h, 12, 0, 1, 1, 0);
         else Pic(C.Scene, x, top, width, h, 12, ref made);
         c.Rect(x, top, width, h, 12, Col.A(0xFF020617, .08f + C.Dim / 100f));
-        var grid = Desk.GridOf(main);
-        if (!C.CleanDesktop && main.LW > 0 && main.LH > 0) foreach (var p in C.Places)
+        if (!C.CleanDesktop)
         {
-            if (p.Mon != "" && p.Mon != main.Id && app.Views.Exists(v => v.Id == p.Mon)) continue;
-            float bx = x + grid.Px(p.X) / main.LW * width, by = top + grid.Py(p.Y) / main.LH * h;
-            float bw = ((grid.S + Desk.Gap) * p.W - Desk.Gap) / main.LW * width;
-            float bh = ((grid.S + Desk.Gap) * p.H - Desk.Gap) / main.LH * h;
-            if (bx < x || by < top || bx + bw > x + width || by + bh > top + h || bw < 5 || bh < 5) continue;
-            if (p.Shown == "clock")
-            {
-                c.Text(Widget.Time(C, DateTime.Now), bx + 3, by + bh - 3, Math.Clamp(bw / 3, 11, 26), Col.White, 3, 0, bw);
-                continue;
-            }
-            c.Rect(bx, by, bw, bh, 5, 0xB0111826);
-            c.Line(bx, by, bw, bh, 5, 1, 0x50FFFFFF);
-            float size = MathF.Min(15, MathF.Min(bh, bw) - 3);
-            c.Icon(Widget.Get(p.Shown)?.Icon ?? Ico.Grid, bx + (bw - size) / 2, by + (bh - size) / 2, size, Col.White);
+            var (accent, accent2) = desk.Colors(main);
+            PreviewLayout(main, C.Places, C.ClockLook, accent, accent2, x, top, width, h);
         }
         c.Line(x, top, width, h, 12, 1.5f, hover > 0 ? Theme.AccentCyan : 0x35FFFFFF);
         float left = x + width + 23, limit = WW - width - 60;
         c.Dot(left + 4, y + 29, 4, Theme.StatusOk);
-        c.Text(desk.Prof.LastAuto ? T("АВТОМАТИЧНО", "AUTOMATIC") : T("ПОТОЧНИЙ НАБІР", "CURRENT SET"),
+        c.Text(desk.Prof.LastAuto ? T("АВТОМАТИЧНО", "AUTOMATIC") : T("ПОТОЧНИЙ СТІЛ", "CURRENT DESKTOP"),
             left + 16, y + 33, 11, Theme.AccentCyan, 2, 0, limit - 18, .9f);
         c.Text(desk.Prof.Cur?.Name ?? T("Мій стіл", "My desktop"), left, y + 68, 25, Theme.InkPrimary, 3, 0, limit);
         string display = $"{main.W} × {main.H}    ·    {main.Hz} Hz";

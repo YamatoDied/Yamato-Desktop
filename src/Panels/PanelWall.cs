@@ -8,7 +8,7 @@ namespace Yamato;
 sealed partial class Panel
 {
     int galleryFilter;
-    bool livePreview;
+    bool livePreview, wallAdjust;
     double previewAt;
     readonly Target preview = new();
 
@@ -81,10 +81,15 @@ sealed partial class Panel
             int filter = i;
             filterX += Chip("filter" + i, filters[i], null, filterX, y, galleryFilter == i, () =>
             {
-                galleryFilter = filter; scroll = scrollTo = 0;
+                galleryFilter = filter; wallAdjust = false; scroll = scrollTo = 0;
             }) + 8;
         }
+        Theme.Button(c, ui, "adjustScene", X0 + WW - 194, y, 194, 34, wallAdjust ? T("До галереї", "Back to gallery") : T("Налаштувати", "Adjust wallpaper"), () =>
+        {
+            wallAdjust = !wallAdjust; scroll = scrollTo = 0;
+        }, Ico.Sliders, selected: wallAdjust);
         y += 44;
+        if (wallAdjust) return SceneSettings(y);
         int uCount = galleryFilter == 0 ? Scenes.UserDefs.Count + wallFiles.Count : 0;
         if (uCount > 0)
         {
@@ -148,7 +153,7 @@ sealed partial class Panel
                 livePreview = true;
                 if (app.Now >= previewAt || preview.Tex == 0)
                 {
-                    previewAt = app.Now + 1.0 / 24;
+                    detailScene = ""; previewAt = app.Now + 1.0 / 24;
                     Scenes.Render(d.Key, preview, 320, 180, app.Now + 40, .5f, .5f, .8f,
                         C.Tunes.TryGetValue(d.Key, out var tune) ? tune : Tune.Def);
                 }
@@ -180,6 +185,11 @@ sealed partial class Panel
                 : T("Виберіть сцену в розділі «Усі».", "Choose a scene in All."), X0 + 4, y + 22, 14, Theme.InkSecondary);
             y += 60;
         }
+        return SceneSettings(y);
+    }
+
+    float SceneSettings(float y)
+    {
         Head(T("АВТОЗМІНА СЦЕН", "ROTATION"), ref y);
         Pick("rotate", C.Favorites.Count == 0 ? T("Усі вбудовані", "All built-ins") : T("Улюблені", "Favourites"),
             new (string, bool, Action)[] {

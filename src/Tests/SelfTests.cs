@@ -93,6 +93,8 @@ static unsafe partial class Test
         c.Tasks.Clear(); c.Done.Clear(); c.Tasks.AddRange(new[] { "Купити хліб", "Записати кліп для TikTok", "Доробити третій етап", "Подзвонити" }); c.Done.AddRange(new[] { false, false, false, true }); c.Note = "Нативне ядро працює без браузера.\nПеревірити на ноутбуці та другому моніторі.";
         c.Rems.Clear(); c.Rems.AddRange(new Rem[] { new() { T = "Оплатити інтернет", D = Rems.Plus(-1) }, new() { T = "Забрати посилку", D = Rems.Today }, new() { T = "День народження Олі", D = Rems.Plus(1) }, new() { T = "Перевірити ядро на ноутбуці" }, new() { T = "Здати звіт", D = Rems.Plus(7) }, new() { T = "Купити подарунок", Done = true } });
         foreach (string k in new[] { "AC", "1", "2", "×", "3", "4", "+", "5", "0", ",", "5" }) Calc.Press(k); Usage.Fake();
+        bool originalMotion = c.ReducedMotion;
+        c.ReducedMotion = true; // Capture fully visible widgets even on their first frame.
         var all = new Place[][]
         {
             new Place[] { new() { Key = "clock", X = 3, Y = 0, W = 4 }, new() { Key = "now", X = 0, Y = 1, W = 2 }, new() { Key = "pc", X = 2, Y = 1, W = 2 }, new() { Key = "cal", X = 4, Y = 1, W = 2 }, new() { Key = "bat", X = 6, Y = 1, W = 2 }, new() { Key = "timer", X = 8, Y = 1, W = 2 }, new() { Key = "tasks", X = 0, Y = 2, W = 2 }, new() { Key = "note", X = 2, Y = 2, W = 2 }, new() { Key = "face", X = 4, Y = 2, W = 2, H = 2 }, new() { Key = "now", X = 6, Y = 2, W = 1 }, new() { Key = "pc", X = 7, Y = 2 }, new() { Key = "cal", X = 8, Y = 2 }, new() { Key = "bat", X = 9, Y = 2 }, new() { Key = "timer", X = 0, Y = 3 }, new() { Key = "tasks", X = 1, Y = 3 }, new() { Key = "note", X = 2, Y = 3 }, new() { Key = "face", X = 3, Y = 3 }, new() { Key = "wx", X = 4, Y = 3, W = 2 }, new() { Key = "wx", X = 6, Y = 3 } },
@@ -118,7 +120,7 @@ static unsafe partial class Test
         c.Style = 0;
         // the designs of the big clock, each in four sizes
         { const int K = Desk.K;
-          for (int lk = 1; lk < Clock.LookUa.Length; lk++)
+          for (int lk = 0; lk < Clock.LookUa.Length; lk++)
           {
               c.ClockLook = lk; c.Places.Clear(); c.Places.AddRange(new[] { new Place { Key = "clock", X = 0, Y = 0, W = 4 }, new Place { Key = "clock", X = 5 * K, Y = 0, W = 3 }, new Place { Key = "clock", X = 0, Y = 2 * K, W = 2 }, new Place { Key = "clock", X = 3 * K, Y = 2 * K, W = 4, H = 2 } }); app.Desk.Arrange();
               v.Dirty = true; t.Fit(1920, 1080); app.Frame(v, app.Now, true, t.Fb); GL.BindFramebuffer(GL.FRAMEBUFFER, t.Fb); Save(Path.Combine(dir, $"clock-{lk}.png"), 1920, 1080);
@@ -126,6 +128,18 @@ static unsafe partial class Test
           c.ClockLook = 0;
           var (w1, w2) = Clock.Words(false, new DateTime(2026, 1, 1, 16, 44, 0)); var (w3, w4) = Clock.Words(false, new DateTime(2026, 1, 1, 9, 31, 0)); var (w5, w6) = Clock.Words(true, new DateTime(2026, 1, 1, 12, 1, 0));
           Ok2(w1 == "за чверть" && w2 == "п’ята" && w3 == "пів на" && w4 == "десяту" && w5 == "" && w6 == "twelve o’clock", "the time in words", ref bad); }
+        var beforePresets = new Prof();
+        app.Desk.Prof.Snap(beforePresets);
+        foreach (var preset in Profiles.Sets)
+        {
+            app.Desk.Prof.Put(preset);
+            for (int f = 0; f < 3; f++) { v.Dirty = true; app.Frame(v, app.Now, true, t.Fb); }
+            GL.BindFramebuffer(GL.FRAMEBUFFER, t.Fb);
+            Save(Path.Combine(dir, "layout-" + preset.Id + ".png"), v.W, v.H);
+        }
+        app.Desk.Prof.Restore(beforePresets);
+        app.Desk.Arrange();
+        c.ReducedMotion = originalMotion;
         // more cards, names under the widgets, the undo pill, empty widgets, the guides of a dragged widget
         { const int K = Desk.K; c.Titles = true;
           foreach (string pk in new[] { "wx", "bat", "cal", "act" })
@@ -239,11 +253,16 @@ static unsafe partial class Test
         app.Desk.ForgetUndo();
         Ok2(PressControl("homeSaver") && app.Saver.Active && PressControl("homeSaver") && !app.Saver.Active,
             "Overview power saver applies and restores", ref bad);
+        app.Desk.Panel.Test("presets");
+        Ok2(PressControl("preset_kyoto") && c.Snapshot().ToJsonString() == beforeSetup
+            && PressControl("presetApply") && c.Scene == "torii" && c.ClockLook == 11 && c.Places.Count == 2
+            && PressControl("pundo") && c.Snapshot().ToJsonString() == beforeSetup, "Preview is inert, Apply and Undo restore exact desktop via UI", ref bad);
+        app.Desk.ForgetUndo();
         app.Desk.Panel.Test("wall");
         int startDim = c.Dim, startMinutes = c.RotateMinutes;
         bool motion = c.ReducedMotion;
         c.ReducedMotion = true;
-        for (int i = 0; i < 5; i++)
+        for (int i = 0; i < 16; i++)
         {
             q.Dirty = true; app.Frame(q, app.Now, true, t.Fb);
             if (q.Ui.Zones.Exists(z => z.Id == "dim" && z.H >= 24)) break;
@@ -258,9 +277,9 @@ static unsafe partial class Test
         Ok2(c.Dim == (startDim == 0 ? 80 : 0), "Tab and Home/End adjust a visible slider", ref bad);
         c.Dim = startDim; c.RotateMinutes = startMinutes; c.ReducedMotion = motion;
         Theme.Track = true; Theme.Overflow.Clear();   // the words of the settings pages must fit their buttons, switches and picks
-        foreach (string s in new[] { "wall", "wid", "wid:wx", "wid:now", "wid:pc", "clock", "look", "prof", "ctrl", "sys", "tasks", "rem", "note" })
+        foreach (string s in new[] { "presets", "wall", "wid", "wid:wx", "wid:now", "wid:pc", "clock", "look", "prof", "ctrl", "sys", "tasks", "rem", "note" })
         {
-            app.Desk.Panel.Test(s); for (int i = 0; i < (s == "wall" || s == "prof" ? 17 : 1); i++) { q.Dirty = true; app.Frame(q, app.Now, true, t.Fb); }
+            app.Desk.Panel.Test(s); for (int i = 0; i < (s is "wall" or "prof" or "presets" or "clock" ? 18 : 1); i++) { q.Dirty = true; app.Frame(q, app.Now, true, t.Fb); }
             if (s == "wall") { System.Threading.Thread.Sleep(1500); for (int i = 0; i < 4; i++) { q.Dirty = true; app.Frame(q, app.Now, true, t.Fb); } }
             GL.BindFramebuffer(GL.FRAMEBUFFER, t.Fb); Save(Path.Combine(dir, "panel-" + s.Replace(':', '-') + ".png"), q.W, q.H);
         }
@@ -319,7 +338,7 @@ static unsafe partial class Test
             return Fp() != before;
         }
         int dead = 0, clicked = 0;
-        foreach (string page in new[] { "home", "wall", "wid", "wid:wx", "wid:now", "wid:pc", "clock", "look", "viz", "prof", "power", "rules", "saver", "ctrl", "sys", "tasks", "rem", "note" })
+        foreach (string page in new[] { "home", "presets", "wall", "wid", "wid:wx", "wid:now", "wid:pc", "clock", "look", "viz", "prof", "power", "rules", "saver", "ctrl", "sys", "tasks", "rem", "note" })
         {
             app.Desk.ForgetUndo();
             var ids = Draw(page).ConvertAll(z => z.Id); var still = new List<string>();
@@ -825,9 +844,19 @@ static unsafe partial class Test
         c.En = false; c.ConfigRecoveredFromBackup = false;
         var allWidgets = c.Places.ToArray();
         c.Places.Clear(); c.Places.AddRange(app.Desk.Lay(Profiles.Sets[0].Wid)); app.Desk.Arrange();
+        int previousClock = c.ClockLook; c.ClockLook = Profiles.Sets[0].Clock;
         Render("stage6-home.png", "home", "", 8);
+        Render("presets.png", "presets", "", 15);
+        Render("preset-kyoto.png", "presets", "kyoto", 4);
+        Render("clocks.png", "clock", "", 4);
+        bool seconds = c.Sec, twelve = c.H12;
+        c.Sec = true; c.H12 = true; c.En = true;
+        Render("clocks-12h.png", "clock", "", 4);
+        c.Sec = seconds; c.H12 = twelve; c.En = false;
+        c.LightPanel = true; c.En = true; Render("presets-light.png", "presets", "", 10);
+        c.LightPanel = false; c.En = false;
         c.LightPanel = true; Render("settings-light.png", "home", "", 4); c.LightPanel = false;
-        c.Places.Clear(); c.Places.AddRange(allWidgets); app.Desk.Arrange();
+        c.ClockLook = previousClock; c.Places.Clear(); c.Places.AddRange(allWidgets); app.Desk.Arrange();
         app.Desk.Panel.Test("power"); q.Dirty = true; app.Frame(q, app.Now, true, t.Fb);
         System.Threading.Thread.Sleep(1050);
         Render("performance.png", "power", "", 3);
@@ -846,7 +875,7 @@ static unsafe partial class Test
         Render("stage6-controls-expert.png", "ctrl");
 
         Render("wid-manager.png", "wid");
-        Render("wall-folder.png", "wall", "", 5);
+        Render("wall-folder.png", "wall", "", 18);
 
        
         Render("onboard-1.png", "onboard", "1");
@@ -901,6 +930,45 @@ static unsafe partial class Test
             var glowHit = panel.SearchSettings("glow").Find(h => h.Key == "glow");
             Check(glowHit.Adv && glowHit.Page == "look", "Search: a 'More' setting is found and marked");
         }
+
+        var keys = new HashSet<string>();
+        Check(global::Yamato.Scenes.All.Length == 50 && Array.TrueForAll(global::Yamato.Scenes.All, s =>
+            keys.Add(s.Key) && s.Group is "land" or "city" or "space" or "design"), "Gallery has 50 unique scene keys with categories");
+        var faces = new HashSet<int>(Clock.LookOrder);
+        Check(faces.Count == 18 && Clock.LookEn.Length == faces.Count && Clock.LookUa.Length == faces.Count &&
+              Array.TrueForAll(Clock.LookOrder, i => i >= 0 && i < faces.Count), "18 localized clock designs with distinct IDs");
+        Check(panel.SearchSettings("пресет").Exists(h => h.Page == "presets"), "Search opens Presets directly");
+        var compositions = new HashSet<string>();
+        bool validLayouts = true;
+        foreach (var (w, h, scale) in new[] { (1920,1080,1f), (1366,768,1f), (1920,1080,1.5f),
+            (1920,1080,2f), (1080,1920,1f), (3440,1440,1f), (1280,720,1.5f) })
+        foreach (float zoom in new[] { 1f, .8f, 1.25f })
+        {
+            Desk.Zoom = zoom;
+            var grid = Desk.GridOf(new View { W = w, H = h, WW = w, WH = h-48, Scale = scale, Main = true });
+            foreach (var s in Profiles.Sets)
+            {
+                var places = Desk.Compose(grid, s.Wid);
+                if (w==1920 && scale==1 && zoom==1)
+                    compositions.Add(string.Join("|",places.ConvertAll(p => $"{p.X},{p.Y},{p.W},{p.H}")));
+                if (places.Count != s.Wid.Length || !faces.Contains(s.Clock)) validLayouts = false;
+                foreach (Place a in places)
+                {
+                    if (a.X<0 || a.Y<0 || a.X+a.W*Desk.K>grid.Sx || a.Y+a.H*Desk.K>grid.Sy
+                        || !Array.Exists(Widget.Get(a.Key).Sizes, z => z == (a.W,a.H))) validLayouts = false;
+                    if (places.Exists(b => a != b && a.X < b.X+b.W*Desk.K && b.X < a.X+a.W*Desk.K
+                        && a.Y < b.Y+b.H*Desk.K && b.Y < a.Y+a.H*Desk.K)) validLayouts = false;
+                }
+            }
+        }
+        Desk.Zoom = 1;
+        Check(validLayouts && compositions.Count == 15, "15 geometrically distinct layouts, 315 size/DPI/zoom combinations fit with no overlap");
+        panel.ApplyPreset(2);
+        Check(desk.PositionClock(8,2,1) && app.C.Places[0].X == Desk.GridOf(mon).Sx - 8 &&
+            app.C.Places[0].Y == Desk.GridOf(mon).Sy - 4, "Clock snaps to bottom right and changes size");
+        app.C.Places[0].Pinned = true;
+        Check(!desk.PositionClock(0), "Locked clocks cannot be shifted");
+        desk.ForgetUndo();
 
         // 3. ApplyPreset(0..3)
         panel.ApplyPreset(0);
@@ -972,6 +1040,18 @@ static unsafe partial class Test
             app.C.Profs.Clear(); app.C.ProfCur = app.C.ProfBack = "";
         }
 
+        {
+            var original = Profiles.SetOf("kyoto");
+            Prof custom = desk.Prof.ApplyOriginal(original);
+            app.C.ClockLook = 17;
+            Prof again = desk.Prof.ApplyOriginal(original);
+            Check(custom.Id != again.Id && custom.ClockLook == 17 && custom.Tp == "" && app.C.ClockLook == 11
+                && desk.Prof.ApplyOriginal(original) == again, "Gallery restores original once, keeping customized copy");
+            desk.UndoLast();
+            Check(app.C.ClockLook == 17 && desk.Prof.Cur?.Tp == "kyoto", "Undo recovers customized layout and association");
+            app.C.Profs.Clear(); app.C.ProfCur = app.C.ProfBack = "";
+            desk.ForgetUndo();
+        }
         var night = new Prof { Id = "n", Name = "Night", Trigger = 1, Days = 1, StartHour = 22, EndHour = 7 };
         var friday = new DateTime(2026, 12, 18, 22, 0, 0);
         Check(Profiles.Scheduled(night, friday) && Profiles.Scheduled(night, friday.AddHours(8))

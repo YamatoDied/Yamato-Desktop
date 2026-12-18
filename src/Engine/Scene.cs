@@ -62,7 +62,7 @@ static unsafe class Scenes
         new() { Key = "zen", Id = "zen", Ua = "Камені й пісок", En = "Zen garden", Q = 0.8f, Accent = 0xFFE6D4B2, Accent2 = 0xFF91ABA1, Group = "design" },
         new() { Key = "saturn", Id = "saturn", Ua = "Сатурн", En = "Saturn", Q = 0.77f, Accent = 0xFFF7CA9C, Accent2 = 0xFF95A9FC, Group = "space" },
         new() { Key = "corona", Id = "corona", Ua = "Затемнення", En = "Total eclipse", Q = 0.76f, Accent = 0xFFFFA454, Accent2 = 0xFFFFE0AE, Group = "space" },
-        new() { Key = "orbits", Id = "orbits", Ua = "Орбітальна станція", En = "Orbital", Q = 0.83f, Accent = 0xFF80C6FF, Accent2 = 0xFFAF99EF, Group = "space" },
+        new() { Key = "orbits", Id = "orbits", Ua = "Планетарій", En = "Planetarium", Q = 0.83f, Accent = 0xFF80C6FF, Accent2 = 0xFFAF99EF, Group = "space" },
         new() { Key = "comets", Id = "comets", Ua = "Серпнева ніч", En = "Meteor shower", Q = 0.72f, Accent = 0xFF76DBFE, Accent2 = 0xFFCA82E7, Group = "space" },
         new() { Key = "horizon", Id = "horizon", Ua = "Блакитна планета", En = "Blue planet", Q = 0.67f, Accent = 0xFF75D9F2, Accent2 = 0xFF95ABFF, Group = "space" },
         new() { Key = "lunar", Id = "lunar", Ua = "Місячні дюни", En = "Lunar dunes", Q = 0.69f, Accent = 0xFFDAD5FF, Accent2 = 0xFFDE9AD8, Group = "space" },

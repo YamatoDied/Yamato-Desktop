@@ -33,8 +33,8 @@ void main(){
     }
     for(int i=0;i<4;i++){
         float f=float(i);
-        vec2 b=vec2(-.29+.13*sin(.08*t)+f*.042,.164+sin(.4*t+f)*.015+.025*f);
-        c=mix(c,vec3(.12,.058,.11),ydBird((p-b)/(.009+.002*f),sin(t*2.6+f)));
+        vec2 b=vec2(-.11+.13*sin(.08*t)+f*.042,.27+sin(.4*t+f)*.015+.025*f);
+        c=mix(c,vec3(.12,.058,.11),ydBird((p-b)/(.013+.002*f),.8+.55*sin(t*2.6+f)));
     }
     gl_FragColor = vec4(ydFinish(c,p),1.);
 }

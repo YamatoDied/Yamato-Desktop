@@ -108,6 +108,7 @@ sealed partial class Clock : Widget
         float ds = MathF.Max(13, MathF.Min(H * (tall ? .075f : .13f), 28));
         void Date(float y, int w = 2, float track = 0, bool caps = false) { string q = caps ? date.ToUpperInvariant() : date; c.Text(q, x, y + 1.5f, ds, sh, w, 1, W, track); c.Text(q, x, y, ds, soft, w, 1, W, track); }
         int col = s.IndexOf(':'); string hh = s.Substring(0, col), mm = s.Substring(col + 1, 2);
+        if (cf.Sec && look is 3 or 9) date += "   ·   " + t.ToString("ss") + (cf.En ? " s" : " с");
         switch (look)
         {
             case 1:   // LIQUID GLASS: heavy numbers made of glass over the wallpaper, the date above them (like the lock screen of iOS 26)

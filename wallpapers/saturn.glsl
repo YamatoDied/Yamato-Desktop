@@ -4,7 +4,7 @@ void main(){
     vec2 uv = gl_FragCoord.xy / R;
     vec2 p = (gl_FragCoord.xy - .5*R) / R.y;
     float t = T;
-    vec2 q=p-vec2(.09,.009);
+    vec2 q=p-vec2(-.145,.009);
     vec3 c=vec3(.019,.023,.075)+vec3(.083,.054,.133)*fbm3(p*3.+.02*t);
     c+=starField(p*R.y,17.,.34,.82);
     float radius=.248;
