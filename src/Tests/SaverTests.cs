@@ -39,6 +39,10 @@ static unsafe partial class Test
             saver.Toggle(c, allowed);
             if (!SpinWait.SpinUntil(() => !saver.Busy || saver.Poll(), 4000)) throw new TimeoutException();
         }
+        saver.CheckSupport();
+        bool queried = SpinWait.SpinUntil(() => !saver.Busy || saver.Poll(), 4000);
+        check(queried && saver.Results.Count == 5 && !saver.Active && !File.Exists(journal) && device.Writes == 0,
+            "Compatibility checks have no hardware or file side effects");
         Run();
         check(saver.Active && saver.Lite && saver.Limit == 30 && !File.Exists(journal) && device.Writes == 0,
             "Default power button is local to Yamato");
@@ -69,6 +73,13 @@ static unsafe partial class Test
         check(saver.Results[PowerStep.Games] == StepStatus.Already && device.Values[PowerStep.Games] == "30",
             "Saver never raises a stricter existing game cap");
         Run();
+        Directory.CreateDirectory(journal);
+        int beforeFailure = device.Writes; device.Values[PowerStep.Games] = "90";
+        Run();
+        check(device.Writes == beforeFailure && saver.Warning && saver.Results[PowerStep.Games] == StepStatus.Failed,
+            "Refuse device changes if the original value cannot be journaled");
+        Run();
+        Directory.Delete(journal);
         File.WriteAllText(journal, "{\"Games\":[\"-1\",\"45\"]}");
         int count = device.Writes;
         saver = new LaptopSaver(); saver.Connect(device, dir);

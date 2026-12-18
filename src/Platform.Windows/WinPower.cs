@@ -12,6 +12,14 @@ namespace Yamato;
 [SupportedOSPlatform("windows")]
 sealed class WinPower : IPowerDevice
 {
+    readonly bool usingDiscrete;
+    public WinPower(string renderer = "")
+    {
+        usingDiscrete = renderer.Contains("NVIDIA", StringComparison.OrdinalIgnoreCase)
+            || renderer.Contains("Radeon RX", StringComparison.OrdinalIgnoreCase)
+            || renderer.Contains("Arc(TM) A", StringComparison.OrdinalIgnoreCase);
+    }
+
     [DllImport("powrprof.dll")] static extern uint PowerGetUserConfiguredACPowerMode(out Guid mode);
     [DllImport("powrprof.dll")] static extern uint PowerGetUserConfiguredDCPowerMode(out Guid mode);
     [DllImport("powrprof.dll")] static extern uint PowerSetUserConfiguredACPowerMode(in Guid mode);
@@ -111,12 +119,13 @@ sealed class WinPower : IPowerDevice
     [DllImport("user32.dll")] static extern int GetDisplayConfigBufferSizes(uint flags, out uint paths, out uint modes);
     [DllImport("user32.dll")] static extern int QueryDisplayConfig(uint flags, ref uint count,
         [Out] DisplayPath[] paths, ref uint modeCount, [Out] DisplayMode[] modes, nint topology);
-    internal static StepStatus GpuSafety()
+    StepStatus GpuSafety()
     {
-        if (GetDisplayConfigBufferSizes(2, out uint paths, out uint modes) != 0 || paths != 1 || modes is 0 or > 256) return StepStatus.Display;
+        if (GetDisplayConfigBufferSizes(2, out uint paths, out uint modes) != 0 || paths is 0 or > 256 || modes is 0 or > 512) return StepStatus.Display;
         var path = new DisplayPath[paths];
         if (QueryDisplayConfig(2, ref paths, path, ref modes, new DisplayMode[modes], 0) != 0 || paths != 1
             || path[0].Technology is not (0x80000000 or 6 or 11 or 13)) return StepStatus.Display;
+        if (usingDiscrete) return StepStatus.Renderer;
         // G-Helper may close these applications during Eco. Refuse the operation while any are running.
         return Running("EADesktop") || Running("EpicGamesLauncher") || Running("ASUSSmartDisplayControl")
             ? StepStatus.Unsafe : StepStatus.Done;

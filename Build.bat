@@ -89,7 +89,7 @@ if not exist "%~dp0%SETUP%" ( echo INSTALLER NOT FOUND: %SETUP% & exit /b 1 )
 echo Installer: %~dp0%SETUP%
 :hashes
 rem Write only the files produced by this invocation, including single-exe builds.
-powershell -NoProfile -Command "$ErrorActionPreference='Stop'; $files=@('YamatoCore.exe'); if($env:SETUP){$files+=$env:SETUP}; $sha=[Security.Cryptography.SHA256]::Create(); $lines=foreach($file in $files){$stream=[IO.File]::OpenRead($file); try{[BitConverter]::ToString($sha.ComputeHash($stream)).Replace('-','').ToLowerInvariant()+'  '+$file}finally{$stream.Dispose()}}; [IO.File]::WriteAllLines('docs\SHA256SUMS.txt',[string[]]$lines,[Text.Encoding]::ASCII)"
+powershell -NoProfile -Command "$ErrorActionPreference='Stop'; $files=@('YamatoCore.exe'); if($env:SETUP){$files+=$env:SETUP}; $sha=[Security.Cryptography.SHA256]::Create(); $expected=([xml](Get-Content -Raw YamatoCore.csproj)).SelectSingleNode('/Project/PropertyGroup/Version').InnerText+'.0'; $lines=foreach($file in $files){if((Get-Item -LiteralPath $file).VersionInfo.FileVersion.Trim() -ne $expected){throw 'Version mismatch'}; $stream=[IO.File]::OpenRead($file); try{[BitConverter]::ToString($sha.ComputeHash($stream)).Replace('-','').ToLowerInvariant()+'  '+$file}finally{$stream.Dispose()}}; [IO.File]::WriteAllLines('docs\SHA256SUMS.txt',[string[]]$lines,[Text.Encoding]::ASCII)"
 if errorlevel 1 ( echo SHA256SUMS FAILED & exit /b 1 )
 echo SHA-256 sums: %~dp0docs\SHA256SUMS.txt
 :after_setup

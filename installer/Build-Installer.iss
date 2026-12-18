@@ -58,6 +58,8 @@ ukrainian.CloseFirst=Закрийте Yamato через меню в систем
 english.CloseFirst=Exit Yamato from its tray menu and try again. Check write access to the installation folder.
 ukrainian.TaskAutostart=Запускати Yamato Desktop разом із Windows
 english.TaskAutostart=Start Yamato Desktop with Windows
+ukrainian.PowerPending=У Yamato залишились налаштування живлення для відновлення. Щоб повернути попередні значення, скасуйте видалення та відкрийте «Економія» → «Відновити». Продовжити видалення зі збереженням даних?
+english.PowerPending=Power changes are still pending. To restore previous values, cancel and open Power saver, then Restore. Continue uninstalling and keep data?
 ukrainian.AskSettings=Видалити також збережені налаштування, шпалери й прогрес?
 english.AskSettings=Also delete the saved settings, wallpapers and progress?
 ukrainian.RunApp=Запустити Yamato Desktop
@@ -131,6 +133,8 @@ function InitializeUninstall(): Boolean;
 begin
   Result := CanChangeFiles();
   if not Result and not UninstallSilent then MsgBox(CustomMessage('CloseFirst'), mbError, MB_OK);
+  if Result and not UninstallSilent and FileExists(ExpandConstant('{localappdata}\YamatoDesktop\power-restore.json')) then
+    Result := MsgBox(CustomMessage('PowerPending'), mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES;
 end;
 
 procedure RestoreShellRegistryFlags();
@@ -151,6 +155,7 @@ begin
     if FindWindowByClassName('YamatoCoreWnd') <> 0 then exit;
     RestoreShellRegistryFlags();
     d := ExpandConstant('{localappdata}\YamatoDesktop');
+    if FileExists(d + '\power-restore.json') then exit;
     if DirExists(d) and (not UninstallSilent) then
       if MsgBox(CustomMessage('AskSettings'), mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES then
         DelTree(d, True, True, True);

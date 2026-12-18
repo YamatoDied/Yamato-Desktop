@@ -44,7 +44,7 @@ sealed unsafe class App
         Own = new Picture(); Desk = new Desk(this); Desk.Prof.ResetSwitch(); P.Input = Desk.Input; P.Hit = Desk.Hit; P.Command = Desk.Command; if (OperatingSystem.IsWindows() && P is Win w) { w.Word = C.T; w.IsOn = id => Commands.IsOn(Desk, id); }
         if (SafeMode) P.Tasks()?.Restore();
         if (!hidden && !NoSave && !SafeMode && !Report && OperatingSystem.IsWindows())
-            Saver.Connect(new WinPower(), P.DataDir);
+            Saver.Connect(new WinPower(GL.Str(GL.RENDERER)), P.DataDir);
         if (!hidden) P.SetHotkeys(C.WinKeyOptIn, C.AltSpaceOptIn, C.PaletteHotkey, C.QuickPanelHotkey);
         // Перший запуск проходить без примусового автостарту — користувач обирає в Onboarding.
         return true;

@@ -11,6 +11,7 @@ sealed partial class Panel
         StepStatus.Already => T("Уже налаштовано", "Already set"),
         StepStatus.Restored => T("Повернуто", "Restored"),
         StepStatus.Changed => T("Змінено вручну, залишено як є", "Manual change kept"),
+        StepStatus.Renderer => T("Призначте Yamato вбудовану графіку у Windows", "Assign Yamato to the integrated GPU in Windows"),
         StepStatus.Display => T("Потрібен лише вбудований екран", "Use the internal display only"),
         StepStatus.GHelper => T("Запустіть G-Helper", "Start G-Helper"),
         StepStatus.Rtss => T("Запустіть RTSS зі стандартної папки", "Start RTSS from its default folder"),
@@ -108,6 +109,7 @@ sealed partial class Panel
         y += 8;
         string[] notes = {
             T("Для ігор потрібен запущений RTSS. Індивідуальні профілі можуть мати інший ліміт.", "RTSS must be running. Per-game profiles may override its global limit."),
+            T("Якщо Yamato працює на дискретній карті, у «Графіці Windows» виберіть енергозбереження для YamatoCore.exe і перезапустіть його.", "If Yamato runs on the discrete GPU, select Power saving for YamatoCore.exe in Windows Graphics and restart it."),
             T("Для ASUS потрібні стандартні клавіші G-Helper та вимкнене завершення програм GPU.", "Use default G-Helper keys with automatic GPU app termination disabled."),
             T("Системні зміни діють і після виходу. Натисніть «Відновити», щоб їх повернути.", "System changes persist after exit. Press Restore to undo them.")
         };
@@ -119,6 +121,8 @@ sealed partial class Panel
         }
         Theme.Button(c, ui, "saverSettings", X0, y + 8, 285, 40, T("Живлення та батарея Windows", "Windows power & battery"),
             () => app.P.OpenUrl("ms-settings:powersleep"), Ico.Bolt);
+        Theme.Button(c, ui, "saverGraphics", X0 + 297, y + 8, 225, 40, T("Графіка Windows", "Windows Graphics"),
+            () => app.P.OpenUrl("ms-settings:display-advancedgraphics"), Ico.Screen);
         return y + 60;
     }
 }

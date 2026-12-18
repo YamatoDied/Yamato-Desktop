@@ -33,10 +33,17 @@ jobs:
       - name: Validate this build's artifacts and run audit scenarios
         shell: pwsh
         run: |
+          $project = [xml](Get-Content -Raw YamatoCore.csproj)
+          $version = [version]$project.SelectSingleNode('/Project/PropertyGroup/Version').InnerText
+          $short = $version.ToString(2)
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -ne "v$version") { throw 'Release tag mismatch' }
+          if ((Get-Content "docs/RELEASE-$short.md" -First 1) -ne "# Yamato Desktop $version") { throw 'Release notes mismatch' }
           $files = @(Get-Item YamatoCore.exe) + @(Get-ChildItem YamatoDesktop-*-Setup.exe)
           $sums = @(Get-Content docs/SHA256SUMS.txt)
           if ($sums.Count -ne $files.Count) { throw 'Unexpected checksum manifest' }
           foreach ($file in $files) {
+            if ($file.Name -notin @('YamatoCore.exe', "YamatoDesktop-$short-Setup.exe")) { throw 'Unexpected filename' }
+            if ($file.VersionInfo.FileVersion.Trim() -ne "$version.0") { throw 'Binary version mismatch' }
             $hash = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash
             if ($sums -notcontains "$hash  $($file.Name)") { throw "Hash mismatch for $file" }
           }

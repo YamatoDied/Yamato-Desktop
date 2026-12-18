@@ -277,7 +277,7 @@ static unsafe partial class Test
     /// Skipped: buttons that touch the real system (autostart, global hotkeys, network, file dialogs, Explorer) or close the test window.</summary>
     static int ButtonAudit(App app, View q, Target t)
     {
-        string[] skip = { "homeSaver", "saverAction", "saverCheck", "saverSettings", "pundo", "hmbn", "privacyclear", "close", "quit", "hmedit", "auto", "palhk", "qphk", "altsp", "wink", "sysupd", "sysdiag", "wdir_pick", "wdir_open", "wxgo", "wxip", "s0" };
+        string[] skip = { "homeSaver", "saverAction", "saverCheck", "saverSettings", "saverGraphics", "pundo", "hmbn", "privacyclear", "close", "quit", "hmedit", "auto", "palhk", "qphk", "altsp", "wink", "sysupd", "sysdiag", "wdir_pick", "wdir_open", "wxgo", "wxip", "s0" };
         bool Skip(string id) { string bare = id.TrimEnd('0', '1', '2', '3', '4', '5', '6', '7', '8', '9').TrimEnd('_'); return Array.IndexOf(skip, id) >= 0 || Array.IndexOf(skip, bare) >= 0; }
         var fl = System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
         string Fp()
@@ -823,8 +823,13 @@ static unsafe partial class Test
         }
 
         c.En = false; c.ConfigRecoveredFromBackup = false;
+        var allWidgets = c.Places.ToArray();
+        c.Places.Clear(); c.Places.AddRange(app.Desk.Lay(Profiles.Sets[0].Wid)); app.Desk.Arrange();
         Render("stage6-home.png", "home", "", 8);
         c.LightPanel = true; Render("settings-light.png", "home", "", 4); c.LightPanel = false;
+        c.Places.Clear(); c.Places.AddRange(allWidgets); app.Desk.Arrange();
+        app.Desk.Panel.Test("power"); q.Dirty = true; app.Frame(q, app.Now, true, t.Fb);
+        System.Threading.Thread.Sleep(1050);
         Render("performance.png", "power", "", 3);
         Render("automation.png", "rules", "", 3);
         Render("saver.png", "saver", "", 3);

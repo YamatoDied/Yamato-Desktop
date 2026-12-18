@@ -7,7 +7,7 @@ using System.Threading.Tasks;
 namespace Yamato;
 
 enum PowerStep { Silent, Gpu, AC, DC, Games }
-enum StepStatus { Done, Available, Already, Restored, Changed, Unavailable, Display, Unsafe, Hotkeys, GHelper, Rtss, Failed, Blocked, Unknown, Pending }
+enum StepStatus { Done, Available, Already, Restored, Changed, Unavailable, Display, Renderer, Unsafe, Hotkeys, GHelper, Rtss, Failed, Blocked, Unknown, Pending }
 interface IPowerDevice
 {
     StepStatus Read(PowerStep step, out string value);
@@ -81,6 +81,17 @@ sealed class LaptopSaver
     };
 
     void Journal()
+    {
+        // Short-lived Windows file sharing conflicts must not break restore between two actions.
+        for (int attempt = 0; ; attempt++)
+        {
+            try { CommitJournal(); return; }
+            catch (Exception e) when (attempt < 4 && e is IOException or UnauthorizedAccessException)
+            { System.Threading.Thread.Sleep(25 << attempt); }
+        }
+    }
+
+    void CommitJournal()
     {
         if (saved.Count == 0) { File.Delete(journal); return; }
         var root = new JsonObject();
