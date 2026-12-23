@@ -28,7 +28,7 @@ sealed partial class Panel
         View m = app.Views[0]; float k = MathF.Min(m.Scale, MathF.Min(m.W / (PW + 40f), m.H / (PH + 80f)));
         View = new View { Id = "panel", W = (int)(PW * k), H = (int)(PH * k), Scale = k, Hz = m.Hz }; View.X = m.X + (m.W - View.W) / 2; View.Y = m.Y + (m.H - View.H) / 2;
         string title = page == "onboard" ? T("Ласкаво просимо до Yamato", "Welcome to Yamato") : T("Налаштування Yamato", "Yamato settings");
-        app.P.OpenPanel(View, title); if (View.Dc == 0) { View = null; return; } app.Animate(1); desk.Prof.Watch = page == "prof";
+        app.P.OpenPanel(View, title); if (View.Dc == 0) { View = null; return; } app.Animate(1); app.Changed(); desk.Prof.Watch = page == "prof";
     }
     public void Close()
     {
@@ -78,6 +78,23 @@ sealed partial class Panel
         if (z.Id == null) { focusId = ""; return; }
         c.Line(z.X + 1, z.Y + 1, z.W - 2, z.H - 2, 7, 2, Theme.AccentCyan);
     }
+    // Treat a whole slider gesture as one change. Text, onboarding and external system actions
+    // keep their own save/restore rules.
+    Action endAdjustment;
+    Action BeginAdjustment(string id)
+    {
+        if (id is "" or "pundo" or "psave" or "close" or "text" or "psearch") return null;
+        return page switch
+        {
+            "wid" => desk.BeginAdjustment("Налаштування віджетів", "Widget settings"),
+            "wall" => desk.BeginAdjustment("Шпалери", "Wallpaper"),
+            "clock" => desk.BeginAdjustment("Годинник", "Clock"),
+            "look" or "viz" => desk.BeginAdjustment("Вигляд", "Appearance"),
+            "power" => desk.BeginAdjustment("Продуктивність", "Performance"),
+            "rules" => desk.BeginAdjustment("Автоматизація", "Automation"),
+            _ => null
+        };
+    }
     public void Input(Ui u, Ev e, float x, float y, int n)
     {
         switch (e)
@@ -89,8 +106,12 @@ sealed partial class Panel
                 string zid = z >= 0 ? u.Zones[z].Id : "";
                 if (zid == "psearch") { searchFocus = true; searchCaret = searchText.Length; }
                 else if (zid != "psclr") searchFocus = false;
+                endAdjustment = x >= 216 && y >= 66 ? BeginAdjustment(zid) : null;
                 u.Press(x, y); break;
-            case Ev.Up: u.Release(x, y); break;
+            case Ev.Up:
+                u.Release(x, y);
+                endAdjustment?.Invoke(); endAdjustment = null;
+                break;
             case Ev.Wheel: scrollTo = Math.Clamp(scrollTo - n * 90, 0, maxScroll); break;
             case Ev.Leave: u.Leave(); break;
             case Ev.Key:
@@ -118,7 +139,11 @@ sealed partial class Panel
                 if (focusId is not ("" or "text"))
                 {
                     if (n is 1 or 2 or 3 or 4 or 7 or 8)
+                    {
+                        var finish = BeginAdjustment(focusId);
                         u.Zones.Find(z => z.Id == focusId).Adjust?.Invoke(n);
+                        finish?.Invoke();
+                    }
                     break;
                 }
                 if (page == "presets" && presetId != "" && n is 1 or 2) { BrowsePresets(n == 1 ? -1 : 1); break; }
@@ -128,7 +153,12 @@ sealed partial class Panel
                 if (n == 9) break;
                 if (focusId is not ("" or "text") && !searchFocus)
                 {
-                    if (n is 13 or 32) u.Zones.Find(z => z.Id == focusId).Click?.Invoke();
+                    if (n is 13 or 32)
+                    {
+                        var finish = BeginAdjustment(focusId);
+                        u.Zones.Find(z => z.Id == focusId).Click?.Invoke();
+                        finish?.Invoke();
+                    }
                     break;
                 }
                 if (searchFocus)
@@ -212,7 +242,8 @@ sealed partial class Panel
         c.Text((app.Lite ? "Lite" : "Glass") + "  ·  " + app.EffectiveFps(app.Views[0], false) + " FPS", 27, PH - 36, 12, Theme.InkMuted, Theme.MonoW);
 
         // Content viewport
-        c.Dx = 216; c.Clip(0, 66, PW - 216, PH - 66);
+        float footer = desk.CanUndo || desk.CanRedo ? 76 : 0;
+        c.Dx = 216; c.Clip(0, 66, PW - 216, PH - 66 - footer);
         float end;
         if (searchText.Trim() != "") end = SearchResultsPage();
         else end = page switch
@@ -234,9 +265,9 @@ sealed partial class Panel
             "rem" => RemPage(),
             _ => NotePage()
         };
-        maxScroll = MathF.Max(0, end + scroll - PH + 24); if (scrollTo > maxScroll) scrollTo = maxScroll;
+        maxScroll = MathF.Max(0, end + scroll - PH + 24 + footer); if (scrollTo > maxScroll) scrollTo = maxScroll;
         c.NoClip(); c.Dx = 0;
-        DrawUndoBar();
+        if (footer > 0) desk.ChangeBar(c, ui, 216 + (PW - 216) / 2f, PH - 12, PW - 216 - 48, true);
 
         // Top Content Header (title + inline search + Close); what is rarely needed waits under "More" in its own section
         string title = searchText.Trim() != "" ? T("Пошук", "Search") : page switch { "clock" => T("Годинник", "Clock"), "viz" => T("Звук і спектр", "Sound & visuals"), _ => Array.Find(menu, m => m.id == page).n ?? "Yamato" };
@@ -247,17 +278,6 @@ sealed partial class Panel
         FocusRing();
     }
 
-    /// <summary>a change that took something away (a widget, a set, the reset) can be taken back here for a few seconds, as from the pill on the desktop</summary>
-    void DrawUndoBar()
-    {
-        if (!desk.CanUndo && !desk.CanRedo) return;
-        bool redo = !desk.CanUndo;
-        string t = redo ? T("Зміни скасовано", "Changes reverted") : desk.UndoText, bt = redo ? T("Повторити", "Redo") : T("Скасувати", "Undo"); float bw = Theme.ButtonWidth(c, bt, Ico.Undo), w = MathF.Min(PW - 216 - 48, c.Measure(t, 13, 1) + bw + 44), x = 216 + (PW - 216 - w) / 2, y = PH - 62;
-        c.Rect(x, y, w, 46, 23, Theme.BgElevated); c.Line(x, y, w, 46, 23, 1, Theme.BorderSubtle);
-        c.Text(t, x + 20, y + 28, 13, Theme.InkPrimary, 1, 0, w - bw - 40);
-        Theme.Button(c, ui, "pundo", x + w - bw - 6, y + 6, bw, 34, bt, () => { if (redo) desk.RedoLast(); else desk.UndoLast(); }, Ico.Undo, primary: true);
-        View.Dirty = true;
-    }
     void DrawSearchBox(float sx, float sy, float sw, float sh)
     {
         float hv = ui.Button(c, "psearch", sx, sy, sw, sh, () => { searchFocus = true; searchCaret = searchText.Length; });
@@ -328,6 +348,7 @@ sealed partial class Panel
         new("power", "mode", "Якість, баланс та економія", "Quality, balance and eco", "Продуктивність", "Performance", "power mode режим якість баланс еко пам’ять cpu", false),
         new("rules", "rules", "Автоматизація наборів", "Workspace automation", "Автоматизація", "Automation", "rules schedule time автоматизація профілі час розклад умови", false),
         new("saver", "saveFps", "Економія одним натисканням", "One-click power saver", "Економія", "Power saver", "battery laptop energy silent asus tuf g-helper nvidia eco intel rtss fps gpu ноутбук ігри енергозбереження відеокарта тихий", false, "SaverFps,SaverLite,SaverWindows,SaverSilent,SaverGpu,GameLimit"),
+        new("saver", "save60", "Частота екрана · 60 Гц", "Display refresh rate · 60 Hz", "Економія", "Power saver", "60hz 60гц герцовка дисплей екран частота ноутбук monitor refresh laptop", false, "Saver60Hz"),
         new("power", "lite", "Легке скло (Lite Glass)", "Lite Glass mode", "Система · продуктивність", "System · performance", "lite glass blur gpu слабкий ноутбук без розмиття", false, "LiteGlass"),
         new("power", "rmot", "Зменшення руху (Reduced Motion)", "Reduced Motion", "Система · продуктивність", "System · performance", "reduced motion animation анімація рух плавність", false, "ReducedMotion"),
         new("power", "eco", "Економія на батареї", "Save the battery", "Система · продуктивність", "System · performance", "eco battery laptop батарея ноутбук економія", false, "Eco"),
@@ -352,6 +373,7 @@ sealed partial class Panel
         if (q == "") return list;
         foreach (SettingDef e in Settings)
         {
+            if (e.Key == "save60" && !OperatingSystem.IsWindows()) continue;
             string t = C.En ? e.En : e.Ua;
             string alt = C.En ? e.Ua : e.En;
             int rank = 99;

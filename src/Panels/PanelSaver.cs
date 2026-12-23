@@ -61,6 +61,7 @@ sealed partial class Panel
                 {
                     PowerStep.AC => T("Windows від мережі", "Windows plugged in"),
                     PowerStep.DC => T("Windows на батареї", "Windows on battery"),
+                    PowerStep.Refresh => T("Частота екрана", "Display refresh rate"),
                     PowerStep.Silent => "ASUS Silent", PowerStep.Gpu => "ASUS GPU Eco", _ => "RTSS"
                 };
                 c.Text(name, X0 + 6, y + 18, 13, Theme.InkSecondary, 2);
@@ -72,7 +73,7 @@ sealed partial class Panel
         }
         void Limit(string id, string label, int cap, Action<int> setter, bool available, ref float row)
         {
-            void Set(int n) { setter(n); app.Save(); }
+            void Set(int n) { if (cap == n) return; desk.Remember("Налаштування економії", "Power saver settings"); setter(n); app.Save(); }
             float start = row;
             Theme.Pick(c, ui, id, X0, row, WW, label, new (string, bool, Action)[] {
                 (T("Вимк.", "Off"), cap == 0, () => Set(0)), ("60", cap == 60, () => Set(60)),
@@ -81,7 +82,18 @@ sealed partial class Panel
         }
         void Option(string id, string label, string hint, bool on, Action action, bool available, ref float row)
         {
-            Theme.Switch(c, ui, id, X0, row, WW, label, hint, on, () => { action(); app.Save(); }, ref row, enabled: available);
+            float start = row;
+            Theme.Switch(c, ui, id, X0, row, WW, label, hint, on,
+                () => { desk.Remember("Налаштування економії", "Power saver settings"); action(); app.Save(); }, ref row, enabled: available);
+            HighlightIf(id, start, row - start - 8);
+        }
+        if (win)
+        {
+            Head(T("ДИСПЛЕЙ", "DISPLAY"), ref y);
+            Option("save60", T("Вбудований екран · 60 Гц", "Built-in display · 60 Hz"),
+                T("«Відновити» поверне попередню частоту. Роздільна здатність не зміниться.",
+                  "Restore brings back the previous refresh rate at the same resolution."),
+                C.Saver60Hz, () => C.Saver60Hz = !C.Saver60Hz, external, ref y);
         }
         Head(T("РОБОЧИЙ СТІЛ", "DESKTOP"), ref y);
         Limit("saveFps", T("Ліміт FPS для фону Yamato", "Yamato wallpaper FPS cap"), C.SaverFps, n => C.SaverFps = n, edit, ref y);
@@ -105,13 +117,13 @@ sealed partial class Panel
         Option("saveGpu", T("ASUS GPU Eco  ·  лише вбудована графіка", "ASUS GPU Eco  ·  integrated only"),
             T("G-Helper у Standard. Закрийте ігри та від’єднайте зовнішні екрани.", "G-Helper in Standard. Close games and disconnect external displays."),
             C.SaverGpu, () => C.SaverGpu = !C.SaverGpu, external, ref y);
-        Limit("saveGames", T("Ліміт FPS в іграх через RTSS", "Game FPS cap via RTSS"), C.GameLimit, n => C.GameLimit = n, external, ref y);
+        Limit("saveGames", T("Окремий ліміт ігор · RTSS", "Separate game cap · RTSS"), C.GameLimit, n => C.GameLimit = n, external, ref y);
         y += 8;
         string[] notes = {
             T("Для ігор потрібен запущений RTSS. Індивідуальні профілі можуть мати інший ліміт.", "RTSS must be running. Per-game profiles may override its global limit."),
             T("Якщо Yamato працює на дискретній карті, у «Графіці Windows» виберіть енергозбереження для YamatoCore.exe і перезапустіть його.", "If Yamato runs on the discrete GPU, select Power saving for YamatoCore.exe in Windows Graphics and restart it."),
             T("Для ASUS потрібні стандартні клавіші G-Helper та вимкнене завершення програм GPU.", "Use default G-Helper keys with automatic GPU app termination disabled."),
-            T("Системні зміни діють і після виходу. Натисніть «Відновити», щоб їх повернути.", "System changes persist after exit. Press Restore to undo them.")
+            T("Системні зміни можуть діяти й після виходу. Натисніть «Відновити», щоб їх скасувати.", "System changes may persist after exit. Press Restore to undo them.")
         };
         foreach (string note in notes)
         {

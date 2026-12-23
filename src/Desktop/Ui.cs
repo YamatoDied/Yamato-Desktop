@@ -63,7 +63,7 @@ static class Ico
     public const string Bell = "M12 3a6 6 0 0 1 6 6v4.5l1.8 2.7V17H4.2v-.8L6 13.5V9a6 6 0 0 1 6-6zM10 18.5h4a2 2 0 0 1-4 0z", Eye = "M12 5c5 0 9 4.5 10 7-1 2.5-5 7-10 7S3 14.5 2 12c1-2.5 5-7 10-7zM12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z";
     public const string Layers = "M12 3 22 8.5 12 14 2 8.5zM4.6 11.9 12 16l7.4-4.1 2.6 1.4L12 18.8 2 13.3z", User = "M12 3.5a4.2 4.2 0 1 1 0 8.4 4.2 4.2 0 0 1 0-8.4zM4 20.5c0-3.6 3.6-6.5 8-6.5s8 2.9 8 6.5z";
     public const string Cal = "M7 2h2v2h6V2h2v2h3v17H4V4h3zM6 9v10h12V9z", Clock = "M12 2A10 10 0 1 1 12 22A10 10 0 0 1 12 2zM12 4A8 8 0 1 0 12 20A8 8 0 0 0 12 4zM11 6h2v5.6l3.7 2.2-1 1.7L11 12.7z", Undo = "M9 4 3 9.5 9 15v-4h5a4 4 0 0 1 0 8h-3v2h3a6 6 0 0 0 0-12H9z";
-    public const string Move = "M12 2l4 4h-3v4h-2V6H8zM12 22l-4-4h3v-4h2v4h3zM2 12l4-4v3h4v2H6v3zM22 12l-4 4v-3h-4v-2h4V8z", Size = "M14 3h7v7h-2V6.4l-5.3 5.3-1.4-1.4L17.6 5H14zM10 21H3v-7h2v3.6l5.3-5.3 1.4 1.4L6.4 19H10z";
+    public const string Size = "M14 3h7v7h-2V6.4l-5.3 5.3-1.4-1.4L17.6 5H14zM10 21H3v-7h2v3.6l5.3-5.3 1.4 1.4L6.4 19H10z";
     public const string Out ="M4 4h9v2H6v12h7v2H4zM15 7.5 20 12l-5 4.5V13H9v-2h6z";
     public const string File ="M6 2h8l5 5v15H6zM13 3.5V8h4.5z", Folder = "M3 5h6.5l2 2H21v12H3z", Sum = "M5 4h14v3.2h-9l5 4.8-5 4.8h9V20H5v-2.6L10.6 12 5 6.6z";
     public const string Search = "M10 3a7 7 0 0 1 5.6 11.2l5 5-1.4 1.4-5-5A7 7 0 1 1 10 3zM10 5a5 5 0 1 0 0 10 5 5 0 0 0 0-10z", Win ="M3 3h8.5v8.5H3zM12.5 3H21v8.5h-8.5zM3 12.5h8.5V21H3zM12.5 12.5H21V21h-8.5z";

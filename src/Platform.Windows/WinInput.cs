@@ -251,6 +251,7 @@ sealed unsafe partial class Win
     public override void Cursor(int kind) { cursor = kind; padKind = panelWnd != 0 && inside == null ? 0 : kind; }
 
     /* ------------------------------------------------ an icon that lies on a widget wins ------------------------------------------------ */
+    volatile int iconScans; public override int[] DeskIcons => icons; public override int IconScans => iconScans;
     volatile int[] icons = Array.Empty<int>(); bool OnIcon(W32.POINT p) { int[] r = icons; for (int i = 0; i + 3 < r.Length; i += 4) if (p.X >= r[i] && p.Y >= r[i + 1] && p.X < r[i + 2] && p.Y < r[i + 3]) return true; return false; }
     void Icons()
     {
@@ -262,26 +263,28 @@ sealed unsafe partial class Win
         {
             while (!Quit && !stopping)
             {
-                try { if (!Paused && uia != 0 && cond != 0 && live.Exists(v => !v.Covered) && !FullInFront()) icons = Scan(uia, cond); }
+                try { if (!Paused && uia != 0 && cond != 0 && live.Exists(v => !v.Covered) && !FullInFront()) { int[] r = Scan(uia, cond); icons = r ?? Array.Empty<int>(); if (r != null) iconScans = iconScans + 1; } }
                 catch (Exception err) { Log.Once("icons: uia scan", err); }
                 for (int i = 0; i < 15 && !Quit && !stopping; i++) Thread.Sleep(100);
             }
         }
         finally { Com.Free(ref cond); Com.Free(ref uia); }
     }
+    /// <summary>null = could not be read (Explorer is just building its desktop); empty = no icons, or they are switched off</summary>
     static int[] Scan(nint uia, nint cond)
     {
         nint dv = W32.FindWindowExW(W32.FindWindowW("Progman", null), 0, "SHELLDLL_DefView", null), w = 0;
         while (dv == 0 && (w = W32.FindWindowExW(0, w, "WorkerW", null)) != 0) dv = W32.FindWindowExW(w, 0, "SHELLDLL_DefView", null);
         nint lv = W32.FindWindowExW(dv, 0, "SysListView32", null);
-        if (dv == 0 || lv == 0 || !W32.IsWindowVisible(lv)) return Array.Empty<int>();
+        if (dv == 0 || lv == 0) return null;
+        if (!W32.IsWindowVisible(lv)) return Array.Empty<int>();
         nint root = 0, arr = 0;
         try
         {
-            if (((delegate* unmanaged<nint, nint, nint*, int>)Com.Fn(uia, 6))(uia, lv, &root) < 0 || root == 0) return Array.Empty<int>();
-            if (((delegate* unmanaged<nint, int, nint, nint*, int>)Com.Fn(root, 6))(root, 2, cond, &arr) < 0 || arr == 0) return Array.Empty<int>();
+            if (((delegate* unmanaged<nint, nint, nint*, int>)Com.Fn(uia, 6))(uia, lv, &root) < 0 || root == 0) return null;
+            if (((delegate* unmanaged<nint, int, nint, nint*, int>)Com.Fn(root, 6))(root, 2, cond, &arr) < 0 || arr == 0) return null;
             int len = 0;
-            if (((delegate* unmanaged<nint, int*, int>)Com.Fn(arr, 3))(arr, &len) < 0 || len <= 0) return Array.Empty<int>();
+            if (((delegate* unmanaged<nint, int*, int>)Com.Fn(arr, 3))(arr, &len) < 0) return null;
             int cap = Math.Min(len, 800);
             var l = new List<int>(cap * 4);
             for (int i = 0; i < cap; i++)
@@ -441,8 +444,29 @@ sealed unsafe partial class Win
     const string RUN = @"Software\Microsoft\Windows\CurrentVersion\Run";
     public override bool Autostart
     {
-        get { if (TestDirectory != null) return false; using var k = Registry.CurrentUser.OpenSubKey(RUN); return k?.GetValue("YamatoCore") != null; }
+        get { if (TestDirectory != null) return false; using var k = Registry.CurrentUser.OpenSubKey(RUN); return k?.GetValue("YamatoCore") is string s && System.IO.File.Exists(RunTarget(s)); }   // a line to a program that is gone starts nothing: that is "off"
         set { if (TestDirectory != null) return; using var k = Registry.CurrentUser.CreateSubKey(RUN); if (value) k.SetValue("YamatoCore", "\"" + Environment.ProcessPath + "\""); else k.DeleteValue("YamatoCore", false); }
+    }
+    /// <summary>the program an autostart line starts: "C:\a b\x.exe" --args, also without the quotes</summary>
+    public static string RunTarget(string line)
+    {
+        line = (line ?? "").Trim(); if (line == "") return "";
+        if (line[0] == '"') { int q = line.IndexOf('"', 1); return q > 0 ? line.Substring(1, q - 1) : ""; }
+        int e = line.IndexOf(".exe", StringComparison.OrdinalIgnoreCase); return e > 0 ? line.Substring(0, e + 4) : line;
+    }
+    /// <summary>autostart is wanted but its program is gone (the folder was moved or rebuilt). A copy that runs from the temp folder never takes its place</summary>
+    public static bool AutostartLost(string line, string exe, string temp, Func<string, bool> exists) =>
+        !string.IsNullOrWhiteSpace(line) && !exists(RunTarget(line)) && !string.IsNullOrEmpty(exe) && !exe.StartsWith(temp, StringComparison.OrdinalIgnoreCase);
+    public override void RepairAutostart()
+    {
+        if (TestDirectory != null) return;
+        try
+        {
+            using var k = Registry.CurrentUser.OpenSubKey(RUN);
+            if (!AutostartLost(k?.GetValue("YamatoCore") as string, Environment.ProcessPath, System.IO.Path.GetTempPath(), System.IO.File.Exists)) return;
+            Autostart = true; Log.Add("autostart pointed to a program that is gone: it starts this one now");
+        }
+        catch (Exception err) { Log.Once("autostart: repair", err); }
     }
     public override string PickPicture()
     {

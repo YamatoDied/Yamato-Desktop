@@ -10,15 +10,15 @@ static unsafe partial class Test
     sealed class SimulatedPower : IPowerDevice
     {
         public int Writes;
-        public bool Ignore;
+        public bool Ignore, RejectDisplay;
         public readonly Dictionary<PowerStep, string> Values = new() {
-            [PowerStep.Silent] = "0", [PowerStep.Gpu] = "1", [PowerStep.Games] = "90",
+            [PowerStep.Refresh] = "144", [PowerStep.Silent] = "0", [PowerStep.Gpu] = "1", [PowerStep.Games] = "90",
             [PowerStep.AC] = Guid.Empty.ToString(), [PowerStep.DC] = Guid.Empty.ToString()
         };
         public StepStatus Read(PowerStep step, out string value) { value = Values[step]; return StepStatus.Done; }
         public StepStatus Write(PowerStep step, string value)
         {
-            if (step == PowerStep.Gpu) return StepStatus.Display;
+            if (step == PowerStep.Gpu || step == PowerStep.Refresh && RejectDisplay) return StepStatus.Display;
             Writes++;
             if (!Ignore) Values[step] = value;
             return StepStatus.Done;
@@ -41,12 +41,51 @@ static unsafe partial class Test
         }
         saver.CheckSupport();
         bool queried = SpinWait.SpinUntil(() => !saver.Busy || saver.Poll(), 4000);
-        check(queried && saver.Results.Count == 5 && !saver.Active && !File.Exists(journal) && device.Writes == 0,
+        check(queried && saver.Results.Count == 6 && !saver.Active && !File.Exists(journal) && device.Writes == 0,
             "Compatibility checks have no hardware or file side effects");
         Run();
         check(saver.Active && saver.Lite && saver.Limit == 30 && !File.Exists(journal) && device.Writes == 0,
             "Default power button is local to Yamato");
         Run();
+        var compatible = new Config();
+        compatible.Load(dir, supports60Hz: true);
+        check(compatible.Saver60Hz, "A compatible internal display defaults to 60 Hz on explicit saver activation");
+        compatible.Saver60Hz = false;
+        compatible.Save(); compatible.Load(dir, supports60Hz: true);
+        check(!compatible.Saver60Hz, "An explicit display opt-out survives reload");
+        c.Saver60Hz = true;
+        Run(false);
+        check(device.Writes == 0 && saver.Results[PowerStep.Refresh] == StepStatus.Blocked, "Preview never changes refresh rate");
+        Run();
+        Run();
+        check(device.Values[PowerStep.Refresh] == "60" && saver.Results[PowerStep.Refresh] == StepStatus.Done
+            && File.Exists(journal), "Saver applies and verifies 60 Hz independently of RTSS");
+        saver = new LaptopSaver(); saver.Connect(device, dir);
+        Run();
+        check(device.Values[PowerStep.Refresh] == "144" && !File.Exists(journal), "Restore returns to the original refresh rate after a restart");
+        Run();
+        device.Values[PowerStep.Refresh] = "120";
+        Run();
+        check(device.Values[PowerStep.Refresh] == "120" && saver.Results[PowerStep.Refresh] == StepStatus.Changed
+            && !File.Exists(journal), "Manual display changes take precedence over restore");
+        int writes = device.Writes;
+        foreach (string hz in new[] { "60", "48" })
+        {
+            device.Values[PowerStep.Refresh] = hz;
+            Run();
+            check(saver.Results[PowerStep.Refresh] == StepStatus.Already && device.Writes == writes && !File.Exists(journal),
+                $"No change or journal at {hz} Hz");
+            Run();
+        }
+        device.Values[PowerStep.Refresh] = "144";
+        device.RejectDisplay = true;
+        Run();
+        check(device.Writes == writes && !File.Exists(journal) && saver.Results[PowerStep.Refresh] == StepStatus.Display
+            && saver.Active && saver.Limit == 30, "A rejected display mode leaves local saving active without an orphaned journal");
+        Run();
+        device.RejectDisplay = false;
+        c.Saver60Hz = false;
+        device.Writes = 0;
         c.SaverSilent = c.SaverWindows = c.SaverGpu = true; c.GameLimit = 45;
         Run(false);
         check(saver.Warning && device.Writes == 0 && saver.Limit == 30, "Read-only or preview sessions cannot change device state");

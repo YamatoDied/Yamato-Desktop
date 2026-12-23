@@ -128,6 +128,47 @@ static unsafe partial class Test
           c.ClockLook = 0;
           var (w1, w2) = Clock.Words(false, new DateTime(2026, 1, 1, 16, 44, 0)); var (w3, w4) = Clock.Words(false, new DateTime(2026, 1, 1, 9, 31, 0)); var (w5, w6) = Clock.Words(true, new DateTime(2026, 1, 1, 12, 1, 0));
           Ok2(w1 == "за чверть" && w2 == "п’ята" && w3 == "пів на" && w4 == "десяту" && w5 == "" && w6 == "twelve o’clock", "the time in words", ref bad); }
+        // Drive the actual rendered controls, including the short tbs0 id and both change actions.
+        {
+            var pc = new Place { Key = "pc", X = 16, Y = 5, W = 2 };
+            c.Places.Clear(); c.Places.Add(pc); app.Desk.Arrange();
+            void Frame(string name = null)
+            {
+                app.Desk.Step(.05f); v.DrawAt = app.Now - .05; v.Dirty = true; app.Frame(v, app.Now, true, t.Fb);
+                if (name == null) return;
+                GL.BindFramebuffer(GL.FRAMEBUFFER, t.Fb); Save(Path.Combine(dir, name + ".png"), v.W, v.H);
+            }
+            bool Press(string id)
+            {
+                var z = v.Ui.Zones.Find(z => z.Id == id);
+                if (z.Id == null) return false;
+                float x = z.X + z.W / 2, y = z.Y + z.H / 2;
+                int hit = v.Ui.At(x, y);
+                if (hit < 0 || v.Ui.Zones[hit].Id != id || app.Desk.Hit(v, x, y) == 0) return false;
+                app.Desk.Input(v, Ev.Move, x, y, 0);
+                Frame();
+                app.Desk.Input(v, Ev.Down, x, y, 0);
+                app.Desk.Input(v, Ev.Up, x, y, 0);
+                return true;
+            }
+            Frame();
+            var grid = Desk.GridOf(v);
+            app.Desk.Input(v, Ev.Move, grid.Px(pc.X) + 50, grid.Py(pc.Y) + 50, 0);
+            Frame();
+            Ok2(!v.Ui.Zones.Exists(z => z.Id.StartsWith("tbm")) && Press("tbs0") && pc.H == 2,
+                "Rendered toolbar resizes without a Move button", ref bad);
+            Frame("widget-changes");
+            Ok2(Press("toast_undo") && c.Places[0].H == 1, "Desktop Undo reverts the resize", ref bad);
+            Frame();
+            app.Desk.Input(v, Ev.Move, grid.Px(pc.X) + 50, grid.Py(pc.Y) + 50, 0);
+            Frame();
+            Ok2(Press("edrs0") && c.Places[0].H == 2, "Rendered corner grip resizes", ref bad);
+            Frame();
+            Ok2(Press("toast_save") && !app.Desk.CanUndo && c.Places[0].H == 2, "Desktop Save keeps the resize", ref bad);
+            app.Desk.Input(v, Ev.Leave, 0, 0, 0);
+            Frame();
+            Ok2(!v.Ui.Zones.Exists(z => z.Id == "toast_save"), "Saved changes leave no invisible hit targets", ref bad);
+        }
         var beforePresets = new Prof();
         app.Desk.Prof.Snap(beforePresets);
         foreach (var preset in Profiles.Sets)
@@ -160,9 +201,21 @@ static unsafe partial class Test
           app.Desk.TestPose(null, null, null);
           // Stage 4: Edit Mode, Edit Picker, Clean Desktop, EN layout, 150%/200% DPI
           c.Places.Clear(); c.Places.AddRange(Array.ConvertAll(all[0], o => o.Copy())); app.Desk.Arrange();
+          c.ReducedMotion = true; v.DrawAt = app.Now - .05;
           app.Desk.TestEdit(true, false); v.Dirty = true; app.Frame(v, app.Now, true, t.Fb); GL.BindFramebuffer(GL.FRAMEBUFFER, t.Fb); Save(Path.Combine(dir, "stage4-edit.png"), 1920, 1080);
+          var editGrid = Desk.GridOf(v);
+          var hover = c.Places.Find(p => p.Key == "bat" && p.W == 2);
+          app.Desk.Input(v, Ev.Move, editGrid.Px(hover.X) + 50, editGrid.Py(hover.Y) + 50, 0);
+          v.DrawAt = app.Now - .05; v.Dirty = true; app.Frame(v, app.Now, true, t.Fb);
+          Ok2(v.Ui.Zones.FindAll(z => z.Id.StartsWith("tbb")).Count == 1, "Only the hovered widget shows a toolbar on a dense grid", ref bad);
+          bool clearGrips = true;
+          foreach (var grip in v.Ui.Zones) if (grip.Id.StartsWith("edrs"))
+              foreach (var bar in v.Ui.Zones) if (bar.Id.StartsWith("tbb") && grip.X < bar.X + bar.W && bar.X < grip.X + grip.W
+                  && grip.Y < bar.Y + bar.H && bar.Y < grip.Y + grip.H) clearGrips = false;
+          Ok2(clearGrips && v.Ui.Zones.Exists(z => z.Id == "edrs0"), "Edit toolbars leave the resize grips clear", ref bad);
           app.Desk.TestEdit(true, true); v.Dirty = true; app.Frame(v, app.Now, true, t.Fb); GL.BindFramebuffer(GL.FRAMEBUFFER, t.Fb); Save(Path.Combine(dir, "stage4-edit-picker.png"), 1920, 1080);
-          app.Desk.TestEdit(false, false);
+          app.Desk.Input(v, Ev.Leave, 0, 0, 0);
+          app.Desk.TestEdit(false, false); c.ReducedMotion = originalMotion;
           int beforeClean = c.Places.Count; app.Desk.SetCleanDesktop(true);
           Ok2(c.CleanDesktop && c.Places.Count == beforeClean, "clean desktop keeps layout", ref bad);
           v.Dirty = true; app.Frame(v, app.Now, true, t.Fb); GL.BindFramebuffer(GL.FRAMEBUFFER, t.Fb); Save(Path.Combine(dir, "stage4-clean.png"), 1920, 1080);
@@ -250,7 +303,19 @@ static unsafe partial class Test
         app.Desk.Panel.Test("home");
         Ok2(PressControl("hmMode2") && c.PowerMode == 2 && PressControl("pundo") && c.Snapshot().ToJsonString() == beforeSetup,
             "Mode selection and Undo work through the real panel input path", ref bad);
-        app.Desk.ForgetUndo();
+        Ok2(PressControl("psave") && !app.Desk.CanRedo && !app.Desk.CanUndo, "Done dismisses the redo action", ref bad);
+        app.Desk.Panel.Test("saver");
+        if (OperatingSystem.IsWindows())
+        {
+            Ok2(PressControl("save60") && c.Saver60Hz && app.Desk.CanUndo, "60 Hz can be selected independently", ref bad);
+        }
+        else Ok2(PressControl("saveLite") && app.Desk.CanUndo, "Power options offer undo", ref bad);
+        q.Dirty = true; app.Frame(q, app.Now, true, t.Fb);
+        GL.BindFramebuffer(GL.FRAMEBUFFER, t.Fb); Save(Path.Combine(dir, "panel-change-bar.png"), q.W, q.H);
+        Ok2(PressControl("psave") && !app.Desk.CanUndo && (OperatingSystem.IsWindows() ? c.Saver60Hz : !c.SaverLite)
+            && PressControl(OperatingSystem.IsWindows() ? "save60" : "saveLite") && PressControl("psave")
+            && c.Snapshot().ToJsonString() == beforeSetup, "Save keeps the selected action and dismisses the bar", ref bad);
+        app.Desk.Panel.Test("home");
         Ok2(PressControl("homeSaver") && app.Saver.Active && PressControl("homeSaver") && !app.Saver.Active,
             "Overview power saver applies and restores", ref bad);
         app.Desk.Panel.Test("presets");
@@ -276,6 +341,8 @@ static unsafe partial class Test
             app.Desk.Panel.Input(q.Ui, Ev.Key, 0, 0, startDim == 0 ? 4 : 3);
         }
         Ok2(c.Dim == (startDim == 0 ? 80 : 0), "Tab and Home/End adjust a visible slider", ref bad);
+        Ok2(PressControl("pundo") && c.Dim == startDim && c.RotateMinutes == 15, "Undo a keyboard adjustment without losing the earlier selection", ref bad);
+        app.Desk.ForgetUndo();
         c.Dim = startDim; c.RotateMinutes = startMinutes; c.ReducedMotion = motion;
         Theme.Track = true; Theme.Overflow.Clear();   // the words of the settings pages must fit their buttons, switches and picks
         foreach (string s in new[] { "presets", "wall", "wid", "wid:wx", "wid:now", "wid:pc", "clock", "look", "prof", "ctrl", "sys", "tasks", "rem", "note" })
@@ -297,7 +364,7 @@ static unsafe partial class Test
     /// Skipped: buttons that touch the real system (autostart, global hotkeys, network, file dialogs, Explorer) or close the test window.</summary>
     static int ButtonAudit(App app, View q, Target t)
     {
-        string[] skip = { "homeSaver", "saverAction", "saverCheck", "saverSettings", "saverGraphics", "pundo", "hmbn", "privacyclear", "close", "quit", "hmedit", "auto", "palhk", "qphk", "altsp", "wink", "sysupd", "sysdiag", "wdir_pick", "wdir_open", "wxgo", "wxip", "s0" };
+        string[] skip = { "homeSaver", "saverAction", "saverCheck", "saverSettings", "saverGraphics", "pundo", "psave", "hmbn", "privacyclear", "close", "quit", "hmedit", "auto", "palhk", "qphk", "altsp", "wink", "sysupd", "sysdiag", "wdir_pick", "wdir_open", "wxgo", "wxip", "s0" };
         bool Skip(string id) { string bare = id.TrimEnd('0', '1', '2', '3', '4', '5', '6', '7', '8', '9').TrimEnd('_'); return Array.IndexOf(skip, id) >= 0 || Array.IndexOf(skip, bare) >= 0; }
         var fl = System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
         string Fp()
@@ -435,16 +502,26 @@ static unsafe partial class Test
             settings.Favorites.Add("aurora"); settings.RotateMinutes = 15; settings.SetPower(2);
             settings.Profs.Add(new Prof { Id = "night", Trigger = 1, StartHour = 22, EndHour = 7, Days = 1, Priority = 2, FrameLimit = 30, Lite = true });
             settings.Places.Add(new Place { Key = "now", Pinned = true, Opacity = 60 });
-            settings.SaverFps = 45; settings.GameLimit = 60; settings.SaverSilent = settings.SaverWindows = true;
+            settings.Places.Add(new Place { Key = "cal", X = 9, Y = 8, HomeX = 9, HomeY = 0 }); settings.Places.Add(new Place { Key = "wx", X = 3, OnIcons = true });
+            settings.SaverFps = 45; settings.GameLimit = 60; settings.Saver60Hz = true; settings.SaverSilent = settings.SaverWindows = true;
             settings.Save();
             var readBack = new Config(); readBack.Load(roundDir);
             Check(readBack.Scene == "own" && readBack.Own == "missing.mp4" && readBack.PowerMode == 2 && readBack.LightPanel
                 && readBack.Favorites.Contains("aurora") && readBack.RotateMinutes == 15
                 && readBack.Profs.Exists(p => p.Trigger == 1 && p.StartHour == 22 && p.EndHour == 7 && p.Days == 1 && p.Priority == 2)
                 && readBack.Places.Exists(p => p.Pinned && p.Opacity == 60), "Workspace, media, preferences, playlist and automation survive reload");
-            Check(readBack.SaverFps == 45 && readBack.GameLimit == 60 && readBack.SaverWindows && readBack.SaverSilent && !readBack.SaverGpu,
+            Check(readBack.Places.Exists(p => p.Key == "cal" && p.Y == 8 && p.WantX == 9 && p.WantY == 0 && !p.OnIcons) && readBack.Places.Exists(p => p.Key == "wx" && p.OnIcons && p.HomeX < 0)
+                && readBack.Places.Exists(p => p.Key == "now" && p.HomeX < 0 && !p.OnIcons), "The home of a widget that stepped aside survives reload");
+            Check(readBack.SaverFps == 45 && readBack.Saver60Hz && readBack.GameLimit == 60 && readBack.SaverWindows && readBack.SaverSilent && !readBack.SaverGpu,
                 "The one-click plan survives reload without enabling GPU changes");
             SaverTests(root, Check);
+            string saveDir = Directory.CreateDirectory(Path.Combine(root, "save-now")).FullName;
+            var local = new App(new NullPlatform());
+            local.C.Load(saveDir); local.Desk = new Desk(local);
+            local.Desk.Remember("Вигляд", "Appearance"); local.C.Dim = 31; local.Save();
+            local.Desk.SaveChanges();
+            var committed = new Config(); committed.Load(saveDir);
+            Check(committed.Dim == 31 && !local.Desk.CanUndo, "Save writes pending changes to disk immediately and dismisses Undo");
             string name = Path.Combine(roundDir, "core.json");
             string next = "{\"v\":" + (Config.Ver + 1) + ",\"unknown\":true}";
             File.WriteAllText(name, next);
@@ -494,6 +571,9 @@ static unsafe partial class Test
 
     sealed class NullPlatform : Platform
     {
+        public int[] Icons = Array.Empty<int>(); public int Scans;
+        public override int[] DeskIcons => Icons;
+        public override int IconScans => Scans;
         public override bool Start(bool hidden) => true;
         public override List<View> Monitors() => new();
         public override void Open(View v) { }
@@ -523,37 +603,54 @@ static unsafe partial class Test
         var gDock = Desk.GridOf(v, true);
         Check(Desk.BottomOf(false) == 26f && Desk.BottomOf(true) == 26f && gNo.Sy == gDock.Sy && gNo.Y + gNo.Sy * gNo.St - Desk.Gap <= 1032f, "GridOf Bottom=26 without Dock & respects WorkArea");
 
-        // 2. Normal Mode blocks accidental drag; Edit Mode allows drag; Esc exits Edit Mode
+        // Desktop gestures start at the original press, including when Move events are coalesced.
         var pc = new Place { Key = "pc", X = 4, Y = 4, W = 2, H = 1 };
         app.C.Places.Add(pc);
         desk.Arrange();
         float cx = gNo.Px(pc.X) + 40, cy = gNo.Py(pc.Y) + 40;
-        desk.Input(v, Ev.Down, cx, cy, 0);
-        desk.Input(v, Ev.Move, cx + gNo.St * 4, cy + gNo.St * 2, 0);
-        desk.Input(v, Ev.Up, cx + gNo.St * 4, cy + gNo.St * 2, 0);
-        Check(pc.X == 4 && pc.Y == 4 && !desk.EditMode, "Normal Mode blocks widget drag");
-
+        var canvas = new Canvas();
+        var ui = v.Ui = new Ui(app);
+        void Gesture(string id, float mx, float my, Action click = null, Action<float, float> slide = null)
+        {
+            ui.Begin();
+            ui.Button(canvas, id, cx - 10, cy - 10, 28, 28, click, slide);
+            desk.Input(v, Ev.Down, cx, cy, 0);
+            desk.Input(v, Ev.Move, cx + mx, cy + my, 0);
+            desk.Input(v, Ev.Up, cx + mx, cy + my, 0);
+        }
+        int taps = 0;
+        Gesture("wpc0", 2, 2, () => taps++);
+        Check(taps == 1 && !desk.CanUndo, "Small pointer jitter preserves taps");
+        Gesture("wpc0", 10, 0, () => taps++);
+        Check(taps == 1 && !desk.CanUndo, "A drag within one grid step neither taps nor creates a change");
+        Gesture("wpc0", gNo.St * 4, gNo.St * 2, () => taps++);
+        Check(pc.X == 8 && pc.Y == 6 && !desk.EditMode && desk.CanUndo && taps == 1, "Drag directly in normal mode without triggering a tap");
+        desk.UndoLast(); pc = app.C.Places[0];
+        Check(pc.X == 4 && pc.Y == 4 && desk.CanRedo, "Undo moves the widget back");
+        desk.SaveChanges();
+        pc.Pinned = true;
+        Gesture("wpc0", gNo.St * 4, gNo.St * 2);
+        Gesture("tbs0", 0, 0);
+        Check(pc.X == 4 && pc.Y == 4 && pc.H == 1 && !desk.CanUndo, "Pinned widgets cannot be moved or resized");
+        pc.Pinned = false;
+        int slides = 0;
+        Gesture("nowvol", gNo.St * 4, 0, slide: (x, y) => slides++);
+        Check(slides == 2 && pc.X == 4 && !desk.CanUndo, "Slider gestures remain inside widgets");
+        Gesture("tbs0", 0, 0);
+        Check(pc.W == 2 && pc.H == 2 && desk.CanUndo, "Resize button works for index zero");
+        Gesture("tbs0", gNo.St * 4, 0);
+        Check(pc.W == 3 && pc.H == 2, "Dragging the toolbar size button uses relative motion");
+        Gesture("edrs0", -gNo.St * 4, -gNo.St * 4);
+        Check(pc.W == 2 && pc.H == 1, "Corner grip can shrink the widget");
+        desk.SaveChanges();
+        Check(!desk.CanUndo && !desk.CanRedo && pc.W == 2 && pc.H == 1, "Save dismisses the change bar and keeps the resize");
         desk.Command("edit");
         Check(desk.EditMode, "Edit Mode activates via Command('edit')");
-        desk.Input(v, Ev.Down, cx, cy, 0);
-        desk.Input(v, Ev.Move, cx + gNo.St * 4, cy + gNo.St * 2, 0);
-        desk.Input(v, Ev.Up, cx + gNo.St * 4, cy + gNo.St * 2, 0);
-        Check(pc.X != 4 || pc.Y != 4, "Edit Mode allows dragging widget");
-
-
+        Gesture("wpc0", gNo.St * 4, gNo.St * 2);
+        Check(pc.X == 8 && pc.Y == 6 && desk.CanUndo, "Edit Mode also allows dragging widgets");
         desk.Input(v, Ev.Key, 0, 0, 6);
         Check(!desk.EditMode, "Esc exits Edit Mode");
-
-        // 2b. the Move grip of the hover bar drags a widget in Normal Mode too (it used to do nothing outside Edit Mode)
-        {
-            var t0 = new Canvas(); Ui gu = v.Ui ??= new Ui(app);
-            int gi = app.C.Places.IndexOf(pc); int gx0 = pc.X, gy0 = pc.Y; float gcx = gNo.Px(pc.X) + 10, gcy = gNo.Py(pc.Y) - 10;
-            gu.Zones.Clear(); gu.Button(t0, "tbm" + gi, gcx - 10, gcy - 10, 28, 28, null);
-            desk.Input(v, Ev.Down, gcx, gcy, 0);
-            desk.Input(v, Ev.Move, gcx + gNo.St * 4, gcy + gNo.St * 2, 0);
-            desk.Input(v, Ev.Up, gcx + gNo.St * 4, gcy + gNo.St * 2, 0);
-            Check(!desk.EditMode && (pc.X != gx0 || pc.Y != gy0), "Move grip drags the widget outside Edit Mode");
-        }
+        ui.Begin();
 
         // 2c. "next" goes through the scenes and leaves a photo for the first scene
         app.C.Scene = "own"; app.C.Own = @"C:\x.png"; desk.Command("next");
@@ -613,6 +710,62 @@ static unsafe partial class Test
         var cities = Wx.ParseGeo(geoJson);
         Check(cities.Count == 2 && cities[0].Name == "Lviv" && cities[0].Region == "" && cities[0].Label == "Lviv, Ukraine" && cities[1].Region == "Kyiv City" && Math.Abs(cities[0].Lat - 49.838) < 0.01, "Wx.ParseGeo valid response");
         Check(Wx.ParseGeo("{}").Count == 0 && Wx.ParseGeo("{bad json").Count == 0, "Wx.ParseGeo empty and corrupt JSON safe");
+
+        // 5b. Desktop icons. These are the 36 real icons of a full desktop (1920x1080, 100%), as Windows reports them
+        {
+            int[] strip =
+            {
+                0,5,76,75, 0,105,76,190, 76,5,152,75, 76,105,152,175, 152,5,228,75, 228,5,304,75, 760,105,836,175, 304,5,380,75, 380,5,456,75, 456,5,532,75, 532,5,608,90, 608,5,684,75,
+                684,5,760,75, 760,5,836,90, 836,5,912,75, 836,105,912,190, 912,5,988,90, 912,105,988,175, 988,5,1064,75, 1064,5,1140,75, 1140,5,1216,90, 1216,5,1292,75, 1292,5,1368,75, 1368,5,1444,75,
+                1444,5,1520,90, 1520,5,1596,75, 1596,5,1672,90, 1672,5,1748,90, 1672,105,1748,190, 1748,5,1824,75, 1748,105,1824,190, 1748,205,1824,290, 1824,5,1900,75, 1824,105,1900,175, 1824,205,1900,290, 1824,905,1900,975
+            };
+            var np = new NullPlatform(); var ap = new App(np) { NoSave = true }; ap.Views.Add(new View { Id = "t", W = 1920, H = 1080, WW = 1920, WH = 1032, Scale = 1, Main = true });
+            var dk = ap.Desk = new Desk(ap); var at = ap.C.Places; var gi = Desk.GridOf(ap.Views[0]);
+            void Put(params Place[] l) { at.Clear(); at.AddRange(l); }
+            void Scan(int[] now, int times) { np.Icons = now; for (int i = 0; i < times; i++) { np.Scans++; dk.WatchIcons(); } }
+            void Read(int[] now) { dk.IconsMoved(); Scan(now, 40); }
+            bool Sane() => at.TrueForAll(a => a.X >= 0 && a.Y >= 0 && a.X + a.W * Desk.K <= gi.Sx && a.Y + a.H * Desk.K <= gi.Sy
+                && !at.Exists(b => a != b && a.X < b.X + b.W * Desk.K && b.X < a.X + a.W * Desk.K && a.Y < b.Y + b.H * Desk.K && b.Y < a.Y + a.H * Desk.K));
+            Place[] Column() => new[] { new Place { Key = "clock", X = 0, Y = 18, W = 4 }, new Place { Key = "now", X = 33, Y = 0, W = 2 }, new Place { Key = "cal", X = 33, Y = 4, W = 2 }, new Place { Key = "wx", X = 33, Y = 8, W = 2 }, new Place { Key = "tasks", X = 33, Y = 12, W = 2 } };
+
+            Put(Column()); np.Icons = strip; dk.IconsMoved(); dk.Arrange(); dk.WatchIcons();
+            Check(at[1].Y == 0 && at[1].HomeX < 0, "Icons: nothing moves while their places are unknown");
+            Read(strip);
+            int cx1 = at[1].X, cy1 = at[1].Y;
+            Check(!at.Exists(dk.UnderIcon) && Sane() && at[0].X == 0 && at[0].Y == 18 && at[2].X == cx1 && at[2].Y == cy1 + 4 && at[3].X == cx1 && at[3].Y == cy1 + 8 && at[4].X == cx1 && at[4].Y == cy1 + 12
+                && at[1].WantX == 33 && at[1].WantY == 0 && dk.CanUndo, "Icons: a column of widgets goes around them as one, the others stay");
+            dk.Arrange(); dk.Arrange();
+            Check(at[1].X == cx1 && at[1].Y == cy1, "Icons: arranging again does not wander");
+            dk.UndoLast(); dk.Arrange(); Read(strip);
+            Check(at[1].X == 33 && at[1].Y == 0 && at[1].OnIcons && at[4].Y == 12, "Icons: after Undo the widgets stay where the user had them");
+            dk.ForgetUndo(); Put(Column()); Read(strip); Read(Array.Empty<int>());
+            Check(at[1].X == 33 && at[1].Y == 0 && at[4].Y == 12 && at[1].HomeX < 0, "Icons: the widgets go home when the icons are gone");
+            Put(Column()); dk.IconsMoved(); Scan(Array.Empty<int>(), 8); Scan(strip[..80], 1); Scan(strip, 1); bool waits = at[1].Y == 0 && at[1].HomeX < 0; Scan(strip, 1);
+            Check(waits && at[1].HomeX >= 0 && !at.Exists(dk.UnderIcon), "Icons: right after a login it waits until Explorer has shown them all");
+            dk.ForgetUndo(); Put(Column()); Read(strip); at.Add(new Place { Key = "pc", X = 33, Y = 0, OnIcons = true }); Read(Array.Empty<int>());
+            Check(Sane() && at[5].X == 33 && at[5].Y == 0, "Icons: a home taken by another widget is given up");
+
+            int under = 0, total = 0; bool sane = true;
+            foreach (var s in Profiles.Sets) { Put(dk.Lay(s.Wid).ToArray()); dk.Arrange(); sane &= Sane(); total += at.Count; under += at.FindAll(dk.UnderIcon).Count; }
+            Check(sane, "Icons: 15 ready sets keep every widget on the screen and off the others");
+            np.Icons = strip; Read(strip); int before = 0; under = 0; sane = true; string who = "";
+            foreach (var s in Profiles.Sets)
+            {
+                Put(dk.Lay(s.Wid).ToArray()); before += at.FindAll(dk.UnderIcon).Count; dk.Arrange(); sane &= Sane();
+                int n = at.FindAll(dk.UnderIcon).Count; under += n; if (n > 0) who += " " + s.Id + ":" + n;
+            }
+            Check(before > 0 && under == 0 && sane, $"Icons: 15 ready sets on a full desktop: {before} of {total} widgets under icons before, {under} after{who}");
+
+            ap.C.Profs.Clear(); Prof made = dk.Prof.ApplyOriginal(Profiles.SetOf("daily")); int count = ap.C.Profs.Count; Prof again = dk.Prof.ApplyOriginal(Profiles.SetOf("daily"));
+            Check(made == again && ap.C.Profs.Count == count, "Icons: a ready set that stepped aside is still the original, no copies pile up");
+
+            dk.ForgetUndo(); var free = new Place { Key = "pc", X = 20, Y = 12 }; Put(free); Read(strip);
+            var su = ap.Views[0].Ui = new Ui(ap); su.Begin(); float fx = gi.Px(20) + 30, fy = gi.Py(12) + 30;
+            dk.Input(ap.Views[0], Ev.Down, fx, fy, 0); dk.Input(ap.Views[0], Ev.Move, fx, fy - gi.St * 12, 0); dk.Input(ap.Views[0], Ev.Up, fx, fy - gi.St * 12, 0); dk.Arrange(); Read(strip);
+            Check(free.X == 20 && free.Y == 0 && free.OnIcons, "Icons: a widget dragged onto them by hand stays there");
+            dk.ForgetUndo(); at.Clear(); dk.Toggle("cal");
+            Check(at.Count == 1 && !dk.UnderIcon(at[0]), "Icons: a new widget gets a clear place");
+        }
 
         // 6. Calc power operator (^), Ui clip-rect hit test, Resize rollback, ShowTip
         Check(Math.Abs(Calc.Eval("2^3") - 8) < 0.001 && Math.Abs(Calc.Eval("2^3^2") - 512) < 0.001, "Calc.Eval supports right-associative ^ power operator");
@@ -1153,6 +1306,27 @@ static unsafe partial class Test
             && fpsGameDesk == 30 && fpsGameOver == 120
             && fpsHzClamp == 60, "App.EffectiveFps enforces pause/safe/eco/game/Hz caps");
 
+        // 3b. Sharpness of the wallpaper: the real log of 18.12.2026 went from 1.00 to 0.40 while the time stayed at 4.4 ms
+        {
+            (float q, int pace, double blurred, int changes) Watch(Func<float, float> cost, int fps, double seconds, View on = null)
+            {
+                View w = on ?? new View { Frames = 100 }; double t = w.QAt, end = t + seconds, blur = 0; int n = 0;
+                while (t < end) { double step = 8.0 / App.Pace(fps, w.Skip); t += step; if (w.Q < .99f) blur += step; if (App.Judge(w, cost(w.Q), fps, t, out _)) n++; }
+                return (w.Q, App.Pace(fps, w.Skip), blur / seconds, n);
+            }
+            Check(App.Pace(180, 1) == 180 && App.Pace(180, 3) == 60 && App.Pace(180, 9) == 60 && App.Pace(144, 5) == 72 && App.Pace(60, 4) == 60 && App.Pace(30, 4) == 30 && App.Pace(0, 2) == 0, "Scene pace: whole parts of the refresh rate, never below ~60");
+            var logged = Watch(q => 4.4f, 180, 600);
+            Check(logged.q == 1 && logged.pace == 60 && logged.changes == 1, $"Sharpness: the logged case stays sharp (Q {logged.q:0.00}, {logged.pace} FPS)");
+            var busy = Watch(q => 9f, 180, 1800);
+            Check(busy.q >= .99f && busy.blurred < .02, $"Sharpness: a game that slows the card does not blur the wallpaper ({busy.blurred:P1} of 30 minutes in trials)");
+            var heavyView = new View { Frames = 100 }; var heavy = Watch(q => 14f * q * q, 144, 300, heavyView); var calm = Watch(q => 14f * q * q, 144, 600, heavyView);
+            Check(heavy.pace == 72 && heavy.q > .45f && heavy.q < .65f && calm.changes == 0, $"Sharpness: a scene that is really heavy settles (Q {heavy.q:0.00}, {heavy.pace} FPS) and does not twitch");
+            var light = Watch(q => 1f * q * q, 144, 600, heavyView);
+            Check(light.q == 1 && light.pace == 144, "Sharpness: it comes back when the card has time again");
+            var easy = Watch(q => 1.3f, 180, 300); var saving = Watch(q => 6f, 30, 300);
+            Check(easy.q == 1 && easy.pace == 180 && easy.changes == 0 && saving.q == 1 && saving.pace == 30, "Sharpness: light scenes keep the full refresh rate, a limit of 30 stays 30");
+        }
+
         // 4. Multi-DPI & multi-resolution layout safety checks
         var modes = new (int w, int h, float scale)[] { (1920, 1080, 1f), (1920, 1080, 1.25f), (2560, 1440, 1.5f), (3840, 2160, 2f), (3440, 1440, 1f) };
         bool dpiOk = true;
@@ -1230,8 +1404,13 @@ static unsafe partial class Test
             && !Win.ParseHotkey("", out _, out _)
             && !Win.ParseHotkey("Y", out _, out _)
             && !Win.ParseHotkey("Ctrl+", out _, out _);
+        const string here = @"D:\Yamato\YamatoCore.exe", gone = "\"C:\\Old folder\\YamatoCore.exe\" --hidden"; bool There(string f) => f == here;
+        bool autoOk = Win.RunTarget(gone) == @"C:\Old folder\YamatoCore.exe" && Win.RunTarget(here + " -x") == here && Win.RunTarget("") == "" && Win.RunTarget(null) == ""
+            && Win.AutostartLost(gone, here, @"C:\Temp\", There) && !Win.AutostartLost("\"" + here + "\"", @"E:\other.exe", @"C:\Temp\", There)
+            && !Win.AutostartLost(null, here, @"C:\Temp\", There) && !Win.AutostartLost(gone, @"C:\Temp\YamatoCore.exe", @"C:\Temp\", There);
 #pragma warning restore CA1416
         Check(hkOk, "Win.ParseHotkey validates modifiers and virtual keys accurately");
+        Check(autoOk, "Autostart: a line to a program that is gone is repaired; a working one, a switched off one and temp copies are left alone");
 
         // 10. Platform Reset/Pause state protocol
         p.NeedReset = true; p.IsPaused = true;

@@ -39,7 +39,7 @@ sealed partial class Desk
             App.Save(); return;
         }
         var s = Array.IndexOf(w.Sizes, (p.W, p.H)) >= 0 ? (p.W, p.H) : w.Sizes[0];
-        if (!Near(v, p.X + p.W * K, p.Y, s.Item1, s.Item2, null, out int x, out int y))
+        if (!Near(v, p.X + p.W * K, p.Y, s.Item1, s.Item2, null, out int x, out int y, clear: true))
         {
             ShowTip(C.T("На столі немає місця для виймання зі стопки", "No free space on desktop to unstack"), 4);
             return;
@@ -76,15 +76,23 @@ sealed partial class Desk
         if (i >= 0 && i != p.At) { p.At = i; p.SmartAt = now; return true; }
         return false;
     }
-    public void Resize(Place p, int w, int h)
+    public bool Resize(Place p, int w, int h, bool quiet = false)
     {
-        View v = ViewOf(p); Grid g = GridFor(v); int x = Math.Min(p.X, g.Sx - w * K), y = Math.Min(p.Y, g.Sy - h * K); if (x < 0 || y < 0) return;
-        if (p.Pinned || w == p.W && h == p.H) return;
+        View v = ViewOf(p);
+        if (v == null || p.Pinned || !C.Places.Contains(p) || (w, h) == (p.W, p.H) || Array.IndexOf(SizesOf(p), (w, h)) < 0) return false;
+        Grid g = GridFor(v);
+        int x = Math.Min(p.X, g.Sx - w * K), y = Math.Min(p.Y, g.Sy - h * K);
         var before = Capture("Розмір віджета", "Resize widget", v);
         int ow = p.W, oh = p.H; p.W = w; p.H = h;
-        if (!Push(v, p, x, y)) { p.W = ow; p.H = oh; ShowTip(C.T("Бракує місця для цього розміру", "Not enough room for this size")); return; }
+        if (x < 0 || y < 0 || !Push(v, p, x, y))
+        {
+            p.W = ow; p.H = oh;
+            if (!quiet) ShowTip(C.T("Бракує місця для цього розміру", "Not enough room for this size"));
+            return false;
+        }
+        p.Settle(); p.OnIcons = UnderIcon(p);   // the user made it so big: it stays there
         redo = null; undo = before;
-        App.Save(); App.Animate();
+        App.Save(); App.Animate(); return true;
     }
     /// <summary>the widget gets the place, the ones that stand there step aside</summary>
     bool Push(View v, Place p, int x, int y)
@@ -93,9 +101,10 @@ sealed partial class Desk
         foreach (Place q in C.Places)
         {
             if (q == p || ViewOf(q) != v || !Over(x, y, p.W, p.H, q)) continue;
-            if (!q.Pinned && Near(v, q.X, q.Y, q.W, q.H, q, out int a, out int b)) { back.Add((q, q.X, q.Y)); q.X = a; q.Y = b; }
+            if (!q.Pinned && Near(v, q.X, q.Y, q.W, q.H, q, out int a, out int b, clear: true)) { back.Add((q, q.X, q.Y)); q.X = a; q.Y = b; }
             else { foreach (var r in back) { r.Item1.X = r.Item2; r.Item1.Y = r.Item3; } p.X = ox; p.Y = oy; p.Mon = om; return false; }
         }
+        foreach (var r in back) r.Item1.Settle();
         return true;
     }
 }

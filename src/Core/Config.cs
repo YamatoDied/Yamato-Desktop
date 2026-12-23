@@ -11,9 +11,15 @@ sealed class Place
 {
     public string Key, Mon = ""; public int X, Y, W = 1, H = 1; public List<string> Stk; public int At; public bool Auto = true; public string Smart = "";
     public double SmartAt = -100; public bool SmartHold, Pinned; public int Opacity = 100;
+    // The icons of Windows stand in front of the widgets, so a widget steps aside. HomeX / HomeY = where it really belongs (-1 = where it stands): it goes back when the icons are gone.
+    // OnIcons = the user put it on the icons: there it stays
+    public int HomeX = -1, HomeY = -1; public bool OnIcons;
+    public int WantX => HomeX >= 0 ? HomeX : X; public int WantY => HomeX >= 0 ? HomeY : Y;
+    /// <summary>this is its place now: nothing to go back to</summary>
+    public void Settle() => HomeX = HomeY = -1;
     public string Shown => Stk != null && Stk.Count > 0 ? Stk[Math.Clamp(At, 0, Stk.Count - 1)] : Key;
     public bool Holds(string k) => Key == k || Stk != null && Stk.Contains(k);
-    public Place Copy() => new() { Key = Key, Mon = Mon, X = X, Y = Y, W = W, H = H, Stk = Stk == null ? null : new List<string>(Stk), At = At, Auto = Auto, Pinned = Pinned, Opacity = Opacity };
+    public Place Copy() => new() { Key = Key, Mon = Mon, X = X, Y = Y, W = W, H = H, Stk = Stk == null ? null : new List<string>(Stk), At = At, Auto = Auto, Pinned = Pinned, Opacity = Opacity, HomeX = HomeX, HomeY = HomeY, OnIcons = OnIcons };
 }
 /// <summary>a profile: a whole desktop (wallpaper, colours, widget style, widgets) switched with one click or by itself (Game = with a game in front, Apps = with these programs in front: exe file names). Lock = it always comes back as it was saved</summary>
 sealed class Prof
@@ -32,7 +38,8 @@ sealed class Prof
 sealed class Config
 {
     public int SaverFps = 30, GameLimit;
-    public bool SaverLite = true, SaverWindows, SaverSilent, SaverGpu;
+    public bool SaverLite = true, SaverWindows, SaverSilent, SaverGpu, Saver60Hz;
+    bool default60Hz;
     public static int ValidLimit(int fps) => fps is 30 or 45 or 60 ? fps : 0;
     public bool En, Sync = true, Glow = true, Sec; public string Scene = "glass", Own = "", Palette = "scene"; public int Fit, Fps = 60, Dim; public bool Eco = true, H12;
     public uint C1 = 0xFF22D3EE, C2 = 0xFF8B5CF6; public readonly Dictionary<string, Tune> Tunes = new(); public readonly Dictionary<string, string> MonScene = new(); public readonly List<Place> Places = new();
@@ -65,8 +72,9 @@ sealed class Config
     static string S(JsonNode n, string d) { try { return n == null ? d : (string)n; } catch (Exception) { return d; } }
     static JsonObject Read(string f) { try { return File.Exists(f) ? JsonNode.Parse(File.ReadAllText(f)) as JsonObject : null; } catch (Exception) { return null; } }
 
-    public void Load(string dir)
+    public void Load(string dir, bool supports60Hz = false)
     {
+        Saver60Hz = default60Hz = supports60Hz;
         file = Path.Combine(dir, "core.json");
         ConfigRecoveredFromBackup = false; ReadFailedWithoutBackup = false;
         protectBackup = false; WriteFailed = false;
@@ -116,6 +124,7 @@ sealed class Config
         SaverWindows = B(saver?["windows"], false);
         SaverSilent = B(saver?["silent"], false);
         SaverGpu = B(saver?["gpu"], false);
+        Saver60Hz = B(saver?["display60"], default60Hz);
         Favorites.Clear(); RecentScenes.Clear();
         static void ReadKeys(JsonNode value, List<string> dest, int max)
         {
@@ -194,6 +203,8 @@ sealed class Config
         foreach (JsonNode n in w)
         {
             if (n is not JsonObject p) continue; var q = new Place { Pinned = B(p["pin"], false), Opacity = I(p["opacity"], 100, 30, 100), Key = S(p["k"], ""), Mon = S(p["m"], ""), X = I(p["x"], 0, 0, 480) * bk, Y = I(p["y"], 0, 0, 320) * bk, W = I(p["w"], 1, 1, 4), H = I(p["h"], 1, 1, 4) };
+            if (p["hx"] != null && p["hy"] != null) { q.HomeX = I(p["hx"], -1, -1, 480); q.HomeY = q.HomeX < 0 ? -1 : I(p["hy"], 0, 0, 320); }
+            q.OnIcons = B(p["ico"], false);
             if (p["s"] is JsonArray s)
             {
                 q.Stk = new(); foreach (JsonNode k in s) { string t = S(k, ""); if (t != "" && t != "stack" && !q.Stk.Contains(t)) q.Stk.Add(t); }
@@ -211,6 +222,8 @@ sealed class Config
         foreach (Place p in l)
         {
             var o = new JsonObject { ["pin"] = p.Pinned, ["opacity"] = p.Opacity, ["k"] = p.Key, ["m"] = p.Mon, ["x"] = p.X, ["y"] = p.Y, ["w"] = p.W, ["h"] = p.H };
+            if (p.HomeX >= 0) { o["hx"] = p.HomeX; o["hy"] = p.HomeY; }
+            if (p.OnIcons) o["ico"] = true;
             if (p.Stk != null) { var s = new JsonArray(); foreach (string k in p.Stk) s.Add((JsonNode)JsonValue.Create(k)); o["s"] = s; o["a"] = p.At; o["au"] = p.Auto; }
             w.Add((JsonNode)o);
         }
@@ -286,7 +299,7 @@ sealed class Config
         var o = new JsonObject
         {
             ["saver"] = new JsonObject { ["fps"] = SaverFps, ["games"] = GameLimit, ["lite"] = SaverLite,
-                ["windows"] = SaverWindows, ["silent"] = SaverSilent, ["gpu"] = SaverGpu },
+                ["windows"] = SaverWindows, ["silent"] = SaverSilent, ["gpu"] = SaverGpu, ["display60"] = Saver60Hz },
             ["favorites"] = KeyList(Favorites), ["recent"] = KeyList(RecentScenes), ["rotate"] = RotateMinutes,
             ["lightPanel"] = LightPanel, ["autoAccent"] = AutoAccent,
             ["rememberApps"] = RememberApps, ["activity"] = TrackActivity, ["fileSearch"] = SearchFiles,
@@ -399,7 +412,7 @@ sealed class Config
         Fps = 60; Eco = true; Glow = true; Sync = true; H12 = false; Sec = false;
         Style = 0; ClockLook = 0; Zoom = 100; Titles = false;
         VizStyle = 1; VizH = 24; VizPos = 0; VizCol = 0; VizCount = 64; VizGain = 100; VizAlpha = 90; VizMirror = true; WallMusic = false;
-        SaverFps = 30; GameLimit = 0; SaverLite = true; SaverWindows = SaverSilent = SaverGpu = false;
+        SaverFps = 30; GameLimit = 0; SaverLite = true; SaverWindows = SaverSilent = SaverGpu = false; Saver60Hz = default60Hz;
         Favorites.Clear(); RecentScenes.Clear(); RotateMinutes = 0;
         LightPanel = false; AutoAccent = true;
         RememberApps = false; TrackActivity = true; SearchFiles = true;

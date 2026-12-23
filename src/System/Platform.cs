@@ -11,6 +11,7 @@ sealed class View
     public bool Covered;                                  // a window hides the whole monitor: nothing is drawn
     public Target Scene = new(); public Target[] Blur = { new(), new(), new(), new() }; public Canvas Canvas = new();
     public Target Hdr = new(true); public Target[] Glow = { new(true), new(true), new(true), new(true), new(true) };   // a native scene draws light brighter than white here, then the glow and the tone curve make Scene of it
+    public string SceneKey = ""; public int Skip = 1; public float CutQ, CutMs; public double CutAt, CutHold = 60;   // App.Judge: every how many frames the scene comes; the last cut of its sharpness (from CutQ, when it took CutMs), when the next one may be tried
     public int SW, SH; public float Q = 1, Mx = .5f, My = .5f; public double Last, QAt; public int Frames; public bool SceneOk, Dirty = true; public int OwnGen = -1, FontGen = -1; public uint Query; public bool QueryOn; public float GpuMs;
     public Ui Ui; public volatile float[] Boxes = Array.Empty<float>(); public bool Slide; public float Dt = .016f; public double DrawAt;   // the widgets: places for the mouse, is something gliding
     public float LW => W / Scale; public float LH => H / Scale;
@@ -55,6 +56,9 @@ abstract class Platform
     public abstract string DataDir { get; }
     public abstract void OpenUrl(string s);
     public virtual bool Autostart { get => false; set { } }
+    public virtual void RepairAutostart() { }                           // autostart is on, but its program was moved or deleted: this copy takes its place
+    public virtual int[] DeskIcons => Array.Empty<int>();               // the icons of the desktop, real pixels of the screen: left, top, right, bottom of each
+    public virtual int IconScans => 0;                                  // how many times they were read; 0 = nobody knows where they are
     public virtual bool OnBattery => false;
     public virtual string PickPicture() => null;
     public virtual string PickFolder() => null;   // a folder dialog (Windows); null = cancelled

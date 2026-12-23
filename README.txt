@@ -25,11 +25,14 @@ Clock offers 18 faces, 4 sizes and 9 positions. Wallpapers includes 50 live scen
 ЕКОНОМІЯ ОДНИМ НАТИСКАННЯМ / POWER SAVER
 -----------------------------------------
 Відкрийте «Економія» → «Перевірити сумісність». Виберіть дії для кнопки на сторінці «Огляд» та у швидкій панелі.
-Початковий режим обмежує фон Yamato до 30 FPS і спрощує ефекти. Ліміти 30, 45 та 60 можна змінити.
+На сумісному ноутбуці вибрано «Вбудований екран · 60 Гц». Натисніть «Увімкнути», щоб знизити частоту.
+«Відновити» поверне попередню частоту, якщо ви не змінили її вручну. Зовнішні екрани не перемикаються.
+Окремо можна обмежити фон Yamato до 30, 45 або 60 FPS і спростити ефекти.
 За бажанням додайте енергоефективність Windows 11, ASUS Silent і GPU Eco через G-Helper та загальний ліміт RTSS.
 Для GPU Eco закрийте ігри, від’єднайте зовнішній екран, призначте Yamato вбудовану графіку й виберіть Standard у G-Helper.
-Зовнішні налаштування діятимуть і після закриття Yamato. Натисніть «Відновити», щоб повернути їх.
-Power saver → Check compatibility lists available actions. The default only limits Yamato.
+Зовнішні налаштування можуть діяти й після закриття Yamato. Натисніть «Відновити», щоб повернути їх.
+Power saver → Check compatibility lists available actions. On supported laptops, Enable switches the built-in
+display to 60 Hz. Restore returns to the previous rate unless you changed it manually. Wallpaper FPS is separate.
 Optional system changes persist until you press Restore. Close games and disconnect external displays before GPU Eco.
 
 ОСНОВНІ КЛАВІШІ ТА КЕРУВАННЯ / CONTROLS
@@ -38,7 +41,11 @@ Optional system changes persist until you press Restore. Close games and disconn
 - Правий клік по значку в треї            -> меню керування, Налаштування, Пауза, Вихід.
 - Ctrl + Alt + Y                          -> Command Palette (пошук програм, файлів, налаштувань; "=" калькулятор,
                                              "+" швидка задача; звідси ж відкриваються задачі, нагадування й нотатка).
-- F2 або Ctrl + Alt + E                   -> Режим редагування віджетів на робочому столі (Drag / Resize / ⚙ / ✕).
+- Перетягуйте віджет прямо на столі. Клік по «Розмір» перемикає розміри. Також можна тягнути нижній правий кут.
+- «Скасувати» повертає останню зміну, «Зберегти» закриває плашку. Автозбереження залишається ввімкненим.
+- F2 або Ctrl + Alt + E                   -> Сітка й куточки для зміни розміру віджетів.
+- Drag widgets directly. Click Resize or drag the bottom-right corner. Undo reverts the last change.
+  Save keeps it and closes the bar. Automatic saving remains enabled.
 - Папка власних шпалер (.png/.mp4/.glsl)  -> %LOCALAPPDATA%\YamatoDesktop\wallpapers\
 
 БЕЗПЕЧНИЙ РЕЖИМ І ВІДНОВЛЕННЯ / SAFE MODE & RECOVERY

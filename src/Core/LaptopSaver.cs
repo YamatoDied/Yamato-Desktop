@@ -6,7 +6,7 @@ using System.Threading.Tasks;
 
 namespace Yamato;
 
-enum PowerStep { Silent, Gpu, AC, DC, Games }
+enum PowerStep { Silent, Gpu, AC, DC, Games, Refresh }
 enum StepStatus { Done, Available, Already, Restored, Changed, Unavailable, Display, Renderer, Unsafe, Hotkeys, GHelper, Rtss, Failed, Blocked, Unknown, Pending }
 interface IPowerDevice
 {
@@ -27,6 +27,7 @@ sealed class LaptopSaver
         PowerStep.Gpu => value is "0" or "1",
         PowerStep.AC or PowerStep.DC => value is Efficiency or Performance || value == Guid.Empty.ToString(),
         PowerStep.Games => int.TryParse(value, out int n) && n is >= 0 and <= 1000,
+        PowerStep.Refresh => int.TryParse(value, out int hz) && hz is >= 2 and <= 1000 && hz.ToString() == value,
         _ => false
     };
     public int Limit { get; private set; }
@@ -37,7 +38,7 @@ sealed class LaptopSaver
     public bool Warning { get; private set; }
     public bool InvalidJournal { get; private set; }
     public static bool Selected(Config c) => c.SaverFps > 0 || c.SaverLite ||
-        OperatingSystem.IsWindows() && (c.SaverSilent || c.SaverGpu || c.SaverWindows || c.GameLimit > 0);
+        OperatingSystem.IsWindows() && (c.Saver60Hz || c.SaverSilent || c.SaverGpu || c.SaverWindows || c.GameLimit > 0);
     public bool CanConfigure => !Active && !Busy && !Recovery;
     public readonly Dictionary<PowerStep, StepStatus> Results = new();
     readonly Dictionary<PowerStep, (string old, string applied)> saved = new();
@@ -60,7 +61,8 @@ sealed class LaptopSaver
                 if (!Enum.TryParse<PowerStep>(pair.Key, out var step) || pair.Key != step.ToString()
                     || pair.Value is not JsonArray entry || entry.Count != 2) throw new InvalidDataException();
                 string old = (string)entry[0], applied = (string)entry[1];
-                if (!Valid(step, old) || !Valid(step, applied) || !IsTarget(step, applied)) throw new InvalidDataException();
+                if (!Valid(step, old) || !Valid(step, applied) || !IsTarget(step, applied)
+                    || step == PowerStep.Refresh && int.Parse(old) <= 60) throw new InvalidDataException();
                 saved.Add(step, (old, applied));
             }
             Recovery = saved.Count != 0;
@@ -77,6 +79,7 @@ sealed class LaptopSaver
     {
         PowerStep.Silent => v == "2", PowerStep.Gpu => v == "0",
         PowerStep.AC or PowerStep.DC => v == Efficiency,
+        PowerStep.Refresh => v == "60",
         PowerStep.Games => v is "30" or "45" or "60", _ => false
     };
 
@@ -145,6 +148,7 @@ sealed class LaptopSaver
             if (c.SaverWindows) { requests.Add(PowerStep.AC, Efficiency); requests.Add(PowerStep.DC, Efficiency); }
             int fps = Config.ValidLimit(c.GameLimit);
             if (fps > 0) requests.Add(PowerStep.Games, fps.ToString());
+            if (c.Saver60Hz && (device != null || OperatingSystem.IsWindows())) requests.Add(PowerStep.Refresh, "60");
             Active = Lite || Limit != 0;
         }
         if (requests.Count == 0) return;
@@ -194,7 +198,8 @@ sealed class LaptopSaver
                         device.Read(step, out string final) == StepStatus.Done && final == target ? StepStatus.Done : StepStatus.Unknown;
                     continue;
                 }
-                if (!restoring && (current == target || step == PowerStep.Games && int.Parse(current) > 0 && int.Parse(current) < int.Parse(target)))
+                if (!restoring && (current == target || step == PowerStep.Refresh && int.Parse(current) < 60
+                    || step == PowerStep.Games && int.Parse(current) > 0 && int.Parse(current) < int.Parse(target)))
                 {
                     results[step] = StepStatus.Already; continue;
                 }

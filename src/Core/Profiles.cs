@@ -156,7 +156,7 @@ sealed class Profiles
         var layout = desk.Lay(s.Wid);
         if (layout.Count != p.Places.Count) return false;
         foreach (var target in layout)
-            if (!p.Places.Exists(w => w.Key == target.Key && w.X == target.X && w.Y == target.Y &&
+            if (!p.Places.Exists(w => w.Key == target.Key && w.WantX == target.X && w.WantY == target.Y &&
                 w.W == target.W && w.H == target.H && w.Mon == "" && !w.Pinned && w.Opacity == target.Opacity)) return false;
         return true;
     }

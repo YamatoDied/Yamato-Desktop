@@ -22,7 +22,7 @@ sealed partial class Desk
         if (Viz.Draw(v, c, C, a, b)) v.Slide = true;   // the spectrum at the bottom edge, under everything; Slide keeps the frames coming while it moves
         if (C.CleanDesktop && !editMode)
         {
-            Toast(v, c, a, b);
+            Toast(v, c);
             v.Boxes = box.ToArray();
             return;
         }
@@ -38,10 +38,10 @@ sealed partial class Desk
         {
             foreach (Place p in C.Places) if (ViewOf(p) == v && (p == drag || p == resizing) == (pass == 1) && (p == drag || p.X >= 0 && p.Y >= 0 && p.X + p.W * K <= g.Sx && p.Y + p.H * K <= g.Sy)) One(v, c, g, p, a, b);
         }
-        foreach (var q in pillQ) Pill(v, c, g, q.p, q.idx, a, b);
+        foreach (var q in pillQ) Pill(v, c, g, q.p, q.idx, q.toolbar);
         if (peek != null && peekV == v && drag == null) PeekDraw(v, c, g, a, b);
-        if (editMode && (v.Main || App.Views.Count > 0 && v == App.Views[0])) DrawLayoutHint(v, c, a, b);
-        Toast(v, c, a, b);
+        if (editMode && !CanUndo && drag == null && resizing == null && (v.Main || App.Views.Count > 0 && v == App.Views[0])) DrawLayoutHint(v, c);
+        Toast(v, c);
         Tip(v, c, a, b);
         if (menu != null && menuV == v) Menu(v, c, a, b);
         v.Boxes = box.ToArray();
@@ -55,6 +55,7 @@ sealed partial class Desk
         if (id.StartsWith("edrs", StringComparison.Ordinal)) return int.TryParse(id.AsSpan(4), out int m) && m == idx;
         return false;
     }
+    static string BodyId(Place p, int idx) => p.Stk != null ? "wstack" + idx : "w" + p.Key + idx;
     void One(View v, Canvas c, in Grid g, Place p, uint a, uint b)
     {
         bool st = p.Stk != null; Widget w = Widget.Get(p.Shown); if (w == null) return;
@@ -69,7 +70,8 @@ sealed partial class Desk
             s.Vx += ((tx - s.X) * 330f - s.Vx * 27f) * dt; s.Vy += ((ty - s.Y) * 330f - s.Vy * 27f) * dt; s.X += s.Vx * dt; s.Y += s.Vy * dt;
             if (MathF.Abs(tx - s.X) + MathF.Abs(ty - s.Y) < .35f && MathF.Abs(s.Vx) + MathF.Abs(s.Vy) < 8) { s.X = tx; s.Y = ty; s.Vx = s.Vy = 0; } else v.Slide = true;
         }
-        string cid = st ? "wstack" + idx : "w" + p.Key + idx; string hot = ui.Hot; bool act = hot != "" && (hot == cid || ToolOf(hot, idx));
+        string cid = BodyId(p, idx), hot = ui.Hot;
+        bool act = hot == cid || ToolOf(hot, idx) || hot is "note" or "nowart" && p == hoverCover;
         float hvT = (act || editMode) && drag == null && resizing == null && menu == null && !dragging && !sizing ? 1 : 0; float hk = MathF.Min(1, dt * (rm ? 40 : 13));
         s.Hv += (hvT - s.Hv) * hk; if (MathF.Abs(hvT - s.Hv) < .02f) s.Hv = hvT; else v.Slide = true;
         s.Lift += ((dragging ? 1f : 0f) - s.Lift) * MathF.Min(1, dt * (rm ? 40 : 16)); if (MathF.Abs((dragging ? 1f : 0f) - s.Lift) < .01f) s.Lift = dragging ? 1 : 0; else v.Slide = true;
@@ -88,15 +90,6 @@ sealed partial class Desk
                 if (other.Y == p.Y) c.Rect(0, ty, v.LW, 1, 0, guide);
             }
         }
-        if (sizing)
-        {
-            float rw = Len(g, resW), rh = Len(g, resH);
-            c.Rect(s.X, s.Y, rw, rh, r, Theme.AccentCyanSoft); c.Line(s.X, s.Y, rw, rh, r, 2, Theme.BorderFocus);
-            string rLbl = $"{resW}×{resH}"; float rbw = c.Measure(rLbl, 12, 3) + 18;
-            c.Rect(s.X + rw / 2 - rbw / 2, s.Y + rh - 30, rbw, 22, 11, Theme.BgSurfacePressed);
-            c.Line(s.X + rw / 2 - rbw / 2, s.Y + rh - 30, rbw, 22, 11, 1f, Theme.AccentCyan);
-            c.Text(rLbl, s.X + rw / 2, s.Y + rh - 15, 12, Theme.AccentCyan, 3, 1, rbw);
-        }
         if (s.Lift > .02f) { c.Alpha = ba; c.Shadow(ox + 8, oy + 20 * s.Lift, W2 - 16, H2, r * sc, 30 * s.Lift + 6, Col.A(0xFF000000, .5f * s.Lift)); }
         bool inert = editMode || dragging || sizing;
         float hov = ui.Button(c, cid, s.X, s.Y, W, H, editMode ? null : () => Tap(v, p)); box.Add(s.X); box.Add(s.Y); box.Add(W); box.Add(H);
@@ -104,59 +97,96 @@ sealed partial class Desk
         if (w.Card || st) Look.Card(c, C.Style, W2, H2, r, hov, dragging, a, b, C.Glow, App.Lite);
         var (ia, ib) = Look.Ink(C.Style, a, b); var d = new Draw { C = c, Ui = inert ? editInertUi : ui, App = App, Data = Data, W = W2, H = H2, Bw = p.W, Bh = p.H, S = g.S / 172f * sc, A = ia, B = ib, Hover = hov, Style = C.Style, R = r, Light = !w.Card && s.Light };
         if (!st) w.Draw(d); else Stack(v, c, p, s, d, r);
-        if (s.Hv > .02f || editMode) c.Line(0, 0, W2, H2, r, 1.4f, Col.A(editMode && s.Hv < .5f ? Theme.AccentCyan : Theme.BorderFocus, editMode ? .5f + .4f * s.Hv : s.Hv * .85f));
+        c.NoClip(); c.Alpha = 1;
+        if (s.Hv > .02f && !sizing && !dragging)
+            c.Line(0, 0, W2, H2, r, 1.25f, Col.A(p.Pinned ? Theme.InkMuted : Theme.BorderFocus, s.Hv * (act ? .86f : .38f)));
         if (C.Titles && (w.Card || st) && !dragging)   // the name under the widget, like on the home screen of a phone
         {
             string nm = st ? C.T("Стопка", "Stack") : C.En ? w.En : w.Ua; c.Text(nm, W / 2, H + 14.5f, 11.5f, 0x90000000, 2, 1, W); c.Text(nm, W / 2, H + 13.5f, 11.5f, Theme.InkPrimary, 2, 1, W);
         }
         c.Dx = c.Dy = 0; c.NoClip(); c.Alpha = 1;
-        if (s.Hv > .02f) pillQ.Add((p, idx));
+        if (sizing)
+        {
+            // Draw above the old card so a smaller preview and its size label remain visible.
+            float rw = Len(g, resW), rh = Len(g, resH);
+            float rx = g.Px(Math.Min(p.X, g.Sx - resW * K)), ry = g.Py(Math.Min(p.Y, g.Sy - resH * K));
+            c.Rect(rx, ry, rw, rh, r, Theme.AccentCyanSoft);
+            c.Line(rx, ry, rw, rh, r, 2, Theme.AccentCyan);
+            string label = $"{resW}×{resH}";
+            float bw = c.Measure(label, 13, 2) + 22;
+            c.Rect(rx + (rw - bw) / 2, ry + rh - 36, bw, 26, 8, Theme.BgElevated);
+            c.Text(label, rx + rw / 2, ry + rh - 18, 13, Theme.AccentCyan, 2, 1);
+        }
+        if (s.Hv > .02f && drag == null && resizing == null && menu == null) pillQ.Add((p, idx, !editMode || act));
     }
-    /// <summary>the bar over a widget the mouse is on: move, settings, size, remove; the one under the mouse tells what it does. Also the grip in the corner</summary>
-    void Pill(View v, Canvas c, in Grid g, Place p, int idx, uint a, uint b)
+    // Fixed targets keep the buttons under the pointer as hover changes.
+    void Pill(View v, Canvas c, in Grid g, Place p, int idx, bool toolbar)
     {
-        if (!spots.TryGetValue(p, out Spot s) || s.Hv < .02f) return; float W = Len(g, p.W), H = Len(g, p.H), al = s.Hv; bool canMove = !p.Pinned, canSize = !p.Pinned && SizesOf(p).Length > 1;
-        string sm = "tbm" + idx, sg = "tbg" + idx, ss = "tbs" + idx, sx = "tbx" + idx;
-        string lm = C.T("Перетягнути", "Move"), lg = C.T("Налаштування", "Settings"), ls = C.T("Розмір", "Resize"), lx = C.T("Прибрати", "Remove");
-        const float bh = 34, bs = 28, fs = 12.5f, gap = 2;
-        float wm = canMove ? bs + ui.Lit(sm) * (c.Measure(lm, fs, 2) + 8) : 0, wg = bs + ui.Lit(sg) * (c.Measure(lg, fs, 2) + 8), ws = canSize ? bs + ui.Lit(ss) * (c.Measure(ls, fs, 2) + 8) : 0, wx = bs + ui.Lit(sx) * (c.Measure(lx, fs, 2) + 8);
-        int n = 2 + (canMove ? 1 : 0) + (canSize ? 1 : 0); float tw = 12 + wm + wg + ws + wx + gap * (n - 1);
-        float x = Math.Clamp(s.X + W / 2 - tw / 2, 8, MathF.Max(8, v.LW - tw - 8)), y = s.Y > 54 ? s.Y - 30 : s.Y + 8;   // a widget at the top edge: the bar sits inside its top, not under it (there it would lie on the bar of the widget below)
-        c.Alpha = al; c.Dx = 0; c.Dy = 0;
-        c.Shadow(x, y + 6, tw, bh, bh / 2, 16, Col.A(0xFF000000, .45f)); c.Rect(x, y, tw, bh, bh / 2, Col.A(Theme.BgBase, .95f)); c.Line(x, y, tw, bh, bh / 2, 1, Col.A(Col.White, .16f));
-        ui.Button(c, "tbb" + idx, x, y, tw, bh, null); box.Add(x); box.Add(y); box.Add(tw); box.Add(bh);
-        float bx = x + 6, by = y + (bh - bs) / 2 + .5f;
-        void Btn(string id, string ico, string lbl, float bw, bool danger, Action click)
+        Spot s = spots[p];
+        float w = Len(g, p.W), h = Len(g, p.H);
+        bool canSize = !p.Pinned && SizesOf(p).Length > 1;
+        // Keep the handles visible in grid mode, with only the hovered card's toolbar expanded.
+        c.Alpha = s.Hv;
+        if (canSize)
         {
-            float h = ui.Button(c, id, bx, by, bw, bs, click); uint hc = danger ? Theme.StatusError : Theme.AccentCyan, ink = Col.Mix(Theme.InkPrimary, danger ? Col.White : Theme.InkOnAccent, h);
-            if (h > 0) c.Rect(bx, by, bw, bs, bs / 2, Col.A(hc, MathF.Min(1, h * 1.2f)));
-            c.Icon(ico, bx + 6, by + 6, 16, ink);
-            if (bw > bs + 4) c.Text(lbl, bx + 26, by + bs / 2 + 4.5f, fs, Col.A(ink, MathF.Min(1, (bw - bs) / 24f)), 2, 0, bw - 30);
-            bx += bw + gap;
+            float gx = MathF.Round(s.X + w - 19), gy = MathF.Round(s.Y + h - 19);
+            float hover = ui.Button(c, "edrs" + idx, gx, gy, 28, 28, null);
+            box.Add(gx); box.Add(gy); box.Add(28); box.Add(28);
+            uint ink = Col.Mix(Theme.InkPrimary, Theme.AccentCyan, hover);
+            c.Dot(gx + 14, gy + 14, 12, Theme.BgElevated);
+            c.Hand(gx + 18, gy + 8, gx + 8, gy + 18, 1.8f, ink);
+            c.Hand(gx + 19, gy + 14, gx + 14, gy + 19, 1.8f, ink);
         }
-        if (canMove) Btn(sm, Ico.Move, lm, wm, false, null);
-        Btn(sg, Ico.Gear, lg, wg, false, () => Settings(p));
-        if (canSize) Btn(ss, Ico.Size, ls, ws, false, null);
-        Btn(sx, Ico.Close, lx, wx, true, () => { Remove(p); App.Changed(); });
-        if (canSize)   // a grip in the corner: pull it to make the widget bigger or smaller
+        if (!toolbar) { c.Alpha = 1; return; }
+        const float size = 30, gap = 2, height = 38;
+        float width = canSize ? 102 : 70;
+        float x = MathF.Round(Math.Clamp(s.X + (w - width) / 2, 6, MathF.Max(6, v.LW - width - 6)));
+        // In grid mode the row above can have a grip extending 9 dp into the 18 dp gap.
+        float y = MathF.Round(MathF.Max(4, s.Y - (editMode ? Gap - 10 : height - 6)));
+        BarSurface(c, x, y, width, height, 13);
+        ui.Button(c, "tbb" + idx, x, y, width, height, null);
+        box.Add(x); box.Add(y); box.Add(width); box.Add(height);
+        float bx = x + 4;
+        void Tool(string id, string icon, string label, Action click, bool danger = false)
         {
-            float gh = ui.Button(c, "edrs" + idx, s.X + W - 30, s.Y + H - 30, 28, 28, null), ga = al * (.55f + .45f * gh); uint gcol = Col.A(Col.Mix(Theme.InkPrimary, Theme.AccentCyan, gh), ga);
-            c.Hand(s.X + W - 8, s.Y + H - 22, s.X + W - 22, s.Y + H - 8, 2, gcol); c.Hand(s.X + W - 8, s.Y + H - 14, s.X + W - 14, s.Y + H - 8, 2, gcol);
-            box.Add(s.X + W - 30); box.Add(s.Y + H - 30); box.Add(28); box.Add(28);
+            float hover = ui.Button(c, id, bx, y + 4, size, size, click);
+            uint accent = danger ? Theme.StatusError : Theme.AccentCyan;
+            if (hover > 0) c.Rect(bx, y + 4, size, size, 9, Col.A(accent, .18f * hover));
+            c.Icon(icon, bx + 6, y + 10, 18, Col.Mix(Theme.InkPrimary, accent, hover));
+            if (ui.Hot == id && hover > .78f)
+            {
+                float tw = c.Measure(label, 12.5f, 2) + 18, ty = y >= 36 ? y - 32 : y + height + 6;
+                float tx = Math.Clamp(bx + (size - tw) / 2, 4, MathF.Max(4, v.LW - tw - 4));
+                c.Rect(tx, ty, tw, 26, Theme.RadiusCard, Theme.BgElevated);
+                c.Text(label, tx + tw / 2, ty + 17, 12.5f, Theme.InkPrimary, 2, 1);
+            }
+            bx += size + gap;
         }
+        Tool("tbg" + idx, Ico.Gear, C.T("Налаштування", "Settings"), () => Settings(p));
+        if (canSize) Tool("tbs" + idx, Ico.Size, C.T("Розмір", "Resize"), null);
+        Tool("tbx" + idx, Ico.Close, C.T("Прибрати", "Remove"), () => Remove(p), danger: true);
         c.Alpha = 1;
     }
-    /// <summary>layout mode (Ctrl+Alt+E): the grid shows and every widget has its bar; this small hint stands at the bottom, nothing sits over the icons of the desktop</summary>
-    void DrawLayoutHint(View v, Canvas c, uint a, uint b)
+    static void BarSurface(Canvas c, float x, float y, float w, float h, float radius)
     {
-        string t = C.T("Редагування · тягни віджети мишкою · Esc — вийти", "Editing · drag the widgets · Esc to leave"), add = C.T("Додати віджет", "Add widget"), done = C.T("Готово", "Done");
-        float fs = 13.5f, tw = c.Measure(t, fs, 1), aw = Theme.ButtonWidth(c, add, Ico.Plus), dw = Theme.ButtonWidth(c, done, Ico.Check), hh = 46, ww = tw + aw + dw + 58, x = (v.LW - ww) / 2;
-        float wBot = v.WH > 0 ? (v.WY - v.Y + v.WH) / v.Scale : v.LH, y = wBot - BottomOf(false) - hh - 22;
-        Theme.SurfaceL2(c, x, y, ww, hh, hh / 2, a, b, App.Lite, C.Glow); c.Line(x, y, ww, hh, hh / 2, 1.3f, Col.A(Theme.BorderFocus, .8f));
-        ui.Button(c, "ebbar", x, y, ww, hh, null); box.Add(x); box.Add(y); box.Add(ww); box.Add(hh);
-        c.Dot(x + 20, y + hh / 2, 4.5f, Theme.AccentCyan); c.Text(t, x + 34, y + hh / 2 + 5, fs, Theme.InkPrimary, 1, 0, tw + 2);
-        float rx = x + ww - 6 - dw; Theme.Button(c, ui, "ebdone", rx, y + 6, dw, hh - 12, done, () => SetEditMode(false), Ico.Check, primary: true);
-        rx -= aw + 6; Theme.Button(c, ui, "ebadd", rx, y + 6, aw, hh - 12, add, () => Panel.Show("wid"), Ico.Plus);
+        c.Shadow(x, y + 5, w, h, radius, 18, 0x55000000);
+        c.Rect(x, y, w, h, radius, Theme.BgElevated);
+        c.Line(x, y, w, h, radius, 1, Theme.BorderHairline);
+    }
+    void DrawLayoutHint(View v, Canvas c)
+    {
+        string title = C.T("Редагування · Esc для виходу", "Editing · Esc to exit");
+        string add = C.T("Додати віджет", "Add widget"), done = C.T("Готово", "Done");
+        float aw = Theme.ButtonWidth(c, add, Ico.Plus), dw = Theme.ButtonWidth(c, done, Ico.Check);
+        float width = MathF.Min(v.LW - 24, c.Measure(title, 14, 2) + aw + dw + 54), x = (v.LW - width) / 2;
+        float bottom = v.WH > 0 ? (v.WY - v.Y + v.WH) / v.Scale : v.LH, y = bottom - BottomOf(false) - 74;
+        BarSurface(c, x, y, width, 52, Theme.RadiusOverlay);
+        ui.Button(c, "ebbar", x, y, width, 52, null);
+        box.Add(x); box.Add(y); box.Add(width); box.Add(52);
+        float rx = x + width - 8 - dw;
+        if (width > aw + dw + 80) c.Text(title, x + 18, y + 31, 14, Theme.InkPrimary, 2, 0, width - aw - dw - 54);
+        Theme.Button(c, ui, "ebdone", rx, y + 8, dw, 36, done, () => SetEditMode(false), Ico.Check, primary: true);
+        Theme.Button(c, ui, "ebadd", rx - aw - 8, y + 8, aw, 36, add, () => Panel.Show("wid"), Ico.Plus);
     }
     void DrawGhosts(View v, Canvas c, in Grid g, uint a, uint b)
     {
@@ -211,14 +241,14 @@ sealed partial class Desk
             title = st ? C.T($"Стопка · {m.Stk.Count} відж.", $"Stack · {m.Stk.Count} widgets") : C.En ? w.En : w.Ua;
             rows.Add(("medit", Ico.Pen, editMode ? C.T("Завершити редагування", "Finish editing") : C.T("Редагувати стіл", "Edit desktop"), () => { menu = null; SetEditMode(!editMode); }, -1));
             rows.Add(("mset", Ico.Gear, C.T("Налаштування віджета", "Widget settings"), () => { menu = null; Settings(m); }, -1));
-            rows.Add(("mpin", Ico.Lock, C.T("Зафіксувати позицію", "Lock position"), () => { m.Pinned = !m.Pinned; App.Save(); }, m.Pinned ? 1 : 0));
+            rows.Add(("mpin", Ico.Lock, C.T("Зафіксувати позицію", "Lock position"), () => { Remember("Фіксація віджета", "Position lock", v); m.Pinned = !m.Pinned; menu = null; App.Save(); }, m.Pinned ? 1 : 0));
             rows.Add(("mcopy", Ico.Layers, C.T("Дублювати", "Duplicate"), () => { menu = null; DuplicateWidget(m); }, -1));
-            rows.Add(("mopacity", Ico.Eye, C.T("Непрозорість ", "Opacity ") + m.Opacity + "%", () => { m.Opacity = m.Opacity <= 40 ? 100 : m.Opacity - 20; App.Save(); }, -1));
+            rows.Add(("mopacity", Ico.Eye, C.T("Непрозорість ", "Opacity ") + m.Opacity + "%", () => { Remember("Непрозорість віджета", "Widget opacity", v); m.Opacity = m.Opacity <= 40 ? 100 : m.Opacity - 20; menu = null; App.Save(); }, -1));
             if (w.Card) rows.Add(("madd", Ico.Layers, st ? C.T("Додати в стопку…", "Add to the stack…") : C.T("Зробити стопку…", "Make a stack…"), () => menuMode = "add", -1));
             if (st)
             {
                 string al = m.Auto && !m.SmartHold ? C.T("Розумний вибір (Авто)", "Smart pick (Auto)") : m.Auto ? C.T("Розумний вибір (Пауза)", "Smart pick (Paused)") : C.T("Зафіксовано (Авто вимк.)", "Pinned (Auto off)");
-                rows.Add(("mauto", m.Auto ? Ico.Bolt : Ico.Lock, al, () => { if (m.Auto && m.SmartHold) { m.SmartHold = false; m.Smart = ""; m.SmartAt = -100; } else { m.Auto = !m.Auto; m.Smart = ""; m.SmartHold = false; m.SmartAt = -100; } App.Save(); }, m.Auto && !m.SmartHold ? 1 : 0));
+                rows.Add(("mauto", m.Auto ? Ico.Bolt : Ico.Lock, al, () => { Remember("Режим стопки", "Stack mode", v); menu = null; if (m.Auto && m.SmartHold) { m.SmartHold = false; m.Smart = ""; m.SmartAt = -100; } else { m.Auto = !m.Auto; m.Smart = ""; m.SmartHold = false; m.SmartAt = -100; } App.Save(); }, m.Auto && !m.SmartHold ? 1 : 0));
                 rows.Add(("mout", Ico.Out, C.T("Вийняти зі стопки", "Take out of the stack"), () => { StackOut(m); menu = null; }, -1));
             }
             rows.Add(("mclean", Ico.Eye, C.T("Сховати всі віджети", "Hide all widgets"), () => { menu = null; SetCleanDesktop(true); }, -1));
@@ -231,7 +261,7 @@ sealed partial class Desk
         float bx = x + 14;
         foreach (var s in sizes)
         {
-            string id = "ms" + s.w + s.h; int sw = s.w, sh = s.h; bool on = m.W == s.w && m.H == s.h; float h = ui.Button(c, id, bx, y + 42, 34, 34, () => { Resize(m, sw, sh); });
+            string id = "ms" + s.w + s.h; int sw = s.w, sh = s.h; bool on = m.W == s.w && m.H == s.h; float h = ui.Button(c, id, bx, y + 42, 34, 34, () => { menu = null; Resize(m, sw, sh); });
             c.Rect(bx, y + 42, 34, 34, 10, on ? Col.A(Theme.AccentCyan, .9f) : Col.A(Col.White, .1f + h * .12f)); float k = 5.2f; c.Rect(bx + 17 - s.w * k / 2, y + 59 - s.h * k / 2, s.w * k - 1, s.h * k - 1, 1.6f, on ? Theme.InkOnAccent : Theme.InkPrimary); bx += 38;
         }
         float ry = y + top;

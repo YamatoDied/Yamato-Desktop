@@ -40,12 +40,19 @@ sealed unsafe class App
         if (SafeMode) Log.Add(AutoSafe ? "Safe Mode enabled automatically after repeated startup crashes" : "Safe Mode enabled (--safe)");
         if (!P.Start(hidden)) return false;
         Scenes.Init(); Scenes.EnsureWallpapersDir(P.DataDir); Scenes.LoadUserScenes(Scenes.WallpapersDir(P.DataDir));
-        Post.Init(); Canvas.Init(); C.Load(P.DataDir); Usage.Use(P.DataDir); AppUse.Load(P.DataDir); Font = new Atlas(P.Fonts(out List<string> spare), spare, OperatingSystem.IsWindows() ? Atlas.FindMono(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "Fonts")) : null); Font.Init();
+        Post.Init(); Canvas.Init();
+        bool display60 = false;
+        if (!hidden && !NoSave && !SafeMode && !Report && OperatingSystem.IsWindows())
+        {
+            var device = new WinPower(GL.Str(GL.RENDERER));
+            Saver.Connect(device, P.DataDir);
+            display60 = device.Check(PowerStep.Refresh) == StepStatus.Done;
+        }
+        C.Load(P.DataDir, display60); Usage.Use(P.DataDir); AppUse.Load(P.DataDir); Font = new Atlas(P.Fonts(out List<string> spare), spare, OperatingSystem.IsWindows() ? Atlas.FindMono(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "Fonts")) : null); Font.Init();
         Own = new Picture(); Desk = new Desk(this); Desk.Prof.ResetSwitch(); P.Input = Desk.Input; P.Hit = Desk.Hit; P.Command = Desk.Command; if (OperatingSystem.IsWindows() && P is Win w) { w.Word = C.T; w.IsOn = id => Commands.IsOn(Desk, id); }
         if (SafeMode) P.Tasks()?.Restore();
-        if (!hidden && !NoSave && !SafeMode && !Report && OperatingSystem.IsWindows())
-            Saver.Connect(new WinPower(GL.Str(GL.RENDERER)), P.DataDir);
         if (!hidden) P.SetHotkeys(C.WinKeyOptIn, C.AltSpaceOptIn, C.PaletteHotkey, C.QuickPanelHotkey);
+        if (!hidden && !NoSave && !SafeMode && !Report) P.RepairAutostart();
         // Перший запуск проходить без примусового автостарту — користувач обирає в Onboarding.
         return true;
     }
@@ -53,12 +60,25 @@ sealed unsafe class App
     {
         Desk.Shell.Close(); foreach (View v in Views) { P.Current(v); v.Free(); P.Close(v); }
         Views = P.Monitors(); foreach (View v in Views) P.Open(v);
-        Desk.Arrange(); Desk.Shell.Sync(); Log.Add("monitors: " + string.Join(", ", Views.ConvertAll(v => $"{v.Id} {v.W}x{v.H} {v.Hz} Hz x{v.Scale}")));
+        Desk.IconsMoved(); Desk.Arrange(); Desk.Shell.Sync(); Log.Add("monitors: " + string.Join(", ", Views.ConvertAll(v => $"{v.Id} {v.W}x{v.H} {v.Hz} Hz x{v.Scale}")));
     }
     /// <summary>something moves for a moment: draw full speed until then</summary>
     public void Animate(double sec = .35) => animTo = Math.Max(animTo, Now + (C.ReducedMotion ? Math.Min(sec, .10) : sec));
     public void Changed() { foreach (View v in Views) v.Dirty = true; if (Desk?.Panel.View != null) Desk.Panel.View.Dirty = true; if (Desk?.Shell.Center != null) Desk.Shell.Center.Dirty = true; }
     public void Save() { if (!NoSave) saveAt = Now + .8; Changed(); }
+    public bool SaveNow()
+    {
+        if (NoSave) return true;
+        if (C.NewerFormat || C.ReadFailedWithoutBackup) { saveAt = 0; return false; }
+        if (saveAt > 0 || C.WriteFailed)
+        {
+            bool failed = C.WriteFailed;
+            C.Save();
+            saveAt = C.WriteFailed ? Now + 5 : 0;
+            if (failed != C.WriteFailed) { if (!failed) Desk.ShowTip(C.T("Не вдалося зберегти зміни. Повтор через 5 с", "Save failed. Retrying in 5s")); Changed(); }
+        }
+        return !C.WriteFailed;
+    }
     public string SceneOf(View v) => !v.Main && !C.Sync && C.MonScene.TryGetValue(v.Id, out string s) ? s : C.Scene;
 
     readonly List<View> all = new(); public bool Game; bool wasPaused;
@@ -80,13 +100,7 @@ sealed unsafe class App
             if (wasPaused) { wasPaused = false; lastStep = now; Desk.Data.SetPaused(false); Changed(); }
             // Check consumes the driver loss and rebuilds the presenter before any new chains are opened.
             if (now - checkAt > .5) { checkAt = now; Battery = P.OnBattery; if (P.Check(Views)) { P.AcknowledgeReset(); Monitors(); } Desk.Tick(); bool g = P.FullFront(); if (g != Game) { Game = g; Log.Add(g ? "a fullscreen program in front: the other monitors 30 FPS" : "no fullscreen program in front"); } }
-            if (saveAt > 0 && now > saveAt)
-            {
-                bool failed = C.WriteFailed;
-                C.Save();
-                saveAt = C.WriteFailed ? now + 5 : 0;
-                if (failed != C.WriteFailed) { if (!failed) Desk.ShowTip(C.T("Не вдалося зберегти зміни. Повтор через 5 с", "Save failed. Retrying in 5s")); Changed(); }
-            }
+            if (saveAt > 0 && now > saveAt) SaveNow();
             float dt = (float)Math.Min(.1, now - lastStep); lastStep = now; Scenes.Reacts = C.WallMusic; Music.Step(dt); Desk.Step(dt);
             all.Clear(); all.AddRange(Views); if (Desk.Panel.View != null) all.Add(Desk.Panel.View); Desk.Shell.Add(all);
             foreach (View v in all)
@@ -96,6 +110,7 @@ sealed unsafe class App
                 bool isPanel = v == Desk.Panel.View;
                 bool live = !v.Over && !isPanel && !BgPaused && (SceneOf(v) != "own" || Own.Pending || v.OwnGen != Own.Gen);   // own film: only when a new frame came; panel/dock/bar/center draw when Dirty or animating
                 int fps = EffectiveFps(v, anim);
+                if (live && !anim && SceneOf(v) != "own") fps = Pace(fps, v.Skip);
                 if (isPanel && Desk.Panel.PreviewOnly && now >= animTo && !v.Dirty) fps = Math.Min(fps, 24);
                 if (fps <= 0) continue;
                 double gap = 1.0 / fps, due = v.Last + gap;
@@ -166,6 +181,7 @@ sealed unsafe class App
             else
             {
                 var d = Scenes.Find(key == "own" ? "glass" : key);
+                if (v.SceneKey != d.Key) { v.SceneKey = d.Key; v.Q = 1; v.Skip = 1; v.GpuMs = v.CutMs = 0; v.CutAt = 0; v.CutHold = 60; v.QAt = now; v.SW = 0; }   // another scene, another cost: it starts sharp
                 float q = Math.Clamp(d.Q * 1.15f, .55f, 1f) * v.Q * MathF.Min(1f, MathF.Sqrt(2073600f / (v.W * v.H)));
                 if (!v.SceneOk || v.Frames % 60 == 0 || v.SW == 0) { v.SW = Math.Max(64, (int)(v.W * q)); v.SH = Math.Max(36, (int)(v.H * q)); }   // the size changes at most once a second
                 Tune t = C.Tunes.TryGetValue(d.Key, out Tune u) ? u : Tune.Def; bool probe = !v.QueryOn && v.Frames % 8 == 0;
@@ -203,14 +219,43 @@ sealed unsafe class App
         View m = v.Mon; uint back = !(SafeMode || Lite) && m.Blur[1].Tex != 0 ? m.Blur[1].Tex : m.Scene.Tex;
         v.Canvas.Draw(v.W, v.H, back, v.X - m.X, v.Y - m.Y, m.W, m.H);
     }
-    /// <summary>the graphics card says how long the scene took; a frame may take a quarter of its time (at least 2.2 ms: a fast screen must not shrink a good card's picture), else the picture gets a little smaller</summary>
+    /// <summary>every skip-th frame of fps, but never less than ~60 a second (a limit below that stays as it is)</summary>
+    public static int Pace(int fps, int skip) => fps / Math.Clamp(fps / 59, 1, Math.Max(1, skip));
+    /// <summary>The graphics card says how long the scene took; the scene may take a quarter of the time (at least 2.2 ms: a fast screen must not shrink a good card's picture).
+    /// Too long: first it comes less often, down to ~60 a second (hard to see on a slow wallpaper), only then the picture gets a little smaller.
+    /// The time also grows when a game works at the same time or the card rests at a low clock. Fewer pixels do not help then, they only blur:
+    /// a cut that brought nothing is taken back and not tried again for a while (1 minute, then 2, 4 ... 16)</summary>
+    public static bool Judge(View v, float ms, int fps, double now, out string note)
+    {
+        note = ""; v.GpuMs = v.GpuMs == 0 ? ms : v.GpuMs * .75f + ms * .25f;
+        if (now - v.QAt < 2 || v.Frames < 30) return false;
+        float cost = MathF.Max(.01f, v.GpuMs), q = v.Q; int skip = v.Skip; bool useless = false;
+        if (v.CutMs > 0)
+        {
+            useless = cost > v.CutMs * .9f; v.CutMs = 0;
+            if (useless) { q = v.CutQ; v.CutAt = now + v.CutHold; v.CutHold = Math.Min(v.CutHold * 2, 960); } else v.CutHold = 60;
+        }
+        if (!useless)
+        {
+            float full = cost / (v.Q * v.Q);   // at full sharpness
+            bool Fits(int s, float room) => full <= 2.2f * room || full * Pace(fps, s) <= 250f * room;
+            while (Pace(fps, skip + 1) < Pace(fps, skip) && !Fits(skip, 1)) skip++;
+            if (skip == v.Skip && skip > 1 && now - v.QAt > 20 && Fits(skip - 1, .75f)) skip--;
+            if (skip == v.Skip)   // after a new pace look again first
+            {
+                float k = MathF.Sqrt(MathF.Max(250f / Math.Max(1, Pace(fps, skip)), 2.2f) / cost);
+                if (k < .85f && now >= v.CutAt) { q = MathF.Max(.4f, v.Q * MathF.Max(.85f, k)); if (v.Q - q > .01f) { v.CutQ = v.Q; v.CutMs = cost; } }
+                else if (k > 1.3f && now - v.QAt > 20) q = MathF.Min(1, v.Q * 1.08f);   // wide band + slow climb: a game behind made it jump up and down every 2-3 s (the picture twitched)
+            }
+        }
+        if (skip == v.Skip && MathF.Abs(q - v.Q) <= .01f) return false;
+        note = skip != v.Skip ? $"scene pace {Pace(fps, v.Skip)} -> {Pace(fps, skip)} FPS (gpu {cost:0.0} ms)" : $"quality {v.Q:0.00} -> {q:0.00} (gpu {cost:0.0} ms{(useless ? ", the cut did not help" : "")})";
+        v.Q = q; v.Skip = skip; v.GpuMs = 0; v.QAt = now; return true;
+    }
     void Quality(View v, double now)
     {
         if (!v.QueryOn) return; int r; GL.GetQueryObjectiv(v.Query, GL.QUERY_AVAILABLE, &r); if (r == 0) return;
         GL.GetQueryObjectiv(v.Query, GL.QUERY_RESULT, &r); v.QueryOn = false; if (r <= 0) return;
-        float ms = r / 1e6f; v.GpuMs = v.GpuMs == 0 ? ms : v.GpuMs * .75f + ms * .25f;
-        if (now - v.QAt < 2 || v.Frames < 30) return;
-        float k = MathF.Sqrt(MathF.Max(250f / C.Fps, 2.2f) / MathF.Max(.01f, v.GpuMs)), q = k < .85f ? MathF.Max(.4f, v.Q * MathF.Max(.85f, k)) : k > 1.3f && now - v.QAt > 20 ? MathF.Min(1, v.Q * 1.08f) : v.Q;   // wide band + slow climb: a game behind made it jump up and down every 2-3 s (the picture twitched)
-        if (MathF.Abs(q - v.Q) > .01f) { Log.Add($"{v.Id} quality {v.Q:0.00} -> {q:0.00} (gpu {v.GpuMs:0.0} ms)"); v.Q = q; v.GpuMs = 0; v.QAt = now; }
+        if (Judge(v, r / 1e6f, EffectiveFps(v, false), now, out string note)) Log.Add(v.Id + " " + note);
     }
 }

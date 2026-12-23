@@ -44,11 +44,85 @@ sealed partial class Desk
     }
     /// <summary>a widget of w x h blocks at x, y (steps) lies on p</summary>
     static bool Over(int x, int y, int w, int h, Place p) => x < p.X + p.W * K && p.X < x + w * K && y < p.Y + p.H * K && p.Y < y + h * K;
-    bool Near(View v, int x, int y, int w, int h, Place not, out int rx, out int ry)
+    /// <summary>the free place nearest to x, y. clear: away from the icons of the desktop, too, if there is such a place</summary>
+    bool Near(View v, int x, int y, int w, int h, Place not, out int rx, out int ry, bool clear = false)
     {
         Grid g = GridFor(v); rx = ry = 0; int best = int.MaxValue;
-        for (int j = 0; j < g.Sy; j++) for (int i = 0; i < g.Sx; i++) { int d = (i - x) * (i - x) + (j - y) * (j - y); if (d < best && Free(v, g, i, j, w, h, not)) { best = d; rx = i; ry = j; } }
-        return best < int.MaxValue;
+        for (int j = 0; j < g.Sy; j++) for (int i = 0; i < g.Sx; i++) { int d = (i - x) * (i - x) + (j - y) * (j - y); if (d < best && Free(v, g, i, j, w, h, not) && !(clear && UnderIcon(v, g, i, j, w, h))) { best = d; rx = i; ry = j; } }
+        return best < int.MaxValue || clear && Near(v, x, y, w, h, not, out rx, out ry);
+    }
+
+    /* ------------------------------------------------ the icons of Windows: they are drawn in front of the widgets, so the widgets go around them ------------------------------------------------ */
+    int[] icons = Array.Empty<int>(), iconsSeen = Array.Empty<int>(); int iconsWant = 1, iconsAt, iconsBlank;   // iconsWant > 0: where the icons are is not known yet, look again at that reading of them
+    bool IconsKnown => iconsWant == 0;
+    /// <summary>the monitors changed: Explorer moves its icons a moment later, so they are looked at again only after two more readings (~3 s)</summary>
+    public void IconsMoved() { icons = iconsSeen = Array.Empty<int>(); iconsBlank = 0; iconsWant = App.P.IconScans + 2; }
+    bool UnderIcon(View v, in Grid g, int x, int y, int w, int h)
+    {
+        const float Slack = 4;   // touching with the empty edge of an icon is not lying under it
+        float l = v.X + (g.Px(x) + Slack) * v.Scale, t = v.Y + (g.Py(y) + Slack) * v.Scale, r = v.X + (g.Px(x) + Len(g, w) - Slack) * v.Scale, b = v.Y + (g.Py(y) + Len(g, h) - Slack) * v.Scale;
+        int[] k = icons; for (int i = 0; i + 3 < k.Length; i += 4) if (k[i] < r && k[i + 2] > l && k[i + 1] < b && k[i + 3] > t) return true;
+        return false;
+    }
+    internal bool UnderIcon(Place p) => ViewOf(p) is View v && p.X >= 0 && p.Y >= 0 && UnderIcon(v, GridFor(v), p.X, p.Y, p.W, p.H);
+    /// <summary>widgets under icons go to the nearest clear place. Neighbours that stand side by side go together, so a column stays a column;
+    /// only when there is no room for all of them each one looks for itself. No room at all: it stays where it is</summary>
+    void StepAside()
+    {
+        if (icons.Length == 0) return;
+        var left = C.Places.FindAll(p => !p.Pinned && !p.OnIcons && p.X >= 0 && p.Y >= 0 && ViewOf(p) != null);
+        while (left.Count > 0)
+        {
+            View v = ViewOf(left[0]); Grid g = GridFor(v);
+            var block = new List<Place> { left[0] }; left.RemoveAt(0);
+            for (int i = 0; i < block.Count; i++)
+                for (int j = left.Count - 1; j >= 0; j--)
+                    if (ViewOf(left[j]) == v && Touch(block[i], left[j])) { block.Add(left[j]); left.RemoveAt(j); }
+            if (!block.Exists(UnderIcon)) continue;
+            int best = int.MaxValue, bx = 0, by = 0;
+            bool Fits(int dx, int dy)
+            {
+                foreach (Place p in block)
+                {
+                    int x = p.X + dx, y = p.Y + dy;
+                    if (x < 0 || y < 0 || x + p.W * K > g.Sx || y + p.H * K > g.Sy || UnderIcon(v, g, x, y, p.W, p.H)) return false;
+                    foreach (Place q in C.Places) if (!block.Contains(q) && ViewOf(q) == v && Over(x, y, p.W, p.H, q)) return false;
+                }
+                return true;
+            }
+            for (int dy = -g.Sy; dy <= g.Sy; dy++) for (int dx = -g.Sx; dx <= g.Sx; dx++) { int d = dx * dx + dy * dy; if (d < best && Fits(dx, dy)) { best = d; bx = dx; by = dy; } }
+            if (best < int.MaxValue) { foreach (Place p in block) Aside(p, p.X + bx, p.Y + by); continue; }
+            foreach (Place p in block) if (UnderIcon(p) && Near(v, p.X, p.Y, p.W, p.H, p, out int x, out int y, clear: true)) Aside(p, x, y);
+        }
+    }
+    static void Aside(Place p, int x, int y) { if (p.X == x && p.Y == y) return; if (p.HomeX < 0) { p.HomeX = p.X; p.HomeY = p.Y; } p.X = x; p.Y = y; }
+    /// <summary>nothing between them (corners do not count)</summary>
+    static bool Touch(Place a, Place b)
+    {
+        int x = Math.Min(a.X + a.W * K, b.X + b.W * K) - Math.Max(a.X, b.X), y = Math.Min(a.Y + a.H * K, b.Y + b.H * K) - Math.Max(a.Y, b.Y);
+        return x >= 0 && y >= 0 && x + y > 0;
+    }
+    /// <summary>twice a second. The widgets move only once after the start or a change of the monitors, not every time a file lands on the desktop</summary>
+    internal void WatchIcons()
+    {
+        int n = App.P.IconScans; if (IconsKnown) { if (n != iconsAt) { iconsAt = n; icons = App.P.DeskIcons; } return; }
+        if (n < iconsWant || drag != null || resizing != null || pressed || editMode) return;
+        // After a login Explorer fills its desktop bit by bit: two readings must be the same, and that there are no icons at all is believed only after ~30 s
+        int[] seen = App.P.DeskIcons; bool same = seen.AsSpan().SequenceEqual(iconsSeen); iconsSeen = seen;
+        if (!same || seen.Length == 0 && ++iconsBlank < 20) { iconsWant = n + 1; return; }
+        iconsWant = 0; iconsAt = n; icons = seen;
+        var was = C.Places.ConvertAll(p => (p, p.X, p.Y));
+        Arrange();
+        var moved = was.FindAll(o => o.p.X != o.X || o.p.Y != o.Y); if (moved.Count == 0) return;
+        if (!CanUndo && !C.CleanDesktop)
+        {   // "Undo" puts them back where they were, and there they stay, icons or not
+            var now = moved.ConvertAll(o => o.p.Copy());
+            foreach (var (p, x, y) in moved) { p.X = x; p.Y = y; p.Settle(); p.OnIcons = true; }
+            undo = Capture("Віджети обійшли іконки", "Widgets moved clear of icons", null); redo = null;
+            for (int i = 0; i < now.Count; i++) { Place p = moved[i].p; p.X = now[i].X; p.Y = now[i].Y; p.HomeX = now[i].HomeX; p.HomeY = now[i].HomeY; p.OnIcons = now[i].OnIcons; }
+        }
+        Log.Add($"icons: {icons.Length / 4} on the desktop, {moved.Count} widgets went around them");
+        App.Save(); App.Animate(.8);
     }
     /// <summary>after the monitors changed: everything gets a place that exists and nothing lies on another widget</summary>
     public void Arrange()
@@ -57,6 +131,13 @@ sealed partial class Desk
         Zoom = Math.Clamp(C.Zoom, 80, 125) / 100f; if (App.Views.Count == 0) return;
         if (C.Fresh && !C.CleanDesktop && C.Places.Count == 0) First();
         bool seated = false;
+        // First everything goes home, then around the icons of now. A home where another widget was put meanwhile is lost
+        if (IconsKnown) foreach (Place p in C.Places)
+        {
+            if (p.HomeX < 0) continue; View hv = ViewOf(p);
+            if (!C.Places.Exists(q => q != p && q.HomeX < 0 && ViewOf(q) == hv && Over(p.HomeX, p.HomeY, p.W, p.H, q))) { p.X = p.HomeX; p.Y = p.HomeY; }
+            p.Settle();
+        }
         foreach (Place p in new List<Place>(C.Places))
         {
             View v = ViewOf(p); Grid g = GridFor(v); p.W = Math.Min(p.W, g.Nx); p.H = Math.Min(p.H, g.Ny);
@@ -67,6 +148,7 @@ sealed partial class Desk
             if (Near(v, p.X, p.Y, s.w, s.h, p, out x, out int y2)) { p.X = x; p.Y = y2; p.W = s.w; p.H = s.h; }
             else { p.X = -100; p.Y = -100; }   // the screen is full: it waits off the grid (kept in the settings, not drawn) until there is room
         }
+        StepAside();
         if (seated) App.Save();
         App.Changed();
     }
@@ -155,19 +237,19 @@ sealed partial class Desk
         if (p != null && !C.CleanDesktop && p.X == x && p.Y == y && p.W == width && p.H == height) return true;
         Remember("Положення годинника", "Clock placement");
         if (p == null) { p = new Place { Key = "clock" }; C.Places.Add(p); }
-        p.W = width; p.H = height; p.X = x; p.Y = y;
+        p.W = width; p.H = height; p.X = x; p.Y = y; p.Settle(); p.OnIcons = false;
         C.CleanDesktop = false; Arrange(); App.Save(); App.Animate(.5); return true;
     }
     public bool Has(string key) => C.Places.Exists(p => p.Holds(key));
     public bool DuplicateWidget(Place source)
     {
         View v = ViewOf(source);
-        if (v == null || !Near(v, source.X + K, source.Y, source.W, source.H, null, out int x, out int y))
+        if (v == null || !Near(v, source.X + K, source.Y, source.W, source.H, null, out int x, out int y, clear: true))
         {
             ShowTip(C.T("Бракує місця для копії", "No room for another copy")); return false;
         }
         Remember("Копія віджета", "Duplicate widget", v);
-        var copy = source.Copy(); copy.Pinned = false; copy.X = x; copy.Y = y;
+        var copy = source.Copy(); copy.Pinned = copy.OnIcons = false; copy.X = x; copy.Y = y; copy.Settle();
         C.Places.Add(copy); App.Save(); App.Animate(); return true;
     }
     public void Toggle(string key)
@@ -175,7 +257,7 @@ sealed partial class Desk
         Place s = C.Places.Find(p => p.Stk != null && p.Stk.Contains(key)); int i = C.Places.FindIndex(p => p.Key == key);
         if (s != null) { Remember("Стопка", "Stack"); s.Stk.Remove(key); Unstack(s); }
         else if (i >= 0) Remove(C.Places[i]);
-        else if (App.Views.Count > 0) { Remember("Додано віджет", "Add widget"); Widget w = Widget.Get(key); View v = App.Views[0]; Grid g = GridFor(v); if (Near(v, (g.Sx - w.Sizes[0].w * K) / 2, (g.Sy - w.Sizes[0].h * K) / 2, w.Sizes[0].w, w.Sizes[0].h, null, out int x, out int y)) C.Places.Add(new Place { Key = key, X = x, Y = y, W = w.Sizes[0].w, H = w.Sizes[0].h }); }
+        else if (App.Views.Count > 0) { Remember("Додано віджет", "Add widget"); Widget w = Widget.Get(key); View v = App.Views[0]; Grid g = GridFor(v); if (Near(v, (g.Sx - w.Sizes[0].w * K) / 2, (g.Sy - w.Sizes[0].h * K) / 2, w.Sizes[0].w, w.Sizes[0].h, null, out int x, out int y, clear: true)) C.Places.Add(new Place { Key = key, X = x, Y = y, W = w.Sizes[0].w, H = w.Sizes[0].h }); }
         menu = null; App.Save();
     }
     public void SetEditMode(bool on)
@@ -196,7 +278,7 @@ sealed partial class Desk
     public void Tidy()
     {
         Remember("Вирівнювання", "Align widgets");
-        foreach (Place p in C.Places) { if (p.Pinned || p.X < 0 || p.Y < 0) continue; p.X = (p.X + K / 2) / K * K; p.Y = (p.Y + K / 2) / K * K; }
+        foreach (Place p in C.Places) { if (p.Pinned || p.X < 0 || p.Y < 0) continue; p.X = (p.WantX + K / 2) / K * K; p.Y = (p.WantY + K / 2) / K * K; p.Settle(); }
         Arrange(); App.Save(); App.Animate(.5);
     }
     public void TestEdit(bool on, bool picker = false) { editMode = on; peek = null; menu = null; }

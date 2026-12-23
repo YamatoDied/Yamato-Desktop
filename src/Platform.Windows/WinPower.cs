@@ -30,6 +30,7 @@ sealed class WinPower : IPowerDevice
         value = "";
         try
         {
+            if (step == PowerStep.Refresh) return DisplayRate(null, out value);
             if (step == PowerStep.Games) return Rtss(null, out value);
             if (step is PowerStep.Gpu or PowerStep.Silent) return GHelper(step, out value);
             Guid mode;
@@ -45,6 +46,7 @@ sealed class WinPower : IPowerDevice
     public StepStatus Write(PowerStep step, string value)
     {
         if (!LaptopSaver.Valid(step, value)) return StepStatus.Blocked;
+        if (step == PowerStep.Refresh) return DisplayRate(uint.Parse(value), out _);
         if (step == PowerStep.Games) return Rtss(int.Parse(value), out _);
         if (step is PowerStep.Gpu or PowerStep.Silent)
         {
@@ -113,18 +115,82 @@ sealed class WinPower : IPowerDevice
 
     // Query every active path, including clones. A single logical display can still be an HDMI monitor.
     [StructLayout(LayoutKind.Explicit, Size = 72)]
-    struct DisplayPath { [FieldOffset(36)] public uint Technology; }
+    struct DisplayPath
+    {
+        [FieldOffset(0)] public long Adapter;
+        [FieldOffset(8)] public uint Source;
+        [FieldOffset(36)] public uint Technology;
+        public readonly bool Internal => Technology is 0x80000000 or 6 or 11 or 13;
+    }
     [StructLayout(LayoutKind.Explicit, Size = 64)]
     struct DisplayMode { [FieldOffset(0)] public uint Type; }
     [DllImport("user32.dll")] static extern int GetDisplayConfigBufferSizes(uint flags, out uint paths, out uint modes);
     [DllImport("user32.dll")] static extern int QueryDisplayConfig(uint flags, ref uint count,
         [Out] DisplayPath[] paths, ref uint modeCount, [Out] DisplayMode[] modes, nint topology);
+    static DisplayPath[] ActivePaths()
+    {
+        const uint active = 2;
+        if (GetDisplayConfigBufferSizes(active, out uint paths, out uint modes) != 0 || paths is 0 or > 256 || modes is 0 or > 512) return [];
+        var path = new DisplayPath[paths];
+        if (QueryDisplayConfig(active, ref paths, path, ref modes, new DisplayMode[modes], 0) != 0) return [];
+        Array.Resize(ref path, (int)paths);
+        return path;
+    }
+
+    // DISPLAYCONFIG_SOURCE_DEVICE_NAME has a 20-byte header, then 32 WCHARs.
+    [StructLayout(LayoutKind.Sequential, Pack = 4, CharSet = CharSet.Unicode)]
+    unsafe struct SourceName
+    {
+        public uint Type, Size;
+        public long Adapter;
+        public uint Source;
+        public fixed char Device[32];
+    }
+    [DllImport("user32.dll")] static extern int DisplayConfigGetDeviceInfo(ref SourceName name);
+    [DllImport("user32.dll", ExactSpelling = true)]
+    static extern unsafe int ChangeDisplaySettingsExW(char* name, ref W32.DEVMODE mode, nint window, uint flags, nint param);
+
+    // Only one identifiable laptop panel, never an external display or a cloned source.
+    // With no target this is a read-only probe. Restore re-enumerates the current resolution.
+    static unsafe StepStatus DisplayRate(uint? target, out string value, bool check = false)
+    {
+        value = "";
+        var paths = ActivePaths();
+        int index = Array.FindIndex(paths, p => p.Internal);
+        if (index < 0) return StepStatus.Unavailable;
+        var panel = paths[index];
+        for (int i = 0; i < paths.Length; i++)
+            if (i != index && (paths[i].Internal || paths[i].Adapter == panel.Adapter && paths[i].Source == panel.Source))
+                return StepStatus.Display;
+        var name = new SourceName { Type = 1, Size = (uint)sizeof(SourceName), Adapter = panel.Adapter, Source = panel.Source };
+        if (DisplayConfigGetDeviceInfo(ref name) != 0 || name.Device[0] == 0) return StepStatus.Unavailable;
+        var current = new W32.DEVMODE { Size = (ushort)sizeof(W32.DEVMODE) };
+        if (!W32.EnumDisplaySettingsW(name.Device, -1, ref current) || current.Hz is < 2 or > 1000) return StepStatus.Unavailable;
+        value = current.Hz.ToString();
+        if (target == null && !check) return StepStatus.Done;
+        uint hz = target ?? 60;
+        if (current.Hz == hz) return StepStatus.Done;
+        if (hz == 60 && current.Hz < 60) return StepStatus.Already;
+        if (hz != 60 && current.Hz != 60) return StepStatus.Changed;
+        for (int i = 0; ; i++)
+        {
+            var mode = new W32.DEVMODE { Size = (ushort)sizeof(W32.DEVMODE) };
+            if (!W32.EnumDisplaySettingsW(name.Device, i, ref mode)) return StepStatus.Unavailable;
+            if (mode.Hz != hz || mode.W != current.W || mode.H != current.H || mode.Bpp != current.Bpp
+                || (mode.Flags & 2) != (current.Flags & 2)) continue;
+            // DM_DISPLAYFREQUENCY only. Test before applying and leave the user's registry defaults intact.
+            current.Fields = 0x400000;
+            current.Hz = hz;
+            if (ChangeDisplaySettingsExW(name.Device, ref current, 0, 2 /* CDS_TEST */, 0) != 0) return StepStatus.Unavailable;
+            if (check) return StepStatus.Done;
+            return ChangeDisplaySettingsExW(name.Device, ref current, 0, 0, 0) == 0 ? StepStatus.Done : StepStatus.Failed;
+        }
+    }
+
     StepStatus GpuSafety()
     {
-        if (GetDisplayConfigBufferSizes(2, out uint paths, out uint modes) != 0 || paths is 0 or > 256 || modes is 0 or > 512) return StepStatus.Display;
-        var path = new DisplayPath[paths];
-        if (QueryDisplayConfig(2, ref paths, path, ref modes, new DisplayMode[modes], 0) != 0 || paths != 1
-            || path[0].Technology is not (0x80000000 or 6 or 11 or 13)) return StepStatus.Display;
+        var path = ActivePaths();
+        if (path.Length != 1 || !path[0].Internal) return StepStatus.Display;
         if (usingDiscrete) return StepStatus.Renderer;
         // G-Helper may close these applications during Eco. Refuse the operation while any are running.
         return Running("EADesktop") || Running("EpicGamesLauncher") || Running("ASUSSmartDisplayControl")
@@ -200,6 +266,11 @@ sealed class WinPower : IPowerDevice
 
     public StepStatus Check(PowerStep step)
     {
+        if (step == PowerStep.Refresh)
+        {
+            try { return DisplayRate(null, out _, check: true); }
+            catch (Exception ex) { Log.Once("display probe", ex); return StepStatus.Unavailable; }
+        }
         var result = Read(step, out _);
         if (step == PowerStep.Gpu && result == StepStatus.Done) return GpuSafety();
         return result;
@@ -211,7 +282,9 @@ sealed class WinPower : IPowerDevice
         foreach (var step in Enum.GetValues<PowerStep>())
         {
             var result = device.Check(step);
-            Console.WriteLine($"{step}: {(result == StepStatus.Done ? StepStatus.Available : result)}");
+            string detail = step == PowerStep.Refresh && device.Read(step, out string hz) == StepStatus.Done
+                ? $" (internal panel, current {hz} Hz, target 60 Hz)" : "";
+            Console.WriteLine($"{step}: {(result == StepStatus.Done ? StepStatus.Available : result)}{detail}");
         }
         return 0;
     }
