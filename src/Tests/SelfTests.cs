@@ -936,6 +936,8 @@ static unsafe partial class Test
             Check(Hit("Visual Studio Code", "vsc", 2) && Hit("Visual Studio Code", "code vis", 2) && Hit("Google Chrome", "хром", 1), "Query: first letters, words in any order, Ukrainian names");
             Check(!new Query("vsc").Hit("Discord", out _) && !new Query("s").Hit("іграшка", out _) && !new Query("").Hit("Steam", out _), "Query: no made-up matches");
             Ask("steam"); string first = pal.HitTitle(0); Ask("іеуфь"); Check(first == "Steam" && pal.HitTitle(0) == "Steam", "CommandPalette: Enter starts the program that was meant, also in the wrong layout");
+            p.FakeT.Apps = new List<TApp>(p.FakeT.Apps) { new TApp { Id = "twice", Name = "Steam", Path = @"C:\Games\steam.exe" } }; pal.Invalidate(); Ask("steam");
+            int same = 0; for (int i = 0; i < pal.HitCount; i++) if (pal.HitGroup(i) == 3 && pal.HitTitle(i) == "Steam") same++; Check(same == 1, "CommandPalette: a program found twice is shown once");
             Ask("youtube.com"); Check(pal.HitGroup(0) == 5 && !CommandPalette.IsSite("notes.txt") && CommandPalette.IsSite("https://github.com/a/b"), "CommandPalette: an address opens the browser, a file name does not");
             Ask("studio-notes"); Check(pal.HitGroup(0) == 4, "CommandPalette: a file comes first when nothing matches better");
             desk.Input(desk.Shell.Center, Ev.Char, 0, 0, 127); Check(pal.Query == "", "CommandPalette: Ctrl+Backspace removes a word");

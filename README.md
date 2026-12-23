@@ -69,7 +69,7 @@ YamatoDesktop/
 - **Pro PC Monitor (`Pc`, zero-admin telemetry)**: 5 responsive sizes (`1×1`..`4×2`) + `520×480` Peek dashboard powered directly by native Windows APIs (`NtQuerySystemInformation`, `CallNtPowerInformation`, `GetPerformanceInfo`, DXGI VRAM, PDH GPU 3D/Video/Copy & PhysicalDisk I/O, `NetworkInterface`, `DriveInfo`) — showing per-core CPU bars & MHz, 60-sample rolling sparklines, VRAM/engines, Disk R/W MB/s & drives, Network ↓/↑ MB/s, and Top-5 CPU/RAM processes
 
 ### Independent Command Center
-- **Command Palette (`Ctrl+Alt+Y`, `620×480 dp`)**: *All / Commands / Apps / Files* tabs, search apps (ranked by usage), files, settings and quick actions, `=` calculator (`+`, `-`, `*`, `/`, `%`, `^`), `+` quick task, clipboard paste (`Ctrl+V`), conflict detection and optional (`opt-in`) `Alt+Space`. Tasks, reminders and the note open from here
+- **Command Palette (`Ctrl+Alt+Y`, `620×480 dp`)**: *All / Commands / Apps / Files* tabs, search apps, projects, files, settings and quick actions, also typed in the wrong keyboard layout or by first letters (`vsc`), `Ctrl+Enter` for a terminal in a project or the folder of a file, web search as the last row, `=` calculator (`+`, `-`, `*`, `/`, `%`, `^`), `+` quick task, clipboard paste (`Ctrl+V`), conflict detection and `Alt+Space` as a choice in Controls. Tasks, reminders and the note open from here
 - **Quick Panel** (`400×590 dp`, system tray click or customizable hotkey): live header, 5-slot profile rail (`AutoHold`), desktop actions, PC state, glass quality, active SMTC media card, master volume & audio output device picker
 - **Contextual Profiles**: automatic switching by fullscreen game or active `.exe` with 3 s / 12 s anti-flicker guard, `AutoHold` lock, profile duplication, and switch history log
 
@@ -90,7 +90,7 @@ Yamato leaves standard Windows behaviour intact:
 - **Zero hotkey hooks in fullscreen apps/games** (`FullInFront()` bypass + automatic 30 FPS cap on background monitors).
 - **Diagnostics without PII**: Crash and system reports redact user/machine paths and exclude notes, tasks, reminders, weather city, media paths, and pinned apps.
 
-Manual update checks and downloads contact GitHub Releases. Other network requests occur when you use Weather city search/forecast (`geocoding-api.open-meteo.com`, `api.open-meteo.com`) or explicitly opt into IP location (`ipwho.is`, falling back to `ipapi.co`). The `--sys` diagnostic never locates by IP and touches the network only with `--net` (a forecast for a fixed city).
+The "Search Google" row hands your text to the browser only when you choose it. Manual update checks and downloads contact GitHub Releases. Other network requests occur when you use Weather city search/forecast (`geocoding-api.open-meteo.com`, `api.open-meteo.com`) or explicitly opt into IP location (`ipwho.is`, falling back to `ipapi.co`). The `--sys` diagnostic never locates by IP and touches the network only with `--net` (a forecast for a fixed city).
 
 ---
 

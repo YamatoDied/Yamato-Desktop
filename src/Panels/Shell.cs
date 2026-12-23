@@ -137,7 +137,8 @@ sealed class Shell
         });
         int lim = q == "" ? 8 : 24;
         var res = new List<TApp>(Math.Min(lim, l.Count));
-        for (int i = 0; i < l.Count && i < lim; i++) res.Add(l[i].a);
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);   // a program with a shortcut and an entry added by hand is still one program: the more used of the two stays
+        for (int i = 0; i < l.Count && res.Count < lim; i++) if (names.Add(l[i].a.Name)) res.Add(l[i].a);
         return res;
     }
 
