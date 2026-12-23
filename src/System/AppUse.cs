@@ -9,13 +9,13 @@ namespace Yamato;
 /// File apps-use.txt (SHA-256 path digest, count, last start in unix seconds), only on this PC.</summary>
 static class AppUse
 {
-    static readonly Dictionary<string, (int n, long last)> d = new(StringComparer.OrdinalIgnoreCase); static string file = ""; public static int Ver;
+    static readonly Dictionary<string, (int n, long last)> d = new(StringComparer.OrdinalIgnoreCase); static string file = ""; public static int Ver; public static bool Any => d.Count > 0;
     static string Key(string path) => Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
         System.Text.Encoding.UTF8.GetBytes(path.ToUpperInvariant())));
     static long Cutoff => DateTimeOffset.UtcNow.AddDays(-30).ToUnixTimeSeconds();
     public static bool Clear()
     {
-        d.Clear(); Ver++;
+        lock (d) d.Clear(); Ver++;
         try { if (file != "") { File.Delete(file); File.Delete(file + ".tmp"); } return true; }
         catch (Exception err) { Log.Once("appuse: clear", err); return false; }
     }
@@ -42,13 +42,13 @@ static class AppUse
     {
         if (string.IsNullOrEmpty(path)) return;
         string clean = Key(path);
-        d.TryGetValue(clean, out var v); d[clean] = (v.n + 1, DateTimeOffset.UtcNow.ToUnixTimeSeconds()); Ver++;
+        lock (d) { d.TryGetValue(clean, out var v); d[clean] = (v.n + 1, DateTimeOffset.UtcNow.ToUnixTimeSeconds()); } Ver++;
         Save();
     }
     static void Save()
     {
         long cutoff = Cutoff;
-        foreach (string key in new List<string>(d.Keys)) if (d[key].last < cutoff) d.Remove(key);
+        lock (d) foreach (string key in new List<string>(d.Keys)) if (d[key].last < cutoff) d.Remove(key);
         try
         {
             if (file != "")
@@ -64,7 +64,7 @@ static class AppUse
     /// <summary>0 = never started; more = more often, and a start last week counts more than one last year</summary>
     public static float Score(string path)
     {
-        if (string.IsNullOrEmpty(path) || !d.TryGetValue(Key(path), out var v) || v.last < Cutoff) return 0;
+        if (string.IsNullOrEmpty(path)) return 0; string key = Key(path); (int n, long last) v; lock (d) if (!d.TryGetValue(key, out v) || v.last < Cutoff) return 0;
         float days = (float)((DateTimeOffset.UtcNow.ToUnixTimeSeconds() - v.last) / 86400.0); return v.n * MathF.Exp(-Math.Max(0, days) / 21f) + .01f;
     }
 }

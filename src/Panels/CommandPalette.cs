@@ -21,7 +21,8 @@ sealed class CommandPalette
         public string GroupUa = "", GroupEn = "";
         public string Title = "", Sub = "", Ico = global::Yamato.Ico.Grid, Hint = "";
         public TApp App;
-        public Action Run;
+        public Action Run, Beside;   // Beside: Ctrl+Enter
+        public string BesideHint = "";
         public bool Keep;
     }
 
@@ -107,6 +108,19 @@ sealed class CommandPalette
         return new Entry { Group = group, GroupUa = gua, GroupEn = gen, Title = Commands.Title(desk, d), Sub = Commands.Sub(desk, d), Ico = Commands.IconOf(desk, d), Hint = hint, Keep = d.Keep,
             Run = () => { if (id == "quickpanel") shell.OpenCenter("qp"); else if (id == "panel") desk.Panel.Show(); else desk.Command(id); Invalidate(); } };
     }
+    Entry AppEntry(TApp ap, int group, string gua, string gen) => new() { Group = group, GroupUa = gua, GroupEn = gen, Title = ap.Name, Sub = L("Програма", "Application"), App = ap, Hint = L("Запуск", "Launch"), Run = () => shell.RunApp(ap.Path) };
+    Entry FileEntry(string n, string path, string where, bool dir, bool proj, int group, string gua, string gen) => new()
+    {
+        Group = group, GroupUa = gua, GroupEn = gen, Title = n, Sub = where, Ico = proj ? Ico.Layers : dir ? Ico.Folder : Ico.File, Hint = proj ? L("Проєкт", "Project") : dir ? L("Папка", "Folder") : L("Файл", "File"),
+        Run = () => shell.OpenFile(path), Beside = () => shell.OpenBeside(path, proj), BesideHint = proj ? L("термінал", "terminal") : L("показати в папці", "show in folder")
+    };
+    /// <summary>"youtube.com" is an address, "notes.txt" is not</summary>
+    internal static bool IsSite(string q) => System.Text.RegularExpressions.Regex.IsMatch(q, @"^(https?://)?([\w-]+\.)+(com|net|org|ua|io|dev|gg|tv|me|app|ai|co|edu|info)(/\S*)?$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+    static string Results(int n, bool en)
+    {
+        if (en) return n == 1 ? "result" : "results";
+        int d = n % 10, h = n % 100; return d == 1 && h != 11 ? "результат" : d is >= 2 and <= 4 && h is < 12 or > 14 ? "результати" : "результатів";
+    }
     void Build()
     {
         TaskSys T = shell.Tasks;
@@ -123,14 +137,20 @@ sealed class CommandPalette
         }
         else if (q == "")
         {
-            foreach (string cid in Commands.PaletteQuick) { CommandDef d = Commands.Get(cid); list.Add(CmdEntry(d, 0, "ШВИДКІ ДІЇ", "QUICK ACTIONS")); }
-
-            int n = 0;
-            foreach (TApp ap in shell.FoundApps(""))
+            // What you really use comes first: Enter on an empty search goes back to it. Before there is anything to remember: the actions, then the programs
+            var recent = new List<(float use, Entry e)>();
+            if (C.RememberApps)
             {
-                if (n++ >= 4) break;
-                TApp target = ap;
-                list.Add(new Entry { Group = 3, GroupUa = "ЧАСТІ ПРОГРАМИ", GroupEn = "FREQUENT APPS", Title = ap.Name, Sub = L("Запустити програму", "Launch application"), App = ap, Hint = L("Програма", "App"), Run = () => shell.RunApp(target.Path) });
+                foreach (TApp ap in shell.FoundApps("")) { float use = AppUse.Score(ap.Path); if (use > 0) recent.Add((use, AppEntry(ap, 3, "НЕЩОДАВНЄ", "RECENT"))); }
+                if (C.SearchFiles) foreach (var r in Files.Recent(8)) recent.Add((r.use, FileEntry(r.n, r.p, r.where, r.dir, r.proj, 3, "НЕЩОДАВНЄ", "RECENT")));
+                recent.Sort((x, y) => y.use.CompareTo(x.use));
+                for (int i = 0; i < recent.Count && i < 7; i++) list.Add(recent[i].e);
+            }
+            foreach (string cid in Commands.PaletteQuick) { CommandDef d = Commands.Get(cid); list.Add(CmdEntry(d, 0, "ШВИДКІ ДІЇ", "QUICK ACTIONS")); }
+            if (recent.Count == 0)
+            {
+                int n = 0;
+                foreach (TApp ap in shell.FoundApps("")) { if (n++ >= 4) break; list.Add(AppEntry(ap, 3, "ПРОГРАМИ", "APPLICATIONS")); }
             }
         }
         else
@@ -156,10 +176,10 @@ sealed class CommandPalette
             }
 
             // 2) Commands, profiles & settings
-            var cmds = new List<(int rank, Entry e)>();
-            void TryCmd(string name, string keys, Entry e)
+            var cmds = new List<(int rank, Entry e)>(); var find = new Query(q);
+            void TryCmd(string name, string keys, Entry e, int later = 0)   // later: wallpapers and widgets wait behind the programs
             {
-                if (Shell.Fits(name, q, out int r) || Shell.Fits(keys, q, out r) && r <= 1 && (r += 3) > 0) cmds.Add((r, e));
+                if (find.Hit(name, out int r) || find.Hit(keys, out r) && r <= 1 && (r += 3) > 0) cmds.Add((r + later, e));
             }
             const string gu = "КОМАНДИ Й НАЛАШТУВАННЯ", ge = "COMMANDS & SETTINGS";
             foreach (CommandDef d in Commands.All) { if (d.Id == "palette") continue; CommandDef dd = d; TryCmd(Commands.Title(desk, dd) + " " + L(dd.Ua, dd.En), dd.Keys, CmdEntry(dd, 2, gu, ge)); }
@@ -183,34 +203,46 @@ sealed class CommandPalette
             foreach (var d in Scenes.All)
             {
                 string k = d.Key;
-                TryCmd(C.En ? d.En : d.Ua, L("шпалери", "wallpaper") + " " + d.Key, new Entry { Group = 2, GroupUa = gu, GroupEn = ge, Title = C.En ? d.En : d.Ua, Sub = C.Scene == k ? L("Активні шпалери", "Active wallpaper") : L("Застосувати шпалери", "Apply wallpaper"), Ico = Ico.Picture, Hint = L("Сцена", "Scene"), Keep = true, Run = () => { desk.SelectScene(k); Invalidate(); } });
+                TryCmd(C.En ? d.En : d.Ua, L("шпалери", "wallpaper") + " " + d.Key, new Entry { Group = 2, GroupUa = gu, GroupEn = ge, Title = C.En ? d.En : d.Ua, Sub = C.Scene == k ? L("Активні шпалери", "Active wallpaper") : L("Застосувати шпалери", "Apply wallpaper"), Ico = Ico.Picture, Hint = L("Сцена", "Scene"), Keep = true, Run = () => { desk.SelectScene(k); Invalidate(); } }, 3);
             }
             foreach (Widget w in Widget.All)
             {
                 string wk = w.Key; bool on = desk.Has(wk);
-                TryCmd(C.En ? w.En : w.Ua, L("віджет", "widget") + " " + wk, new Entry { Group = 2, GroupUa = gu, GroupEn = ge, Title = C.En ? w.En : w.Ua, Sub = on ? L("На столі · Enter прибере", "On desktop · Enter removes") : L("Немає · Enter додасть", "Enter to add widget"), Ico = w.Icon, Hint = L("Віджет", "Widget"), Keep = true, Run = () => { desk.Toggle(wk); Invalidate(); } });
+                TryCmd(C.En ? w.En : w.Ua, L("віджет", "widget") + " " + wk, new Entry { Group = 2, GroupUa = gu, GroupEn = ge, Title = C.En ? w.En : w.Ua, Sub = on ? L("На столі · Enter прибере", "On desktop · Enter removes") : L("Немає · Enter додасть", "Enter to add widget"), Ico = w.Icon, Hint = L("Віджет", "Widget"), Keep = true, Run = () => { desk.Toggle(wk); Invalidate(); } }, 3);
             }
 
+            // 3) Programs, 4) projects and files. The section with the best match goes first, so Enter starts what was meant
             cmds.Sort((x, y) => x.rank - y.rank);
-            int maxCmd = filter == 1 ? 14 : shell.FoundApps(q).Count == 0 ? 10 : 6;
-            for (int i = 0; i < cmds.Count && i < maxCmd; i++) list.Add(cmds[i].e);
-
-            // 3) Apps ranked by AppUse
-            var apps = shell.FoundApps(q);
-            for (int i = 0; i < apps.Count && i < (filter == 2 ? 14 : 6); i++)
+            var apps = shell.FoundApps(q); var files = C.SearchFiles ? Files.Find(q, filter == 3 ? 14 : 6) : new();
+            var parts = new List<(float key, List<Entry> part)>();
+            if (apps.Count > 0)
             {
-                TApp ap = apps[i];
-                list.Add(new Entry { Group = 3, GroupUa = "ПРОГРАМИ", GroupEn = "APPLICATIONS", Title = ap.Name, Sub = L("Програма Windows", "Application"), App = ap, Hint = L("Запуск", "Launch"), Run = () => shell.RunApp(ap.Path) });
+                find.Hit(apps[0].Name, out int r); var part = new List<Entry>();
+                for (int i = 0; i < apps.Count && i < (filter == 2 ? 14 : 6); i++) part.Add(AppEntry(apps[i], 3, "ПРОГРАМИ", "APPLICATIONS"));
+                parts.Add((r - (C.RememberApps && AppUse.Score(apps[0].Path) > 0 ? .5f : 0), part));
             }
-
-            // 4) Files from Files.Find
-            if (C.SearchFiles) foreach (var f in Files.Find(q, filter == 3 ? 14 : 6))
+            if (files.Count > 0)
             {
-                string path = f.p;
-                list.Add(new Entry { Group = 4, GroupUa = "ФАЙЛИ", GroupEn = "FILES", Title = f.n, Sub = f.where, Ico = f.dir ? Ico.Folder : Ico.File, Hint = f.dir ? L("Папка", "Folder") : L("Файл", "File"), Run = () => T?.Launch(path) });
+                var part = new List<Entry>(); foreach (var f in files) part.Add(FileEntry(f.n, f.p, f.where, f.dir, f.proj, 4, "ПРОЄКТИ Й ФАЙЛИ", "PROJECTS & FILES"));
+                parts.Add((files[0].r + (files[0].proj ? .2f : .6f), part));
+            }
+            if (cmds.Count > 0)
+            {
+                int max = filter == 1 ? 14 : parts.Count == 0 ? 10 : 4; var part = new List<Entry>();
+                for (int i = 0; i < cmds.Count && i < max; i++) part.Add(cmds[i].e);
+                parts.Add((cmds[0].rank + .4f, part));
+            }
+            parts.Sort((x, y) => x.key.CompareTo(y.key));
+            foreach (var p in parts) list.AddRange(p.part);
+
+            // 5) Nothing here is a dead end: the browser is the last row. The words leave this PC only when it is chosen
+            if (filter == 0 && !forceCalc)
+            {
+                bool site = IsSite(q); string url = site ? (q.Contains("://") ? q : "https://" + q) : "https://www.google.com/search?q=" + Uri.EscapeDataString(q);
+                var web = new Entry { Group = 5, GroupUa = "ІНТЕРНЕТ", GroupEn = "WEB", Title = site ? L("Відкрити ", "Open ") + q : L("Шукати в Google: ", "Search Google: ") + q, Sub = L("Відкриється у браузері", "Opens in the browser"), Ico = Ico.Search, Hint = L("Браузер", "Browser"), Run = () => app.P.OpenUrl(url) };
+                if (site) list.Insert(0, web); else list.Add(web);
             }
         }
-
         if (filter == 1) list = list.FindAll(x => x.Group <= 2);
         else if (filter == 2) list = list.FindAll(x => x.Group == 3);
         else if (filter == 3) list = list.FindAll(x => x.Group == 4);
@@ -283,7 +315,7 @@ sealed class CommandPalette
         if (query == "")
         {
             c.Rect(fx + 43, fy + 13, 2, 20, 1, Theme.AccentCyan);
-            c.Text(L("Пошук команд, програм, файлів або 2+2*5…", "Search commands, apps, files, or 2+2*5…"), fx + 48, fy + 28, 14.5f, Theme.InkMuted, 1, 0, maxText);
+            c.Text(L("Програма, проєкт, файл або 2+2*5…", "An app, a project, a file or 2+2*5…"), fx + 48, fy + 28, 14.5f, Theme.InkMuted, 1, 0, maxText);
             c.Rect(bx, fy + 11, badgeW, 24, Theme.RadiusKey, Theme.BgAbyss);
             c.Line(bx, fy + 11, badgeW, 24, Theme.RadiusKey, 1, Theme.BorderHairline);
             c.Text(hkText, bx + badgeW / 2, fy + 27, 10.5f, Theme.InkSecondary, Theme.MonoW, 1);
@@ -387,9 +419,10 @@ sealed class CommandPalette
         // Footer
         float fty = py + Height - 36;
         c.Rect(px + 16, fty, Width - 32, 1, .5f, Theme.BorderHairline);
-        string left = items.Count + " " + L("результатів", "results") + (Files.Busy ? L(" · індексація…", " · scanning files…") : "");
+        string left = items.Count + " " + Results(items.Count, C.En) + (Files.Busy ? L(" · індексація…", " · scanning files…") : "");
         c.Text(left, px + 18, fty + 22, 10.5f, Theme.InkMuted, Theme.MonoW, 0, 190);
-        c.Text(L("↑↓ вибір · Tab секція · Enter запуск · Esc закрити", "↑↓ pick · Tab section · Enter run · Esc close"), px + Width - 18, fty + 22, 10.5f, Theme.InkMuted, Theme.MonoW, 2, 380);
+        string beside = sel < items.Count ? items[sel].BesideHint : "";
+        c.Text(beside != "" ? "Ctrl+Enter " + beside + L(" · Enter відкрити · Esc закрити", " · Enter open · Esc close") : L("↑↓ вибір · Tab секція · Enter запуск · Esc закрити", "↑↓ pick · Tab section · Enter run · Esc close"), px + Width - 18, fty + 22, 10.5f, Theme.InkMuted, Theme.MonoW, 2, 380);
 
         c.Alpha = 1;
         app.P.Shape(v, new[] { Pad, Pad, Width, Height });
@@ -411,13 +444,14 @@ sealed class CommandPalette
         }
     }
 
-    void Activate(int idx)
+    void Activate(int idx, bool beside = false)
     {
         if (idx < 0 || idx >= items.Count) return;
         sel = idx;
         Entry hit = items[idx];
+        if (beside && hit.Beside == null) return;
         if (!hit.Keep) shell.CloseCenter();
-        hit.Run?.Invoke();
+        (beside ? hit.Beside : hit.Run)?.Invoke();
     }
 
     public void Input(View v, Ui ui, Ev e, float x, float y, int n)
@@ -435,6 +469,8 @@ sealed class CommandPalette
                     Build();
                     if (items.Count > 0) Activate(sel);
                 }
+                else if (n == 10) { Build(); if (items.Count > 0) Activate(sel, true); }   // Ctrl+Enter
+                else if (n == 127) { string cut = query.TrimEnd(); int sp = cut.LastIndexOf(' '); query = sp < 0 ? "" : cut.Substring(0, sp + 1); sel = 0; scroll = 0; Invalidate(); }   // Ctrl+Backspace: a word
                 else if (n == 22 && query.Length < 80)
                 {
                     string paste = (app.P.Clipboard() ?? "").Replace("\r", "").Replace('\n', ' ').Replace('\t', ' ');

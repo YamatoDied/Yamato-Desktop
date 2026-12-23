@@ -200,7 +200,7 @@ sealed unsafe partial class Win
         View kv = keysV; if (kv == null || !down && !up) return false;
         if (kv.Kind == "qp" && vk != 0x1B) return false;
         bool ctrl = GetAsyncKeyState(0x11) < 0, alt = GetAsyncKeyState(0x12) < 0;
-        if (ctrl && !alt) { if (vk == 0x56 && down) { Add(kv, Ev.Char, 0, 0, 22); return true; } return false; }
+        if (ctrl && !alt) { int cc = vk switch { 0x56 => 22, 0x0D => 10, 0x08 => 127, _ => 0 }; if (cc == 0 || kv.Kind != "pal" && cc != 22) return false; if (down) Add(kv, Ev.Char, 0, 0, cc); return true; }   // Ctrl+V, Ctrl+Enter, Ctrl+Backspace
         if (alt && !ctrl) return false;
         int key = vk switch { 0x1B => 6, 0x09 => 11, 0x25 => 1, 0x27 => 2, 0x26 => 7, 0x28 => 8, 0x24 => 3, 0x23 => 4, 0x2E => 5, 0x21 => 9, 0x22 => 10, _ => 0 };
         int ch = vk switch { 0x0D => 13, 0x08 => 8, _ => 0 };

@@ -926,7 +926,20 @@ static unsafe partial class Test
         Check(desk.Shell.Palette.HitCount >= 1 && desk.Shell.Palette.Query == "12*7+15%" && desk.Shell.Palette.HitTitle(0) == "= 84,15", "CommandPalette calculates 12*7+15% = 84,15");
         foreach (char ch in "zzzzzz999") desk.Input(desk.Shell.Center, Ev.Char, 0, 0, ch);
         desk.Shell.Palette.EnsureBuilt();
-        Check(desk.Shell.Palette.HitCount == 0, "CommandPalette handles unmatched query cleanly");
+        Check(desk.Shell.Palette.HitCount == 1 && desk.Shell.Palette.HitGroup(0) == 5, "CommandPalette: an unmatched query offers only the web search");
+        {
+            var pal = desk.Shell.Palette;
+            void Ask(string text) { pal.SetPose(text); pal.EnsureBuilt(); }
+            bool Hit(string name, string text, int want) { bool ok = new Query(text).Hit(name, out int r) && r == want; if (!ok) Console.WriteLine($"     {name} / {text}: rank {r}, wanted {want}"); return ok; }
+            Check(Hit("Google Chrome", "goo", 0) && Hit("Google Chrome", "chr", 1) && Hit("Google Chrome", "hrom", 2) && Hit("YBrawlStudio", "brawl", 1), "Query: beginning, word, inside, CamelCase");
+            Check(Hit("Google Chrome", "сркщьу", 5) && Hit("Steam", "іеуфь", 4) && Hit("Музей квитки.pdf", "veptq", 4), "Query: the wrong keyboard layout, both ways");
+            Check(Hit("Visual Studio Code", "vsc", 2) && Hit("Visual Studio Code", "code vis", 2) && Hit("Google Chrome", "хром", 1), "Query: first letters, words in any order, Ukrainian names");
+            Check(!new Query("vsc").Hit("Discord", out _) && !new Query("s").Hit("іграшка", out _) && !new Query("").Hit("Steam", out _), "Query: no made-up matches");
+            Ask("steam"); string first = pal.HitTitle(0); Ask("іеуфь"); Check(first == "Steam" && pal.HitTitle(0) == "Steam", "CommandPalette: Enter starts the program that was meant, also in the wrong layout");
+            Ask("youtube.com"); Check(pal.HitGroup(0) == 5 && !CommandPalette.IsSite("notes.txt") && CommandPalette.IsSite("https://github.com/a/b"), "CommandPalette: an address opens the browser, a file name does not");
+            Ask("studio-notes"); Check(pal.HitGroup(0) == 4, "CommandPalette: a file comes first when nothing matches better");
+            desk.Input(desk.Shell.Center, Ev.Char, 0, 0, 127); Check(pal.Query == "", "CommandPalette: Ctrl+Backspace removes a word");
+        }
         desk.Input(desk.Shell.Center, Ev.Leave, 0, 0, 2); // click outside
         Check(!desk.Shell.IsPaletteOpen && desk.Shell.Center == null, "Click outside (Ev.Leave 2) closes CommandPalette");
 

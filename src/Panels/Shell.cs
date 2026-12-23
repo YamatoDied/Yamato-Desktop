@@ -123,11 +123,11 @@ sealed class Shell
     {
         var l = new List<(int r, float use, TApp a)>();
         if (T == null) return new List<TApp>();
-        string q = (rawQuery ?? "").Trim();
+        string q = (rawQuery ?? "").Trim(); var find = new Query(q);
         foreach (TApp a in T.Apps)
         {
             if (q == "") l.Add((0, C.RememberApps ? AppUse.Score(a.Path) : 0, a));
-            else if (Fits(a.Name, q, out int r)) l.Add((r, C.RememberApps ? AppUse.Score(a.Path) : 0, a));
+            else if (find.Hit(a.Name, out int r)) l.Add((r, C.RememberApps ? AppUse.Score(a.Path) : 0, a));
         }
         l.Sort((x, y) =>
         {
@@ -197,12 +197,23 @@ sealed class Shell
 
     internal static bool Fits(string name, string q, out int rank)
     {
-        rank = 9;
-        if (string.IsNullOrEmpty(name) || string.IsNullOrEmpty(q)) return false;
-        int i = name.IndexOf(q, StringComparison.CurrentCultureIgnoreCase);
-        if (i < 0) return false;
-        rank = i == 0 ? 0 : char.IsLetterOrDigit(name[i - 1]) ? 2 : 1;
-        return true;
+        return new Query(q).Hit(name, out rank);
+    }
+    /// <summary>opens a file or a folder found by the search and remembers it, when the user lets Yamato remember</summary>
+    internal void OpenFile(string path)
+    {
+        EnsureTasks();
+        if (T?.Launch(path) == true && C.RememberApps && !app.NoSave) { AppUse.Bump(path); Files.Touch(path); }
+    }
+    /// <summary>Ctrl+Enter: a project opens in the terminal, anything else is shown in its folder</summary>
+    internal void OpenBeside(string path, bool terminal)
+    {
+        EnsureTasks(); if (T == null || path.Contains('"')) return;
+        if (!terminal) { T.Tool("explorer.exe", "/select,\"" + path + "\""); return; }
+        string wt = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Microsoft", "WindowsApps", "wt.exe");
+        if (System.IO.File.Exists(wt)) T.Tool(wt, "-d \"" + path + "\"");
+        else T.Tool("powershell.exe", "-NoExit -Command \"Set-Location -LiteralPath '" + path.Replace("'", "''") + "'\"");
+        if (C.RememberApps && !app.NoSave) { AppUse.Bump(path); Files.Touch(path); }
     }
 
     internal static readonly (string id, string ico, string ua, string en, string keys)[] Pages =
