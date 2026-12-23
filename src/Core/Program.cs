@@ -97,7 +97,7 @@ static unsafe class Program
         if (Has("--shot")) return Test.Scenes(p, Arg("--shot", "out"), Arg("--scene", ""), float.Parse(Arg("--day", ".8"), System.Globalization.CultureInfo.InvariantCulture), float.Parse(Arg("--time", "40"), System.Globalization.CultureInfo.InvariantCulture));
         if (Has("--sys")) return Test.SysInfo(p, Has("--net"));
         if (Has("--bench")) return Test.Bench(p, Arg("--bench", ""), Has("--lite"));
-        string cmd = Has("--quit") ? "quit" : Has("--next") ? "next" : Has("--edit") ? "edit" : Has("--clean") ? "clean" : "panel"; if (!p.Single(cmd) || cmd == "quit") return 0;
+        string cmd = Has("--quit") ? "quit" : Has("--next") ? "next" : Has("--edit") ? "edit" : Has("--clean") ? "clean" : Has("--search") ? "palette" : "panel"; if (!p.Single(cmd) || cmd == "quit") return 0;
         string bootLock = Path.Combine(p.DataDir, "boot.lock");
         int crashes = 0;
         try { if (File.Exists(bootLock)) int.TryParse(File.ReadAllText(bootLock).Trim(), out crashes); } catch (Exception err) { Log.Once("bootlock: read", err); }

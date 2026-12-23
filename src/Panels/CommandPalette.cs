@@ -151,6 +151,7 @@ sealed class CommandPalette
             {
                 int n = 0;
                 foreach (TApp ap in shell.FoundApps("")) { if (n++ >= 4) break; list.Add(AppEntry(ap, 3, "ПРОГРАМИ", "APPLICATIONS")); }
+                if (!C.RememberApps) list.Add(new Entry { Group = 6, GroupUa = "НЕЩОДАВНЄ", GroupEn = "RECENT", Title = L("Показувати тут те, що я відкриваю", "Show here what I open"), Sub = L("Лише на цьому ПК · вимикається в налаштуваннях", "Only on this PC · can be turned off in Settings"), Ico = Ico.Clock, Hint = L("Увімкнути", "Turn on"), Keep = true, Run = () => { C.RememberApps = true; app.Save(); Invalidate(); } });
             }
         }
         else

@@ -905,7 +905,7 @@ static unsafe partial class Test
         desk.Command("palette");
         var palSize = CommandPalette.PlaceView(mon);
         desk.Shell.Palette.EnsureBuilt();
-        Check(desk.Shell.IsPaletteOpen && desk.Shell.Center.W == palSize.w && desk.Shell.Center.H == palSize.h && desk.Shell.Palette.HitCount == 8 && desk.Shell.Palette.HitGroup(0) == 0 && desk.Shell.Palette.HitGroup(4) == 3, "CommandPalette empty query builds 4 quick actions + 4 frequent apps");
+        Check(desk.Shell.IsPaletteOpen && desk.Shell.Center.W == palSize.w && desk.Shell.Center.H == palSize.h && desk.Shell.Palette.HitCount == 9 && desk.Shell.Palette.HitGroup(0) == 0 && desk.Shell.Palette.HitGroup(4) == 3 && desk.Shell.Palette.HitGroup(8) == 6, "CommandPalette empty query builds 4 quick actions + 4 apps + the offer to remember");
 
         // 4. Keyboard navigation: Down, Tab section jump, Home/End, Enter execution
         desk.Input(desk.Shell.Center, Ev.Key, 0, 0, 8); // Down -> index 1

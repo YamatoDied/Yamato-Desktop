@@ -126,6 +126,7 @@ sealed partial class Panel
         void SetPalHk(string hk) { C.PaletteHotkey = hk; ApplyHotkeys(); }
         PickBlock("palhk", "Command Palette", T("пошук, команди, програми і калькулятор", "search, commands, apps & calculator"), new (string, bool, Action)[]
         {
+            ("Alt+Space", C.PaletteHotkey == "Alt+Space", () => SetPalHk("Alt+Space")),
             ("Ctrl+Alt+Y", C.PaletteHotkey == "Ctrl+Alt+Y", () => SetPalHk("Ctrl+Alt+Y")),
             ("Ctrl+Shift+Space", C.PaletteHotkey == "Ctrl+Shift+Space", () => SetPalHk("Ctrl+Shift+Space")),
             ("Ctrl+Alt+K", C.PaletteHotkey == "Ctrl+Alt+K", () => SetPalHk("Ctrl+Alt+K")),

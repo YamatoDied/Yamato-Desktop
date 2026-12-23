@@ -167,6 +167,8 @@ sealed unsafe partial class Win : Platform
             l.Add(new View { Id = new string(i.Dev, 0, 32).TrimEnd('\0'), X = i.Mon.L, Y = i.Mon.T, W = i.Mon.R - i.Mon.L, H = i.Mon.B - i.Mon.T, Main = (i.Flags & 1) != 0, WX = i.Work.L, WY = i.Work.T, WW = i.Work.R - i.Work.L, WH = i.Work.B - i.Work.T, Hz = d.Hz > 1 ? (int)d.Hz : 60, Scale = dx / 96f });
             return true;
         }, 0);
+        // YAMATO_SCREEN=\\.\DISPLAY1: only this monitor, for a live check that must leave the other ones alone
+        if (Environment.GetEnvironmentVariable("YAMATO_SCREEN") is string only && l.Exists(v => v.Id == only)) l.RemoveAll(v => v.Id != only);
         l.Sort((a, b) => a.Main == b.Main ? a.X.CompareTo(b.X) : a.Main ? -1 : 1); return l;
     }
 

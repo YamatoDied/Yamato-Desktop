@@ -109,6 +109,7 @@ sealed unsafe partial class Win
         PaletteError = QuickPanelError = "";
         if (SafeMode) return;
         regPalette = RegisterNamedHotkey(HK_PALETTE, palSpec, out PaletteError);
+        if (!regPalette && string.Equals(palSpec, "Alt+Space", StringComparison.OrdinalIgnoreCase)) regPalette = RegisterNamedHotkey(HK_PALETTE, "Ctrl+Alt+Y", out _);   // other launchers like it too: the search must stay reachable
         regQuickPanel = RegisterNamedHotkey(HK_QUICKPANEL, qpSpec, out QuickPanelError);
         regEdit = RegisterNamedHotkey(HK_EDIT, "Ctrl+Alt+E", out _);
     }
@@ -325,7 +326,7 @@ sealed unsafe partial class Win
             {
                 if (!SafeMode && !FullInFront())
                 {
-                    if ((int)w == HK_PALETTE) Command("palette");
+                    if ((int)w == HK_PALETTE) { if (palSpec.StartsWith("Alt+", StringComparison.OrdinalIgnoreCase)) { keybd_event(0xE8, 0, 0, 0); keybd_event(0xE8, 0, 2, 0); } Command("palette"); }   // the mask key: Alt going up must not open the menu of the program in front
                     else if ((int)w == HK_QUICKPANEL) Command("quickpanel");
                     else if ((int)w == HK_EDIT) Command("edit");
                 }
@@ -486,7 +487,7 @@ sealed unsafe partial class Win
     public override string Clipboard() { if (!W32.OpenClipboard(helper)) return null; try { nint h = W32.GetClipboardData(13); if (h == 0) return null; char* p = W32.GlobalLock(h); if (p == null) return null; try { return new string(p); } finally { W32.GlobalUnlock(h); } } finally { W32.CloseClipboard(); } }
     public override bool Single(string cmd)
     {
-        nint h = W32.FindWindowW("YamatoCoreWnd", "Yamato Core"); if (h == 0) return true; W32.PostMessageW(h, 0x8002, cmd == "quit" ? 1 : cmd == "next" ? 2 : cmd == "edit" ? 5 : cmd == "clean" ? 6 : 0, 0); return false;
+        nint h = W32.FindWindowW("YamatoCoreWnd", "Yamato Core"); if (h == 0) return true; W32.PostMessageW(h, 0x8002, cmd == "quit" ? 1 : cmd == "next" ? 2 : cmd == "edit" ? 5 : cmd == "clean" ? 6 : cmd == "palette" ? 3 : 0, 0); return false;
     }
     public override void Dispose()
     {
