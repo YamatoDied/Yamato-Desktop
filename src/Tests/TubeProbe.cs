@@ -54,6 +54,14 @@ sealed unsafe partial class Win
         nint wnd = WebHost.BrowseWindow; Check(wnd != 0, "the window for choosing opened"); Capture c = wnd == 0 ? null : Yamato.Capture.Start(dx, wnd);
         if (c != null) { for (int i = 0; i < 200 && !c.Fresh(); i++) Pump(10); if (c.Take(show)) SaveTarget(show, Path.Combine(dir, "browse.png")); c.Free(); }
         WebHost.Do(() => W32.PostMessageW(WebHost.BrowseWindow, 0x10, 0, 0)); Pump(300); Check(WebHost.BrowseWindow == 0, "the window for choosing closed");
+        // the whole way: words, then a pasted link in the field, then the button
+        void For(double sec) { double t = clock.Elapsed.TotalSeconds; while (clock.Elapsed.TotalSeconds < t + sec) Pump(20); }
+        _ = TubePick; WebHost.Browse(-9000, -9000, 1400, 900, 1, true, "", (i, title) => TubePick = (i, title), u => Console.WriteLine("      elsewhere " + u), e => TubeBad = e); For(6);
+        WebHost.InBar("document.getElementById('set').click()"); For(.5); Check(TubePick == null && WebHost.BrowseWindow != 0, "without a video the button does nothing");
+        WebHost.InBar("const q = document.getElementById('q'); q.value = 'https://youtu.be/" + id + "'; q.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }))"); For(6);
+        WebHost.AskUrl(); For(.3); Check(Tube.IdOf(WebHost.TubeUrl) == id, "a link in the field opens the video: " + WebHost.TubeUrl);
+        WebHost.InBar("document.getElementById('set').click()"); For(1.5); var pick = TubePick; Check(pick?.id == id && WebHost.BrowseWindow == 0, "the button gives the video and closes the window: " + pick?.title);
+        string said = TubeBad; Check(said == null, "no errors: " + (said ?? "none"));
         WebHost.Stop(); show.Free(); return bad == 0 ? 0 : 1;
     }
 }

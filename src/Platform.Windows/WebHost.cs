@@ -320,6 +320,10 @@ static unsafe class WebHost
     static void CloseBrowse() { bar?.Close(); tube?.Close(); bar = tube = null; Drop(ref browse); }
     /// <summary>the window for choosing, for the tests</summary>
     internal static nint BrowseWindow => browse;
+#if YAMATO_TESTS
+    internal static void InBar(string js) => Do(() => bar?.Run(js));
+    internal static string TubeUrl = ""; internal static void AskUrl() => Do(() => TubeUrl = tube?.Url ?? "");
+#endif
 
     /// <summary>the program ends: close the pages, so that the browser writes its data and goes too</summary>
     public static void Stop()
