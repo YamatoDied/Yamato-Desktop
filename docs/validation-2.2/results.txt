@@ -1,0 +1,258 @@
+Yamato Desktop 2.2.0
+Product commit 6738539
+Windows x64 | 2026-12-18
+
+Build.bat setup | exit 0
+L1 named checks | 132
+OK   /proc/stat: idle with iowait, all of the first 8
+OK   /proc/stat: a wrong line gives nothing
+OK   /proc/meminfo: total and available in GB
+OK   playerctl: all six fields
+OK   playerctl: stopped / none / an error line give nothing
+OK   busctl --json: title, artist list, length, cover, track
+OK   busctl --json: broken or empty
+OK   upower -d: only the devices (mouse, headset), not the computer
+OK   xprop: the program in front (activity)
+OK   xprop: the desktop counts as the desktop
+OK   Unix.MapKey: arrows/Tab/PgUp/PgDn/Ctrl+V/UTF-32 Cyrillic
+OK   Unix.IsAllowedIpcCommand: allowlist + reject
+OK   Unix.BuildAutostartDesktop: quoting & LF
+OK   X11.ParseDpiScale: Xft.dpi / GDK_SCALE fallback
+OK   Program.PickLinuxBackend: layer-shell vs XWayland vs override
+OK   LinuxSys.ShouldUseX11Front: skips xprop under Wayland
+OK   Platform.MonitorSig: detects Hz and Scale changes
+OK   state.json -> v5 safe defaults & import
+OK   v5 roundtrip after state.json import
+OK   v2 -> v5 migration
+OK   v2 pre-migration backup created
+OK   v3 -> v5 migration
+OK   v3 pre-migration backup created
+OK   v4 -> v5 migration & low Viz* bounds
+OK   v4 pre-migration backup created
+OK   v5 high Viz* bounds & flags roundtrip
+OK   v6 -> v7: dead keys dropped, backup kept, clock / zoom / rich profile kept
+OK   Workspace, media, preferences, playlist and automation survive reload
+OK   The one-click plan survives reload without enabling GPU changes
+OK   Compatibility checks have no hardware or file side effects
+OK   Default power button is local to Yamato
+OK   Read-only or preview sessions cannot change device state
+OK   External display blocks GPU Eco independently of Silent, RTSS and Windows
+OK   Refused GPU action is excluded from the restore journal
+OK   Restart offers restore without replaying hardware changes
+OK   Restore preserves manual changes and clears the completed journal
+OK   An accepted call without readback is never reported as success
+OK   Saver never raises a stricter existing game cap
+OK   Refuse device changes if the original value cannot be journaled
+OK   Invalid journal data cannot reach the power backend
+OK   Unknown newer version is read-only even on reset
+OK   Failed migration backup leaves the original intact
+OK   Saving retries when the obstacle disappears
+OK   corrupt core.json quarantined & recovered from .bak
+OK   ResetDefaults clears recovery flags & EnsureWallpapersDir creates wallpapers/README.txt
+OK   A second failure after reset still recovers a valid backup
+OK   double corrupt refuses silent overwrite
+OK   GridOf Bottom=26 without Dock & respects WorkArea
+OK   Normal Mode blocks widget drag
+OK   Edit Mode activates via Command('edit')
+OK   Edit Mode allows dragging widget
+OK   Esc exits Edit Mode
+OK   Move grip drags the widget outside Edit Mode
+OK   Command('next') from a photo goes to the first scene
+OK   Command('next') wraps around
+OK   QuickPanel/Palette FitScale keeps the whole sheet on 1366x768 @125%
+OK   CleanDesktop keeps C.Places intact
+OK   Edit Mode clears CleanDesktop
+OK   Smart priority: timer wins over rem/now/wx
+OK   Smart priority: rem wins over now/wx
+OK   Smart priority: now wins over morning wx
+OK   Smart initial switch applies immediately
+OK   Smart 15 s cooldown blocks switch at +8 s
+OK   Smart switch succeeds after 15 s cooldown (+16 s)
+OK   Manual wheel sets SmartHold and keeps user choice
+OK   SmartHold ignores auto switch until cleared
+OK   Auto=false pins stack
+OK   Wx.ParseGeo valid response
+OK   Wx.ParseGeo empty and corrupt JSON safe
+OK   Calc.Eval supports right-associative ^ power operator
+OK   Ui.Button filters hit zones completely outside active Canvas clip rect
+OK   Desk.Resize preserves prior size on invalid/unplaceable bounds
+OK   Stage 5 safe defaults intact
+OK   QuickPanel opens 380x560+pad independently
+OK   Esc closes QuickPanel and releases input hooks
+OK   Safe Mode falls back to settings Panel
+OK   CommandPalette empty query builds 4 quick actions + 4 frequent apps
+OK   CommandPalette Down / Tab section jump / Home work
+OK   Enter executes quick action and closes CommandPalette
+OK   CommandPalette calculates 12*7+15% = 84,15
+OK   CommandPalette handles unmatched query cleanly
+OK   Click outside (Ev.Leave 2) closes CommandPalette
+OK   Command('pausebg') toggles live background pause
+OK   AutoHold prevents automatic profile switch
+OK   Commands: tray / Quick Panel / palette ids exist, IPC allowlist = external commands
+OK   Commands: edit / clean / pausebg / autohold / next / quickpanel / palette / panel each do something
+OK   Commands: Quick Panel tiles have words from the list
+OK   CornerTrigger OFF does not open QuickPanel
+OK   CornerTrigger ON opens QuickPanel after dwell delay
+OK   Panel defaults to Overview + safe defaults
+OK   Settings Search finds UA/EN/hotkey hits cleanly and 0 on miss
+OK   Settings registry covers every Config setting, names only real fields and real pages
+OK   Search: a 'More' setting is found and marked
+OK   ApplyPreset(0) sets Balance layout (5 widgets)
+OK   ApplyPreset(1) sets Productivity layout (5 widgets)
+OK   ApplyPreset(2) sets Minimal layout (a big clock only)
+OK   ApplyPreset(3) sets Gaming + Monitor layout (PC 3x2 + Detail=2)
+OK   StartOnboarding opens Step 1
+OK   SetOnboardPreset supports 0..3
+OK   Onboarding Step 2 keeps IP-geo OFF by default
+OK   CompleteOnboarding applies preset, marks Onboarded, registers hotkeys
+OK   SkipOnboarding marks Onboarded without wiping layout
+OK   ApplyHotkeys updates Platform with custom bindings
+OK   Profiles.Duplicate performs independent Graphite deep copy
+OK   Profiles.Go records SwitchEvent into History
+OK   Profiles keep clock look, zoom, spectrum and titles
+OK   Sets: applied as their own set, the desktop of now kept, Undo restores it
+OK   Sets: 9 sets, every widget and scene exists
+OK   Undo: a deleted set and a removed widget come back
+OK   Schedule handles Friday night through Saturday and an exclusive end time
+OK   Higher priority wins across workspace triggers
+OK   Lower priority resumes when the stronger condition ends
+OK   Compact panel is bounded and the palette includes all templates
+OK   Saver limits desktop animation without altering profile graphics
+OK   Leaving saver respects changes made to the base mode
+OK   Position lock prevents resize and a duplicate occupies another slot
+OK   Undo and redo restore independent layouts
+OK   Scientific notation round-trips and broken expressions are rejected
+OK   Config.ResetDefaults restores safe v5 defaults and keeps user notes/tasks
+OK   Platform.MonitorSig detects Hz, DPI scale, resolution, and Main changes
+OK   App.EvalBootLock triggers AutoSafe at >= 2 prior crashes
+OK   App.EffectiveFps enforces pause/safe/eco/game/Hz caps
+OK   Multi-DPI & multi-res layouts (100%-200% DPI, 1080p-4K-UW) fit within bounds
+OK   Diagnostics.Scrub redacts user paths on Windows and Linux
+OK   Diagnostics.BuildSnapshot excludes notes, tasks, reminders, city, media paths, profile names and programs
+OK   Diagnostic and crash reports omit scene names and arbitrary exception content
+OK   Diagnostics.WriteReport writes scrubbed crash report and rotates to max 5 files
+OK   Data.SetPaused toggles cleanly and Stop disposes safely
+OK   Win.ParseHotkey validates modifiers and virtual keys accurately
+OK   Platform pause and display reset signals acknowledge cleanly
+OK   Log.Once counts repeats per place without flooding the log
+OK   Updates: tags, GitHub answer (foreign links / pre-releases refused), SHA256SUMS lines, SHA-256
+
+Built-in scenes | --shot
+glass        1,71 ms  error 0  native
+aurora       4,43 ms  error 0  native
+silk         1,31 ms  error 0  native
+waves        1,60 ms  error 0  native
+ocean        1,62 ms  error 0  native
+dunes        2,43 ms  error 0  native
+nebula       6,05 ms  error 0  native
+blackhole    4,35 ms  error 0  native
+blaze        3,93 ms  error 0  native
+liquid       1,70 ms  error 0  native
+rain         2,90 ms  error 0  native
+bokeh        5,13 ms  error 0  native
+synth        0,79 ms  error 0  native
+lava         0,85 ms  error 0  native
+dots         0,26 ms  error 0  native
+mesh         0,72 ms  error 0  native
+eq           0,36 ms  error 0  native
+ridges       1,62 ms  error 0  native
+clouds       0,78 ms  error 0  native
+warp         1,11 ms  error 0  native
+crystal      1,06 ms  error 0  native
+OK
+
+Baseline scenarios | Run.ps1 -GL -Video
+T01 PASS photo after reload: scene=own, path retained=True, fit=1
+T02 PASS future schema after two saves: v=9, key in main=True, in .bak=False
+T03 PASS recovery without pressing OK preserves the valid backup
+T04 PASS undo reset: scene=ocean, fps=30, lite=True, city='Kyiv', key=Ctrl+Shift+Y, monitors=1
+T05 PASS undo game set: PcDetail 0 -> 0
+T06 PASS duplicate current locked set: source ocean -> ocean
+T07 PASS onboarding Games: scene=synth, profiles with Game rule=1
+T08 PASS custom GLSL name in exported report=False
+T09 PASS synthetic media path in crash report=False
+T10 PASS fullscreen background target on 144 Hz: static=30, animation=30
+T11 PASS device-loss flag: NeedsReset=True, still pending before Win.Check=True
+T12 PASS recovery + OK: valid main=True, backup='{"v":7,"note":"safe"}'
+T13 PASS repeat wizard -> Minimal -> Skip: scene=ocean, note widget=True, undo=False
+T14 PASS refresh: old textures alive=0/21, cached=0, glErr=0
+T15 PASS Quick Panel CPU 10% vs 37%: identical readout pixels=False, glErr=0
+T17 PASS after switching from MP4 to glass, decoded another frame=False
+T16 PASS calculator 1/100000000000 -> 1E-11
+Checks=17, passed=17, failed=0
+
+Additional checks | Run-Extended.ps1 -GL
+PASS media key own round 1
+PASS media key own round 2
+PASS media key user:example round 1
+PASS media key user:example round 2
+PASS media key glass round 1
+PASS media key glass round 2
+PASS 10 recoveries preserve tasks, notes and profiles
+PASS missing main file recovers from backup
+PASS app ranking persists with hashed paths
+PASS app ranking clear survives reload
+PASS twelfth workspace is searchable in the command palette
+PASS hidden Windows platform uses isolated directory
+PASS 100 gallery refreshes release 2100 built-in scene textures, no GL errors
+
+Offscreen UI | --desk
+ok    dot numbers
+ok    the time in words
+ok    clean desktop keeps layout
+ok    stack sizes: only the ones every widget has
+ok    stack: has / joiners
+ok    stack: add
+ok    stack: take out stands next to it
+ok    stack sizes: only the ones every widget has
+ok    stack sizes: only the ones every widget has
+ok    stack sizes: only the ones every widget has
+ok    profile from a template
+ok    profile: back to my desktop
+ok    Quick Panel power saver toggles through real pointer events
+ok    Wizard cancel leaves the complete settings unchanged
+ok    Mode selection and Undo work through the real panel input path
+ok    Overview power saver applies and restores
+ok    Page Down and press/release change rotation below the first screen
+ok    Tab and Home/End adjust a visible slider
+button audit: 406 clicked, 0 dead (skipped: system / network / dialogs)
+gl error 0, layout problems 0
+
+Device availability | --power-status | no setters
+Silent: Available
+Gpu: Display
+AC: Available
+DC: Available
+Games: Rtss
+
+Windows telemetry | --sys | network disabled | exit 0
+
+Offscreen benchmarks
+Yamato Desktop 2.2.0 Benchmark (Full Graphite)
+Renderer: NVIDIA GeForce RTX 3050 Laptop GPU/PCIe/SSE2
+1. Clean desktop (1080p, clock)              avg   2,05 ms  p95   5,61 ms  glErr 0
+2. Typical desktop (1080p, Balance 5)        avg   1,56 ms  p95   4,73 ms  glErr 0
+3. Control Center (QuickPanel + 1080p)       avg   2,02 ms  p95   4,58 ms  glErr 0
+4. Dual monitor (1080p@60 + 1080p@144)       avg   2,38 ms  p95   5,05 ms  glErr 0
+5. 4K HiDPI (3840x2160 @ 200% DPI)           avg   2,71 ms  p95   6,34 ms  glErr 0
+6. Covered desktop (idle skip)                skip=True  fps=60
+7. Fullscreen game cap (other monitor)        effectiveFps=30 Hzcap=60
+8. Battery Eco (unplugged)                    effectiveFps=30 eco=True
+9. 400-frame soak (0,6 s)               f50=218/110(h0) -> f200=200/110(h0) -> f400=203/113(h0) MB; steady f200->400=+3/+3(h0) MB  glErr 0
+OK
+Yamato Desktop 2.2.0 Benchmark (Lite Glass)
+Renderer: NVIDIA GeForce RTX 3050 Laptop GPU/PCIe/SSE2
+1. Clean desktop (1080p, clock)              avg   1,35 ms  p95   4,62 ms  glErr 0
+2. Typical desktop (1080p, Balance 5)        avg   1,34 ms  p95   4,02 ms  glErr 0
+3. Control Center (QuickPanel + 1080p)       avg   1,53 ms  p95   4,11 ms  glErr 0
+4. Dual monitor (1080p@60 + 1080p@144)       avg   2,02 ms  p95   4,99 ms  glErr 0
+5. 4K HiDPI (3840x2160 @ 200% DPI)           avg   1,68 ms  p95   5,29 ms  glErr 0
+6. Covered desktop (idle skip)                skip=True  fps=60
+7. Fullscreen game cap (other monitor)        effectiveFps=30 Hzcap=60
+8. Battery Eco (unplugged)                    effectiveFps=30 eco=True
+9. 400-frame soak (0,6 s)               f50=206/99(h0) -> f200=192/103(h0) -> f400=190/102(h0) MB; steady f200->400=-2/-1(h0) MB  glErr 0
+OK
+
+Checksums verified | Windows app and installer
+0feb830f4e77e44ccb9d40787d08262e426d5a45f9f6123cc7025ef78148366e  YamatoCore.exe
+37e6d1810b2e8625666eff4847b846928ab8861150dd02293ec3dea0d2cf9e7f  YamatoDesktop-2.2-Setup.exe

@@ -1,0 +1,129 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 680" width="1160" height="680" font-family="Segoe UI, Arial, sans-serif">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#06080C"/>
+      <stop offset="100%" stop-color="#0C111B"/>
+    </linearGradient>
+    <linearGradient id="acc" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#22D3EE"/>
+      <stop offset="100%" stop-color="#8B5CF6"/>
+    </linearGradient>
+    <filter id="sh" x="-12%" y="-12%" width="126%" height="128%">
+      <feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#000000" flood-opacity="0.58"/>
+    </filter>
+  </defs>
+
+  <!-- 1:1 dp Canvas: 580x470 Command Palette + 380x560 Quick Panel -->
+  <rect width="1160" height="680" fill="url(#bg)"/>
+  <text x="50" y="38" fill="#F4F7FC" font-size="17" font-weight="600">YAMATO 2.0 — COMMAND CENTER 1:1 (COMMAND PALETTE 580×470 dp + QUICK PANEL 380×560 dp)</text>
+  <text x="50" y="58" fill="#94A3B8" font-size="12">L2 поверхня (#111620, 94%) · Незалежний від Dock і Top Bar · Quick Panel: трей / гаряча клавіша · Command Palette: Ctrl+Alt+Y (Alt+Space opt-in)</text>
+
+  <!-- LEFT: COMMAND PALETTE 1:1 (580 x 470) at (50, 105) -->
+  <g transform="translate(50, 105)" filter="url(#sh)">
+    <rect width="580" height="470" rx="16" fill="#111620" fill-opacity="0.94" stroke="#FFFFFF" stroke-opacity="0.16"/>
+
+    <!-- Search Input (46dp) -->
+    <rect x="20" y="20" width="540" height="46" rx="10" fill="#18202E" stroke="#22D3EE" stroke-opacity="0.85" stroke-width="1.5"/>
+    <circle cx="42" cy="43" r="7" fill="none" stroke="#22D3EE" stroke-width="2"/>
+    <line x1="47" y1="48" x2="52" y2="53" stroke="#22D3EE" stroke-width="2"/>
+    <text x="64" y="48" fill="#F4F7FC" font-size="15" font-weight="600">про</text>
+    <rect x="92" y="32" width="2" height="22" fill="#22D3EE"/>
+    <rect x="478" y="31" width="68" height="24" rx="6" fill="#FFFFFF" fill-opacity="0.08"/>
+    <text x="512" y="47" fill="#94A3B8" font-size="11.5" text-anchor="middle">Ctrl+Alt+Y</text>
+
+    <text x="24" y="92" fill="#94A3B8" font-size="11" font-weight="600">КОМАНДИ ТА ПРОФІЛІ</text>
+    <rect x="16" y="102" width="548" height="46" rx="10" fill="#22D3EE" fill-opacity="0.16" stroke="#22D3EE" stroke-opacity="0.50"/>
+    <rect x="28" y="113" width="24" height="24" rx="6" fill="#22D3EE" fill-opacity="0.22"/>
+    <text x="64" y="129" fill="#F4F7FC" font-size="14" font-weight="600">Профілі · Налаштування профілів</text>
+    <text x="546" y="129" fill="#22D3EE" font-size="12" font-weight="600" text-anchor="end">Enter</text>
+
+    <rect x="16" y="152" width="548" height="44" rx="10" fill="#FFFFFF" fill-opacity="0.04"/>
+    <rect x="28" y="162" width="24" height="24" rx="6" fill="#8B5CF6" fill-opacity="0.24"/>
+    <text x="64" y="179" fill="#E2E8F0" font-size="14">Профіль «Ігри» · Перемкнути зараз</text>
+    <text x="546" y="179" fill="#94A3B8" font-size="12" text-anchor="end">Профіль</text>
+
+    <rect x="16" y="200" width="548" height="44" rx="10" fill="#FFFFFF" fill-opacity="0.04"/>
+    <rect x="28" y="210" width="24" height="24" rx="6" fill="#FFFFFF" fill-opacity="0.08"/>
+    <text x="64" y="227" fill="#E2E8F0" font-size="14">Прогрес (віджет) · Додати на стіл</text>
+    <text x="546" y="227" fill="#94A3B8" font-size="12" text-anchor="end">Віджет</text>
+
+    <text x="24" y="270" fill="#94A3B8" font-size="11" font-weight="600">ПРОГРАМИ ТА ФАЙЛИ</text>
+    <rect x="16" y="280" width="548" height="44" rx="10" fill="#FFFFFF" fill-opacity="0.04"/>
+    <rect x="28" y="290" width="24" height="24" rx="6" fill="#334155"/>
+    <text x="64" y="307" fill="#E2E8F0" font-size="14">Провідник (File Explorer)</text>
+    <text x="546" y="307" fill="#94A3B8" font-size="12" text-anchor="end">Програма</text>
+
+    <rect x="16" y="328" width="548" height="44" rx="10" fill="#FFFFFF" fill-opacity="0.04"/>
+    <rect x="28" y="338" width="24" height="24" rx="6" fill="#334155"/>
+    <text x="64" y="355" fill="#E2E8F0" font-size="14">Проєкт_Yamato_2.0.md</text>
+    <text x="546" y="355" fill="#94A3B8" font-size="12" text-anchor="end">Documents</text>
+
+    <line x1="20" y1="420" x2="560" y2="420" stroke="#FFFFFF" stroke-opacity="0.08"/>
+    <text x="24" y="448" fill="#94A3B8" font-size="12">5 знайдено · Індекс у пам'яті</text>
+    <text x="556" y="448" fill="#94A3B8" font-size="12" text-anchor="end">↑ ↓ вибір · Enter дія · Esc закрити</text>
+  </g>
+  <line x1="50" y1="90" x2="630" y2="90" stroke="#22D3EE" stroke-opacity="0.6"/>
+  <text x="340" y="82" fill="#22D3EE" font-size="11.5" font-weight="600" text-anchor="middle">580 dp × 470 dp (Command Palette)</text>
+
+  <!-- RIGHT: QUICK PANEL 1:1 (380 x 560) at (720, 90) -->
+  <g transform="translate(720, 90)" filter="url(#sh)">
+    <rect width="380" height="560" rx="16" fill="#111620" fill-opacity="0.94" stroke="#FFFFFF" stroke-opacity="0.16"/>
+
+    <text x="20" y="36" fill="#F4F7FC" font-size="16" font-weight="600">Центр керування</text>
+    <text x="20" y="54" fill="#22D3EE" font-size="12">Профіль: Робота · вручну</text>
+    <rect x="256" y="22" width="32" height="32" rx="9" fill="#FFFFFF" fill-opacity="0.07"/>
+    <rect x="294" y="22" width="32" height="32" rx="9" fill="#FFFFFF" fill-opacity="0.07"/>
+    <rect x="332" y="22" width="32" height="32" rx="9" fill="#22D3EE" fill-opacity="0.18"/>
+    <circle cx="272" cy="38" r="5" fill="none" stroke="#CBD5E1" stroke-width="1.6"/>
+    <circle cx="310" cy="38" r="5" fill="none" stroke="#CBD5E1" stroke-width="1.6"/>
+    <circle cx="348" cy="38" r="5" fill="none" stroke="#22D3EE" stroke-width="1.6"/>
+
+    <line x1="20" y1="72" x2="360" y2="72" stroke="#FFFFFF" stroke-opacity="0.08"/>
+
+    <text x="20" y="96" fill="#94A3B8" font-size="11" font-weight="600">КОНТЕКСТНІ ПРОФІЛІ</text>
+    <rect x="20" y="108" width="164" height="44" rx="10" fill="#22D3EE" fill-opacity="0.16" stroke="#22D3EE" stroke-opacity="0.7"/>
+    <circle cx="38" cy="130" r="4" fill="#22D3EE"/>
+    <text x="50" y="135" fill="#F4F7FC" font-size="13.5" font-weight="600">Робота</text>
+
+    <rect x="196" y="108" width="164" height="44" rx="10" fill="#FFFFFF" fill-opacity="0.06"/>
+    <text x="214" y="135" fill="#CBD5E1" font-size="13.5">Ігри</text>
+
+    <rect x="20" y="160" width="164" height="44" rx="10" fill="#FFFFFF" fill-opacity="0.06"/>
+    <text x="38" y="187" fill="#CBD5E1" font-size="13.5">Музика</text>
+
+    <rect x="196" y="160" width="164" height="44" rx="10" fill="#FFFFFF" fill-opacity="0.06"/>
+    <text x="214" y="187" fill="#CBD5E1" font-size="13.5">Спокій</text>
+
+    <text x="20" y="232" fill="#94A3B8" font-size="11" font-weight="600">ДІЇ РОБОЧОГО СТОЛА</text>
+    <rect x="20" y="244" width="164" height="42" rx="10" fill="#FFFFFF" fill-opacity="0.06"/>
+    <text x="36" y="270" fill="#F4F7FC" font-size="13">Редагувати стіл</text>
+
+    <rect x="196" y="244" width="164" height="42" rx="10" fill="#FFFFFF" fill-opacity="0.06"/>
+    <text x="212" y="270" fill="#F4F7FC" font-size="13">Сховати віджети</text>
+
+    <rect x="20" y="294" width="164" height="42" rx="10" fill="#FFFFFF" fill-opacity="0.06"/>
+    <text x="36" y="320" fill="#F4F7FC" font-size="13">Наступні шпалери</text>
+
+    <rect x="196" y="294" width="164" height="42" rx="10" fill="#FFFFFF" fill-opacity="0.06"/>
+    <text x="212" y="320" fill="#F4F7FC" font-size="13">Пауза фону</text>
+
+    <text x="20" y="364" fill="#94A3B8" font-size="11" font-weight="600">МЕДІА ТА ЗВУК</text>
+    <rect x="20" y="376" width="340" height="62" rx="12" fill="#18202E" stroke="#FFFFFF" stroke-opacity="0.08"/>
+    <rect x="30" y="386" width="42" height="42" rx="8" fill="#8B5CF6" fill-opacity="0.35"/>
+    <text x="84" y="404" fill="#F4F7FC" font-size="13.5" font-weight="600">Midnight City</text>
+    <text x="84" y="422" fill="#94A3B8" font-size="11.5">Spotify · 2:18 / 4:03</text>
+    <circle cx="332" cy="407" r="14" fill="#22D3EE"/>
+
+    <text x="20" y="464" fill="#CBD5E1" font-size="12.5">Гучність · Динаміки (Realtek)</text>
+    <text x="360" y="464" fill="#F4F7FC" font-size="12.5" font-weight="600" text-anchor="end">64%</text>
+    <rect x="20" y="476" width="340" height="6" rx="3" fill="#FFFFFF" fill-opacity="0.14"/>
+    <rect x="20" y="476" width="218" height="6" rx="3" fill="url(#acc)"/>
+    <circle cx="238" cy="479" r="7" fill="#F4F7FC"/>
+
+    <line x1="20" y1="510" x2="360" y2="510" stroke="#FFFFFF" stroke-opacity="0.08"/>
+    <text x="20" y="538" fill="#94A3B8" font-size="12">2 монітори · 144 Hz · Eco готово</text>
+    <text x="360" y="538" fill="#22D3EE" font-size="12" font-weight="600" text-anchor="end">Налаштування →</text>
+  </g>
+  <line x1="720" y1="76" x2="1100" y2="76" stroke="#22D3EE" stroke-opacity="0.6"/>
+  <text x="910" y="68" fill="#22D3EE" font-size="11.5" font-weight="600" text-anchor="middle">380 dp × 560 dp (Quick Panel)</text>
+</svg>

@@ -1,0 +1,105 @@
+# Yamato Desktop CI: the same checks as Build.bat / installer/build-linux.sh, on clean GitHub-hosted machines.
+# Honest levels: everything here is L1 (headless suites) or L2 (offscreen GL). Hosted runners have no GPU, no real desktop
+# shell and no session: this is NOT proof of Windows/Linux desktop integration (L4/L5 stay manual, see docs/TEST_PLAN_2.0.md).
+name: CI
+
+on:
+  push:
+    branches: [main, yamato-2.0]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    name: Windows x64 (build, test build + 6 L1 suites, installer)
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      # 0 warnings is enforced by TreatWarningsAsErrors in YamatoCore.csproj
+      - name: Build.bat (publish, test build + 6 L1 suites, Inno Setup installer if the runner has it)
+        shell: cmd
+        run: Build.bat --no-shot
+      - name: Validate this build's artifacts and run audit scenarios
+        shell: pwsh
+        run: |
+          $project = [xml](Get-Content -Raw YamatoCore.csproj)
+          $version = [version]$project.SelectSingleNode('/Project/PropertyGroup/Version').InnerText
+          $short = $version.ToString(2)
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -ne "v$version") { throw 'Release tag mismatch' }
+          if ((Get-Content "docs/RELEASE-$short.md" -First 1) -ne "# Yamato Desktop $version") { throw 'Release notes mismatch' }
+          $files = @(Get-Item YamatoCore.exe) + @(Get-ChildItem YamatoDesktop-*-Setup.exe)
+          $sums = @(Get-Content docs/SHA256SUMS.txt)
+          if ($sums.Count -ne $files.Count) { throw 'Unexpected checksum manifest' }
+          foreach ($file in $files) {
+            if ($file.Name -notin @('YamatoCore.exe', "YamatoDesktop-$short-Setup.exe")) { throw 'Unexpected filename' }
+            if ($file.VersionInfo.FileVersion.Trim() -ne "$version.0") { throw 'Binary version mismatch' }
+            $hash = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash
+            if ($sums -notcontains "$hash  $($file.Name)") { throw "Hash mismatch for $file" }
+          }
+          pwsh -File .\docs\audit-2026-12-17\Run.ps1
+          if ($LASTEXITCODE -ne 0) { throw 'Audit regression' }
+      # Hosted Windows runners have no GPU / OpenGL 3.3 driver: informational only, it does not fail the build
+      - name: L2 --shot (informational, no GPU on hosted runners)
+        shell: cmd
+        continue-on-error: true
+        run: |
+          YamatoCore.exe --shot "%RUNNER_TEMP%\shot" > "%RUNNER_TEMP%\shot.txt"
+          set RC=%ERRORLEVEL%
+          type "%RUNNER_TEMP%\shot.txt"
+          exit /b %RC%
+      - uses: actions/upload-artifact@v4
+        with:
+          name: yamato-windows-x64
+          if-no-files-found: error
+          path: |
+            YamatoCore.exe
+            YamatoDesktop-*-Setup.exe
+            docs/SHA256SUMS.txt
+
+  linux:
+    name: Linux x64 (build, test build + 6 L1 suites, L2 under Xvfb + Mesa)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      LIBGL_ALWAYS_SOFTWARE: '1'   # Mesa llvmpipe: OpenGL 3.3+ core without a GPU
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      # The libraries YamatoCore loads at run time (X11/GLX, EGL, Wayland client, gdk-pixbuf for pictures) and fonts for the atlas
+      - name: Runtime libraries for the offscreen checks
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends xvfb xauth \
+            libgl1 libglx-mesa0 libgl1-mesa-dri libegl1 libegl-mesa0 libopengl0 \
+            libx11-6 libxrandr2 libxkbcommon0 libgdk-pixbuf-2.0-0 \
+            libwayland-client0 libwayland-cursor0 libwayland-egl1 \
+            fonts-dejavu-core fonts-liberation
+      - name: build-linux.sh (publish, 6 L1 suites, L2 --shot under Xvfb)
+        run: xvfb-run -a -s "-screen 0 1920x1080x24" sh installer/build-linux.sh
+      - name: L2 --desk under Xvfb (offscreen desktop composition; in the test build)
+        run: xvfb-run -a -s "-screen 0 1920x1080x24" out/linux-x64-tests/YamatoCore --desk /tmp/yamato-desk
+      - name: L2 --sys (system telemetry, no network)
+        run: xvfb-run -a -s "-screen 0 1920x1080x24" out/linux-x64/YamatoCore --sys
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: yamato-linux-x64
+          if-no-files-found: warn
+          path: |
+            out/linux-x64/YamatoCore
+            out/SHA256SUMS-linux-x64.txt
+            /tmp/yamato-core-test
+            /tmp/yamato-desk

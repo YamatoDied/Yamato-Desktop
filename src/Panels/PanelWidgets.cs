@@ -1,0 +1,185 @@
+using System;
+using System.Collections.Generic;
+using System.Threading;
+
+namespace Yamato;
+
+/// <summary>Settings: the widget pages (cards, live previews, one widget's sizes and options, the weather city, the PC monitor).</summary>
+sealed partial class Panel
+{
+    Ui pv; Ui Pv => pv ??= new Ui(app);   // the buttons of the small previews go here: nobody clicks them
+    /// <summary>a widget drawn small, live, in the size bw x bh blocks, in the middle of x, y, w, h</summary>
+    void Mini(Widget g, float x, float y, float w, float h, int bw, int bh, uint a, uint b)
+    {
+        float wp = bw * 172 + (bw - 1) * 18, hp = bh * 172 + (bh - 1) * 18, S = MathF.Min(w / wp, h / hp), W = wp * S, H = hp * S, r = 172 * S * global::Yamato.Look.Round(C.Style);
+        float ox = c.Dx, oy = c.Dy; c.Dx += x + (w - W) / 2; c.Dy += y + (h - H) / 2;
+        if (g.Card) global::Yamato.Look.Card(c, C.Style, W, H, r, 0, false, a, b, C.Glow, C.LiteGlass);
+        var (ia, ib) = global::Yamato.Look.Ink(C.Style, a, b);
+        g.Draw(new Draw { C = c, Ui = Pv, App = app, Data = desk.Data, W = W, H = H, Bw = bw, Bh = bh, S = S, A = ia, B = ib, Style = C.Style, R = r });
+        c.Dx = ox; c.Dy = oy; c.Alpha = 1;
+    }
+    void SearchCity()
+    {
+        string q = text.Trim();
+        if (q.Length < 2) { wxCities = new(); wxErr = T("Введи принаймні 2 літери", "Type at least 2 letters"); View?.Dirty = true; return; }
+        int id = ++wxReq; wxSearching = true; wxErr = ""; wxCities = new(); bool en = C.En;
+        ThreadPool.QueueUserWorkItem(_ =>
+        {
+            var res = Wx.SearchCity(q, en, out string err);
+            if (id != wxReq) return;
+            wxCities = res; wxErr = err; wxSearching = false;
+            if (View != null) View.Dirty = true;
+            app.Animate(.2);
+        });
+        if (View != null) View.Dirty = true;
+    }
+    static (int w, int h) First(Widget g) => g.Key == "pc" ? (2, 2) : g.Sizes[0];
+    float Wid()
+    {
+        float y = 70 - scroll; var (a0, b0) = desk.Colors(app.Views[0]);
+        if (widSel != "" && Widget.Get(widSel) is Widget sw) y = WidOne(sw, y, a0, b0);
+        else
+        {
+            foreach (string l in Note.Wrap(c, T("Натисніть картку, щоб додати або прибрати віджет. На столі перетягуйте його мишкою. Щоб змінити розмір, потягніть за нижній правий кут.", "Click a card to add or remove a widget. On the desktop, drag the widget to move it or pull its bottom-right corner to resize."), 13, WW)) { c.Text(l, X0 + 2, y + 14, 13, Theme.InkSecondary, 1); y += 19; }
+            y += 10;
+            string weLbl = desk.EditMode ? T("Завершити редагування", "Finish editing") : T("Показати сітку", "Show layout grid");
+            Theme.Button(c, ui, "wedit", X0, y, Theme.ButtonWidth(c, weLbl, Ico.Pen), 38, weLbl, () => { desk.Command("edit"); View.Dirty = true; }, Ico.Pen, primary: !desk.EditMode, selected: desk.EditMode);
+            HighlightIf("wedit", y, 38); y += 46;
+            Switch("clean", T("Чистий стіл", "Clean desktop"), T("тимчасово приховує всі віджети без видалення розкладки", "temporarily hides all widgets without deleting your layout"), C.CleanDesktop, () => { desk.SetCleanDesktop(!C.CleanDesktop); View.Dirty = true; }, ref y);
+            if (app.Views.Count > 1)
+            {
+                Screens("allscr", T("Усі віджети на екрані", "All widgets on the screen"), C.Places, ref y);
+                string swap = T("Поміняти екрани місцями", "Swap the screens");
+                Theme.Button(c, ui, "wswap", X0, y, Theme.ButtonWidth(c, swap, Ico.Screen), 38, swap, () => { desk.SwapScreens(); View.Dirty = true; }, Ico.Screen);
+                HighlightIf("wswap", y, 38); y += 46;
+            }
+            y += 8;
+        }
+        int cols = 3; float w = (WW - 12 * (cols - 1)) / cols, ph = 100, ch = ph + 56;
+        for (int i = 0; i < Widget.All.Length; i++)
+        {
+            Widget g = Widget.All[i]; float x = X0 + i % cols * (w + 12), ty = y + i / cols * (ch + 12); bool on = desk.Has(g.Key), sel = g.Key == widSel;
+            Place activeP = desk.Standing(g.Key);
+            float h = ui.Button(c, "w_" + g.Key, x, ty, w, ch, () => { desk.Toggle(g.Key); View.Dirty = true; });
+            c.Rect(x, ty, w, ch, Theme.RadiusPanel, on ? Theme.AccentCyanSoft : Col.Mix(Theme.BgElevated, Theme.BgSurfaceHover, h * .4f)); if (sel) c.Line(x - 2, ty - 2, w + 4, ch + 4, Theme.RadiusPanel + 2, 2f, Theme.BorderFocus); else if (h > 0) c.Line(x, ty, w, ch, Theme.RadiusPanel, 1.2f, Col.A(Theme.BorderHairline, .6f + h));
+            var sz = First(g); Mini(g, x + 10, ty + 10, w - 42, ph - 4, sz.w, sz.h, a0, b0);
+            c.Text(C.En ? g.En : g.Ua, x + 16, ty + ph + 24, 14.5f, Theme.InkPrimary, 2, 0, w - 64);
+            string stTxt = !on ? T("додати", "add") : activeP?.Stk != null ? T("у стопці", "stacked") : $"{activeP?.W ?? sz.w}×{activeP?.H ?? sz.h} · " + (activeP != null && desk.OnAll(activeP) ? app.Views.Count == 2 ? T("обидва екрани", "both screens") : T("усі екрани", "all screens") : T("на столі", "on desktop"));
+            c.Text(stTxt, x + 16, ty + ph + 44, 12, on ? Theme.AccentCyan : Theme.InkSecondary, on ? 2 : 1, 0, w - 64);
+            c.Dot(x + w - 28, ty + ph + 26, 13, on ? Theme.AccentCyan : Theme.BgSurfacePressed); c.Icon(on ? Ico.Check : Ico.Plus, x + w - 36, ty + ph + 18, 16, on ? Theme.InkOnAccent : Theme.InkPrimary);
+            float hs = ui.Button(c, "wset_" + g.Key, x + w - 34, ty + 8, 26, 26, () => { widgetTarget = null; widSel = g.Key; scroll = scrollTo = 0; View.Dirty = true; });
+            c.Dot(x + w - 21, ty + 21, 13, sel ? Theme.AccentCyan : Col.A(Col.White, hs > 0 ? .13f : .055f));
+            c.Icon(Ico.Gear, x + w - 28, ty + 14, 14, sel ? Theme.InkOnAccent : Theme.InkPrimary);
+        }
+        y += (Widget.All.Length + cols - 1) / cols * (ch + 12) + 4;
+        return y;
+    }
+    /// <summary>one screen, another one, or each of them</summary>
+    void Screens(string id, string name, List<Place> what, ref float y)
+    {
+        int at = desk.ScreenOf(what); var l = new (string, bool, Action)[app.Views.Count + 1];
+        for (int i = 0; i < l.Length; i++) { View to = i < app.Views.Count ? app.Views[i] : null; l[i] = (desk.ScreenName(i), at == i, () => { desk.ShowOn(what, to); if (widgetTarget != null && !C.Places.Contains(widgetTarget)) widgetTarget = null; View.Dirty = true; }); }
+        Pick(id, name, l, ref y);
+    }
+    /// <summary>the widget picked on the desktop: big preview, its sizes, what it can do</summary>
+    float WidOne(Widget g, float y, uint a0, uint b0)
+    {
+        Place p = widgetTarget != null && C.Places.Contains(widgetTarget) && widgetTarget.Holds(g.Key)
+            ? widgetTarget : desk.Standing(g.Key);
+        const float bh = 192; string key = g.Key; void S() { app.Save(); View.Dirty = true; }
+        c.Rect(X0, y, WW, bh, Theme.RadiusWidget, Theme.BgElevated); c.Line(X0, y, WW, bh, Theme.RadiusWidget, 1.2f, Theme.BorderFocus);
+        var sz = p != null && p.Stk == null ? (p.W, p.H) : First(g); Mini(g, X0 + 14, y + 14, 220, bh - 28, sz.Item1, sz.Item2, a0, b0);
+        float x = X0 + 254, ty = y + 34; c.Text(C.En ? g.En : g.Ua, x, ty, 19, Theme.InkPrimary, 2, 0, WW - 300);
+        float q = ui.Button(c, "wclose", X0 + WW - 46, y + 12, 34, 34, () => { widgetTarget = null; widSel = ""; View.Dirty = true; }); c.Dot(X0 + WW - 29, y + 29, 17, Col.Mix(Theme.BgSurfaceSubtle, Theme.BgSurfaceHover, q)); c.Icon(Ico.Close, X0 + WW - 38, y + 20, 18, Theme.InkPrimary);
+        string note = key switch
+        {
+            "now" => T("Колір картки береться з обкладинки. Клік по обкладинці відкриває програму, що грає.", "The card takes the colours of the cover. A click on the cover opens the program that plays."),
+            "wx" => T("Клік по віджету: 12 годин і тиждень. Місто вибирається вручну нижче.", "A click on it: 12 hours and the week. Choose the city manually below."),
+            "pc" => T("Натисни на віджет для повної панелі (ядра, VRAM, диск, мережа, топ-процеси). Доступні розміри 1×1..4×2.", "Click the widget on desktop for full dashboard (cores, VRAM, disk IO, network, top processes)."),
+            "bat" => T("Клік: усі пристрої з рівнем заряду.", "A click: every device with its level."),
+            "cal" => T("Клік: місяць і найближчі нагадування.", "A click: the month and the next reminders."),
+            "act" => T("Клік: години дня й до восьми програм. Рахується лише на цьому ПК.", "A click: the hours of the day and up to eight programs. Counted on this PC only."),
+            "clock" => T("Вигляд годинника вибирається на сторінці «Годинник».", "The look of the clock is picked on the page Clock."),
+            _ => p != null ? T("Правий клік по віджету: редагувати стіл, розмір, стопка, прибрати.", "Right click on the widget: edit desktop, size, stack, remove.") : T("Цього віджета ще немає на столі.", "This widget is not on the desktop yet."),
+        };
+        ty += 12; foreach (string l in Note.Wrap(c, note, 12.5f, WW - 274)) { ty += 18; c.Text(l, x, ty, 12.5f, Theme.InkSecondary, 1); if (ty > y + 86) break; }
+        float cx = x, cy = y + 104, maxCx = X0 + WW - 14;
+        void AddChip(string cid, string txt, string ico, bool onChip, Action f)
+        {
+            float est = c.Measure(txt, 13, 2) + (ico != null ? 44 : 28);
+            if (cx > x && cx + est > maxCx) { cx = x; cy += 34; }
+            cx += Chip(cid, txt, ico, cx, cy, onChip, f) + 8;
+        }
+        if (p != null && !p.Pinned && p.Stk == null && g.Sizes.Length > 1) foreach (var s in g.Sizes) { int sw = s.w, sh = s.h; AddChip("wsz" + sw + sh, sw + "×" + sh, null, p.W == sw && p.H == sh, () => { desk.ResizeCopies(p, sw, sh); S(); }); }
+        if (key == "wx") { AddChip("wxc", "°C", null, !C.WF, () => { C.WF = false; S(); }); AddChip("wxf", "°F", null, C.WF, () => { C.WF = true; S(); }); }
+        if (key is "clock" or "face") AddChip("wclk", T("Вигляд годинника", "Clock look"), Ico.Clock, false, () => Go("clock"));
+        if (p != null) AddChip("wrm", T("Прибрати", "Remove"), Ico.Trash, false, () => { desk.Remove(p, everywhere: true); widgetTarget = null; widSel = ""; S(); });
+        else AddChip("wad", T("Поставити на стіл", "Put on the desktop"), Ico.Plus, false, () => { desk.Toggle(key); S(); });
+        y += bh + 18;
+        if (p != null)
+        {
+            Switch("pinwidget", T("Закріпити позицію", "Lock position"),
+                T("Блокує переміщення й зміну розміру", "Prevent moving and resizing"),
+                p.Pinned, () => { bool pin = !p.Pinned; foreach (Place o in desk.Copies(p)) o.Pinned = pin; S(); }, ref y);
+            Slide("opacity", T("Непрозорість", "Opacity"), (p.Opacity - 30) / 70f, p.Opacity + "%", f => { foreach (Place o in desk.Copies(p)) o.Opacity = 30 + (int)(70 * f); }, ref y);
+            if (app.Views.Count > 1 && !p.Pinned) Screens("scr", T("Екран", "Screen"), new List<Place> { p }, ref y);
+        }
+        if (key == "wx")
+        {
+            Head(T("Місто для погоди", "Weather location"), ref y);
+            string curLoc = !double.IsNaN(C.WLat) && C.WCity != "" ? C.WCity : C.IpGeoConsent ? T("Автовизначення за IP", "Auto-locate by IP") : T("Місто не вибрано", "No city selected");
+            c.Rect(X0, y, WW, 44, Theme.RadiusRow, Theme.BgSurfaceSubtle);
+            c.Icon(Ico.Search, X0 + 14, y + 13, 18, Theme.AccentCyan);
+            c.Text(curLoc, X0 + 42, y + 27, Theme.TypeBodyStrong.Size, Theme.InkPrimary, Theme.TypeBodyStrong.Weight, 0, WW - 180);
+            if (!double.IsNaN(C.WLat) || C.WCity != "")
+            {
+                float rw = c.Measure(T("Скинути", "Clear"), 13, 2) + 28;
+                Chip("wxclr", T("Скинути", "Clear"), null, X0 + WW - rw - 8, y + 6, false, () => { C.WCity = ""; C.WLat = C.WLon = double.NaN; desk.Data.Wx = null; S(); desk.Data.WxAgain(); });
+            }
+            y += 52;
+            FieldAt(X0, y, WW - 118, 46, T("Введи місто, наприклад Львів чи Kyiv", "Type a city, e.g. Lviv or London"));
+            Theme.Button(c, ui, "wxgo", X0 + WW - 110, y, 110, 46, T("Пошук", "Search"), SearchCity, Ico.Search, primary: true);
+            y += 54;
+            if (wxSearching) { c.Text(T("Шукаю місто…", "Searching cities…"), X0 + 4, y + 18, Theme.TypeCaption.Size, Theme.InkSecondary, 1); y += 30; }
+            else if (!string.IsNullOrEmpty(wxErr)) { c.Text(T("Помилка пошуку: ", "Search failed: ") + wxErr, X0 + 4, y + 18, Theme.TypeCaption.Size, Theme.StatusError, 1, 0, WW - 8); y += 30; }
+            var foundCities = wxCities;
+            for (int ci = 0; ci < foundCities.Count && ci < 5; ci++)
+            {
+                GeoCity gc = foundCities[ci];
+                string coords = string.Format(System.Globalization.CultureInfo.InvariantCulture, "{0:0.00}, {1:0.00}", gc.Lat, gc.Lon);
+                Theme.Row(c, ui, "wxcity" + ci, X0, y, WW, 44, gc.Label, null, Ico.Plus, () =>
+                {
+                    C.WCity = gc.Name; C.WLat = gc.Lat; C.WLon = gc.Lon;
+                    wxCities = new(); text = ""; caret = 0; wxErr = "";
+                    S(); desk.Data.WxAgain();
+                }, rightText: coords);
+                y += 48;
+            }
+            Switch("wxip", T("Автовизначення за IP", "Auto-locate by IP"), T("вимкнено за замовчуванням; використовується лише коли місто не вибрано", "off by default; used only when no city is chosen"), C.IpGeoConsent, () => { C.IpGeoConsent = !C.IpGeoConsent; S(); desk.Data.WxAgain(); }, ref y);
+            y += 6;
+        }
+        else if (key == "pc")
+        {
+            Head(T("Деталізація моніторингу ПК", "PC Monitoring Detail"), ref y);
+            Pick("pcdet", T("Рівень деталей", "Detail level"), new (string, bool, Action)[]
+            {
+                (T("Простий", "Simple"), C.PcDetail == 0, () => { C.PcDetail = 0; S(); }),
+                (T("Детальний", "Detailed"), C.PcDetail == 1, () => { C.PcDetail = 1; S(); }),
+                (T("Експерт", "Expert"), C.PcDetail == 2, () => { C.PcDetail = 2; S(); }),
+            }, ref y);
+            string about = C.PcDetail == 0 ? T("Лише навантаження, великими цифрами.", "Only the load, in big numbers.")
+                : C.PcDetail == 1 ? T("Навантаження, температура й диск. Від 2×2 ще частота, пам’ять і мережа.", "Load, temperatures and the disk. From 2×2 also clock speed, memory and network.")
+                : T("Усі цифри: частота, пам’ять, диск, мережа. Від 2×2 ще ядра й найактивніші програми.", "All the numbers: clock speed, memory, disk, network. From 2×2 also cores and the busiest programs.");
+            c.Text(about, X0 + 4, y + 10, 12.5f, Theme.InkSecondary, 1, 0, WW - 8); y += 28;
+            if (C.PcDetail > 0)   // the simple level has none of these
+            {
+                Switch("pccores", T("Навантаження по ядрах / потоках CPU", "Per-core CPU load bars"), T("від 3×2, а в рівні «Експерт» від 2×2", "from 3×2, at the level Expert from 2×2"), C.PcShowCores, () => { C.PcShowCores = !C.PcShowCores; S(); }, ref y);
+                Switch("pcvram", T("Відеопам’ять (VRAM)", "GPU memory (VRAM)"), T("від 2×2, а в рівні «Експерт» від 2×1", "from 2×2, at the level Expert from 2×1"), C.PcShowVram, () => { C.PcShowVram = !C.PcShowVram; S(); }, ref y);
+                Switch("pcdisk", T("Читання / запис диска (МБ/с)", "Disk Read / Write speed (MB/s)"), T("від 2×2, а в рівні «Експерт» від 2×1; інакше видно зайняте місце", "from 2×2, at the level Expert from 2×1; otherwise the used space is shown"), C.PcShowDiskIo, () => { C.PcShowDiskIo = !C.PcShowDiskIo; S(); }, ref y);
+                Switch("pcnet", T("Мережа (↓ завантаження / ↑ віддача)", "Network throughput (↓ / ↑)"), T("від 2×2, а в рівні «Експерт» від 2×1", "from 2×2, at the level Expert from 2×1"), C.PcShowNet, () => { C.PcShowNet = !C.PcShowNet; S(); }, ref y);
+                Switch("pcprocs", T("Топ-5 процесів за CPU / RAM", "Top 5 processes by CPU / RAM"), T("у віджеті 4×2, у рівні «Експерт» від 2×2 і в деталях за кліком", "in the 4×2 widget, at the level Expert from 2×2, and in the details on a click"), C.PcShowProcs, () => { C.PcShowProcs = !C.PcShowProcs; S(); }, ref y);
+            }
+        }
+        return y;
+    }
+}

@@ -1,106 +1,180 @@
-# Yamato Desktop
+# Yamato Desktop 2.4
+
+**New in 2.4.** Paste a YouTube link or find a video in Settings, Wallpapers: it plays without sound, over and over, behind your icons. The new search opens programs, windows, projects, files and settings. Every widget can stand on one screen, the other one, or both. [What is new](docs/RELEASE-2.4.md).
+
+**History and ranking.** System settings expose separate switches for file search, activity and app ranking, plus history removal. Ranking is off by default. If enabled, path hashes, counts and last launch times are retained for 30 days. The activity widget tracks app names for a day. The file index stays in memory.
 
 <div align="center">
 
-**A living desktop for Windows 10 / 11 (and Linux, beta): animated wallpapers, glassy widgets, a media hub and notes, right under your desktop icons.**
+**A native interactive desktop for Windows 10 / 11: GPU wallpapers, glassy widgets and a keyboard-first Command Center under your desktop icons — one native program, not a web page.**
 
-[![Release](https://img.shields.io/github/v/release/YamatoDied/Yamato-Desktop?style=for-the-badge&label=release)](https://github.com/YamatoDied/Yamato-Desktop/releases/latest)
-[![Platform](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6.svg?style=for-the-badge&logo=windows)](https://github.com/YamatoDied/Yamato-Desktop/releases/latest)
-[![Size](https://img.shields.io/badge/installer-~3%20MB-8a5cf6.svg?style=for-the-badge)](https://github.com/YamatoDied/Yamato-Desktop/releases/latest)
+[![Version](https://img.shields.io/badge/version-2.4.0-22D3EE.svg?style=for-the-badge)](docs/RELEASE-2.4.md)
+[![Platform](https://img.shields.io/badge/Windows-10%20%7C%2011%20x64-0078D6.svg?style=for-the-badge&logo=windows)](docs/RELEASE-2.4.md)
+[![Runtime](https://img.shields.io/badge/.NET%2010-OpenGL%203.3%20%2B%20DXGI-8B5CF6.svg?style=for-the-badge)](YamatoCore.csproj)
 [![License](https://img.shields.io/badge/license-GPL--3.0-2ea44f.svg?style=for-the-badge)](LICENSE)
-[![Donate](https://img.shields.io/badge/support-donatik-ff7eb6.svg?style=for-the-badge)](https://yamatodied.donatik.ua)
 
-[**Download**](https://github.com/YamatoDied/Yamato-Desktop/releases/latest) • [Features](#features) • [Install](#install) • [Linux](#linux-beta) • [Privacy](#privacy) • [Українською](README.uk.md)
+[**Release Notes (2.4)**](docs/RELEASE-2.4.md) • [Folder Layout](#folder-layout) • [Features](#features) • [Performance](#performance) • [Build & Install](#build-from-source) • [Українською](README.uk.md)
 
 </div>
-
-![Yamato Desktop: aurora wallpaper with snow piling up on the widgets](docs/screenshot-snow.jpg)
 
 ---
 
-## What it is
+<div align="center">
 
-Yamato Desktop puts an interactive page **under your desktop icons** (the same layer Windows uses for the wallpaper). Your icons stay where they are, and behind them you get live wallpapers and widgets you can actually click.
+| Any YouTube video as the wallpaper | A search for everything |
+|---|---|
+| ![Yamato Desktop with a YouTube video behind the clock and the PC monitor](docs/images-2.4/youtube.jpg) | ![The search with programs and open windows](docs/images-2.4/search.jpg) |
+| ![Preset with a torii at sunset, a dial and a calendar](docs/images-2.4/kyoto.jpg) | ![Preset with a black hole and the big PC monitor](docs/images-2.4/monitor.jpg) |
 
-It is a small native host written in C# (.NET Framework, already part of Windows) plus a WebView2 page. No Electron, no heavy runtime: the installer is about 3 MB.
+<sub>Video in the first picture: Big Buck Bunny, © Blender Foundation, CC BY 3.0. Names and numbers in the others are made up.</sub>
+
+</div>
+
+---
+
+## What Yamato Desktop 2.4 Is
+
+Yamato Desktop renders live GPU wallpapers and interactive desktop widgets **behind your Windows desktop icons** (`Progman` / `WorkerW` via `OpenGL 3.3` + `DXGI` / DirectComposition), alongside an independent **Command Center** (`Quick Panel` and `Command Palette`).
+
+Open **Presets** in the sidebar, preview a card, browse with ← → and select Apply preset. Return to an earlier layout through My desktops. [Presets and clocks](docs/RELEASE-2.3.md) · [Power saver and automation](docs/RELEASE-2.2.md) · [Validation](docs/validation-2.3/README.md).
+
+Version **2.1** introduced the **Yamato Horizon** composition (a large clock anchored bottom-left, a structural widget rail top-right), a reworked Quick Panel and Command Palette, and real previews of your own photos and videos in Settings.
+
+Unlike Yamato 1.x (`.NET Framework` + WebView2/Edge host), the native core runs as a single self-contained binary **`YamatoCore.exe`** (~12 MB). No Edge, Chrome, Electron or system .NET installation is needed. Only a YouTube wallpaper uses the WebView2 that is part of Windows 11; nothing of it is loaded until you choose a video.
+
+---
+
+## Folder Layout
+
+```text
+YamatoDesktop/
+├── src/                  Native .NET 10 C# core grouped by domain:
+│   ├── Core/             Entry point, config v8, profiles, diagnostics, test runner
+│   ├── Engine/           OpenGL 3.3, Canvas, Font, Media decoder, GPU shaders (Scene.cs)
+│   ├── Desktop/          Grid canvas, Edit Mode, Smart Stacks, Yamato Graphite Theme
+│   ├── Widgets/          14 widgets (including Pro PC monitoring & Open-Meteo weather)
+│   ├── Panels/           1-min Onboarding, Settings UI, Quick Panel & Command Palette
+│   ├── System/           Background telemetry, app usage, file search, platform contract
+│   ├── Platform.Windows/ Win32 / DXGI / DirectComposition / IUIAutomation / PDH / SMTC
+│   └── Platform.Linux/   Unix, X11/GLX, Wayland/EGL, /proc/MPRIS/UPower readers
+├── wallpapers/           All 50 built-in GLSL scenes + shared shader headers
+├── installer/            Windows Inno Setup 6 script, icons & Linux build/install scripts
+├── docs/                 Status, benchmarks, test plan, release notes & docs/specs/
+├── YamatoCore.exe        Ready-to-run native binary (built by Build.bat)
+├── YamatoDesktop-2.4-Setup.exe  Windows installer (built by Build.bat)
+├── YamatoCore.csproj     Single native .NET 10 project
+└── Build.bat             Canonical build, test & installer script
+```
+
+---
 
 ## Features
 
-**Wallpapers**
-- 216 built-in live wallpapers and 48 colour palettes; only a handful redraw every frame, the rest are almost free for your GPU
-- Your own photo, GIF or video as the wallpaper
-- **Wallpaper Engine wallpapers**: finds your Steam library (video and web wallpapers work, with their settings and audio spectrum)
-- **YouTube video as a wallpaper**: paste a link, pick the quality
-- Snow on the desktop, with drifts that pile up on top of the widgets
+### Living Desktop & Wallpapers Folder
+- **50 live scenes** in the [GLSL collection](wallpapers/). Browse nature, city, space and design, filter by colour or build a favourites list.
+- **Simple user `wallpapers/` folder (`%LOCALAPPDATA%\YamatoDesktop\wallpapers\` or portable `wallpapers\` next to `YamatoCore.exe`):** drop any `.png`, `.jpg`, `.webp`, `.bmp`, `.mp4`, `.mkv`, `.webm`, `.mov`, or custom `.glsl` file and click **Refresh** in *Settings → Wallpapers*, or pick via browser dialog (`Fill`, `Fit`, `Stretch` via Media Foundation / WIC)
+- **YouTube video as the wallpaper:** *Settings → Wallpapers → Find a video* or *Paste a link*, or type `youtube rain` in the search. The official embedded player runs without sound; the video is not saved to disk, so an advertisement can appear.
+- **WASAPI speaker audio reaction & spectrum visualizer (`Viz`)** — reacts to system audio output only (never microphone)
 
-**Widgets**
-- Digital and analog clocks (28 + 12 designs), date, year progress
-- Notes with formatting, tasks with repeats, timer, calculator, weather, battery (incl. Bluetooth devices and phones over USB), CPU / GPU / RAM / disk
-- **Media hub**: what is playing on Windows (Spotify, YouTube, any app) with cover art and controls, plus your own playlists
-- **Widget workshop**: build your own widgets from blocks or code, with templates; imported widgets start with no permissions
+### Widgets, Pro PC Telemetry & `Yamato Graphite`
+- **Yamato Graphite** design system (`#0D1118` / `#10151F`, `#22D3EE` / `#8B5CF6` cyan/violet accents, **`Lite Glass`** without GPU blur for laptops/iGPUs, `Reduced Motion`) with a monospace voice for telemetry and keycaps (`Cascadia Mono` / `Consolas`). The web version's iOS / Pixel / Nothing styles are retired in 2.1 (config v6; `core.backup-v5.json` is kept before the migration)
+- **15 presets** with distinct layouts for work, quiet time and games. Choose one of 18 faces, adjust the size, position and time format in Clock.
+- **14 widgets** support direct dragging. Click Resize to cycle sizes or drag the bottom-right corner for a preview. Locked widgets stay in place. With two or more screens, the screen icon above a widget moves it to the next one, and a right click can put it on all of them. `F2` or `Ctrl+Alt+E` shows the grid and resize handles.
+- **Undo** reverts the last change. **Save** keeps the change and closes the bar. Automatic saving remains enabled.
+- **Power saver → Built-in display · 60 Hz** on Windows. Selected by default on compatible laptops. Press Enable to lower the refresh rate at the current resolution. Restore brings back the previous rate unless it changed manually. Wallpaper and game FPS limits are independent.
+- **Pro PC Monitor (`Pc`, zero-admin telemetry)**: 5 responsive sizes (`1×1`..`4×2`) + `520×480` Peek dashboard powered directly by native Windows APIs (`NtQuerySystemInformation`, `CallNtPowerInformation`, `GetPerformanceInfo`, DXGI VRAM, PDH GPU 3D/Video/Copy & PhysicalDisk I/O, `NetworkInterface`, `DriveInfo`) — showing per-core CPU bars & MHz, 60-sample rolling sparklines, VRAM/engines, Disk R/W MB/s & drives, Network ↓/↑ MB/s, and Top-5 CPU/RAM processes
 
-**Comfort**
-- Quick start on first launch: a few questions and a ready layout
-- "Lost?" button: search every setting in plain words
-- Multi-monitor support, per-monitor pause, automatic pause under full-screen apps and games
-- Ukrainian and English interface
-- Optional AI assistant (local Ollama, or your own Gemini / Groq / OpenAI key)
+### Independent Command Center
+- **Command Palette (`Ctrl+Alt+Y`, `620×480 dp`)**: *All / Commands / Apps / Files* tabs, search apps, open windows, projects, files, settings and quick actions, also typed in the wrong keyboard layout or by first letters (`vsc`), `Ctrl+Enter` for a terminal in a project or the folder of a file, web search as the last row, `=` calculator (`+`, `-`, `*`, `/`, `%`, `^`), `+` quick task, clipboard paste (`Ctrl+V`), conflict detection and `Alt+Space` as a choice in Controls. Tasks, reminders and the note open from here
+- **Quick Panel** (`400×590 dp`, system tray click or customizable hotkey): live header, 5-slot profile rail (`AutoHold`), desktop actions, PC state, glass quality, active SMTC media card, master volume & audio output device picker
+- **Contextual Profiles**: automatic switching by fullscreen game or active `.exe` with 3 s / 12 s anti-flicker guard, `AutoHold` lock, profile duplication, and switch history log
 
-![Clock, notes, media player, progress and system widgets on a live aurora wallpaper](docs/screenshot-aurora.jpg)
+### 1-Minute Onboarding, Settings & Recovery
+- **Settings** lets you search presets by name, preview them before applying and keep your versions in My desktops. Open Wallpapers → Adjust wallpaper for rotation and dimming.
+- **2-step Onboarding**: instant top `UA | EN` toggle + 4 visual 1-click presets on Step 1; 4 live shader previews + custom file / `wallpapers/` folder + 8 localized quick cities + weather search (`IpGeoConsent = false`) + Autostart & `Lite Glass` on Step 2
+- **Reliability**: `Safe Mode` (`--safe` or automatic after ≥ 2 startup crashes via `boot.lock`), `--guard` Windows Shell cleanup, automatic pause on OS Sleep / Lock (`Win+L`), DXGI device-lost recovery, and privacy-safe diagnostic export
 
-## Install
+---
 
-1. Download **`YamatoDesktop-Release-1.4-Setup.exe`** from the [latest release](https://github.com/YamatoDied/Yamato-Desktop/releases/latest) and run it. No admin rights needed.
-2. Or download **`YD_Release_1.4.zip`**, unzip it anywhere and double-click **`Build.bat`**: Windows' own compiler builds the exe in a few seconds.
+## Privacy and Windows Shell Safety
 
-Updates arrive inside the app (Edit → Layout → Update); every update is checked with SHA-256 before it is installed.
+Yamato leaves standard Windows behaviour intact:
+- **Standard Windows Taskbar** and desktop icons remain visible (Dock and Top Bar have been removed cleanly).
+- **`Win` key** opens standard Windows Start (`WinKeyOptIn = false` by default).
+- **`Alt+Space`** is untouched by default (`AltSpaceOptIn = false`; default Command Palette hotkey is `Ctrl+Alt+Y`).
+- **IP geolocation is disabled by default** (`IpGeoConsent = false`) — Weather uses manual city search/selection unless you opt in.
+- **Zero hotkey hooks in fullscreen apps/games** (`FullInFront()` bypass + automatic 30 FPS cap on background monitors).
+- **Diagnostics without PII**: Crash and system reports redact user/machine paths and exclude notes, tasks, reminders, weather city, media paths, and pinned apps.
 
-**Requirements:** Windows 10 (1903+) or 11, Microsoft Edge WebView2 (preinstalled on Windows 11), .NET Framework 4 (part of Windows).
+The "Search Google" row hands your text to the browser only when you choose it. Manual update checks and downloads contact GitHub Releases. Other network requests occur when you use Weather city search/forecast (`geocoding-api.open-meteo.com`, `api.open-meteo.com`) choose a YouTube video (`youtube.com`, `youtube-nocookie.com` and the Google addresses they use; cookies stay in `%LOCALAPPDATA%\YamatoDesktop\web`), or explicitly opt into IP location (`ipwho.is`, falling back to `ipapi.co`). The `--sys` diagnostic never locates by IP and touches the network only with `--net` (a forecast for a fixed city).
 
-**Hotkeys:** `Ctrl + Alt + E` edit mode · `Ctrl + Alt + A` AI assistant · `Ctrl + Z` undo · `Shift + drag` snap to grid.
+---
 
-## Linux (beta, testers wanted)
+## Performance
 
-The same page runs on Linux with a small Python host and a Qt6 WebEngine window that sits under your other windows. The host supports media (MPRIS), audio spectrum (PipeWire / PulseAudio), battery (UPower), global hotkeys, Wallpaper Engine import and YouTube wallpapers.
+Offscreen OpenGL 3.3 benchmark (`YamatoCore.exe --bench`, full numbers and hardware profiles in [docs/PERFORMANCE_REPORT_2.0.md](docs/PERFORMANCE_REPORT_2.0.md)). The table was measured on 2.0; 2.1 averages **1.15 ms** (`Full`) / **0.99 ms** (`Lite`) per 1080p frame on the RTX 3050, Iris Xe not yet re-measured:
 
-**Honest status:** the host has automated tests (including a real X11 session in Xvfb), but the app has **not been tried on a real Linux desktop yet**. If you run it, please [open an issue](https://github.com/YamatoDied/Yamato-Desktop/issues) with your distro, desktop (KDE / GNOME / ...) and what worked or broke: it helps a lot.
+| Scenario | Iris Xe (`Full` / `Lite`) | RTX 3050 Laptop (`Full` / `Lite`) |
+|---|---:|---:|
+| Clean desktop (1080p, clock) | 15.10 / 14.32 ms | **0.97 / 0.77 ms** |
+| Typical desktop (1080p, 5 widgets) | 13.80 / 4.94 ms | **1.06 / 0.87 ms** |
+| Control Center (QuickPanel + desktop) | 11.04 / 5.43 ms | **1.34 / 1.34 ms** |
+| Dual monitor (1080p@60 + 1080p@144) | 17.47 / 9.02 ms | **1.53 / 1.34 ms** |
+| 4K HiDPI (3840×2160 @ 200% DPI) | 18.68 / 8.70 ms | **1.48 / 1.26 ms** |
+| 400-frame stability soak (`f200→f400`, `glErr 0`) | `-3 / -3` MB (h0) | **`-11 / -1` MB (`h0`)** |
 
-```bash
-# unzip YD_Release_1.4.zip, then:
-bash linux/install.sh      # detects Arch/Manjaro, Debian/Ubuntu/Mint, Fedora, openSUSE
-linux/yamato-desktop       # or "Yamato Desktop" in your app menu
-```
+When windows cover a monitor or Windows enters Sleep / Lock, Yamato suspends rendering and background polling cleanly (`0 FPS`).
 
-It was written with **KDE Plasma (X11 / XWayland)** in mind; GNOME, XFCE and Cinnamon should work too. If the window does not start, `linux/yamato-desktop --diag` prints what is missing, and `--browser` runs it in Firefox / Chromium instead. Details: [`linux/README-LINUX.md`](linux/README-LINUX.md) (Ukrainian).
+---
 
-## Privacy
+## Build from Source
 
-Nothing is sent anywhere unless you turn the matching feature on, and the first screen lists every address the app may contact:
-GitHub (updates; yt-dlp and FFmpeg for YouTube wallpapers), YouTube / Spotify / SoundCloud (titles and covers in the media hub), Open-Meteo and ipapi.co (weather), dl.google.com (Android platform-tools, only for phone battery over USB).
-
-The local web server listens on `127.0.0.1` only and rejects requests from web pages. Third-party web wallpapers run in an isolated frame with no access to the app.
-
-## Build from source
+**Prerequisites (Windows x64):** [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) (plus optional [Inno Setup 6](https://jrsoftware.org/isinfo.php) to compile the installer).
 
 ```cmd
-Build.bat          :: builds YamatoDesktop.exe and starts it
-Build.bat setup    :: also builds the installer (Inno Setup 6)
+:: Build YamatoCore.exe + YamatoDesktop-2.4-Setup.exe right in root + run all L1/L2 tests:
+Build.bat
+
+:: Build YamatoCore.exe only (skip installer / tests):
+Build.bat --skip-tests --no-setup
 ```
 
-No Visual Studio needed. Developer notes are in [`DEV-NOTES.md`](DEV-NOTES.md) (Ukrainian), version rules in [`extras/VERSIONING.md`](extras/VERSIONING.md).
+Build outputs are written directly to the root folder (`YamatoDesktop\`):
+- `YamatoCore.exe` (self-contained single-file Windows x64 executable)
+- `YamatoDesktop-2.4-Setup.exe` (when Inno Setup 6 is installed)
+- `docs\SHA256SUMS.txt` (SHA-256 checksums in `sha256sum -c` format)
 
-## License and how it was made
+The version lives in one place, `<Version>` in [YamatoCore.csproj](YamatoCore.csproj) (plus `assemblyIdentity` in `app.manifest`); the installer and `build-linux.sh` read it from there.
 
-Free and open source under the [GNU GPL v3.0](LICENSE): you can use, study, change and share it, and anything built from this code must stay open under the same license.
+CLI diagnostic flags: `--safe`, `--sys [--net]`, `--shot <dir>`, `--bench <dir> [--lite]`, `--update-check` (one request to GitHub Releases).
+The self-test suites (`--text`, `--test-config`, `--test-desk`, `--test-shell`, `--test-panel`, `--test-rel`) and `--desk <dir> [--lite]` are only in the **test build** that `Build.bat` makes in `%TEMP%\YamatoDesktop\publish-tests` (`-p:YamatoTests=true`); the `YamatoCore.exe` people install does not carry them.
+CI: [.github/workflows/ci.yml](.github/workflows/ci.yml) runs the same checks on Windows and on Ubuntu (Xvfb + Mesa). Release steps: [docs/RELEASE_CHECKLIST.md](docs/RELEASE_CHECKLIST.md).
 
-Made by **YamatoDied**. Honest disclosure: the code was written with AI assistance (AI vibe-coded); the idea, design, testing and direction are mine.
+---
 
-## Feedback and support
+## Linux Status (Stage 9 — Cross-Compiled & L1 Verified; Live Linux L4 Pending)
 
-Found a bug or have an idea? [Open an issue](https://github.com/YamatoDied/Yamato-Desktop/issues). Tested so far on a small number of PCs, so reports from other setups help a lot.
+- **Hardened & tested offline:** `X11.cs` (`MonitorSig`, `FullFront()`, `Xft.dpi` / `GDK_SCALE`, `Dispose`), `Wayland.cs` (`MonitorSig`, EGL/xkb cleanup), `Unix.cs` (`Tab`/`PgUp`/`PgDn`/UTF-32 keymap, IPC socket & escaped XDG autostart), `LinuxSys.cs`, and honest Linux feature disclosures in `Controls` / `Onboarding`.
+- **Packaging & scripts:** `installer/build-linux.sh`, `installer/install-linux.sh`, and `installer/uninstall-linux.sh` produce/install single-file Linux staging artifacts (and optional AppImage) into `out/`.
+- **Verified offline (no WSL/Docker on this Windows build host):** `.NET 10` `linux-x64` self-contained single-file ELF compiles and publishes with `0` errors (`17 619 246 B`), and Linux logic tests pass `--text` (**17/17 OK**, part of **84/84** L1 checks). **Live X11/Wayland desktop (L4) testing is pending on a real Linux machine/VM.**
 
-Yamato Desktop is free. If you like it, you can support the author here: **[yamatodied.donatik.ua](https://yamatodied.donatik.ua)** (the same link is in the app, Edit → About).
+See [docs/LINUX_COMPATIBILITY_2.0.md](docs/LINUX_COMPATIBILITY_2.0.md) for the compositor compatibility matrix, dependencies, and real Linux verification steps.
 
-<div align="center">
-Made in Ukraine by YamatoDied
-</div>
+---
+
+## Project Documentation
+
+- [docs/RELEASE-2.4.md](docs/RELEASE-2.4.md) — Release notes for 2.4
+- [docs/RELEASE-2.1.md](docs/RELEASE-2.1.md) — Release notes for 2.1
+- [docs/RELEASE-2.0.md](docs/RELEASE-2.0.md) — Release notes for 2.0 RC1, verified L0–L5 checks
+- [docs/FEATURE_STATUS_2.0.md](docs/FEATURE_STATUS_2.0.md) — Feature verification matrix
+- [docs/PERFORMANCE_REPORT_2.0.md](docs/PERFORMANCE_REPORT_2.0.md) — Full Iris Xe & RTX 3050 benchmark tables
+- [docs/LINUX_COMPATIBILITY_2.0.md](docs/LINUX_COMPATIBILITY_2.0.md) — Linux compositor matrix, dependencies & verification guide
+- [docs/TEST_PLAN_2.0.md](docs/TEST_PLAN_2.0.md) — Automated L0–L3 tests & manual L4/L5 checklist
+- [docs/KNOWN_ISSUES_2.0.md](docs/KNOWN_ISSUES_2.0.md) — Honest limitations & open hardware checks
+- [docs/specs/](docs/specs/) — Architectural & design specifications (Stage 0–2)
+- Legacy 1.x web-host (`app/`, `YamatoHost.cs`, `YamatoDesktop.exe`) has been **completely removed**. Installing over 1.4/1.5 upgrades cleanly while migrating `state.json` → `core.json` in `%LOCALAPPDATA%\YamatoDesktop`.
+
+## License
+
+Free and open source under the [GNU GPL v3.0](LICENSE). Created by **YamatoDied**.

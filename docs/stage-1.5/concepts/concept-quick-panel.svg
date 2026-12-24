@@ -1,0 +1,150 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 620 700" width="620" height="700" font-family="Segoe UI, Arial, sans-serif">
+  <defs>
+    <linearGradient id="cyanViolet" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#22D3EE"/>
+      <stop offset="100%" stop-color="#8B5CF6"/>
+    </linearGradient>
+    <linearGradient id="cpuArea" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#22D3EE" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#22D3EE" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="gpuArea" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#8B5CF6" stop-opacity="0.36"/>
+      <stop offset="100%" stop-color="#8B5CF6" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="albumArt" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0E4A66"/>
+      <stop offset="55%" stop-color="#1E1B4B"/>
+      <stop offset="100%" stop-color="#4C1D95"/>
+    </linearGradient>
+    <filter id="l1Shadow" x="-12%" y="-12%" width="124%" height="132%">
+      <feDropShadow dx="0" dy="8" stdDeviation="12" flood-color="#000000" flood-opacity="0.46"/>
+    </filter>
+    <filter id="l2Shadow" x="-12%" y="-12%" width="126%" height="132%">
+      <feDropShadow dx="0" dy="16" stdDeviation="20" flood-color="#000000" flood-opacity="0.62"/>
+    </filter>
+    <filter id="clockShadow" x="-10%" y="-10%" width="120%" height="130%">
+      <feDropShadow dx="0" dy="4" stdDeviation="8" flood-color="#000000" flood-opacity="0.58"/>
+    </filter>
+    
+  </defs>
+  <rect width="620" height="700" fill="#070A0F"/>
+  <text x="310" y="32" fill="#F1F5F9" font-size="15" font-weight="600" text-anchor="middle">YAMATO 2.1 · QUICK PANEL (400×590 dp · L2 OVERLAY)</text>
+  <text x="310" y="50" fill="#7B8CA3" font-family="Cascadia Mono, Consolas, monospace" font-size="10.5" text-anchor="middle">STAGE 1.5 CONCEPT · ДОСТУП ІЗ ТРЕЮ · НЕЗАЛЕЖНО ВІД DOCK / BAR · NOT IMPLEMENTED UI</text>
+
+  <!-- Quick Panel Sheet (400x590 at 110, 72) -->
+  <g transform="translate(110, 72)" filter="url(#l2Shadow)">
+    <rect width="400" height="590" rx="12" fill="#0D1118" fill-opacity="0.96" stroke="#FFFFFF" stroke-opacity="0.16"/>
+
+    <!-- 1. Scene Banner Header (96 dp) -->
+    <clipPath id="qpBannerClip"><rect x="1" y="1" width="398" height="94" rx="11"/></clipPath>
+    <image href="data:image/jpeg;base64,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" x="1" y="1" width="398" height="94" preserveAspectRatio="xMidYMid slice" clip-path="url(#qpBannerClip)"/>
+    <rect x="1" y="1" width="398" height="94" rx="11" fill="#070A0F" fill-opacity="0.56"/>
+    <line x1="12" y1="0" x2="388" y2="0" stroke="#FFFFFF" stroke-opacity="0.32"/>
+
+    <rect x="18" y="22" width="3" height="36" rx="1.5" fill="#22D3EE"/>
+    <text x="30" y="36" fill="#7B8CA3" font-family="Cascadia Mono, Consolas, monospace" font-size="10.5" letter-spacing="0.6">АКТИВНИЙ ПРОСТІР</text>
+    <text x="30" y="58" fill="#F1F5F9" font-size="19" font-weight="600">Баланс</text>
+    <text x="30" y="76" fill="#22D3EE" font-family="Cascadia Mono, Consolas, monospace" font-size="11">aurora.glsl · вручну</text>
+
+    <!-- Top Right Compact Utility Icons (Hold / Palette / Settings) -->
+    <rect x="272" y="20" width="32" height="32" rx="6" fill="#8B5CF6" fill-opacity="0.22" stroke="#8B5CF6" stroke-opacity="0.7"/>
+    <rect x="282" y="34" width="12" height="10" rx="1.5" fill="none" stroke="#8B5CF6" stroke-width="1.6"/>
+    <path d="M 284 34 L 284 31 A 4 4 0 0 1 292 31 L 292 34" fill="none" stroke="#8B5CF6" stroke-width="1.6"/>
+    <rect x="312" y="20" width="32" height="32" rx="6" fill="#10151F" fill-opacity="0.88" stroke="#FFFFFF" stroke-opacity="0.14"/>
+    <circle cx="327" cy="35" r="5.5" fill="none" stroke="#B8C5D6" stroke-width="1.6"/>
+    <line x1="331" y1="39" x2="335" y2="43" stroke="#B8C5D6" stroke-width="1.6"/>
+    <rect x="352" y="20" width="32" height="32" rx="6" fill="#10151F" fill-opacity="0.88" stroke="#FFFFFF" stroke-opacity="0.14"/>
+    <circle cx="368" cy="36" r="3" fill="none" stroke="#B8C5D6" stroke-width="1.5"/>
+    <path d="M 368 28 L 368 30 M 368 42 L 368 44 M 360 36 L 362 36 M 374 36 L 376 36 M 362.4 30.4 L 363.9 31.9 M 372.1 40.1 L 373.6 41.6 M 373.6 30.4 L 372.1 31.9 M 363.9 40.1 L 362.4 41.6" stroke="#B8C5D6" stroke-width="1.6" stroke-linecap="round"/>
+    <circle cx="368" cy="36" r="5.5" fill="none" stroke="#B8C5D6" stroke-width="1.4" stroke-opacity="0.65"/>
+    <text x="384" y="76" fill="#8B5CF6" font-family="Cascadia Mono, Consolas, monospace" font-size="10" font-weight="700" text-anchor="end">HOLD · ПАУЗА АВТО</text>
+    <line x1="0" y1="95" x2="400" y2="95" stroke="#FFFFFF" stroke-opacity="0.10"/>
+
+    <!-- 2. Compact 5-Slot Segmented Profile Rail (replaces 4 large cards) -->
+    <text x="18" y="120" fill="#7B8CA3" font-family="Cascadia Mono, Consolas, monospace" font-size="10.5" letter-spacing="0.8">ПЕРЕМИКАННЯ ПРОФІЛІВ</text>
+    <rect x="18" y="130" width="364" height="40" rx="8" fill="#070A0F" stroke="#FFFFFF" stroke-opacity="0.10"/>
+    <!-- 5 equal 72.8px slots -->
+    <rect x="21" y="133" width="70" height="34" rx="6" fill="#161D2B"/>
+    <rect x="36" y="164" width="40" height="2" rx="1" fill="#22D3EE"/>
+    <text x="56" y="154" fill="#F1F5F9" font-size="12" font-weight="600" text-anchor="middle">Баланс</text>
+    <text x="128" y="154" fill="#B8C5D6" font-size="12" text-anchor="middle">Спокій</text>
+    <text x="200" y="154" fill="#B8C5D6" font-size="12" text-anchor="middle">Робота</text>
+    <text x="272" y="154" fill="#B8C5D6" font-size="12" text-anchor="middle">Монітор</text>
+    <text x="345" y="154" fill="#B8C5D6" font-size="12" text-anchor="middle">Ігри</text>
+
+    <!-- 3. Single Unified 4-Column Desktop Actions Slab (Hairline Divided) -->
+    <text x="18" y="198" fill="#7B8CA3" font-family="Cascadia Mono, Consolas, monospace" font-size="10.5" letter-spacing="0.8">ДІЇ РОБОЧОГО СТОЛА</text>
+    <rect x="18" y="208" width="364" height="68" rx="8" fill="#10151F" stroke="#FFFFFF" stroke-opacity="0.12"/>
+    <line x1="109" y1="218" x2="109" y2="266" stroke="#FFFFFF" stroke-opacity="0.08"/>
+    <line x1="200" y1="218" x2="200" y2="266" stroke="#FFFFFF" stroke-opacity="0.08"/>
+    <line x1="291" y1="218" x2="291" y2="266" stroke="#FFFFFF" stroke-opacity="0.08"/>
+    <!-- Col 1: Edit F2 -->
+    <path d="M 56 236 L 68 224 L 72 228 L 60 240 L 55 241 Z" fill="none" stroke="#22D3EE" stroke-width="1.6"/>
+    <text x="63.5" y="259" fill="#F1F5F9" font-size="11.5" text-anchor="middle">Редактор</text>
+    <!-- Col 2: Clean Desktop -->
+    <path d="M 142 233 Q 154.5 224 167 233 Q 154.5 242 142 233 Z" fill="none" stroke="#B8C5D6" stroke-width="1.6"/>
+    <circle cx="154.5" cy="233" r="3" fill="#B8C5D6"/>
+    <text x="154.5" y="259" fill="#B8C5D6" font-size="11.5" text-anchor="middle">Чисто</text>
+    <!-- Col 3: Next Scene -->
+    <polygon points="238,226 247,233 238,240" fill="#B8C5D6"/>
+    <rect x="249" y="226" width="2.5" height="14" fill="#B8C5D6"/>
+    <text x="245.5" y="259" fill="#B8C5D6" font-size="11.5" text-anchor="middle">Далі фон</text>
+    <!-- Col 4: Pause GPU -->
+    <rect x="331" y="226" width="3.5" height="14" rx="1" fill="#B8C5D6"/>
+    <rect x="338" y="226" width="3.5" height="14" rx="1" fill="#B8C5D6"/>
+    <text x="336.5" y="259" fill="#B8C5D6" font-size="11.5" text-anchor="middle">Пауза</text>
+
+    <!-- 4. Integrated Media & Calibrated Audio Deck -->
+    <text x="18" y="304" fill="#7B8CA3" font-family="Cascadia Mono, Consolas, monospace" font-size="10.5" letter-spacing="0.8">МЕДІА ТА АУДІО</text>
+    <rect x="228" y="289" width="154" height="22" rx="5" fill="#161D2B" stroke="#FFFFFF" stroke-opacity="0.12"/>
+    <text x="305" y="304" fill="#22D3EE" font-size="11" text-anchor="middle">Динаміки (Realtek) ▾</text>
+
+    <rect x="18" y="318" width="364" height="156" rx="10" fill="#10151F" stroke="#FFFFFF" stroke-opacity="0.12"/>
+    <!-- Media Top Half -->
+      <g>
+    <rect x="30" y="330" width="52" height="52" rx="6" fill="url(#albumArt)"/>
+    <circle cx="56.0" cy="356.0" r="17.7" fill="none" stroke="#22D3EE" stroke-opacity="0.45" stroke-width="1.4"/>
+    <circle cx="56.0" cy="356.0" r="10.9" fill="none" stroke="#8B5CF6" stroke-opacity="0.65" stroke-width="1.4"/>
+    <circle cx="56.0" cy="356.0" r="4.2" fill="#F1F5F9" fill-opacity="0.9"/>
+    <path d="M 38.3 369.5 Q 56.0 355.0 73.7 367.4" fill="none" stroke="#22D3EE" stroke-opacity="0.7" stroke-width="1.6"/>
+    <rect x="30" y="330" width="52" height="52" rx="6" fill="none" stroke="#FFFFFF" stroke-opacity="0.16"/>
+  </g>
+    <text x="94" y="349" fill="#F1F5F9" font-size="14" font-weight="600">Midnight City</text>
+    <text x="94" y="366" fill="#B8C5D6" font-size="11.5">M83 · Spotify</text>
+    <text x="94" y="381" fill="#7B8CA3" font-family="Cascadia Mono, Consolas, monospace" font-size="10.5">02:18 / 04:03</text>
+    <circle cx="300" cy="356" r="12" fill="#FFFFFF" fill-opacity="0.06"/>
+    <polygon points="303,351 296,356 303,361" fill="#B8C5D6"/>
+    <circle cx="332" cy="356" r="14" fill="#22D3EE"/>
+    <rect x="328" y="350" width="2.8" height="12" fill="#071018"/>
+    <rect x="333.5" y="350" width="2.8" height="12" fill="#071018"/>
+    <circle cx="364" cy="356" r="12" fill="#FFFFFF" fill-opacity="0.06"/>
+    <polygon points="361,351 368,356 361,361" fill="#B8C5D6"/>
+    <rect x="30" y="393" width="340" height="3" rx="1.5" fill="#FFFFFF" fill-opacity="0.10"/>
+    <rect x="30" y="393" width="192" height="3" rx="1.5" fill="url(#cyanViolet)"/>
+
+    <!-- Volume Divider -->
+    <line x1="30" y1="410" x2="370" y2="410" stroke="#FFFFFF" stroke-opacity="0.08"/>
+    <!-- Mute + Fader -->
+    <path d="M 32 428 L 36 428 L 41 424 L 41 438 L 36 434 L 32 434 Z" fill="#F1F5F9"/>
+    <rect x="54" y="429" width="268" height="4" rx="2" fill="#070A0F"/>
+    <rect x="54" y="429" width="172" height="4" rx="2" fill="url(#cyanViolet)"/>
+    <circle cx="226" cy="431" r="6.5" fill="#F1F5F9"/>
+    <text x="370" y="435" fill="#F1F5F9" font-family="Cascadia Mono, Consolas, monospace" font-size="12" font-weight="700" text-anchor="end">64%</text>
+    <text x="54" y="458" fill="#7B8CA3" font-family="Cascadia Mono, Consolas, monospace" font-size="10.5">Скрол по блоку змінює гучність (±4%)</text>
+
+    <!-- Render Mode Quick Switcher -->
+    <text x="18" y="500" fill="#7B8CA3" font-family="Cascadia Mono, Consolas, monospace" font-size="10.5" letter-spacing="0.8">ЯКІСТЬ ТА ПРОДУКТИВНІСТЬ</text>
+    <rect x="18" y="510" width="364" height="32" rx="6" fill="#070A0F" stroke="#FFFFFF" stroke-opacity="0.10"/>
+    <rect x="21" y="513" width="118" height="26" rx="4" fill="#161D2B"/>
+    <rect x="50" y="537" width="60" height="2" rx="1" fill="#22D3EE"/>
+    <text x="80" y="530" fill="#F1F5F9" font-size="12" font-weight="600" text-anchor="middle">Повний (L1)</text>
+    <text x="200" y="530" fill="#B8C5D6" font-size="12" text-anchor="middle">Lite Glass</text>
+    <text x="320" y="530" fill="#B8C5D6" font-size="12" text-anchor="middle">Eco 30 FPS</text>
+
+    <!-- Footer -->
+    <line x1="0" y1="552" x2="400" y2="552" stroke="#FFFFFF" stroke-opacity="0.10"/>
+    <text x="18" y="575" fill="#7B8CA3" font-family="Cascadia Mono, Consolas, monospace" font-size="11">2 монітори · 144 Hz · GPU 1.2 ms</text>
+    <text x="382" y="575" fill="#22D3EE" font-size="12" font-weight="600" text-anchor="end">Усі налаштування →</text>
+  </g>
+</svg>

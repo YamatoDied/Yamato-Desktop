@@ -1,0 +1,508 @@
+using System;
+using System.Collections.Generic;
+using System.Threading;
+
+namespace Yamato;
+
+/// <summary>The settings & onboarding window (`940x640 dp`, Yamato Graphite L2).</summary>
+sealed partial class Panel
+{
+    readonly App app; readonly Desk desk; Config C => page == "onboard" && draft != null ? draft : app.C; public View View; string page = "home"; public const int PW = 940, PH = 640; float scroll, scrollTo, maxScroll; Ui ui; Canvas c;
+    readonly Dictionary<string, Target> thumbs = new(); string text = ""; int caret; double blink;
+    public Panel(App a, Desk d) { app = a; desk = d; }
+    public bool PreviewOnly => page == "wall" && livePreview && !thumbWant && MathF.Abs(scroll - scrollTo) <= .5f;
+    public bool Moving => (page == "onboard" && onbStep == 1 && thumbWant) || (page == "onboard" && onbStep == 2 && Array.Exists(onbWalls, k => !thumbs.ContainsKey(k))) || (page != "onboard" && (MathF.Abs(scroll - scrollTo) > .5f || page == "wall" && (thumbWant || livePreview) || (page is "prof" or "home" or "presets" or "clock") && thumbWant));
+    string sel = ""; bool sure, resetSure, quitSure, thumbWant;
+    readonly List<string> wallFiles = new();
+    volatile List<GeoCity> wxCities = new(); volatile bool wxSearching; string wxErr = ""; int wxReq;
+    string searchText = ""; int searchCaret, searchSel; bool searchFocus;
+    string highlightKey = "", diagSaved = ""; double highlightUntil; bool scrolledToHit; readonly Updates.Job upd = new();
+    public string Page => page;
+    string T(string uk, string en) => C.En ? en : uk;
+
+    public void Show(string p = null, Place target = null)
+    {
+        if (p == "onboard") StartOnboarding(false);
+        else if (p != null) { Go(p); widgetTarget = target; }
+        if (View != null) { app.P.Front(View); return; }
+        View m = app.Views[0]; float k = MathF.Min(m.Scale, MathF.Min(m.W / (PW + 40f), m.H / (PH + 80f)));
+        View = new View { Id = "panel", W = (int)(PW * k), H = (int)(PH * k), Scale = k, Hz = m.Hz }; View.X = m.X + (m.W - View.W) / 2; View.Y = m.Y + (m.H - View.H) / 2;
+        string title = page == "onboard" ? T("Ласкаво просимо до Yamato", "Welcome to Yamato") : T("Налаштування Yamato", "Yamato settings");
+        app.P.OpenPanel(View, title); if (View.Dc == 0) { View = null; return; } app.Animate(1); app.Changed(); desk.Prof.Watch = page == "prof";
+    }
+    public void Close()
+    {
+        DiscardDraft();
+        if (View == null) return; desk.Prof.Watch = false; app.P.Current(View); foreach (Target t in thumbs.Values) t.Free(); thumbs.Clear(); preview.Free(); FreeOwnThumbs(); View.Free(); app.P.Close(View); View = null; app.P.Current(app.Views[0]);
+        var used = new HashSet<string>(); foreach (View v in app.Views) used.Add(app.SceneOf(v)); Scenes.Keep(used); app.Changed();
+    }
+    public void Test(string p, string open = "")
+    {
+        if (p == "onboard") { StartOnboarding(false); onbStep = open == "2" ? 2 : 1; return; }
+        if (p == "search") { Go("home"); searchFocus = true; searchText = open ?? ""; searchCaret = searchText.Length; searchSel = 0; return; }
+        Go(p); if (p == "presets" && Profiles.SetOf(open) != null) presetId = open; if (desk.Prof.Find(open) is Prof f) { sel = f.Id; text = f.Name; caret = text.Length; }
+    }
+    Place widgetTarget;
+    string widSel = "";   // "wid:key": the page of the widgets opens with this widget picked (two clicks on it on the desktop)
+    void Go(string p)
+    {
+        if (page == "onboard" && p != page) DiscardDraft();
+        clearSure = false; clearResult = ""; focusId = "";
+        widgetTarget = null; presetId = ""; presetScroll = 0; clockNotice = "";
+        widSel = p.StartsWith("wid:") ? p.Substring(4) : ""; if (widSel != "") p = "wid";
+        if (p == "dock") p = "ctrl";
+        page = p; scroll = scrollTo = 0; scrolledToHit = false; text = p == "note" ? C.Note : ""; caret = text.Length; sel = ""; sure = false; resetSure = false; quitSure = false; searchText = ""; searchCaret = 0; searchSel = 0; searchFocus = false; wxCities = new(); wxErr = ""; wxSearching = false; diagSaved = ""; desk.Prof.Watch = p == "prof" && View != null; app.Animate(); if (View != null) View.Dirty = true;
+        if (p == "wall") { wallAdjust = false; wallFiles.Clear(); wallFiles.AddRange(Scenes.UserWallpapers(Scenes.WallpapersDir(app.P.DataDir))); }
+        if (p == "prof") desk.Shell.Tasks?.Ask("wins");
+    }
+
+    string focusId = "";
+    void FocusNext(Ui u, int direction)
+    {
+        int i = u.Zones.FindIndex(z => z.Id == focusId);
+        if (i < 0 && direction < 0) i = 0;
+        for (int step = 0; step < u.Zones.Count; step++)
+        {
+            i = (i + direction + u.Zones.Count) % u.Zones.Count;
+            var z = u.Zones[i];
+            if (z.H < 8 || z.Click == null && z.Adjust == null && z.Id != "text" || u.At(z.X + z.W / 2, z.Y + z.H / 2) != i) continue;
+            focusId = z.Id; searchFocus = z.Id == "psearch";
+            if (z.Id == "text") caret = text.Length;
+            return;
+        }
+    }
+    void FocusRing()
+    {
+        if (focusId == "") return;
+        var z = ui.Zones.Find(q => q.Id == focusId);
+        if (z.Id == null) { focusId = ""; return; }
+        c.Line(z.X + 1, z.Y + 1, z.W - 2, z.H - 2, 7, 2, Theme.AccentCyan);
+    }
+    // Treat a whole slider gesture as one change. Text, onboarding and external system actions
+    // keep their own save/restore rules.
+    Action endAdjustment;
+    Action BeginAdjustment(string id)
+    {
+        if (id is "" or "pundo" or "psave" or "close" or "text" or "psearch") return null;
+        return page switch
+        {
+            "wid" => desk.BeginAdjustment("Налаштування віджетів", "Widget settings"),
+            "wall" => desk.BeginAdjustment("Шпалери", "Wallpaper"),
+            "clock" => desk.BeginAdjustment("Годинник", "Clock"),
+            "look" or "viz" => desk.BeginAdjustment("Вигляд", "Appearance"),
+            "power" => desk.BeginAdjustment("Продуктивність", "Performance"),
+            "rules" => desk.BeginAdjustment("Автоматизація", "Automation"),
+            _ => null
+        };
+    }
+    public void Input(Ui u, Ev e, float x, float y, int n)
+    {
+        switch (e)
+        {
+            case Ev.Move: if (u.Move(x, y)) { app.P.Cursor(u.Hot is "" or "text" or "psearch" ? 0 : 1); View.Dirty = true; app.Animate(); } return;
+            case Ev.Down:
+                focusId = "";
+                int z = u.At(x, y);
+                string zid = z >= 0 ? u.Zones[z].Id : "";
+                if (zid == "psearch") { searchFocus = true; searchCaret = searchText.Length; }
+                else if (zid != "psclr") searchFocus = false;
+                endAdjustment = x >= 216 && y >= 66 ? BeginAdjustment(zid) : null;
+                u.Press(x, y); break;
+            case Ev.Up:
+                u.Release(x, y);
+                endAdjustment?.Invoke(); endAdjustment = null;
+                break;
+            case Ev.Wheel: scrollTo = Math.Clamp(scrollTo - n * 90, 0, maxScroll); break;
+            case Ev.Leave: u.Leave(); break;
+            case Ev.Key:
+                if (n is 11 or 12) { FocusNext(u, n == 11 ? 1 : -1); break; }
+                if (n is 9 or 10) { focusId = ""; scrollTo = Math.Clamp(scrollTo + (n == 9 ? -460 : 460), 0, maxScroll); break; }
+                if (n == 6)
+                {
+                    if (searchText != "" || searchFocus) { searchText = ""; searchCaret = 0; searchSel = 0; searchFocus = false; break; }
+                    if (page == "onboard") { SkipOnboarding(); return; }
+                    if (page == "presets" && presetId != "") { BackToPresets(); break; }
+                    Close(); return;
+                }
+                if (searchFocus)
+                {
+                    var hits = SearchSettings(searchText);
+                    if (n == 7) searchSel = Math.Max(0, searchSel - 1);
+                    else if (n == 8) searchSel = Math.Clamp(searchSel + 1, 0, Math.Max(0, hits.Count - 1));
+                    else if (n == 1) searchCaret = Math.Max(0, searchCaret - 1);
+                    else if (n == 2) searchCaret = Math.Min(searchText.Length, searchCaret + 1);
+                    else if (n == 3) searchCaret = 0;
+                    else if (n == 4) searchCaret = searchText.Length;
+                    else if (n == 5 && searchCaret < searchText.Length) { searchText = searchText.Remove(searchCaret, 1); searchSel = 0; }
+                    break;
+                }
+                if (focusId is not ("" or "text"))
+                {
+                    if (n is 1 or 2 or 3 or 4 or 7 or 8)
+                    {
+                        var finish = BeginAdjustment(focusId);
+                        u.Zones.Find(z => z.Id == focusId).Adjust?.Invoke(n);
+                        finish?.Invoke();
+                    }
+                    break;
+                }
+                if (page == "presets" && presetId != "" && n is 1 or 2) { BrowsePresets(n == 1 ? -1 : 1); break; }
+                if (n == 1) caret = Math.Max(0, caret - 1); if (n == 2) caret = Math.Min(text.Length, caret + 1); if (n == 3) caret = 0; if (n == 4) caret = text.Length;
+                if (n == 5 && caret < text.Length) { text = text.Remove(caret, 1); Typed(); } break;
+            case Ev.Char:
+                if (n == 9) break;
+                if (focusId is not ("" or "text") && !searchFocus)
+                {
+                    if (n is 13 or 32)
+                    {
+                        var finish = BeginAdjustment(focusId);
+                        u.Zones.Find(z => z.Id == focusId).Click?.Invoke();
+                        finish?.Invoke();
+                    }
+                    break;
+                }
+                if (searchFocus)
+                {
+                    if (n == 8) { if (searchCaret > 0) { searchCaret--; searchText = searchText.Remove(searchCaret, 1); searchSel = 0; } }
+                    else if (n == 13) { var hits = SearchSettings(searchText); if (hits.Count > 0) ActivateSearchHit(hits[Math.Clamp(searchSel, 0, hits.Count - 1)]); }
+                    else if (n == 22) PutSearch((app.P.Clipboard() ?? "").Replace("\r", "").Replace('\n', ' ').Replace('\t', ' '));
+                    else if (n >= 32) PutSearch(((char)n).ToString());
+                    break;
+                }
+                if (page != "tasks" && page != "note" && page != "ctrl" && page != "rem" && !(page == "prof" && sel != "") && !(page == "wid" && widSel == "wx") && !(page == "onboard" && onbStep == 2)) break;
+                if (n == 8) { if (caret > 0) { int k = caret > 1 && char.IsLowSurrogate(text[caret - 1]) ? 2 : 1; caret -= k; text = text.Remove(caret, k); Typed(); } }
+                else if (n == 13) { if (page == "tasks") AddTask(); else if (page == "rem") AddRem(); else if (page == "prof") sel = ""; else if (page == "wid" && widSel == "wx" || page == "onboard" && onbStep == 2) SearchCity(); else Put("\n"); }
+                else if (n == 22) Put((app.P.Clipboard() ?? "").Replace("\r", "").Replace('\t', ' '));
+                else if (n >= 32) Put(((char)n).ToString());
+                break;
+        }
+        blink = app.Now; app.Animate(); if (View != null) View.Dirty = true;
+    }
+    void PutSearch(string s) { if (searchText.Length + s.Length > 80) return; searchText = searchText.Insert(searchCaret, s); searchCaret += s.Length; searchSel = 0; }
+    void Put(string s) { if (page != "note") s = s.Replace('\n', ' '); if (text.Length + s.Length > 4000) return; text = text.Insert(caret, s); caret += s.Length; Typed(); }
+    void Typed() { if (page == "note") { C.Note = text; app.Save(); } if (page == "prof" && desk.Prof.Find(sel) is Prof p && text.Trim() != "") { p.Name = text.Trim(); app.Save(); } }
+    string remDay = "";
+    void AddRem() { if (text.Trim() == "" || C.Rems.Count >= 40) return; C.Rems.Insert(0, new Rem { T = text.Trim(), D = remDay }); text = ""; caret = 0; app.Save(); }
+    void AddTask() { if (text.Trim() == "") return; C.Tasks.Insert(0, text.Trim()); C.Done.Insert(0, false); text = ""; caret = 0; app.Save(); }
+
+    uint A, B;
+    public void Draw(Canvas cv, Ui u)
+    {
+        c = cv; ui = u; Pv.Begin(); (A, B) = desk.Colors(app.Views[0]);
+        var previous = Theme.Cur;
+        Theme.Cur = Theme.Settings(C, A);
+        try { DrawSettings(); }
+        finally { Theme.Cur = previous; }
+    }
+
+    void DrawSettings()
+    {
+        if (page == "onboard") { c.Rect(0, 0, PW, PH, 14, Theme.BgBase); DrawOnboarding(); FocusRing(); return; }
+        float k = C.ReducedMotion ? 1 : MathF.Min(1, View.Dt * 16); scroll += (scrollTo - scroll) * k; if (MathF.Abs(scroll - scrollTo) <= .5f) scroll = scrollTo;
+        c.Rect(0, 0, PW, PH, Theme.RadiusPanel, Theme.BgBase); c.Line(0, 0, PW, PH, Theme.RadiusPanel, 1, Theme.BorderHairline);
+        c.Rect(0, 0, 216, PH, 0, Theme.BgVoid); c.Rect(215, 0, 1, PH, 0, Theme.BorderSubtle);
+        c.Grad(22, 20, 36, 36, 11, Theme.AccentCyan, Theme.AccentViolet, 42);
+        c.Icon("M2 5h5l5 7 5-7h5l-8 11v5h-4v-5z", 27, 24, 26, 0xFF0B1728);
+        c.Text("Yamato", 70, 45, 22, Theme.InkPrimary, 3);
+        c.Text(AppInfo.Short, 158, 44, 12, Theme.InkSecondary, Theme.MonoBoldW);
+
+        var menu = new (string id, string ico, string n)[]
+        {
+            ("home", Ico.Screen, T("Огляд", "Overview")),
+            ("presets", Ico.Layers, T("Пресети", "Presets")),
+            ("wall", Ico.Picture, T("Шпалери", "Wallpapers")),
+            ("wid", Ico.Grid, T("Віджети", "Widgets")),
+            ("clock", Ico.Clock, T("Годинник", "Clock")),
+            ("prof", Ico.User, T("Мої столи", "My desktops")),
+            ("rules", Ico.Bolt, T("Автоматизація", "Automation")),
+            ("look", Ico.Drop, T("Вигляд", "Appearance")),
+            ("power", Ico.Chart, T("Продуктивність", "Performance")),
+            ("saver", Ico.Battery, T("Економія", "Power saver")),
+            ("ctrl", Ico.Sliders, T("Керування і панелі", "Controls & panels")),
+            ("sys", Ico.Gear, T("Система", "System")),
+        };   // 2.1: tasks, reminders and the note are desktop content, not settings: they live in their widgets and open from the Command Palette
+
+        float y = 76;
+        for (int i = 0; i < menu.Length; i++)
+        {
+            var m = menu[i];
+            if (m.id == "look") { y += 10; c.Rect(24, y, 168, 1, 0, Theme.BorderHairline); y += 14; }
+            if (m.id == "tasks") { y += 6; c.Text(T("МОЇ ЗАПИСИ", "MY NOTES"), 24, y + 16, Theme.TypeMicro.Size, Theme.InkMuted, Theme.TypeMicro.Weight, 0, 170, Theme.TypeMicro.TrackPx); y += 26; }
+            string id = m.id; bool on = (id == page || id == "look" && page == "viz") && searchText.Trim() == "";
+            float h = ui.Button(c, "p" + id, 14, y, 188, 36, () => { searchText = ""; searchCaret = 0; searchFocus = false; Go(id); });
+            c.Rect(14, y, 188, 36, Theme.RadiusCard, on ? Theme.AccentCyanSoft : Col.A(Theme.BgSurfaceHover, h));
+            if (on) c.Rect(14, y + 8, 3, 20, 1.5f, Theme.AccentCyan);
+            c.Icon(m.ico, 26, y + 9, 18, on ? Theme.AccentCyan : Col.Mix(Theme.InkMuted, Theme.InkSecondary, h));
+            c.Text(m.n, 54, y + 23, 13.5f, on ? Theme.InkPrimary : Col.Mix(Theme.InkSecondary, Theme.InkPrimary, h), on ? 2 : 1, 0, 140); y += 37;
+        }
+        c.Rect(14, PH - 85, 188, 66, 12, Theme.BgElevated);
+        c.Line(14, PH - 85, 188, 66, 12, 1, Theme.BorderHairline);
+        c.Dot(31, PH - 62, 4, app.SafeMode ? Theme.StatusWarn : Theme.StatusOk);
+        c.Text(app.SafeMode ? "Safe Mode" : app.Saver.Active ? T("Економія", "Saver on") : C.ModeName(C.PowerMode), 44, PH - 57, 14, Theme.InkPrimary, 2, 0, 145);
+        c.Text((app.Lite ? "Lite" : "Glass") + "  ·  " + app.EffectiveFps(app.Views[0], false) + " FPS", 27, PH - 36, 12, Theme.InkMuted, Theme.MonoW);
+
+        // Content viewport
+        float footer = desk.CanUndo || desk.CanRedo ? 76 : 0;
+        c.Dx = 216; c.Clip(0, 66, PW - 216, PH - 66 - footer);
+        float end;
+        if (searchText.Trim() != "") end = SearchResultsPage();
+        else end = page switch
+        {
+            "home" => HomePage(),
+            "presets" => PresetsPage(),
+            "wall" => Wall(),
+            "wid" => Wid(),
+            "clock" => ClockPage(),
+            "look" => Look(),
+            "prof" => ProfPage(),
+            "ctrl" => ControlsPage(),
+            "sys" => SysPage(),
+            "power" => PowerPage(),
+            "saver" => SaverPage(),
+            "rules" => RulesPage(),
+            "viz" => VizPage(),
+            "tasks" => TaskPage(),
+            "rem" => RemPage(),
+            _ => NotePage()
+        };
+        maxScroll = MathF.Max(0, end + scroll - PH + 24 + footer); if (scrollTo > maxScroll) scrollTo = maxScroll;
+        c.NoClip(); c.Dx = 0;
+        if (footer > 0) desk.ChangeBar(c, ui, 216 + (PW - 216) / 2f, PH - 12, PW - 216 - 48, true);
+
+        // Top Content Header (title + inline search + Close); what is rarely needed waits under "More" in its own section
+        string title = searchText.Trim() != "" ? T("Пошук", "Search") : page switch { "clock" => T("Годинник", "Clock"), "viz" => T("Звук і спектр", "Sound & visuals"), _ => Array.Find(menu, m => m.id == page).n ?? "Yamato" };
+        c.Text(title, 244, 44, Theme.TypeTitleLg.Size, Theme.InkPrimary, Theme.TypeTitleLg.Weight, 0, 228);
+        DrawSearchBox(PW - 444, 16, 380, 34);
+
+        float q = ui.Button(c, "close", PW - 52, 16, 34, 34, Close); c.Dot(PW - 35, 33, 17, Col.Mix(Theme.BgSurfaceSubtle, Theme.BgSurfaceHover, q)); c.Icon(Ico.Close, PW - 44, 24, 18, Theme.InkPrimary);
+        FocusRing();
+    }
+
+    void DrawSearchBox(float sx, float sy, float sw, float sh)
+    {
+        float hv = ui.Button(c, "psearch", sx, sy, sw, sh, () => { searchFocus = true; searchCaret = searchText.Length; });
+        c.Rect(sx, sy, sw, sh, Theme.RadiusCard, Theme.BgElevated);
+        c.Line(sx, sy, sw, sh, Theme.RadiusCard, searchFocus ? 1.3f : 1, searchFocus ? Theme.BorderFocus : Col.A(Theme.BorderHairline, .8f + hv * .4f));
+        c.Icon(Ico.Search, sx + 10, sy + 9, 16, searchFocus ? Theme.AccentCyan : Theme.InkMuted);
+        bool hasText = searchText != "";
+        float maxW = sw - (hasText ? 62 : 42);
+        if (!hasText)
+        {
+            c.Text(T("Пошук налаштувань…", "Search settings…"), sx + 32, sy + 22, 12.5f, Theme.InkMuted, 1, 0, maxW);
+            if (searchFocus && (app.Now - blink) % 1.1 < .6) { c.Rect(sx + 32, sy + 9, 1.5f, 16, .75f, Theme.AccentCyan); app.Animate(.6); }
+        }
+        else
+        {
+            float tw = c.Text(searchText, sx + 32, sy + 22, 12.5f, Theme.InkPrimary, 1, 0, maxW);
+            if (searchFocus && (app.Now - blink) % 1.1 < .6) { c.Rect(sx + 32 + MathF.Min(tw, maxW), sy + 9, 1.5f, 16, .75f, Theme.AccentCyan); app.Animate(.6); }
+            float chv = ui.Button(c, "psclr", sx + sw - 26, sy + 5, 22, 24, () => { searchText = ""; searchCaret = 0; searchSel = 0; searchFocus = true; });
+            if (chv > 0) c.Rect(sx + sw - 26, sy + 5, 22, 24, 6, Theme.BgSurfaceHover);
+            c.Icon(Ico.Close, sx + sw - 22, sy + 10, 14, Theme.InkSecondary);
+        }
+    }
+
+    /// <summary>the rarely needed settings of a page wait under one "More" row (a search hit for one of them opens it)</summary>
+    readonly HashSet<string> more = new();
+    internal void OpenMore(string pg) => more.Add(pg);
+    bool More(string pg, ref float y)
+    {
+        bool open = more.Contains(pg); string t = open ? T("Менше", "Less") : T("Додатково", "More");
+        float h = ui.Button(c, "more" + pg, X0, y, WW, 40, () => { if (!more.Remove(pg)) more.Add(pg); View.Dirty = true; });
+        c.Rect(X0, y, WW, 40, Theme.RadiusRow, Col.Mix(Theme.BgSurfaceCard, Theme.BgSurfaceHover, h));
+        c.Text(t, X0 + 16, y + 25, 13, Theme.InkSecondary, 2, 0, WW - 60);
+        c.Icon(open ? Ico.Up : Ico.Down, X0 + WW - 34, y + 11, 18, Theme.InkSecondary);
+        y += 48; return open;
+    }
+
+    public readonly record struct SearchHit(string Page, string Key, string Title, string Sub, bool Adv, int Rank);
+    /// <summary>every setting the user can change: the page and row it lives on (Key = the row id, for the highlight), its words for the search,
+    /// Adv = under "More" of its page, Fields = the Config fields it changes (an L1 test checks every setting field of Config is here)</summary>
+    internal readonly record struct SettingDef(string Page, string Key, string Ua, string En, string SubUa, string SubEn, string Keys, bool Adv, string Fields = "");
+    internal static readonly SettingDef[] Settings =
+    {
+        new("home", "onb", "Майстер знайомства (Onboarding)", "Run onboarding", "Огляд · старт", "Overview · setup", "onboarding welcome знайомство старт набір", false),
+        new("presets", "", "Пресети робочого столу", "Desktop presets", "Пресети", "Presets", "preset set sets ready шаблони стилі набори пресет готовий", false),
+        new("wall", "sp", "Живі шпалери: сцена, швидкість, яскравість", "Live wallpapers: scene, speed, brightness", "Шпалери · сцена", "Wallpapers · scene", "wallpaper scene шпалери фон відео швидкість яскравість насиченість", true, "Scene,Own,Fit"),
+        new("wall", "rotate", "Улюблені та ротація сцен", "Favourites and rotation", "Шпалери", "Wallpapers", "rotate playlist favourites favorites список улюблені зміна автоматична шпалери", false, "RotateMinutes"),
+        new("wall", "dim", "Затемнення фону", "Wallpaper dim", "Шпалери", "Wallpapers", "dim brightness contrast затемнення яскравість", false, "Dim"),
+        new("wid", "clean", "Чистий стіл (сховати віджети)", "Clean desktop (hide widgets)", "Віджети", "Widgets", "clean hide widgets чистий стіл сховати віджети", false, "CleanDesktop"),
+        new("wid", "allscr", "Віджети на одному чи обох екранах", "Widgets on one or both screens", "Віджети · екрани", "Widgets · screens", "screen monitor both second copy екран монітор обидва другий копія", false),
+        new("wid", "wswap", "Поміняти екрани місцями", "Swap the screens", "Віджети · екрани", "Widgets · screens", "swap screen monitor екран монітор поміняти свап", false),
+        new("wid", "wedit", "Режим редагування столу", "Edit desktop mode", "Віджети · сітка", "Widgets · grid", "edit mode move resize редагувати перетягування", false),
+        new("wid:wx", "wxip", "Місто погоди, °F та IP-геолокація", "Weather city, °F & IP geolocation", "Віджети · погода", "Widgets · weather", "weather city location ip geo fahrenheit погода місто геолокація фаренгейт", false, "WCity,IpGeoConsent,WF"),
+        new("wid:pc", "pcdet", "Віджет «Комп’ютер»: детальність і що показувати", "Computer widget: detail and what to show", "Віджети · комп’ютер", "Widgets · computer", "pc cpu gpu ram vram disk net cores процесор відеокарта пам'ять ядра мережа диск", false, "PcDetail,PcShowCores,PcShowVram,PcShowDiskIo,PcShowNet,PcShowProcs"),
+        new("look", "pal", "Кольори й акценти віджетів", "Widget colours & accents", "Вигляд", "Appearance", "palette color two mono style theme graphite кольори палітра акцент стиль тема вигляд", false, "Palette,C1,C2"),
+        new("look", "zoom", "Розмір віджетів", "Widget size", "Вигляд", "Appearance", "zoom size масштаб розмір віджетів", false, "Zoom"),
+        new("look", "glow", "Кольорове світіння скла", "Coloured glass glow", "Вигляд · додатково", "Appearance · more", "glow світіння скло", true, "Glow"),
+        new("look", "titles", "Назви під віджетами", "Titles under widgets", "Вигляд · додатково", "Appearance · more", "titles назви підписи", true, "Titles"),
+        new("clock", "h12", "Годинник: вигляд, 12/24 год і секунди", "Clock look, 12/24h & seconds", "Годинник", "Clock", "clock годинник 12 24 seconds секунди вигляд часу", false, "ClockLook,H12,Sec"),
+        new("viz", "viz", "Спектр звуку й реакція шпалер", "Audio spectrum & music reaction", "Вигляд · звук", "Appearance · sound", "spectrum equalizer bars sound music спектр візуалізація звук музика", false, "VizStyle,WallMusic"),
+        new("viz", "vizn", "Спектр: де, кольори, висота, смужки, чутливість", "Spectrum: where, colours, height, bars, gain", "Вигляд · звук · додатково", "Appearance · sound · more", "fft gain sensitivity opacity bars height position смужки чутливість прозорість висота", true, "VizPos,VizCol,VizMirror,VizH,VizCount,VizGain,VizAlpha"),
+        new("prof", "pnew", "Мої столи й автоперемикання", "My desktops & auto switching", "Мої столи", "My desktops", "profile profiles set game auto duplicate профілі набори ігри робота автоперемикання", false),
+        new("ctrl", "palhk", "Гаряча клавіша пошуку (Alt+Space, Ctrl+Alt+Y)", "Search hotkey (Alt+Space, Ctrl+Alt+Y)", "Керування і панелі", "Controls & panels", "alt+space ctrl+alt+y command palette hotkey палітра пошук комбінація", false, "PaletteHotkey"),
+        new("ctrl", "qphk", "Гаряча клавіша Quick Panel і трей", "Quick Panel hotkey & tray", "Керування і панелі", "Controls & panels", "quick panel control center швидка панель трей", false, "QuickPanelHotkey"),
+        new("ctrl", "corner", "Кутовий тригер Quick Panel", "Bottom-right corner trigger", "Керування і панелі", "Controls & panels", "corner trigger кут тригер", false, "CornerTrigger"),
+        new("ctrl", "altsp", "Alt+Space для пошуку", "Alt+Space search", "Керування · додатково", "Controls · more", "alt+space opt-in пошук", true, "AltSpaceOptIn"),
+        new("ctrl", "wink", "Перехоплення клавіші Win (Пуск)", "Intercept Windows key", "Керування · додатково", "Controls · more", "win key start menu пуск клавіша він", true, "WinKeyOptIn"),
+        new("sys", "lang", "Мова інтерфейсу (Українська / English)", "Interface language", "Система · мова", "System · language", "language uk en мова українська english", false, "En"),
+        new("sys", "auto", "Запускати разом із системою", "Start with the system", "Система · запуск", "System · startup", "autostart автозапуск windows boot старт", false),
+        new("look", "uitheme", "Тема панелі", "Settings theme", "Вигляд", "Appearance", "світла темна тема акцент light dark accent", false, "LightPanel,AutoAccent"),
+        new("power", "mode", "Якість, баланс та економія", "Quality, balance and eco", "Продуктивність", "Performance", "power mode режим якість баланс еко пам’ять cpu", false),
+        new("rules", "rules", "Автоматизація наборів", "Workspace automation", "Автоматизація", "Automation", "rules schedule time автоматизація профілі час розклад умови", false),
+        new("saver", "saveFps", "Економія одним натисканням", "One-click power saver", "Економія", "Power saver", "battery laptop energy silent asus tuf g-helper nvidia eco intel rtss fps gpu ноутбук ігри енергозбереження відеокарта тихий", false, "SaverFps,SaverLite,SaverWindows,SaverSilent,SaverGpu,GameLimit"),
+        new("saver", "save60", "Частота екрана · 60 Гц", "Display refresh rate · 60 Hz", "Економія", "Power saver", "60hz 60гц герцовка дисплей екран частота ноутбук monitor refresh laptop", false, "Saver60Hz"),
+        new("power", "lite", "Легке скло (Lite Glass)", "Lite Glass mode", "Система · продуктивність", "System · performance", "lite glass blur gpu слабкий ноутбук без розмиття", false, "LiteGlass"),
+        new("power", "rmot", "Зменшення руху (Reduced Motion)", "Reduced Motion", "Система · продуктивність", "System · performance", "reduced motion animation анімація рух плавність", false, "ReducedMotion"),
+        new("power", "eco", "Економія на батареї", "Save the battery", "Система · продуктивність", "System · performance", "eco battery laptop батарея ноутбук економія", false, "Eco"),
+        new("sys", "history", "Приватність і локальна історія", "Privacy and local history", "Система", "System", "privacy activity apps files приватність історія активність файли", false, "RememberApps,TrackActivity,SearchFiles"),
+        new("power", "fps", "Кадрів на секунду (FPS)", "Frames per second (FPS)", "Система · продуктивність", "System · performance", "fps 30 60 120 240 кадри частота", false, "Fps"),
+        new("sys", "sync", "Кілька моніторів: спільна чи окрема сцена", "Several monitors: one scene or each its own", "Система · монітори", "System · monitors", "monitor multi sync монітор кілька екранів", false, "Sync"),
+        new("sys", "upd", "Перевірити оновлення (GitHub Releases, SHA-256)", "Check for updates (GitHub Releases, SHA-256)", "Система · оновлення", "System · updates", "update updates version release github оновлення версія реліз", false),
+        new("sys", "diag", "Зберегти діагностику (без приватних даних)", "Export privacy-safe diagnostics", "Система · діагностика", "System · diagnostics", "diag crash log report backup діагностика звіт збій резервна копія", false),
+        new("sys", "rst", "Скинути налаштування", "Reset to defaults", "Система · небезпечна зона", "System · danger zone", "reset defaults скинути заводські", false),
+        new("tasks", "tasks", "Список задач", "Tasks checklist", "Мої записи", "My notes", "tasks todo задачі справи", false),
+        new("rem", "rem", "Нагадування", "Reminders", "Мої записи", "My notes", "reminders нагадування календар", false),
+        new("note", "note", "Нотатка робочого столу", "Desktop note", "Мої записи", "My notes", "note нотатка текст", false, "Note"),
+    };
+    /// <summary>Config fields that are state, not settings (the L1 registry test skips them)</summary>
+    internal static readonly string[] NotSettings = { "Style", "Onboarded", "ConfigRecoveredFromBackup", "ReadFailedWithoutBackup", "TipDrag", "ProfCur", "ProfBack", "WLat", "WLon" };
+    internal static readonly string[] Pages = { "home", "presets", "wall", "power", "saver", "rules", "wid", "look", "clock", "viz", "prof", "ctrl", "sys", "tasks", "rem", "note" };
+
+    public List<SearchHit> SearchSettings(string raw)
+    {
+        string q = (raw ?? "").Trim();
+        var list = new List<SearchHit>();
+        if (q == "") return list;
+        foreach (SettingDef e in Settings)
+        {
+            if (e.Key == "save60" && !OperatingSystem.IsWindows()) continue;
+            string t = C.En ? e.En : e.Ua;
+            string alt = C.En ? e.Ua : e.En;
+            int rank = 99;
+            if (Shell.Fits(t, q, out int r1)) rank = Math.Min(rank, r1);
+            if (Shell.Fits(alt, q, out int r2)) rank = Math.Min(rank, r2 + 1);
+            if (Shell.Fits(e.Keys, q, out int r3)) rank = Math.Min(rank, r3 + 2);
+            if (rank < 99) list.Add(new SearchHit(e.Page, e.Key, t, T(e.SubUa, e.SubEn), e.Adv, rank));
+        }
+        if (q.Length >= 2) foreach (var preset in Profiles.Sets)
+        {
+            if (!preset.Ua.Contains(q, StringComparison.OrdinalIgnoreCase) && !preset.En.Contains(q, StringComparison.OrdinalIgnoreCase)) continue;
+            list.Add(new SearchHit("presets", preset.Id, T(preset.Ua, preset.En), T("Пресети · перегляд", "Presets · preview"), false, 0));
+        }
+        list.Sort((a, b) => a.Rank != b.Rank ? a.Rank - b.Rank : string.Compare(a.Title, b.Title, StringComparison.CurrentCultureIgnoreCase));
+        if (list.Count > 8) list.RemoveRange(8, list.Count - 8);
+        return list;
+    }
+
+    void ActivateSearchHit(SearchHit h)
+    {
+        if (h.Adv) more.Add(h.Page.Split(':')[0]);
+        searchText = ""; searchCaret = 0; searchSel = 0; searchFocus = false;
+        highlightKey = h.Key; highlightUntil = app.Now + 3.5; scrolledToHit = false;
+        Go(h.Page);
+        if (page == "wall") wallAdjust = true;
+        if (page == "presets")
+        {
+            presetFilter = 0;
+            if (Profiles.SetOf(h.Key) != null) InspectPreset(h.Key);
+        }
+    }
+
+    float SearchResultsPage()
+    {
+        float y = 76 - scroll;
+        var hits = SearchSettings(searchText);
+        c.Text(T("РЕЗУЛЬТАТИ ПОШУКУ", "SEARCH RESULTS"), X0, y + 14, Theme.TypeMicro.Size, Theme.InkMuted, Theme.TypeMicro.Weight, 0, WW, Theme.TypeMicro.TrackPx);
+        y += 28;
+        if (hits.Count == 0)
+        {
+            c.Rect(X0, y, WW, 120, Theme.RadiusRow, Theme.BgElevated);
+            Theme.EmptyState(c, ui, "ps_empty", X0, y, WW, 120, 1, Ico.Search, T("Нічого не знайдено. Спробуйте «шпалери», «lite», «ctrl+alt+y» або «погода»", "No matching settings. Try 'wallpaper', 'lite', 'ctrl+alt+y', or 'weather'"));
+            return y + 128;
+        }
+        searchSel = Math.Clamp(searchSel, 0, hits.Count - 1);
+        for (int i = 0; i < hits.Count; i++)
+        {
+            SearchHit hit = hits[i];
+            Theme.Row(c, ui, "pshit" + i, X0, y, WW, 48, hit.Title, hit.Sub, Ico.Search, () => ActivateSearchHit(hit), selected: i == searchSel, rightText: hit.Adv ? T("Додатково", "More") : T("Відкрити →", "Open →"));
+            y += 54;
+        }
+        return y;
+    }
+
+    const float X0 = 28, WW = PW - 216 - 56;
+    void HighlightIf(string id, float y0, float h)
+    {
+        if (highlightKey != id || app.Now > highlightUntil) return;
+        if (!scrolledToHit)
+        {
+            scrolledToHit = true;
+            if (y0 < 84 || y0 + h > PH - 24)
+            {
+                scrollTo = Math.Max(0, scroll + y0 - 130);
+                if (View != null) View.Dirty = true;
+            }
+        }
+        c.Line(X0 - 3, y0 - 2, WW + 6, h + 4, Theme.RadiusRow + 2, 1.8f, Theme.BorderFocus);
+    }
+    void Head(string s, ref float y) => Theme.Head(c, s, X0, ref y);
+    void Switch(string id, string n, string note, bool on, Action f, ref float y) { float y0 = y; Theme.Switch(c, ui, id, X0, y, WW, n, note, on, f, ref y); HighlightIf(id, y0, y - y0 - 8); }
+    void Pick(string id, string n, (string n, bool on, Action f)[] l, ref float y) { float y0 = y; Theme.Pick(c, ui, id, X0, y, WW, n, l, ref y); HighlightIf(id, y0, y - y0 - 8); }
+    void Slide(string id, string n, float v, string t, Action<float> set, ref float y) { float y0 = y; Theme.Slide(c, ui, id, X0, y, WW, n, v, t, set, () => { app.Save(); View.Dirty = true; }, ref y, A, B); HighlightIf(id, y0, y - y0 - 8); }
+
+    void AppearanceTabs(ref float y)
+    {
+        var tabs = new (string id, string label)[]
+        {
+            ("look", T("Кольори й розмір", "Colours & size")),
+            ("viz", T("Звук і спектр", "Sound & visuals")),
+        };
+        float x = X0;
+        for (int i = 0; i < tabs.Length; i++)
+        {
+            string pid = tabs[i].id;
+            x += Chip("atab_" + pid, tabs[i].label, null, x, y, page == pid, () => Go(pid)) + 8;
+        }
+        y += 44;
+    }
+
+    static readonly (uint a, uint b)[] pairs = { (0xFF22D3EE, 0xFF8B5CF6), (0xFF7C5CFF, 0xFFFF4F9A), (0xFF3FA9FF, 0xFF62F0C8), (0xFFFF8A4C, 0xFFFFD166), (0xFF38D39F, 0xFFB8F171), (0xFFFF5C7A, 0xFFFFB199), (0xFF00C2D1, 0xFF6C7BFF), (0xFFE8ECF5, 0xFF9AA8C4) };
+    float Look()
+    {
+        float y = 70 - scroll; AppearanceTabs(ref y);
+        Pick("uitheme", T("Тема панелі", "Settings theme"), new (string, bool, Action)[] {
+            (T("Графіт", "Graphite"), !C.LightPanel, () => { C.LightPanel = false; app.Save(); }),
+            (T("Світла", "Light"), C.LightPanel, () => { C.LightPanel = true; app.Save(); }) }, ref y);
+        Switch("accent", T("Акцент із палітри столу", "Desktop accent"),
+            T("Колір кнопок підлаштовується до шпалер або вибраної пари", "Tint controls using your wallpaper or colour pair"),
+            C.AutoAccent, () => { C.AutoAccent = !C.AutoAccent; app.Save(); }, ref y);
+        Head(T("Кольори віджетів", "Colours of the widgets"), ref y); void P(string p) { C.Palette = p; app.Save(); }
+        Pick("pal", T("Колір береться з", "The colour comes from"), new (string, bool, Action)[] { (T("Шпалери", "Wallpaper"), C.Palette == "scene", () => P("scene")), (T("Два кольори", "Two colours"), C.Palette == "two", () => P("two")), (T("Спокійне скло", "Calm glass"), C.Palette == "mono", () => P("mono")) }, ref y);
+        float w = (WW - 7 * 10) / 8; for (int i = 0; i < pairs.Length; i++) { var q = pairs[i]; float x = X0 + i * (w + 10); bool on = C.Palette == "two" && C.C1 == q.a && C.C2 == q.b; float h = ui.Button(c, "c" + i, x, y, w, 46, () => { C.C1 = q.a; C.C2 = q.b; P("two"); }); c.Grad(x, y, w, 46, 14, q.a, q.b, 30); if (on || h > 0) c.Line(x - 3, y - 3, w + 6, 52, 17, 2, Col.A(Col.White, on ? 1 : h * .6f)); }
+        y += 60;
+        Head(T("Розмір", "Size"), ref y);
+        Slide("zoom", T("Розмір віджетів", "Widget size"), (C.Zoom - 80) / 45f, C.Zoom + "%", v => { int z = 80 + (int)MathF.Round(v * 9) * 5; if (z != C.Zoom) { C.Zoom = z; desk.Arrange(); } }, ref y);
+        if (More("look", ref y)) Switch("glow", T("Кольорове світіння скла", "Coloured glass glow"), T("м’який відблиск кольорів шпалер на краях віджетів", "a soft glow of the wallpaper colours on the widget edges"), C.Glow, () => { C.Glow = !C.Glow; app.Save(); }, ref y);
+        if (more.Contains("look")) Switch("titles", T("Назви під віджетами", "Names under the widgets"), T("як на екрані телефона", "like on the home screen of a phone"), C.Titles, () => { C.Titles = !C.Titles; app.Save(); }, ref y);
+        return y;
+    }
+    /// <summary>a small rounded button with a word (and an icon); its width</summary>
+    float Chip(string id, string t, string ico, float x, float y, bool on, Action f) => Theme.Chip(c, ui, id, x, y, t, ico, on, f);
+    void Pic(string scene, float x, float y, float w, float h, float r, ref bool made)
+    {
+        if (scene != "own" && thumbs.TryGetValue(Scenes.Find(scene).Key, out Target t)) { c.Image(t.Tex, x, y, w, h, r, 0, 1, 1, 0); return; }
+        c.Grad(x, y, w, h, r, Col.A(A, .5f), Col.A(B, .5f), 45); if (scene != "own" && !made) { made = true; Thumb(Scenes.Find(scene)); } if (scene != "own") thumbWant = true;
+    }
+    void Field(float y, float h, string hint) => FieldAt(X0, y, WW, h, hint);
+    void FieldAt(float fx, float y, float fw, float h, string hint)
+    {
+        ui.Button(c, "text", fx, y, fw, h, null); c.Rect(fx, y, fw, h, Theme.RadiusRow, Theme.BgElevated); c.Line(fx, y, fw, h, Theme.RadiusRow, 1.5f, Theme.BorderFocus); if (text == "") c.Text(hint, fx + 18, y + 30, 15, Theme.InkMuted, 1, 0, fw - 36);
+        float ly = y + 30; int at = 0; bool editing = !searchFocus && focusId is "" or "text"; bool cur = editing && (app.Now - blink) % 1.1 < .6; if (editing) app.Animate(.6);
+        foreach (string l in Lines(text, fw - 36)) { if (ly < y + h - 6) { c.Text(l, fx + 18, ly, 15, Theme.InkPrimary, 1); if (cur && caret >= at && caret <= at + l.Length && (caret < at + l.Length + 1)) { c.Rect(fx + 18 + c.Measure(l.Substring(0, caret - at), 15), ly - 14, 1.6f, 18, .8f, Theme.AccentCyan); cur = false; } } at += l.Length + (at + l.Length < text.Length && text[at + l.Length] is '\n' or ' ' ? 1 : 0); ly += 22; }
+    }
+    List<string> Lines(string t, float w)   // like Note.Wrap, but every letter keeps its number: the text cursor needs it
+    {
+        var o = new List<string>(); int s = 0, sp = -1; for (int i = 0; i < t.Length; i++) { if (t[i] == '\n') { o.Add(t.Substring(s, i - s)); s = i + 1; sp = -1; } else { if (t[i] == ' ') sp = i; if (sp > s && c.Measure(t.Substring(s, i - s + 1), 15) > w) { o.Add(t.Substring(s, sp - s)); s = sp + 1; sp = -1; } } }
+        o.Add(t.Substring(Math.Min(s, t.Length))); return o;
+    }
+}

@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Yamato Desktop — Native Live Wallpapers, Glass Widgets &amp; Pro PC Monitor</title>
+<meta name="description" content="Pure native .NET 10 + OpenGL 3.3 + DXGI desktop environment for Windows 10/11: 21 GLSL wallpapers, dedicated wallpapers folder, zero-admin PC hardware telemetry, and keyboard-first Command Center.">
+<meta property="og:title" content="Yamato Desktop">
+<meta property="og:description" content="Native OpenGL 3.3 live wallpapers, Yamato Graphite widgets & Pro PC telemetry. Zero browser, zero WebView2.">
+<style>
+:root{--bg:#0d1118;--elev:#10151f;--ink:#edf2ff;--mute:#98a4bc;--cyan:#22d3ee;--violet:#8b5cf6;--line:rgba(255,255,255,.10);color-scheme:dark}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif}
+a{color:inherit}
+.wrap{max-width:1100px;margin:0 auto;padding:0 24px}
+nav{position:sticky;top:0;z-index:5;background:rgba(13,17,24,.82);backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+nav .wrap{display:flex;align-items:center;gap:22px;height:60px}
+nav b{font-weight:700;letter-spacing:.02em}
+nav b i{font-style:normal;color:var(--cyan)}
+nav .sp{flex:1}
+nav a{text-decoration:none;color:var(--mute);font-size:14.5px}
+nav a:hover{color:var(--ink)}
+.hero{position:relative;padding:86px 0 46px;text-align:center;overflow:hidden}
+.hero::before{content:"";position:absolute;inset:-35% -20% auto;height:120%;background:radial-gradient(ellipse at 30% 28%,rgba(34,211,238,.20),transparent 52%),radial-gradient(ellipse at 74% 18%,rgba(139,92,246,.22),transparent 50%);z-index:-1}
+h1{font:700 clamp(38px,6.5vw,70px)/1.05 "Segoe UI Variable Display","Segoe UI",sans-serif;letter-spacing:-.03em;margin:0 0 18px}
+h1 span{background:linear-gradient(90deg,#22d3ee,#8b5cf6);-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{font-size:19px;color:var(--mute);max-width:740px;margin:0 auto 30px}
+.cta{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;gap:8px;padding:13px 22px;border-radius:12px;text-decoration:none;font-weight:600;border:1px solid var(--line);background:rgba(255,255,255,.04)}
+.btn.main{background:linear-gradient(135deg,#22d3ee,#8b5cf6);color:#081018;border:0}
+.btn:hover{filter:brightness(1.1)}
+.meta{margin-top:16px;color:var(--mute);font-size:14px}
+section{padding:60px 0 10px}
+h2{font:700 clamp(26px,4vw,38px)/1.12 "Segoe UI Variable Display","Segoe UI",sans-serif;letter-spacing:-.02em;margin:0 0 10px}
+.lead{color:var(--mute);margin:0 0 26px;max-width:760px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+.card{padding:20px;border-radius:16px;border:1px solid var(--line);background:var(--elev)}
+.card b{display:block;font-size:17px;margin-bottom:6px;color:var(--ink)}
+.card span{color:var(--mute);font-size:14.5px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media (max-width:800px){.two{grid-template-columns:1fr}nav a.hide{display:none}}
+footer{border-top:1px solid var(--line);margin-top:64px;padding:24px 0 38px;color:var(--mute);font-size:14px}
+footer .wrap{display:flex;gap:18px;flex-wrap:wrap;justify-content:space-between}
+</style>
+</head>
+<body>
+<nav><div class="wrap"><b>Yamato <i>Desktop</i></b><span class="sp"></span>
+  <a href="#features" class="hide">Features</a><a href="#telemetry" class="hide">PC Monitor</a><a href="#privacy" class="hide">Safety</a>
+  <a href="https://github.com/YamatoDied/Yamato-Desktop">GitHub</a></div></nav>
+
+<header class="hero"><div class="wrap">
+  <h1>Native desktop.<br><span>Zero browser bloat.</span></h1>
+  <p class="sub">Yamato Desktop renders 21 GPU shaders, glassy Yamato Graphite widgets, Pro PC telemetry, and a keyboard Command Center behind your Windows icons on OpenGL 3.3 + DXGI.</p>
+  <div class="cta">
+    <a class="btn main" href="https://github.com/YamatoDied/Yamato-Desktop/releases/latest">⬇ View published releases</a>
+    <a class="btn" href="https://github.com/YamatoDied/Yamato-Desktop">★ Source on GitHub</a>
+  </div>
+  <p class="meta">Windows 10 / 11 x64 · .NET 10 Native Single-File · OpenGL 3.3 + DXGI · GPL-3.0</p>
+</div></header>
+
+<section id="features"><div class="wrap">
+  <h2>Designed for clarity in 1 minute</h2>
+  <p class="lead">No HTML, WebView2, Electron, or Edge processes — everything runs in a single compact native executable.</p>
+  <div class="grid">
+    <div class="card"><b>Wallpapers Folder &amp; 21 Shaders</b><span>Drop photos, videos, or custom <code>.glsl</code> scenes straight into <code>%LOCALAPPDATA%\YamatoDesktop\wallpapers\</code> or enjoy 21 decoupled OpenGL 3.3 scenes.</span></div>
+    <div class="card"><b>1-Minute Onboarding</b><span>Switch UA/EN right in the header, apply a layout preset in 1 click, pick wallpapers and a weather city — ready cleanly without touching Windows defaults.</span></div>
+    <div class="card"><b>Clear Widget Control</b><span>Manage widgets with dedicated <code>⚙</code> buttons, active size badges, F2 Edit Mode with live resize indicators, Smart Stacks, and Undo toasts.</span></div>
+    <div class="card"><b>Command Center</b><span><b>Ctrl+Alt+Y</b> opens Command Palette (apps, files, settings, <code>^</code>/<code>%</code> calculator); tray icon opens Quick Panel for profiles, SMTC media &amp; audio outputs.</span></div>
+  </div>
+</div></section>
+
+<section id="telemetry"><div class="wrap">
+  <h2>Pro PC Hardware Monitoring (Zero Admin)</h2>
+  <p class="lead">5 responsive widget sizes (<code>1×1</code> to <code>4×2</code>) plus a <code>520×480 dp</code> Peek dashboard powered directly by native OS telemetry APIs.</p>
+  <div class="grid">
+    <div class="card"><b>CPU &amp; Memory</b><span>Total load, per-logical-core mini-bars, live CPU clock in MHz, committed &amp; physical RAM gauges, and 60-sample sparklines.</span></div>
+    <div class="card"><b>GPU, VRAM &amp; Engines</b><span>DXGI adapter VRAM, shared GPU memory, and per-engine utilization (3D / Video / Copy) via PDH.</span></div>
+    <div class="card"><b>Disk, Network &amp; Top Processes</b><span>Real-time Disk R/W MB/s, logical drives usage, Network ↓/↑ throughput, and Top-5 CPU/RAM processes with zero admin prompts.</span></div>
+  </div>
+</div></section>
+
+<section id="privacy"><div class="wrap two">
+  <div class="card"><b>Windows Shell Preserved</b><span>Standard Windows Taskbar, desktop icons, <code>Win</code> key Start menu, and <code>Alt+Space</code> are untouched by default. Fullscreen games automatically suppress hooks.</span></div>
+  <div class="card"><b>Private &amp; Open Source</b><span>IP geolocation is OFF by default. Crash and diagnostic exports redact user/machine paths and exclude notes, tasks, and cities. Licensed under GPL-3.0.</span></div>
+</div></section>
+
+<footer><div class="wrap"><span>© YamatoDied · Yamato Desktop · GPL-3.0</span><span><a href="https://github.com/YamatoDied/Yamato-Desktop/issues">Issues</a> · <a href="https://github.com/YamatoDied/Yamato-Desktop">Repository</a></span></div></footer>
+</body>
+</html>
