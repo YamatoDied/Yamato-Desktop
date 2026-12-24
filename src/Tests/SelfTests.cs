@@ -122,12 +122,26 @@ static unsafe partial class Test
         { const int K = Desk.K;
           for (int lk = 0; lk < Clock.LookUa.Length; lk++)
           {
-              c.ClockLook = lk; c.Places.Clear(); c.Places.AddRange(new[] { new Place { Key = "clock", X = 0, Y = 0, W = 4 }, new Place { Key = "clock", X = 5 * K, Y = 0, W = 3 }, new Place { Key = "clock", X = 0, Y = 2 * K, W = 2 }, new Place { Key = "clock", X = 3 * K, Y = 2 * K, W = 4, H = 2 } }); app.Desk.Arrange();
+              c.ClockLook = lk; c.Places.Clear(); c.Places.AddRange(new[] { new Place { Key = "clock", X = 0, Y = 0, W = 2 }, new Place { Key = "clock", X = 0, Y = K, W = 3, H = 2 }, new Place { Key = "clock", X = 5 * K, Y = 0, W = 4, H = 2 }, new Place { Key = "clock", X = 4 * K, Y = 2 * K, W = 5, H = 3 } }); app.Desk.Arrange();
               v.Dirty = true; t.Fit(1920, 1080); app.Frame(v, app.Now, true, t.Fb); GL.BindFramebuffer(GL.FRAMEBUFFER, t.Fb); Save(Path.Combine(dir, $"clock-{lk}.png"), 1920, 1080);
           }
           c.ClockLook = 0;
           var (w1, w2) = Clock.Words(false, new DateTime(2026, 1, 1, 16, 44, 0)); var (w3, w4) = Clock.Words(false, new DateTime(2026, 1, 1, 9, 31, 0)); var (w5, w6) = Clock.Words(true, new DateTime(2026, 1, 1, 12, 1, 0));
           Ok2(w1 == "за чверть" && w2 == "п’ята" && w3 == "пів на" && w4 == "десяту" && w5 == "" && w6 == "twelve o’clock", "the time in words", ref bad); }
+        // the PC widget: every size at every level of detail; a level that draws the same as another one is a switch that does nothing
+        { const int K = Desk.K; int wasDet = c.PcDetail; var seen = new Dictionary<string, string>(); bool differ = true;
+          c.PcShowCores = c.PcShowVram = c.PcShowDiskIo = c.PcShowNet = c.PcShowProcs = true;
+          for (int lv = 0; lv < 3; lv++)
+          {
+              c.PcDetail = lv; c.Places.Clear(); c.Places.AddRange(new[] { new Place { Key = "pc", X = 0, Y = 0, W = 1, H = 1 }, new Place { Key = "pc", X = K, Y = 0, W = 2, H = 1 }, new Place { Key = "pc", X = 0, Y = K, W = 2, H = 2 }, new Place { Key = "pc", X = 3 * K, Y = 0, W = 3, H = 2 }, new Place { Key = "pc", X = 3 * K, Y = 2 * K, W = 4, H = 2 } }); app.Desk.Arrange();
+              v.Dirty = true; t.Fit(1920, 1080); app.Frame(v, app.Now, true, t.Fb); GL.BindFramebuffer(GL.FRAMEBUFFER, t.Fb); Save(Path.Combine(dir, $"pc-level-{lv}.png"), 1920, 1080);
+              foreach (var (w, h) in Widget.Get("pc").Sizes)
+              {
+                  v.Canvas.Begin(app.Font, 1); var (ia, ib) = Look.Ink(0, 0xFF66CCFF, 0xFFFF99CC); Widget.Get("pc").Draw(new Draw { C = v.Canvas, Ui = new Ui(app), App = app, Data = app.Desk.Data, W = w * 190 - 18, H = h * 190 - 18, Bw = w, Bh = h, S = 1, A = ia, B = ib });
+                  string sign = w + "x" + h + ":" + v.Canvas.N; if (!seen.TryAdd(sign, lv.ToString())) { differ = false; Console.WriteLine($"  pc {w}x{h}: levels {seen[sign]} and {lv} draw the same"); }
+              }
+          }
+          c.PcDetail = wasDet; Ok2(differ, "PC widget: every level of detail looks different at every size", ref bad); }
         // Drive the actual rendered controls, including the short tbs0 id and both change actions.
         {
             var pc = new Place { Key = "pc", X = 16, Y = 5, W = 2 };

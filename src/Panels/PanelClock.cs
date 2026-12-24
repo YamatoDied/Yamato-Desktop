@@ -47,7 +47,7 @@ sealed partial class Panel
         {
             c.Text(T("Розмір", "Size"), X0+16,y+74,12,Theme.InkSecondary,2);
             px = X0+14;
-            foreach (var size in new[] { (2,1), (3,1), (4,1), (4,2) })
+            foreach (var size in Widget.Get("clock").Sizes)
             {
                 var (w,h) = size;
                 px += Chip("clockSize"+w+h, w+" × "+h, null, px,y+86,clock.W==w && clock.H==h,() => SetClockPosition(-1,w,h))+7;

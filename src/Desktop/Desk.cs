@@ -366,7 +366,7 @@ sealed partial class Desk
         Panel.Tick(); Shell.Tick(); Prof.Tick(); RotateScene(); keys.Clear();
         if (!C.TipDrag && C.Onboarded && App.Now > 5 && C.Places.Count > 0 && Panel.View == null && !C.CleanDesktop && App.Views.Count > 0) { C.TipDrag = true; App.Save(); ShowTip(C.T("Тягни віджет мишкою. Щоб змінити розмір, натисни ↗ або потягни за нижній правий кут.", "Drag a widget to move it. Click Resize or drag the bottom-right corner to change its size."), 10); }
         bool pcBig = false;
-        if (!C.CleanDesktop || editMode) foreach (Place p in C.Places) { if (p.Stk != null) keys.UnionWith(p.Stk); else keys.Add(p.Key); if (p.Shown == "pc" && p.W >= 3) pcBig = true; }
+        if (!C.CleanDesktop || editMode) foreach (Place p in C.Places) { if (p.Stk != null) keys.UnionWith(p.Stk); else keys.Add(p.Key); if (p.Shown == "pc" && (p.W >= 3 || p.H >= 2 && C.PcDetail == 2)) pcBig = true; }
         Data.PcDetailNeed = keys.Contains("pc") && (pcBig || peek?.Shown == "pc");
         Data.MediaRule = !App.SafeMode && !Prof.AutoHold && C.Profs.Exists(p => p.Trigger == 6);
         if (Data.MediaRule) keys.Add("now");

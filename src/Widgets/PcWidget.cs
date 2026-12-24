@@ -243,129 +243,124 @@ sealed class Pc : Widget
             c.Text(cf.PcShowProcs ? d.T("Оновлення списку…", "Sampling processes…") : d.T("Вимкнено в налаштуваннях", "Disabled in settings"), rightX + 12 * s, y + 54 * s, 11.5f * s, Theme.InkMuted, 1);
     }
 
+    /// <summary>what a level of detail means, the same for every size of the widget. Simple: the load and nothing else. Detailed: also the temperatures and the disk.
+    /// Expert: the numbers behind the percents, the network and, from 2x2 on, the cores and the busiest programs</summary>
     public override void Draw(in Draw d)
     {
         Canvas c = d.C; Data m = d.Data; Config cf = d.App.C; float p = Pad(d), s = d.S; bool en = cf.En;
         if (m.Cpu < 0 && m.RamAll <= 0) { d.Empty("pcload", Ico.Chart, d.T("Читаю датчики ПК…", "Reading PC sensors…"), "", null); return; }
         uint a2 = Col.Mix(d.A, Theme.InkPrimary, .35f), b2 = Col.Mix(d.B, Theme.InkPrimary, .35f), gCol = Theme.StatusOk;
-
-        var all = new (string n, float v, uint a, string extra)[]
-        {
-            ("CPU", m.Cpu, d.A, m.CpuT > 0 ? m.CpuT + "°" : ""),
-            (d.Bw == 1 ? "GPU" : d.T("Відео", "GPU"), m.Gpu, d.B, m.GpuT > 0 ? m.GpuT + "°" : ""),
-            (d.Bw == 1 ? (en ? "RAM" : "ОЗП") : d.T("Пам’ять", "RAM"), m.Ram, gCol, ""),
-            (d.T("Диск", "Disk"), m.DiskBusy >= 0 ? m.DiskBusy : m.Disk, Theme.StatusWarn, "")
-        };
+        int lvl = Math.Clamp(cf.PcDetail, 0, 2); bool simple = lvl == 0, expert = lvl == 2;
+        string N1(double v) => v.ToString("0.0", CultureInfo.InvariantCulture); string N0(double v) => v.ToString("0", CultureInfo.InvariantCulture);
+        string gb = en ? "GB" : "ГБ"; float disk = m.DiskBusy >= 0 ? m.DiskBusy : m.Disk;
+        string Both(string a, string b) => a == "" ? b : b == "" ? a : a + " · " + b;
+        string cpuT = m.CpuT > 0 ? m.CpuT + "°" : "", gpuT = m.GpuT > 0 ? m.GpuT + "°" : "";
+        string cpuEx = Both(m.CpuMhz > 0 ? N1(m.CpuMhz / 1000.0) + " GHz" : "", cpuT), gpuEx = Both(cf.PcShowVram && m.VramAll > 0 ? N1(m.VramGb) + "/" + N0(m.VramAll) + " " + gb : "", gpuT);
+        string ramEx = N1(m.RamGb) + "/" + N0(m.RamAll) + " " + gb, diskEx = cf.PcShowDiskIo ? "R " + N0(m.DiskReadMBs) + " · W " + N0(m.DiskWriteMBs) : N0(m.DiskGb) + "/" + N0(m.DiskAll) + " " + gb;
 
         // 1x1 or wide 1-row bar layout (2x1, 3x1, 4x1)
         if (d.Bw == 1 || d.Bh == 1)
         {
-            int n = d.Bw == 1 ? 3 : 4; float top = p * .78f, rh = (d.H - top * 2) / n;
+            bool one = d.Bw == 1; string ram = one ? (en ? "RAM" : "ОЗП") : d.T("Пам’ять", "RAM"), gpu = one ? "GPU" : d.T("Відео", "GPU");
+            var all = new List<(string n, float v, uint a, string extra)> { ("CPU", m.Cpu, d.A, simple ? "" : expert ? (one ? cpuT : cpuEx) : cpuT) };
+            if (!(one && simple)) all.Add((gpu, m.Gpu, d.B, simple ? "" : expert ? (one ? gpuT : gpuEx) : gpuT));
+            all.Add((ram, m.Ram, gCol, expert ? (one ? N1(m.RamGb) : ramEx) : ""));
+            if (expert || !one && !simple) all.Add((d.T("Диск", "Disk"), disk, Theme.StatusWarn, expert ? (one ? "" : diskEx) : ""));
+            bool net = expert && !one && cf.PcShowNet; int n = all.Count; float big = simple ? 1.2f : 1;
+            float top = p * (net ? .62f : .78f), rh = (d.H - top * 2) / (n + (net ? .85f : 0));
             for (int i = 0; i < n; i++)
             {
-                float y0 = top + i * rh, v = Math.Clamp(all[i].v, 0, 1), bh = 6.5f * s; uint cc = Hot(v, all[i].a);
-                if (d.Bw == 1)
+                float y0 = top + i * rh, v = Math.Clamp(all[i].v, 0, 1), bh = 6.5f * s * big; uint cc = Hot(v, all[i].a);
+                if (one)
                 {
-                    c.Text(all[i].n, p, y0 + rh * .40f, 12.5f * s, Theme.InkSecondary, 2, 0, d.W - p * 2 - 54 * s);
-                    if (all[i].extra != "") c.TextT(all[i].extra, d.W - p - 36 * s, y0 + rh * .40f, 10.5f * s, Theme.InkMuted, 1, 2);
-                    c.TextT(Pct(all[i].v), d.W - p, y0 + rh * .40f, 14.5f * s, Theme.InkPrimary, 2, 2);
+                    c.Text(all[i].n, p, y0 + rh * .40f, 12.5f * s * big, Theme.InkSecondary, 2, 0, d.W - p * 2 - 54 * s);
+                    if (all[i].extra != "") c.TextT(all[i].extra, d.W - p - 40 * s, y0 + rh * .40f, 10.5f * s, Theme.InkMuted, 1, 2);
+                    c.TextT(Pct(all[i].v), d.W - p, y0 + rh * .40f, 14.5f * s * big, Theme.InkPrimary, 2, 2);
                     MiniBar(c, p, y0 + rh * .64f, d.W - p * 2, bh, s, v, cc);
                 }
                 else
                 {
-                    float lw = 68 * s, vw = d.Bw >= 3 ? 112 * s : 62 * s, bx = p + lw, bw = d.W - p * 2 - lw - vw, cy = y0 + rh / 2;
-                    c.Text(all[i].n, p, cy + 4.5f * s, 13 * s, Theme.InkSecondary, 2, 0, lw - 6 * s);
-                    if (all[i].extra != "") c.TextT(all[i].extra, d.W - p - 40 * s, cy + 4.5f * s, 11.5f * s, Theme.InkMuted, 1, 2);
-                    c.TextT(Pct(all[i].v), d.W - p, cy + 5 * s, 14.5f * s, Theme.InkPrimary, 2, 2);
+                    float lw = 68 * s * big, vw = expert ? 152 * s : simple ? 58 * s : d.Bw >= 3 ? 112 * s : 80 * s, bx = p + lw, bw = d.W - p * 2 - lw - vw, cy = y0 + rh / 2;
+                    c.Text(all[i].n, p, cy + 4.5f * s * big, 13 * s * big, Theme.InkSecondary, 2, 0, lw - 6 * s);
+                    if (all[i].extra != "") c.TextT(all[i].extra, d.W - p - 42 * s, cy + 4.5f * s, 11.5f * s, expert ? Theme.InkSecondary : Theme.InkMuted, 1, 2);
+                    c.TextT(Pct(all[i].v), d.W - p, cy + 5 * s * big, 14.5f * s * big, Theme.InkPrimary, 2, 2);
                     MiniBar(c, bx, cy - bh / 2, bw, bh, s, v, cc);
                 }
             }
+            if (net)
+            {
+                float cy = top + (n + .42f) * rh + 4.5f * s;
+                c.Text(d.T("Мережа", "Network"), p, cy, 13 * s, Theme.InkSecondary, 2, 0, 64 * s);
+                c.TextT("↓ " + Speed(m.NetDownMBs, en), p + 68 * s, cy, 12 * s, Theme.AccentCyan, 2);
+                c.TextT("↑ " + Speed(m.NetUpMBs, en), d.W - p, cy, 12 * s, Theme.AccentViolet, 2, 2);
+            }
             return;
         }
 
-        // 2x2: Dual CPU & GPU sparklines + RAM + Disk + Network speed footer
+        // From 2x2 on the charts take the room that the level leaves them, so no level has an empty half
+        bool netLine = !simple && cf.PcShowNet, cores = cf.PcShowCores && m.CoreLoad.Length > 0; float low = d.H - p, foot = low - (netLine ? 20 * s : 0);
+        void NetLine(float x, float w)
+        {
+            if (!netLine) return; float fy = low + 1 * s;
+            c.TextT("↓ " + Speed(m.NetDownMBs, en), x, fy, 11.5f * s, Theme.AccentCyan, 2);
+            c.TextT("↑ " + Speed(m.NetUpMBs, en), x + w, fy, 11.5f * s, Theme.AccentViolet, 1, 2);
+        }
+        void Chart(float x, float y, float w, float ch, string n, float v, float[] hist, uint col, string extra)
+        {
+            c.Text(n, x, y + 13 * s, 13 * s, col, 2);
+            if (extra != "") c.TextT(extra, x + w - 44 * s, y + 13 * s, 11.5f * s, Theme.InkMuted, 1, 2);
+            c.TextT(Pct(v), x + w, y + 13 * s, 14.5f * s, Hot(v, Theme.InkPrimary), 2, 2);
+            Spark(c, x, y + 20 * s, w, ch, s, hist, m.HistAt, Hot(v, col));
+        }
+        void Bar(float x, float y, float w, string n, float v, string t, uint col)
+        {
+            c.Text(n, x, y + 11 * s, 12.5f * s, Theme.InkSecondary, 2);
+            c.TextT(t, x + w, y + 11 * s, 12 * s, Theme.InkPrimary, 1, 2);
+            MiniBar(c, x, y + 17 * s, w, 6 * s, s, v, Hot(v, col));
+        }
+        void Procs(float x, float y, float w, int n)
+        {
+            var l = m.TopCpu;
+            for (int i = 0; i < l.Count && i < n; i++)
+            {
+                c.Text(l[i].Name, x, y + (i * 18 + 11) * s, 11.5f * s, Theme.InkSecondary, 1, 0, w - 52 * s);
+                c.TextT(N1(l[i].CpuPct) + "%", x + w, y + (i * 18 + 11) * s, 11.5f * s, a2, 2, 2);
+            }
+        }
+        string ramTxt = simple ? Pct(m.Ram) : ramEx, diskTxt = simple ? Pct(disk) : diskEx, ramN = en ? "RAM" : "ОЗП", diskN = d.T("Диск", "Disk");
+        const float RowH = 23, Gap = 13;
+
+        // 2x2: two charts, memory, disk
         if (d.Bw == 2)
         {
-            float wW = d.W, wH = d.H;
-            void Chart2(float y, string n, float v, float[] hist, uint col, string extra)
-            {
-                float w = wW - p * 2, ch = 46 * s;
-                c.Text(n, p, y + 13 * s, 13.5f * s, Theme.InkSecondary, 2);
-                if (extra != "") c.TextT(extra, wW - p - 46 * s, y + 13 * s, 11.5f * s, Theme.InkMuted, 1, 2);
-                c.TextT(Pct(v), wW - p, y + 13 * s, 14.5f * s, Theme.InkPrimary, 2, 2);
-                Spark(c, p, y + 20 * s, w, ch, s, hist, m.HistAt, Hot(v, col));
-            }
-            string cpuEx = (m.CpuMhz > 0 ? $"{(m.CpuMhz / 1000f).ToString("0.0", CultureInfo.InvariantCulture)}GHz" : "") + (m.CpuT > 0 ? $" {m.CpuT}°" : "");
-            string gpuEx = (cf.PcShowVram && m.VramAll > 0 ? $"{m.VramGb.ToString("0.0", CultureInfo.InvariantCulture)}/{m.VramAll.ToString("0", CultureInfo.InvariantCulture)}G" : "") + (m.GpuT > 0 ? $" {m.GpuT}°" : "");
-            Chart2(p, "CPU", m.Cpu, m.CpuH, a2, cpuEx.Trim());
-            Chart2(p + 76 * s, "GPU", m.Gpu, m.GpuH, b2, gpuEx.Trim());
-            void BarRow(float y, string n, float v, string t, uint col)
-            {
-                float w = wW - p * 2;
-                c.Text(n, p, y, 12.5f * s, Theme.InkSecondary, 2);
-                c.TextT(t, wW - p, y, 12 * s, Theme.InkPrimary, 1, 2);
-                MiniBar(c, p, y + 6 * s, w, 6.5f * s, s, v, Hot(v, col));
-            }
-            BarRow(p + 166 * s, en ? "RAM" : "ОЗП", m.Ram, $"{m.RamGb.ToString("0.0", CultureInfo.InvariantCulture)} / {m.RamAll.ToString("0", CultureInfo.InvariantCulture)} " + (en ? "GB" : "ГБ"), gCol);
-            string dTxt = cf.PcShowDiskIo && m.DiskBusy >= 0 ? $"{Pct(m.DiskBusy)} · R{m.DiskReadMBs:0} W{m.DiskWriteMBs:0}" : $"{m.DiskGb:0}/{m.DiskAll:0}";
-            BarRow(p + 202 * s, d.T("Диск", "Disk"), m.DiskBusy >= 0 ? m.DiskBusy : m.Disk, dTxt, Theme.StatusWarn);
-            if (cf.PcShowNet)
-            {
-                float fy = wH - p + 2 * s;
-                c.TextT("↓ " + Speed(m.NetDownMBs, en), p, fy, 11.5f * s, Theme.AccentCyan, 2);
-                c.TextT("↑ " + Speed(m.NetUpMBs, en), wW - p, fy, 11.5f * s, Theme.AccentViolet, 1, 2);
-            }
-            return;
+            float w = d.W - p * 2, coreH = expert && cores ? 22 + 9 : 0, procH = expert && cf.PcShowProcs ? 36 + Gap : 0;
+            float ch = (foot - p) / s - 2 * 20 - 2 * Gap - 2 * RowH - Gap - coreH - procH; ch = MathF.Max(24, ch / 2) * s;
+            float y = p; Chart(p, y, w, ch, "CPU", m.Cpu, m.CpuH, a2, simple ? "" : cpuEx); y += 20 * s + ch;
+            if (coreH > 0) { CoresGrid(c, p, y + 9 * s, w, 22 * s, s, m.CoreLoad, a2); y += coreH * s; }
+            y += Gap * s; Chart(p, y, w, ch, "GPU", m.Gpu, m.GpuH, b2, simple ? "" : gpuEx); y += 20 * s + ch + Gap * s;
+            Bar(p, y, w, ramN, m.Ram, ramTxt, gCol); y += (RowH + Gap) * s;
+            Bar(p, y, w, diskN, disk, diskTxt, Theme.StatusWarn); y += (RowH + Gap) * s;
+            if (procH > 0) Procs(p, y, w, 2);
+            NetLine(p, w); return;
         }
 
-        // 3x2 and 4x2 Workstation layouts
+        // 3x2 and 4x2 workstation layouts
         bool wide4 = d.Bw >= 4;
-        float mainW = wide4 ? (d.W - p * 2 - 14 * s) * .58f : d.W - p * 2;
-        string hwTitle = ShortCpu(m.CpuName) + (m.CpuMhz > 0 ? $" · {(m.CpuMhz / 1000f).ToString("0.00", CultureInfo.InvariantCulture)} GHz" : "");
-        c.Text(hwTitle, p, p + 12 * s, 12.5f * s, Theme.InkPrimary, 2, 0, mainW - (wide4 ? 0 : 72 * s));
-        if (!wide4 && m.UptimeSec > 0) c.TextT(Up(m.UptimeSec, en), p + mainW, p + 12 * s, 11.5f * s, Theme.InkMuted, 1, 2);
-
-        float colW = (mainW - 10 * s) / 2, cy0 = p + 22 * s, ch0 = 48 * s;
-        // Left mini chart: CPU
-        c.Text("CPU", p, cy0 + 11 * s, 12 * s, a2, 2);
-        if (m.CpuT > 0) c.TextT(m.CpuT + "°", p + colW - 40 * s, cy0 + 11 * s, 11 * s, Theme.InkMuted, 1, 2);
-        c.TextT(Pct(m.Cpu), p + colW, cy0 + 12 * s, 14 * s, Hot(m.Cpu, Theme.InkPrimary), 2, 2);
-        Spark(c, p, cy0 + 18 * s, colW, ch0, s, m.CpuH, m.HistAt, Hot(m.Cpu, a2));
-
-        // Right mini chart: GPU
-        float gx0 = p + colW + 10 * s;
-        c.Text("GPU", gx0, cy0 + 11 * s, 12 * s, b2, 2);
-        string gSub = (cf.PcShowVram && m.VramAll > 0 ? $"{m.VramGb.ToString("0.0", CultureInfo.InvariantCulture)}/{m.VramAll.ToString("0", CultureInfo.InvariantCulture)}G" : "") + (m.GpuT > 0 ? $" {m.GpuT}°" : "");
-        if (gSub.Trim() != "") c.TextT(gSub.Trim(), gx0 + colW - 40 * s, cy0 + 11 * s, 10.5f * s, Theme.InkMuted, 1, 2);
-        c.TextT(Pct(m.Gpu), gx0 + colW, cy0 + 12 * s, 14 * s, Hot(m.Gpu, Theme.InkPrimary), 2, 2);
-        Spark(c, gx0, cy0 + 18 * s, colW, ch0, s, m.GpuH, m.HistAt, Hot(m.Gpu, b2));
-
-        float midY = cy0 + 74 * s;
-        if (cf.PcShowCores && m.CoreLoad.Length > 0 && cf.PcDetail >= 1)
+        float mainW = wide4 ? (d.W - p * 2 - 14 * s) * .58f : d.W - p * 2, half = (mainW - 14 * s) / 2, x2 = p + half + 14 * s, top0 = p;
+        if (!simple)
         {
-            float cGridH = d.H - p - midY > 110 * s ? 26 * s : 18 * s;
-            CoresGrid(c, p, midY, mainW, cGridH, s, m.CoreLoad, a2);
-            midY += cGridH + 10 * s;
+            c.Text(ShortCpu(m.CpuName), p, p + 12 * s, 12.5f * s, Theme.InkPrimary, 2, 0, mainW - (wide4 ? 0 : 72 * s));
+            if (!wide4 && m.UptimeSec > 0) c.TextT(Up(m.UptimeSec, en), p + mainW, p + 12 * s, 11.5f * s, Theme.InkMuted, 1, 2);
+            top0 += 22 * s;
         }
-
-        // Bottom telemetry bars in left/main column
-        float halfW = (mainW - 10 * s) / 2;
-        c.Text(en ? "RAM" : "ОЗП", p, midY + 11 * s, 12 * s, Theme.InkSecondary, 2);
-        c.TextT($"{m.RamGb.ToString("0.0", CultureInfo.InvariantCulture)}/{m.RamAll.ToString("0", CultureInfo.InvariantCulture)} " + (en ? "GB" : "ГБ"), p + halfW, midY + 11 * s, 11.5f * s, Theme.InkPrimary, 1, 2);
-        MiniBar(c, p, midY + 17 * s, halfW, 5.5f * s, s, m.Ram, Hot(m.Ram, gCol));
-
-        float dx0 = p + halfW + 10 * s;
-        c.Text(d.T("Диск", "Disk"), dx0, midY + 11 * s, 12 * s, Theme.InkSecondary, 2);
-        string dEx = cf.PcShowDiskIo ? $"R{m.DiskReadMBs:0} W{m.DiskWriteMBs:0}" : Pct(m.Disk);
-        c.TextT(dEx, dx0 + halfW, midY + 11 * s, 11 * s, Theme.InkPrimary, 1, 2);
-        MiniBar(c, dx0, midY + 17 * s, halfW, 5.5f * s, s, m.DiskBusy >= 0 ? m.DiskBusy : m.Disk, Hot(m.DiskBusy >= 0 ? m.DiskBusy : m.Disk, Theme.StatusWarn));
-
-        if (cf.PcShowNet)
-        {
-            float ny = d.H - p + 1 * s;
-            c.TextT("↓ " + Speed(m.NetDownMBs, en), p, ny, 11.5f * s, Theme.AccentCyan, 2);
-            c.TextT("↑ " + Speed(m.NetUpMBs, en), p + mainW, ny, 11.5f * s, Theme.AccentViolet, 1, 2);
-        }
+        bool eng = expert && (m.Gpu3d >= 0 || m.GpuVideo >= 0), list = expert && !wide4 && cf.PcShowProcs, grid = !simple && cores;
+        float used = 20 + Gap + RowH + (grid ? 28 + Gap : 0) + (eng ? RowH + Gap : 0) + (list ? 54 + Gap : 0), sh = MathF.Max(24, (foot - top0) / s - used) * s, yy = top0;
+        Chart(p, yy, half, sh, "CPU", m.Cpu, m.CpuH, a2, simple ? "" : cpuEx); Chart(x2, yy, half, sh, "GPU", m.Gpu, m.GpuH, b2, simple ? "" : gpuEx); yy += 20 * s + sh + Gap * s;
+        if (grid) { CoresGrid(c, p, yy, mainW, 28 * s, s, m.CoreLoad, a2); yy += (28 + Gap) * s; }
+        if (eng) { Bar(p, yy, half, "3D", Math.Max(0, m.Gpu3d), Pct(m.Gpu3d), b2); Bar(x2, yy, half, d.T("Декодер відео", "Video decode"), Math.Max(0, m.GpuVideo), Pct(m.GpuVideo), Theme.AccentCyan); yy += (RowH + Gap) * s; }
+        Bar(p, yy, half, ramN, m.Ram, ramTxt, gCol); Bar(x2, yy, half, diskN, disk, diskTxt, Theme.StatusWarn); yy += (RowH + Gap) * s;
+        if (list) Procs(p, yy, mainW, 3);
+        NetLine(p, mainW);
 
         // 4x2 Right Column: GPU Name + Top 4 Processes + Top 2 Drives
         if (wide4)
@@ -373,7 +368,7 @@ sealed class Pc : Widget
             float rx = p + mainW + 14 * s, rw = d.W - p - rx;
             c.Rect(rx, p - 2 * s, rw, d.H - p * 2 + 4 * s, 12 * s, Col.A(Theme.BgBase, .32f));
             float rpx = rx + 10 * s, rpw = rw - 20 * s, ry = p + 12 * s;
-            if (m.GpuName != "")
+            if (m.GpuName != "" && !simple)
             {
                 c.Text(ShortGpu(m.GpuName), rpx, ry, 11.5f * s, b2, 2, 0, rpw - 42 * s);
                 if (m.UptimeSec > 0) c.TextT(Up(m.UptimeSec, en), rpx + rpw, ry, 10.5f * s, Theme.InkMuted, 1, 2);
@@ -383,14 +378,14 @@ sealed class Pc : Widget
             {
                 c.Text(d.T("Топ процеси (CPU)", "Top processes (CPU)"), rpx, ry, 11.5f * s, Theme.InkSecondary, 2);
                 ry += 14 * s;
-                var procs = m.TopCpu;
-                for (int i = 0; i < procs.Count && i < 4 && ry < d.H - p - 46 * s; i++)
+                var procs = m.TopCpu; int most = simple ? 3 : expert ? 6 : 4; float step = (simple ? 34 : expert ? 24 : 30) * s;
+                for (int i = 0; i < procs.Count && i < most && ry < d.H - p - 74 * s; i++)
                 {
                     ProcStat ps = procs[i];
-                    c.Text(ps.Name, rpx, ry + 10 * s, 11 * s, Theme.InkPrimary, 1, 0, rpw - 48 * s);
-                    c.TextT($"{ps.CpuPct.ToString("0.0", CultureInfo.InvariantCulture)}%", rpx + rpw, ry + 10 * s, 11 * s, a2, 2, 2);
+                    c.Text(ps.Name, rpx, ry + 10 * s, 11.5f * s, Theme.InkPrimary, 1, 0, rpw - 48 * s);
+                    c.TextT($"{ps.CpuPct.ToString("0.0", CultureInfo.InvariantCulture)}%", rpx + rpw, ry + 10 * s, 11.5f * s, a2, 2, 2);
                     MiniBar(c, rpx, ry + 15 * s, rpw, 3 * s, s, Math.Clamp(ps.CpuPct / 100f, .02f, 1f), a2);
-                    ry += 22 * s;
+                    ry += step;
                 }
             }
             var drs = m.Drives;

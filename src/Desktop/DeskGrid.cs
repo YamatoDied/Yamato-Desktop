@@ -229,7 +229,7 @@ sealed partial class Desk
         if (p?.Pinned == true || p == null && Has("clock")) return false;
         View v = p == null ? App.Views.Find(x => x.Main) ?? App.Views[0] : ViewOf(p);
         Grid g = GridFor(v);
-        if (width == 0) { width = p?.W ?? Math.Min(g.Nx, 4); height = p?.H ?? 1; }
+        if (width == 0) { width = p?.W ?? 2; height = p?.H ?? 1; }
         int sx = g.Sx - width * K, sy = g.Sy - height * K;
         int tx = anchor < 0 ? (p == null ? sx / 2 : p.X + (p.W - width) * K / 2) : sx * (anchor % 3) / 2;
         int ty = anchor < 0 ? (p == null ? sy / 2 : p.Y + (p.H - height) * K / 2) : sy * (anchor / 3) / 2;

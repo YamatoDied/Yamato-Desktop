@@ -6,7 +6,7 @@ namespace Yamato;
 
 sealed partial class Clock : Widget
 {
-    public Clock() { Key = "clock"; Ua = "Годинник"; En = "Clock"; Card = false; Sizes = new[] { (4, 1), (3, 1), (2, 1), (4, 2) }; }
+    public Clock() { Key = "clock"; Ua = "Годинник"; En = "Clock"; Card = false; Sizes = new[] { (2, 1), (3, 2), (4, 2), (5, 3) }; }   // every step is visibly bigger. A wider clock of the same height is not (the digits fill the height), so 3x1 and 4x1 are only read from old settings
     public override bool Live(Config c, Data d, int s) => c.Sec || s == 0;
     /// <summary>the size is worked out from the widest time of this shape ("12:34" -> "00:00"), so it does not grow and shrink with the time</summary>
     static string Wide(string s) => new string(Array.ConvertAll(s.ToCharArray(), ch => char.IsDigit(ch) ? '0' : ch));
@@ -65,7 +65,7 @@ sealed partial class Clock : Widget
     {
         Canvas c = d.C; float W = d.W, H = d.H; bool lt = d.Light;
         uint fg = lt ? Theme.InkLightBg : 0xFAFFFFFFu, soft = Col.A(fg, .86f), muted = Col.A(fg, .58f), sh = lt ? 0x40FFFFFFu : 0x44000000u;
-        float ds = Math.Clamp(H * .125f, 12f, 22f), pad = 2f;
+        float ds = Math.Clamp(H * .125f, 12f, MathF.Max(22f, H * .055f)), pad = 2f;
         float dateY = H - 3f, lineY = dateY - ds * 1.45f, base_ = lineY - ds * .8f;
         float size = Fit(c, s, 0, W - pad * 2, MathF.Max(10, base_ - 2), -.02f), tw = c.MeasureT(s, size, 0, -size * .02f);
         float lw = Math.Clamp(tw, W * .3f, W - pad * 2);
@@ -105,7 +105,7 @@ sealed partial class Clock : Widget
     {
         Canvas c = d.C; Config cf = d.App.C; float W = d.W, H = d.H, x = W / 2; bool tall = d.Bh > 1, lt = d.Light;
         uint fg = lt ? 0xF2141519 : 0xF8FFFFFF, soft = lt ? 0xB8141519 : 0xE0FFFFFF, sh = lt ? 0x36FFFFFFu : 0x3A000000u, acc = lt ? Col.Mix(d.A, 0xFF101114, .35f) : Col.Mix(d.A, Col.White, .35f);
-        float ds = MathF.Max(13, MathF.Min(H * (tall ? .075f : .13f), 28));
+        float ds = MathF.Max(13, MathF.Min(H * (tall ? .075f : .13f), d.Bh > 2 ? 40 : 28));
         void Date(float y, int w = 2, float track = 0, bool caps = false) { string q = caps ? date.ToUpperInvariant() : date; c.Text(q, x, y + 1.5f, ds, sh, w, 1, W, track); c.Text(q, x, y, ds, soft, w, 1, W, track); }
         int col = s.IndexOf(':'); string hh = s.Substring(0, col), mm = s.Substring(col + 1, 2);
         if (cf.Sec && look is 3 or 9) date += "   ·   " + t.ToString("ss") + (cf.En ? " s" : " с");

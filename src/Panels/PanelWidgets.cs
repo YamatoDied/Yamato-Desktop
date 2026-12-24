@@ -33,7 +33,7 @@ sealed partial class Panel
         });
         if (View != null) View.Dirty = true;
     }
-    static (int w, int h) First(Widget g) => g.Key == "clock" ? (4, 1) : g.Key == "pc" ? (2, 2) : g.Sizes[0];
+    static (int w, int h) First(Widget g) => g.Key == "pc" ? (2, 2) : g.Sizes[0];
     float Wid()
     {
         float y = 70 - scroll; var (a0, b0) = desk.Colors(app.Views[0]);
@@ -152,11 +152,18 @@ sealed partial class Panel
                 (T("Детальний", "Detailed"), C.PcDetail == 1, () => { C.PcDetail = 1; S(); }),
                 (T("Експерт", "Expert"), C.PcDetail == 2, () => { C.PcDetail = 2; S(); }),
             }, ref y);
-            Switch("pccores", T("Навантаження по ядрах / потоках CPU", "Per-core CPU load bars"), T("показує міні-сітку ядер у великому віджеті й панелі деталей", "shows logical core bars in large widget & Peek dashboard"), C.PcShowCores, () => { C.PcShowCores = !C.PcShowCores; S(); }, ref y);
-            Switch("pcvram", T("Відеопам’ять (VRAM) та рушії GPU", "GPU VRAM & engines (3D/Video/Copy)"), "", C.PcShowVram, () => { C.PcShowVram = !C.PcShowVram; S(); }, ref y);
-            Switch("pcdisk", T("Читання / запис диска (МБ/с)", "Disk Read / Write speed (MB/s)"), "", C.PcShowDiskIo, () => { C.PcShowDiskIo = !C.PcShowDiskIo; S(); }, ref y);
-            Switch("pcnet", T("Мережа (↓ завантаження / ↑ віддача)", "Network throughput (↓ / ↑)"), "", C.PcShowNet, () => { C.PcShowNet = !C.PcShowNet; S(); }, ref y);
-            Switch("pcprocs", T("Топ-5 процесів за CPU / RAM", "Top 5 processes by CPU / RAM"), T("працює без прав адміністратора (лише коли віджет великий або відкрито деталі)", "zero-admin native telemetry (active in 4×2 or Peek view)"), C.PcShowProcs, () => { C.PcShowProcs = !C.PcShowProcs; S(); }, ref y);
+            string about = C.PcDetail == 0 ? T("Лише навантаження, великими цифрами.", "Only the load, in big numbers.")
+                : C.PcDetail == 1 ? T("Навантаження, температура й диск. Від 2×2 ще частота, пам’ять і мережа.", "Load, temperatures and the disk. From 2×2 also clock speed, memory and network.")
+                : T("Усі цифри: частота, пам’ять, диск, мережа. Від 2×2 ще ядра й найактивніші програми.", "All the numbers: clock speed, memory, disk, network. From 2×2 also cores and the busiest programs.");
+            c.Text(about, X0 + 4, y + 10, 12.5f, Theme.InkSecondary, 1, 0, WW - 8); y += 28;
+            if (C.PcDetail > 0)   // the simple level has none of these
+            {
+                Switch("pccores", T("Навантаження по ядрах / потоках CPU", "Per-core CPU load bars"), T("від 3×2, а в рівні «Експерт» від 2×2", "from 3×2, at the level Expert from 2×2"), C.PcShowCores, () => { C.PcShowCores = !C.PcShowCores; S(); }, ref y);
+                Switch("pcvram", T("Відеопам’ять (VRAM)", "GPU memory (VRAM)"), T("від 2×2, а в рівні «Експерт» від 2×1", "from 2×2, at the level Expert from 2×1"), C.PcShowVram, () => { C.PcShowVram = !C.PcShowVram; S(); }, ref y);
+                Switch("pcdisk", T("Читання / запис диска (МБ/с)", "Disk Read / Write speed (MB/s)"), T("від 2×2, а в рівні «Експерт» від 2×1; інакше видно зайняте місце", "from 2×2, at the level Expert from 2×1; otherwise the used space is shown"), C.PcShowDiskIo, () => { C.PcShowDiskIo = !C.PcShowDiskIo; S(); }, ref y);
+                Switch("pcnet", T("Мережа (↓ завантаження / ↑ віддача)", "Network throughput (↓ / ↑)"), T("від 2×2, а в рівні «Експерт» від 2×1", "from 2×2, at the level Expert from 2×1"), C.PcShowNet, () => { C.PcShowNet = !C.PcShowNet; S(); }, ref y);
+                Switch("pcprocs", T("Топ-5 процесів за CPU / RAM", "Top 5 processes by CPU / RAM"), T("у віджеті 4×2, у рівні «Експерт» від 2×2 і в деталях за кліком", "in the 4×2 widget, at the level Expert from 2×2, and in the details on a click"), C.PcShowProcs, () => { C.PcShowProcs = !C.PcShowProcs; S(); }, ref y);
+            }
         }
         return y;
     }
