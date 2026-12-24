@@ -307,7 +307,7 @@ static class Theme
         }
         else if (icon != null)
         {
-            float tw = c.Measure(text, fs, TypeBodyStrong.Weight);
+            fs = Narrow(c, text, fs, w - Sp3 - 30); float tw = c.Measure(text, fs, TypeBodyStrong.Weight);
             float sx = x + MathF.Max(Sp3, (w - (tw + 24)) / 2);
             c.Icon(icon, sx, y + (h - 16) / 2, 16, ink);
             Fits(c, id, text, fs, TypeBodyStrong.Weight, MathF.Max(20, w - (sx - x) - 30));
@@ -315,11 +315,14 @@ static class Theme
         }
         else if (!string.IsNullOrEmpty(text))
         {
-            Fits(c, id, text, fs, TypeBodyStrong.Weight, w - Sp4);
+            fs = Narrow(c, text, fs, w - Sp4); Fits(c, id, text, fs, TypeBodyStrong.Weight, w - Sp4);
             c.Text(text, x + w / 2, y + h / 2 + 5f, fs, ink, TypeBodyStrong.Weight, 1, w - Sp4);
         }
         c.Alpha = prevA;
     }
+
+    /// <summary>a wider font (DejaVu on Linux) makes the words of a button a little smaller instead of cutting them</summary>
+    static float Narrow(Canvas c, string text, float size, float max) { float tw = c.Measure(text, size, TypeBodyStrong.Weight); return tw <= max ? size : MathF.Max(11, size * max / tw * .99f); }
 
     public static void Row(Canvas c, Ui ui, string id, float x, float y, float w, float h, string title, string subtitle, string icon, Action onClick, bool selected = false, bool focused = false, bool enabled = true, string rightText = null)
     {
