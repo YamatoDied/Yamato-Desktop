@@ -1,17 +1,19 @@
-# Yamato Desktop 2.3
+# Yamato Desktop 2.4
 
-**2.3 · local build.** System settings expose separate switches for file search, activity and app ranking, plus history removal. Ranking is off by default. If enabled, path hashes, counts and last launch times are retained for 30 days. The activity widget tracks app names for a day. The file index stays in memory.
+**New in 2.4.** Paste a YouTube link or find a video in Settings, Wallpapers: it plays without sound, over and over, behind your icons. The new search opens programs, windows, projects, files and settings. [What is new](docs/RELEASE-2.4.md).
+
+**History and ranking.** System settings expose separate switches for file search, activity and app ranking, plus history removal. Ranking is off by default. If enabled, path hashes, counts and last launch times are retained for 30 days. The activity widget tracks app names for a day. The file index stays in memory.
 
 <div align="center">
 
-**A native interactive desktop for Windows 10 / 11: GPU wallpapers, glassy widgets and a keyboard-first Command Center under your desktop icons — with zero browser dependencies.**
+**A native interactive desktop for Windows 10 / 11: GPU wallpapers, glassy widgets and a keyboard-first Command Center under your desktop icons — one native program, not a web page.**
 
-[![Version](https://img.shields.io/badge/version-2.3.0-22D3EE.svg?style=for-the-badge)](docs/RELEASE-2.3.md)
-[![Platform](https://img.shields.io/badge/Windows-10%20%7C%2011%20x64-0078D6.svg?style=for-the-badge&logo=windows)](docs/RELEASE-2.3.md)
+[![Version](https://img.shields.io/badge/version-2.4.0-22D3EE.svg?style=for-the-badge)](docs/RELEASE-2.4.md)
+[![Platform](https://img.shields.io/badge/Windows-10%20%7C%2011%20x64-0078D6.svg?style=for-the-badge&logo=windows)](docs/RELEASE-2.4.md)
 [![Runtime](https://img.shields.io/badge/.NET%2010-OpenGL%203.3%20%2B%20DXGI-8B5CF6.svg?style=for-the-badge)](YamatoCore.csproj)
 [![License](https://img.shields.io/badge/license-GPL--3.0-2ea44f.svg?style=for-the-badge)](LICENSE)
 
-[**Release Notes (2.3)**](docs/RELEASE-2.3.md) • [Folder Layout](#folder-layout) • [Features](#features) • [Performance](#performance) • [Build & Install](#build-from-source) • [Українською](README.uk.md)
+[**Release Notes (2.3)**](docs/RELEASE-2.4.md) • [Folder Layout](#folder-layout) • [Features](#features) • [Performance](#performance) • [Build & Install](#build-from-source) • [Українською](README.uk.md)
 
 </div>
 
@@ -21,11 +23,11 @@
 
 Yamato Desktop renders live GPU wallpapers and interactive desktop widgets **behind your Windows desktop icons** (`Progman` / `WorkerW` via `OpenGL 3.3` + `DXGI` / DirectComposition), alongside an independent **Command Center** (`Quick Panel` and `Command Palette`).
 
-Open **Presets** in the sidebar, preview a card, browse with ← → and select Apply preset. Return to an earlier layout through My desktops. [Presets and clocks](docs/RELEASE-2.3.md) · [Power saver and automation](docs/RELEASE-2.2.md) · [Validation](docs/validation-2.3/README.md).
+Open **Presets** in the sidebar, preview a card, browse with ← → and select Apply preset. Return to an earlier layout through My desktops. [Presets and clocks](docs/RELEASE-2.4.md) · [Power saver and automation](docs/RELEASE-2.2.md) · [Validation](docs/validation-2.3/README.md).
 
 Version **2.1** introduced the **Yamato Horizon** composition (a large clock anchored bottom-left, a structural widget rail top-right), a reworked Quick Panel and Command Palette, and real previews of your own photos and videos in Settings.
 
-Unlike Yamato 1.x (`.NET Framework` + WebView2/Edge host), the native core runs as a single self-contained binary **`YamatoCore.exe`** (~12 MB). No Edge, Chrome, WebView2, Electron or system .NET installation is needed.
+Unlike Yamato 1.x (`.NET Framework` + WebView2/Edge host), the native core runs as a single self-contained binary **`YamatoCore.exe`** (~12 MB). No Edge, Chrome, Electron or system .NET installation is needed. Only a YouTube wallpaper uses the WebView2 that is part of Windows 11; nothing of it is loaded until you choose a video.
 
 ---
 
@@ -46,7 +48,7 @@ YamatoDesktop/
 ├── installer/            Windows Inno Setup 6 script, icons & Linux build/install scripts
 ├── docs/                 Status, benchmarks, test plan, release notes & docs/specs/
 ├── YamatoCore.exe        Ready-to-run native binary (built by Build.bat)
-├── YamatoDesktop-2.3-Setup.exe  Windows installer (built by Build.bat)
+├── YamatoDesktop-2.4-Setup.exe  Windows installer (built by Build.bat)
 ├── YamatoCore.csproj     Single native .NET 10 project
 └── Build.bat             Canonical build, test & installer script
 ```
@@ -58,6 +60,7 @@ YamatoDesktop/
 ### Living Desktop & Wallpapers Folder
 - **50 live scenes** in the [GLSL collection](wallpapers/). Browse nature, city, space and design, filter by colour or build a favourites list.
 - **Simple user `wallpapers/` folder (`%LOCALAPPDATA%\YamatoDesktop\wallpapers\` or portable `wallpapers\` next to `YamatoCore.exe`):** drop any `.png`, `.jpg`, `.webp`, `.bmp`, `.mp4`, `.mkv`, `.webm`, `.mov`, or custom `.glsl` file and click **Refresh** in *Settings → Wallpapers*, or pick via browser dialog (`Fill`, `Fit`, `Stretch` via Media Foundation / WIC)
+- **YouTube video as the wallpaper:** *Settings → Wallpapers → Find a video* or *Paste a link*, or type `youtube rain` in the search. The official embedded player runs without sound; the video is not saved to disk, so an advertisement can appear.
 - **WASAPI speaker audio reaction & spectrum visualizer (`Viz`)** — reacts to system audio output only (never microphone)
 
 ### Widgets, Pro PC Telemetry & `Yamato Graphite`
@@ -90,7 +93,7 @@ Yamato leaves standard Windows behaviour intact:
 - **Zero hotkey hooks in fullscreen apps/games** (`FullInFront()` bypass + automatic 30 FPS cap on background monitors).
 - **Diagnostics without PII**: Crash and system reports redact user/machine paths and exclude notes, tasks, reminders, weather city, media paths, and pinned apps.
 
-The "Search Google" row hands your text to the browser only when you choose it. Manual update checks and downloads contact GitHub Releases. Other network requests occur when you use Weather city search/forecast (`geocoding-api.open-meteo.com`, `api.open-meteo.com`) or explicitly opt into IP location (`ipwho.is`, falling back to `ipapi.co`). The `--sys` diagnostic never locates by IP and touches the network only with `--net` (a forecast for a fixed city).
+The "Search Google" row hands your text to the browser only when you choose it. Manual update checks and downloads contact GitHub Releases. Other network requests occur when you use Weather city search/forecast (`geocoding-api.open-meteo.com`, `api.open-meteo.com`) choose a YouTube video (`youtube.com`, `youtube-nocookie.com` and the Google addresses they use; cookies stay in `%LOCALAPPDATA%\YamatoDesktop\web`), or explicitly opt into IP location (`ipwho.is`, falling back to `ipapi.co`). The `--sys` diagnostic never locates by IP and touches the network only with `--net` (a forecast for a fixed city).
 
 ---
 
@@ -116,7 +119,7 @@ When windows cover a monitor or Windows enters Sleep / Lock, Yamato suspends ren
 **Prerequisites (Windows x64):** [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) (plus optional [Inno Setup 6](https://jrsoftware.org/isinfo.php) to compile the installer).
 
 ```cmd
-:: Build YamatoCore.exe + YamatoDesktop-2.3-Setup.exe right in root + run all L1/L2 tests:
+:: Build YamatoCore.exe + YamatoDesktop-2.4-Setup.exe right in root + run all L1/L2 tests:
 Build.bat
 
 :: Build YamatoCore.exe only (skip installer / tests):
@@ -125,7 +128,7 @@ Build.bat --skip-tests --no-setup
 
 Build outputs are written directly to the root folder (`YamatoDesktop\`):
 - `YamatoCore.exe` (self-contained single-file Windows x64 executable)
-- `YamatoDesktop-2.3-Setup.exe` (when Inno Setup 6 is installed)
+- `YamatoDesktop-2.4-Setup.exe` (when Inno Setup 6 is installed)
 - `docs\SHA256SUMS.txt` (SHA-256 checksums in `sha256sum -c` format)
 
 The version lives in one place, `<Version>` in [YamatoCore.csproj](YamatoCore.csproj) (plus `assemblyIdentity` in `app.manifest`); the installer and `build-linux.sh` read it from there.
@@ -148,6 +151,7 @@ See [docs/LINUX_COMPATIBILITY_2.0.md](docs/LINUX_COMPATIBILITY_2.0.md) for the c
 
 ## Project Documentation
 
+- [docs/RELEASE-2.4.md](docs/RELEASE-2.4.md) — Release notes for 2.4
 - [docs/RELEASE-2.1.md](docs/RELEASE-2.1.md) — Release notes for 2.1
 - [docs/RELEASE-2.0.md](docs/RELEASE-2.0.md) — Release notes for 2.0 RC1, verified L0–L5 checks
 - [docs/FEATURE_STATUS_2.0.md](docs/FEATURE_STATUS_2.0.md) — Feature verification matrix

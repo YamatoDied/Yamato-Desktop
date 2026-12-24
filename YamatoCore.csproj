@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Yamato Core: the native wallpaper and widgets (no browser). One exe for Windows and Linux, no NuGet packages.
+  <!-- Yamato Core: the native wallpaper and widgets. One exe for Windows and Linux, no NuGet packages. A YouTube wallpaper uses the WebView2 that is part of Windows; nothing else does.
        Build: Build.bat (Windows), installer/build-linux.sh (Linux). See README.md -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
@@ -14,7 +14,7 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <!-- The one version source: AppInfo (src/Core/Program.cs), the installer (reads the exe's version) and build-linux.sh take it from here.
          On a bump also change assemblyIdentity in app.manifest. -->
-    <Version>2.3.0</Version>
+    <Version>2.4.0</Version>
     <AssemblyVersion>$(Version).0</AssemblyVersion>
     <FileVersion>$(Version).0</FileVersion>
     <Product>Yamato Desktop</Product>

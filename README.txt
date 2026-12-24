@@ -1,10 +1,10 @@
-YAMATO DESKTOP 2.3 — ШВИДКИЙ ДОВІДНИК / QUICK GUIDE
+YAMATO DESKTOP 2.4 — ШВИДКИЙ ДОВІДНИК / QUICK GUIDE
 ===================================================
 
 ЯК ЗАПУСТИТИ / HOW TO RUN
 -------------------------
 YamatoCore.exe — повністю автономна нативна програма (Windows 10/11 x64, OpenGL 3.3 + DXGI).
-Браузер (Edge/Chrome/WebView2) та окремий .NET Runtime НЕ потрібні.
+Браузер та окремий .NET Runtime НЕ потрібні (WebView2 з Windows потрібен лише для шпалер із YouTube).
 
 1. Запустіть YamatoCore.exe (або ярлик Yamato Desktop у меню «Пуск»).
 2. Під час першого старту відкриється швидкий 2-кроковий Onboarding (за 1 хвилину):
@@ -21,6 +21,12 @@ YamatoCore.exe — повністю автономна нативна прогр
 In Settings, open Presets, preview a card, then choose Apply preset.
 Use the arrow keys to browse and Esc to go back. My desktops keeps your own versions.
 Clock offers 18 faces, 4 sizes and 9 positions. Wallpapers includes 50 live scenes.
+
+ВІДЕО З YOUTUBE ШПАЛЕРАМИ / YOUTUBE WALLPAPER
+--------------------------------------------
+Налаштування -> Шпалери -> «Знайти відео» або «Вставити посилання». Також у пошуку: youtube дощ.
+Без звуку, по колу. Потрібен інтернет, інколи може з’явитися реклама.
+Settings -> Wallpapers -> Find a video, or Paste a link. No sound, plays over and over, needs the internet.
 
 ЕКОНОМІЯ ОДНИМ НАТИСКАННЯМ / POWER SAVER
 -----------------------------------------
