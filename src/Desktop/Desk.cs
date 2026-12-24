@@ -373,10 +373,16 @@ sealed partial class Desk
         if (Shell.IsQuickOpen) { keys.Add("now"); keys.Add("pc"); }
         if (Shell.IsQuickOpen) Shell.Center.Dirty = true;
         Data.Need(keys);
+        if (App.P.TubePick is (string, string) tube) SetTube(tube.id, tube.title);
+        if (App.P.TubeBad is string bad) ShowTip(Tube.Why(bad, C.En), 8);
         if (App.Own?.Loaded == true)
         {
             if (App.SafeMode || !App.Views.Exists(v => App.SceneOf(v) == "own")) App.Own.Free();
-            else App.Own.Pause(App.BgPaused || !App.Views.Exists(v => !v.Covered && App.SceneOf(v) == "own"));
+            else
+            {
+                App.Own.Pause(App.BgPaused || !App.Views.Exists(v => !v.Covered && App.SceneOf(v) == "own"));
+                TubeNews();
+            }
         }
         if (C.CleanDesktop && !editMode)
         {
@@ -439,6 +445,24 @@ sealed partial class Desk
         }
         rotateAt = 0;
         App.Save(); App.Animate();
+    }
+    /* ------------------------------------------------ a YouTube video as the wallpaper ------------------------------------------------ */
+    string tubeSaid = "";
+    public void SetTube(string id, string title)
+    {
+        if (!Tube.ValidId(id)) return; string url = Tube.Url(id);
+        if (C.Own != url || C.Scene != "own") Remember("Шпалери", "Wallpaper");
+        if (App.Own?.Error != null) App.Own.Free();
+        if (string.IsNullOrEmpty(title)) title = C.Tubes.Find(x => x.id == id).title ?? "";
+        C.Own = url; C.Scene = "own"; C.Tubes.RemoveAll(x => x.id == id); C.Tubes.Insert(0, (id, title)); if (C.Tubes.Count > 9) C.Tubes.RemoveRange(9, C.Tubes.Count - 9);
+        tubeSaid = ""; App.Save(); App.Animate(); ShowTip(C.T("Відео запускається. Кілька секунд…", "The video is starting. A few seconds…"), 5);
+    }
+    /// <summary>the name of the video comes from the player; an error is said once</summary>
+    void TubeNews()
+    {
+        string id = Tube.IdOf(C.Own); if (id == "") return;
+        int i = C.Tubes.FindIndex(x => x.id == id); string t = App.Own.Title; if (t != "" && i >= 0 && C.Tubes[i].title == "") { C.Tubes[i] = (id, t); App.Save(); }
+        if (App.Own.Error is string e && tubeSaid != C.Own) { tubeSaid = C.Own; ShowTip(Tube.Why(e, C.En), 10); }
     }
     void RotateScene()
     {

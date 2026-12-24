@@ -103,7 +103,12 @@ sealed unsafe partial class Win : Platform
     nint rc, timer, helper; static readonly W32.WndProc proc = Proc; static Win me;   // the delegate must stay alive
     const uint CHILD = 0x40000000, POPUP = 0x80000000, VISIBLE = 0x10000000, CLIPS = 0x06000000, EX = 0x08000080;   // tool window, no activate
 
-    public override string DataDir => TestDirectory ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "YamatoDesktop");
+#if YAMATO_TESTS
+    static readonly string testData = Environment.GetEnvironmentVariable("YAMATO_DATA");   // the test build only: a live run with its own settings, next to the real program
+#else
+    static readonly string testData = null;
+#endif
+    public override string DataDir => TestDirectory ?? testData ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "YamatoDesktop");
     public override string[] Fonts(out List<string> spare)
     {
         string d = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "Fonts") + "\\"; spare = new() { d + "segoeui.ttf", d + "arial.ttf", d + "seguisym.ttf", d + "msgothic.ttc", d + "malgun.ttf", d + "msyh.ttc", d + "leelawui.ttf", d + "nirmala.ttc" };

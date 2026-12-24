@@ -49,7 +49,7 @@ sealed unsafe class App
             display60 = device.Check(PowerStep.Refresh) == StepStatus.Done;
         }
         C.Load(P.DataDir, display60); Usage.Use(P.DataDir); AppUse.Load(P.DataDir); Font = new Atlas(P.Fonts(out List<string> spare), spare, OperatingSystem.IsWindows() ? Atlas.FindMono(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "Fonts")) : null); Font.Init();
-        Own = new Picture(); Desk = new Desk(this); Desk.Prof.ResetSwitch(); P.Input = Desk.Input; P.Hit = Desk.Hit; P.Command = Desk.Command; if (OperatingSystem.IsWindows() && P is Win w) { w.Word = C.T; w.IsOn = id => Commands.IsOn(Desk, id); }
+        Own = new Picture { OpenTube = P.OpenTube }; Desk = new Desk(this); Desk.Prof.ResetSwitch(); P.Input = Desk.Input; P.Hit = Desk.Hit; P.Command = Desk.Command; if (OperatingSystem.IsWindows() && P is Win w) { w.Word = C.T; w.IsOn = id => Commands.IsOn(Desk, id); }
         if (SafeMode) P.Tasks()?.Restore();
         if (!hidden) P.SetHotkeys(C.WinKeyOptIn, C.AltSpaceOptIn, C.PaletteHotkey, C.QuickPanelHotkey);
         if (!hidden && !NoSave && !SafeMode && !Report) P.RepairAutostart();
@@ -94,7 +94,7 @@ sealed unsafe class App
             if (!bootCleared && now >= 60.0) { ClearBootLock(); Log.Add("boot.lock cleared after 60 s"); }
             if (P.Paused)
             {
-                if (!wasPaused) { wasPaused = true; Desk.Data.SetPaused(true); }
+                if (!wasPaused) { wasPaused = true; Desk.Data.SetPaused(true); } Own.Pause(true);   // nobody looks: a film rests too
                 P.Pump(400); continue;
             }
             if (wasPaused) { wasPaused = false; lastStep = now; Desk.Data.SetPaused(false); Changed(); }
@@ -114,7 +114,11 @@ sealed unsafe class App
                 if (isPanel && Desk.Panel.PreviewOnly && now >= animTo && !v.Dirty) fps = Math.Min(fps, 24);
                 if (fps <= 0) continue;
                 double gap = 1.0 / fps, due = v.Last + gap;
-                if (!live && !anim && !v.Dirty) continue;
+                if (!live && !anim && !v.Dirty)
+                {
+                    if (!v.Over && !isPanel && !BgPaused && Own.Playing && SceneOf(v) == "own") next = Math.Min(next, now + .006);   // a film: its next frame can come any moment (without this it was looked at twice a second)
+                    continue;
+                }
                 if (now < due - .0006) { next = Math.Min(next, due); continue; }
                 v.Last = now - due > gap ? now : due; P.Current(v); if (v.Over) FrameOver(v, P.Fb(v)); else Frame(v, now, live, P.Fb(v));
                 if (Report && v.Probe == null && now > 4 && Views.Contains(v)) { v.Probe = ReadBack(v); v.ProbeAt = now; }
@@ -123,6 +127,9 @@ sealed unsafe class App
             if (Report) foreach (View v in Views) if (v.Probe != null && v.Seen == "" && now - v.ProbeAt > .12) Compare(v);
             P.Pump(Math.Max(0, (next - Now) * 1000));
         }
+#if YAMATO_TESTS
+        if (Report) foreach (View v in Views) if (P.Fb(v) != 0) { P.Current(v); byte[] px = new byte[v.W * v.H * 4]; GL.BindFramebuffer(GL.FRAMEBUFFER, P.Fb(v)); fixed (byte* q = px) GL.ReadPixels(0, 0, v.W, v.H, GL.RGBA, GL.UBYTE, q); Png.Save(Path.Combine(P.DataDir, "last-frame.png"), px, v.W, v.H, true); }
+#endif
         if (saveAt > 0) C.Save();
         ClearBootLock();
         if (Report)

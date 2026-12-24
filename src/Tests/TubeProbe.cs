@@ -1,0 +1,59 @@
+using System;
+using System.Diagnostics;
+using System.IO;
+using System.Threading;
+
+namespace Yamato;
+
+/// <summary>L3, by hand only (--tube link folder): the real web view, YouTube and capture, without a window on any screen. Needs the internet, so it is not in Build.bat.</summary>
+sealed unsafe partial class Win
+{
+    static void SaveTarget(Target t, string file)
+    {
+        byte[] px = new byte[t.W * t.H * 4]; GL.BindFramebuffer(GL.FRAMEBUFFER, t.Fb); fixed (byte* q = px) GL.ReadPixels(0, 0, t.W, t.H, GL.RGBA, GL.UBYTE, q); GL.BindFramebuffer(GL.FRAMEBUFFER, 0); Png.Save(file, px, t.W, t.H, false);
+    }
+    /// <summary>what the player writes over the video, and when: small pictures at the start, around the end of a round, after a pause and after hiding</summary>
+    public int TubeSheet(string link, string file)
+    {
+        if (!Start(true) || !dx.Start(n => W32.wglGetProcAddress(n))) return 1; Scenes.Init(); Post.Init(); WebHost.DataDir = Path.Combine(Path.GetTempPath(), "yamato-tube-test");
+        const int cw = 480, ch = 270, cols = 6, rows = 3; Target sheet = new(), cell = new(); sheet.Fit(cw * cols, ch * rows); sheet.Use(); GL.ClearColor(.4f, 0, .4f, 1); GL.Clear(GL.COLOR_BIT);
+        var clock = Stopwatch.StartNew(); var film = new TubeFilm(Tube.IdOf(link), dx, 1920, 1080);
+        int taken = 0; void Run(double sec) { double end = clock.Elapsed.TotalSeconds + sec; while (clock.Elapsed.TotalSeconds < end) { if (film.HasNew && film.Take()) taken++; Pump(4); } }
+        void Row(int row, params double[] at) { double t0 = clock.Elapsed.TotalSeconds; for (int i = 0; i < at.Length; i++) { Run(Math.Max(0, t0 + at[i] - clock.Elapsed.TotalSeconds)); cell.Fit(cw, ch); cell.Use(); Post.Picture(film.Tex, film.W, film.H, cw, ch, 0, false, 1); GL.BindFramebuffer(GL.READ_FRAMEBUFFER, cell.Fb); GL.BindFramebuffer(GL.DRAW_FRAMEBUFFER, sheet.Fb); GL.BlitFramebuffer(0, 0, cw, ch, i * cw, row * ch, (i + 1) * cw, (row + 1) * ch, GL.COLOR_BIT, (uint)GL.NEAREST); GL.BindFramebuffer(GL.FRAMEBUFFER, 0); } }
+        while (!film.Playing && film.Error == null && clock.Elapsed.TotalSeconds < 30) { Pump(5); _ = film.HasNew; } Console.WriteLine($"plays after {clock.Elapsed.TotalSeconds:0.0} s, error {film.Error ?? "none"}"); if (film.Error != null) return 1;
+        double c = clock.Elapsed.TotalSeconds; while (film.W == 0 && clock.Elapsed.TotalSeconds < c + 12) Run(.05); Console.WriteLine($"clean picture after {clock.Elapsed.TotalSeconds:0.0} s"); taken = 0; Run(2); Console.WriteLine($"{taken / 2.0:0} frames a second");
+        film.Js("p[cur].yt.seekTo(p[cur].yt.getDuration() - 9.5, true)"); Row(0, 1, 2, 3, 4, 5, 6); Row(1, 1, 1.6, 2, 2.4, 3, 4);
+        double Cpu() { double s = 0; foreach (Process q in Process.GetProcessesByName("msedgewebview2")) using (q) try { if (q.StartTime > Process.GetCurrentProcess().StartTime) s += q.TotalProcessorTime.TotalSeconds; } catch (Exception) { } return s; }
+        double c0 = Cpu(); Run(3); Console.WriteLine($"playing: {(Cpu() - c0) / 3 * 100:0}% of a core in the web view");
+        double h = clock.Elapsed.TotalSeconds; while (!film.Held && clock.Elapsed.TotalSeconds < h + 15) { film.Pause(true); Run(.3); } Run(1); c0 = Cpu(); taken = 0; Run(3); Console.WriteLine($"covered: rests after {clock.Elapsed.TotalSeconds - h - 4:0} s, {(Cpu() - c0) / 3 * 100:0}% of a core, {taken} frames");
+        film.Pause(false); Row(2, .2, 1, 3, 5, 6, 7); taken = 0; Run(1); Console.WriteLine($"after the pause {taken} frames in a second");
+        SaveTarget(sheet, file); film.Dispose(); Pump(100); WebHost.Stop(); return 0;
+    }
+    public int TubeProbe(string link, string dir)
+    {
+        Directory.CreateDirectory(dir); int bad = 0; void Check(bool ok, string what) { Console.WriteLine((ok ? "OK    " : "FAIL  ") + what); if (!ok) bad++; }
+        if (!Start(true) || !dx.Start(n => W32.wglGetProcAddress(n))) { Console.WriteLine("FAIL  no graphics"); return 1; }
+        string data = Path.Combine(Path.GetTempPath(), "yamato-tube-test"); WebHost.DataDir = data; Console.WriteLine("runtime " + WebHost.Runtime());
+        string id = Tube.IdOf(link); Check(id != "", "a link to a video"); var clock = Stopwatch.StartNew(); var film = new TubeFilm(id, dx, 1920, 1080); var show = new Target();
+        bool Wait(Func<bool> f, double sec) { double end = clock.Elapsed.TotalSeconds + sec; while (!f()) { if (clock.Elapsed.TotalSeconds > end) return false; Pump(4); film.Pause(false); } return true; }
+        int Count(double sec) { int n = 0; double end = clock.Elapsed.TotalSeconds + sec; while (clock.Elapsed.TotalSeconds < end) { if (film.HasNew && film.Take()) n++; Pump(4); } return n; }
+        bool first = Wait(() => film.Error != null || film.HasNew && film.Take(), 40);
+        Check(first && film.Error == null, $"the first frame after {clock.Elapsed.TotalSeconds:0.0} s {film.W}x{film.H}, error {film.Error ?? "none"}, name: {film.Title}");
+        Check(string.IsNullOrEmpty(Environment.GetEnvironmentVariable("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS")), "programs opened from here do not get the settings of our web view");
+        if (film.Error == null && first)
+        {
+            var t = new Target(); void Shot(string n) { t.Fit(film.W, film.H); GL.BindFramebuffer(GL.FRAMEBUFFER, t.Fb); GL.Viewport(0, 0, t.W, t.H); Post.Picture(film.Tex, film.W, film.H, t.W, t.H, 0, false, 1); SaveTarget(t, Path.Combine(dir, n)); }
+            Scenes.Init(); Post.Init(); Shot("tube-1.png");
+            using var me = Process.GetCurrentProcess(); TimeSpan cpu = me.TotalProcessorTime; int n = Count(6); me.Refresh();
+            Console.WriteLine($"      {n / 6.0:0.0} frames a second, this process {(me.TotalProcessorTime - cpu).TotalSeconds / 6 * 100:0.0}% of a core"); Check(n > 60, "the video moves"); Shot("tube-2.png"); Check(!File.ReadAllBytes(Path.Combine(dir, "tube-1.png")).AsSpan().SequenceEqual(File.ReadAllBytes(Path.Combine(dir, "tube-2.png"))), "two moments of it are two pictures");
+        }
+        film.Dispose(); Pump(100);
+        // the window for choosing: far outside of the screens, its picture through the same capture
+        WebHost.Browse(-9000, -9000, 1400, 900, 1, false, "4k rain window loop", (i, title) => TubePick = (i, title), u => Console.WriteLine("      elsewhere " + u), e => TubeBad = e);
+        double t0 = clock.Elapsed.TotalSeconds; while (clock.Elapsed.TotalSeconds < t0 + 9) Pump(20);
+        nint wnd = WebHost.BrowseWindow; Check(wnd != 0, "the window for choosing opened"); Capture c = wnd == 0 ? null : Yamato.Capture.Start(dx, wnd);
+        if (c != null) { for (int i = 0; i < 200 && !c.Fresh(); i++) Pump(10); if (c.Take(show)) SaveTarget(show, Path.Combine(dir, "browse.png")); c.Free(); }
+        WebHost.Do(() => W32.PostMessageW(WebHost.BrowseWindow, 0x10, 0, 0)); Pump(300); Check(WebHost.BrowseWindow == 0, "the window for choosing closed");
+        WebHost.Stop(); show.Free(); return bad == 0 ? 0 : 1;
+    }
+}

@@ -510,10 +510,16 @@ static unsafe partial class Test
                 && File.Exists(Path.Combine(d7, "core.backup-v6.json")) && j7.Contains("\"v\":" + Config.Ver) && !j7.Contains("\"dock\"") && !j7.Contains("\"music\"") && !j7.Contains("\"clks\"") && !j7.Contains("\"vizs\"") && !j7.Contains("\"cs\""),
                 "v6 -> v7: dead keys dropped, backup kept, clock / zoom / rich profile kept");
 
+            string[] links = { "https://www.youtube.com/watch?v=aqz-KE-bpKQ", "https://www.youtube.com/watch?list=PL1&v=aqz-KE-bpKQ&t=5s", "youtu.be/aqz-KE-bpKQ?si=x", " https://m.youtube.com/shorts/aqz-KE-bpKQ ", "https://www.youtube.com/live/aqz-KE-bpKQ?feature=share", "https://www.youtube-nocookie.com/embed/aqz-KE-bpKQ", "https://music.youtube.com/watch?v=aqz-KE-bpKQ" };
+            string[] others = { "", "https://www.youtube.com/", "https://www.youtube.com/watch?v=short", "https://evilyoutube.com/watch?v=aqz-KE-bpKQ", "https://youtube.com.evil.net/watch?v=aqz-KE-bpKQ", "https://example.com/?u=https://youtu.be/aqz-KE-bpKQ", "aqz-KE-bpKQ", @"C:\video.mp4", "https://youtu.be/aqz-KE-bpKQxx", "https://youtu.be/відеовідеов" };
+            Check(Array.TrueForAll(links, l => Tube.IdOf(l) == "aqz-KE-bpKQ") && Array.TrueForAll(others, l => Tube.IdOf(l) == "") && Tube.IdOf(Tube.Url("aqz-KE-bpKQ")) == "aqz-KE-bpKQ", "YouTube: every kind of link is understood, anything else is not");
+            Check(Tube.Allowed("https://www.youtube.com/results?search_query=x") && Tube.Allowed("https://consent.google.com/x") && Tube.Allowed("https://accounts.google.com.ua/x") && !Tube.Allowed("http://www.youtube.com/") && !Tube.Allowed("https://youtube.com.evil.net/") && !Tube.Allowed("https://google.com@evil.net/") && !Tube.Allowed("javascript:alert(1)"), "YouTube: the window for choosing stays on YouTube");
+            Check(Tube.Clean("(3) Rain - YouTube") == "Rain" && Tube.Clean("YouTube") == "" && Tube.FromPlayer("150") == "blocked" && Tube.FromPlayer("100") == "gone", "YouTube: the name of the video and the errors of the player");
+
             string roundDir = Directory.CreateDirectory(Path.Combine(root, "workspace")).FullName;
             var settings = new Config(); settings.Load(roundDir);
             settings.Scene = "own"; settings.Own = "missing.mp4"; settings.LightPanel = true;
-            settings.Favorites.Add("aurora"); settings.RotateMinutes = 15; settings.SetPower(2);
+            settings.Favorites.Add("aurora"); settings.RotateMinutes = 15; settings.SetPower(2); settings.Tubes.Add(("aqz-KE-bpKQ", "Кролик \"60\"")); settings.Tubes.Add(("not a video", "bad"));
             settings.Profs.Add(new Prof { Id = "night", Trigger = 1, StartHour = 22, EndHour = 7, Days = 1, Priority = 2, FrameLimit = 30, Lite = true });
             settings.Places.Add(new Place { Key = "now", Pinned = true, Opacity = 60 });
             settings.Places.Add(new Place { Key = "cal", X = 9, Y = 8, HomeX = 9, HomeY = 0 }); settings.Places.Add(new Place { Key = "wx", X = 3, OnIcons = true });
@@ -521,7 +527,7 @@ static unsafe partial class Test
             settings.Save();
             var readBack = new Config(); readBack.Load(roundDir);
             Check(readBack.Scene == "own" && readBack.Own == "missing.mp4" && readBack.PowerMode == 2 && readBack.LightPanel
-                && readBack.Favorites.Contains("aurora") && readBack.RotateMinutes == 15
+                && readBack.Favorites.Contains("aurora") && readBack.RotateMinutes == 15 && readBack.Tubes.Count == 1 && readBack.Tubes[0] == ("aqz-KE-bpKQ", "Кролик \"60\"")
                 && readBack.Profs.Exists(p => p.Trigger == 1 && p.StartHour == 22 && p.EndHour == 7 && p.Days == 1 && p.Priority == 2)
                 && readBack.Places.Exists(p => p.Pinned && p.Opacity == 60), "Workspace, media, preferences, playlist and automation survive reload");
             Check(readBack.Places.Exists(p => p.Key == "cal" && p.Y == 8 && p.WantX == 9 && p.WantY == 0 && !p.OnIcons) && readBack.Places.Exists(p => p.Key == "wx" && p.OnIcons && p.HomeX < 0)
@@ -672,6 +678,11 @@ static unsafe partial class Test
         Check(app.C.Own == "" && app.C.Scene == firstKey, "Command('next') from a photo goes to the first scene");
         app.C.Scene = global::Yamato.Scenes.All[^1].Key; desk.Command("next");
         Check(app.C.Scene == firstKey, "Command('next') wraps around");
+
+        // a YouTube video as the wallpaper: remembered once, the newest first, replaced like any other wallpaper
+        app.C.Tubes.Clear(); desk.SetTube("aqz-KE-bpKQ", "Bunny"); desk.SetTube("jNQXAC9IVRw", ""); desk.SetTube("aqz-KE-bpKQ", "");
+        bool tubes = app.C.Scene == "own" && Tube.IdOf(app.C.Own) == "aqz-KE-bpKQ" && app.C.Tubes.Count == 2 && app.C.Tubes[0] == ("aqz-KE-bpKQ", "Bunny"); desk.SetTube("<script>", "x"); tubes &= app.C.Tubes.Count == 2;
+        desk.Command("next"); Check(tubes && app.C.Own == "" && app.C.Scene == firstKey, "YouTube: a video becomes the wallpaper, stays in the list once, and the next wallpaper replaces it"); app.C.Tubes.Clear();
 
         // 2d. QuickPanel and Palette shrink to fit a small work area instead of being cut
         var small = new View { Id = "s", W = 1366, H = 768, WW = 1366, WH = 728, Scale = 1.25f, Main = true };
@@ -1100,6 +1111,7 @@ static unsafe partial class Test
 
         Render("wid-manager.png", "wid");
         Render("wall-folder.png", "wall", "", 18);
+        app.C.Tubes.Add(("aqz-KE-bpKQ", "Big Buck Bunny 60fps 4K - Official Blender Foundation Short Film")); app.C.Tubes.Add(("jNQXAC9IVRw", "Дощ за вікном")); app.C.Tubes.Add(("M7lc1UVf-VE", "")); Render("wall-youtube.png", "wall"); app.C.Tubes.Clear();
 
        
         Render("onboard-1.png", "onboard", "1");

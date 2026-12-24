@@ -86,6 +86,8 @@ static unsafe class Program
         if (Has("--test-shell")) return Test.ShellTests();
         if (Has("--test-panel")) return Test.PanelTests();
         if (Has("--test-rel")) return Test.ReliabilityTests();
+        if (Has("--tube-sheet")) return OperatingSystem.IsWindows() ? new Win().TubeSheet(Arg("--tube-sheet", ""), args[^1]) : 2;
+        if (Has("--tube")) return OperatingSystem.IsWindows() ? new Win().TubeProbe(Arg("--tube", ""), args[^1]) : 2;   // L3 by hand: needs the internet
         if (Has("--desk")) return Test.Desktop(Pick(), Arg("--desk", "out"), Arg("--scene", "glass"), Has("--lite"));
 #else
         // the test build only (-p:YamatoTests=true): the program people install does not carry the suites

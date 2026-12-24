@@ -29,8 +29,13 @@ sealed unsafe class Picture
 {
     public int W, H, Gen; public bool Moving; string path;
     /// <summary>something new to show: a film frame waits, a picture is still loading, or it failed (the scene shown instead moves)</summary>
-    public bool Pending => film != null ? film.HasNew || Error != null : Moving || Error != null; Film film; uint img, ty, tuv, prog;
-    public uint Tex => film != null ? rgb.Tex : img;
+    public bool Pending => live != null ? W == 0 || Error != null || live.Error != null || live.HasNew : film != null ? film.HasNew || Error != null : Moving || Error != null; Film film;
+    LiveFilm live; public Func<string, LiveFilm> OpenTube;   // a YouTube link: the platform plays it
+    /// <summary>a film runs: the next frame can come at any moment</summary>
+    public bool Playing => Error == null && (film != null && !film.Pause || live != null);
+    public string Title => live?.Title ?? "";
+    uint img, ty, tuv, prog;
+    public uint Tex => live != null ? live.Tex : film != null ? rgb.Tex : img;
     int uC, loadGen; readonly Target rgb = new(); Pix wait; volatile bool busy; public string Error;
     static readonly string[] films = { ".mp4", ".webm", ".mkv", ".mov", ".avi", ".m4v", ".wmv" };
     public static bool IsFilm(string p) => Array.IndexOf(films, Path.GetExtension(p).ToLowerInvariant()) >= 0;
@@ -40,19 +45,21 @@ sealed unsafe class Picture
     public void Free()
     {
         lock (loadLock) { loadGen++; wait = null; busy = false; Error = null; }
-        film?.Dispose(); film = null;
+        film?.Dispose(); film = null; live?.Dispose(); live = null;
         GL.Drop(ref img); GL.Drop(ref ty); GL.Drop(ref tuv); rgb.Free();
         if (prog != 0) { GL.DeleteProgram(prog); prog = 0; }
         path = null; Moving = false; W = H = 0;
     }
-    public void Pause(bool on) { if (film != null) film.Pause = on; }
+    public void Pause(bool on) { if (film != null) film.Pause = on; live?.Pause(on); }
     public bool Ready(string p)
     {
         if (string.IsNullOrEmpty(p)) return false;
         if (p != path)
         {
-            Free(); path = p; Error = null; int myGen = ++loadGen; if (!File.Exists(p)) { Error = "no file"; return false; }
-            if (IsFilm(p)) { film = OperatingSystem.IsWindows() ? new MfFilm(p) : new FfFilm(p); film.Begin(); Moving = true; }
+            Free(); path = p; Error = null; int myGen = ++loadGen;
+            if (Tube.IdOf(p) is string id && id != "") { live = OpenTube?.Invoke(id); if (live == null) Error = "no webview"; else Moving = true; }
+            else if (!File.Exists(p)) { Error = "no file"; return false; }
+            else if (IsFilm(p)) { film = OperatingSystem.IsWindows() ? new MfFilm(p) : new FfFilm(p); film.Begin(); Moving = true; }
             else
             {
                 busy = Moving = true;
@@ -67,6 +74,12 @@ sealed unsafe class Picture
                     }
                 });
             }
+        }
+        if (live != null)
+        {
+            if (live.Error != null && Error == null) { Error = live.Error; Moving = false; Log.Add("video: " + Error); }
+            if (Error == null && live.HasNew && live.Take()) { W = live.W; H = live.H; Gen++; }
+            return Error == null && W > 0 && live.Tex != 0;
         }
         if (film != null) { if (film.Error != null && Error == null) { Error = film.Error; Moving = false; Log.Add("video: " + Error); } Upload(); return W > 0 && rgb.Tex != 0; }
         if (busy) return false;

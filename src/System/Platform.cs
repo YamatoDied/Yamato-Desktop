@@ -64,6 +64,13 @@ abstract class Platform
     public virtual bool OnBattery => false;
     public virtual string PickPicture() => null;
     public virtual string PickFolder() => null;   // a folder dialog (Windows); null = cancelled
+    /* a YouTube video as the wallpaper: only where the system has a web view (Windows) */
+    public virtual bool TubeOk => false;
+    public virtual LiveFilm OpenTube(string id) => null;
+    public virtual void BrowseTube(View near, bool en, string query) { }   // a window with youtube.com; the answer comes in TubePick or TubeBad
+    readonly object tubeLock = new(); (string id, string title)? tubePick; string tubeBad;   // written by the web thread
+    public (string id, string title)? TubePick { get { lock (tubeLock) { var p = tubePick; tubePick = null; return p; } } set { lock (tubeLock) tubePick = value; } }
+    public string TubeBad { get { lock (tubeLock) { string s = tubeBad; tubeBad = null; return s; } } set { lock (tubeLock) tubeBad = value; } }
     public virtual void Dispose() { }
     public virtual string FolderPick(nint wnd, string title, string initial = "") => "";
     public virtual string Where(View v) => "";                          // for the report: where the window of the monitor hangs

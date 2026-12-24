@@ -478,7 +478,7 @@ sealed unsafe partial class Win
             for (int i = 0; i < now.Count; i++) if (!cover[i] && r.L <= now[i].WX + 2 && r.T <= now[i].WY + 2 && r.R >= now[i].WX + now[i].WW - 2 && r.B >= now[i].WY + now[i].WH - 2 && !Desk(W32.Class(h)) && W32.Class(h) is not ("Shell_TrayWnd" or "Windows.UI.Core.CoreWindow" or "XamlExplorerHostIslandWindow")) { cover[i] = true; by[i] = W32.Class(h); }
             return true;
         }, 0);
-        foreach (View v in views) { int i = now.FindIndex(n => n.Id == v.Id); bool c = i >= 0 && cover[i]; if (v.Covered != c) Log.Add($"{v.Id} {(c ? "covered by " + by[i] : "open")}"); if (v.Covered && !c) v.Dirty = true; v.Covered = c; if (c) v.CoverBy = by[i]; }
+        foreach (View v in views) { int i = now.FindIndex(n => n.Id == v.Id); bool c = i >= 0 && cover[i] && testData == null; if (v.Covered != c) Log.Add($"{v.Id} {(c ? "covered by " + by[i] : "open")}"); if (v.Covered && !c) v.Dirty = true; v.Covered = c; if (c) v.CoverBy = by[i]; }
         Fulls(views); return false;
     }
     public override bool Pointer(out int x, out int y) { bool ok = W32.GetCursorPos(out W32.POINT p); x = p.X; y = p.Y; return ok; }
@@ -540,7 +540,7 @@ sealed unsafe partial class Win
     }
     public override bool Single(string cmd)
     {
-        nint h = W32.FindWindowW("YamatoCoreWnd", "Yamato Core"); if (h == 0) return true; W32.PostMessageW(h, 0x8002, cmd == "quit" ? 1 : cmd == "next" ? 2 : cmd == "edit" ? 5 : cmd == "clean" ? 6 : cmd == "palette" ? 3 : 0, 0); return false;
+        if (testData != null) return true; nint h = W32.FindWindowW("YamatoCoreWnd", "Yamato Core"); if (h == 0) return true; W32.PostMessageW(h, 0x8002, cmd == "quit" ? 1 : cmd == "next" ? 2 : cmd == "edit" ? 5 : cmd == "clean" ? 6 : cmd == "palette" ? 3 : 0, 0); return false;
     }
     public override void Dispose()
     {
@@ -551,7 +551,7 @@ sealed unsafe partial class Win
         if (helperDc != 0 && rc != 0) W32.wglMakeCurrent(helperDc, rc);
         foreach (Dx.Chain ch in chains.Values) dx.Free(ch);
         chains.Clear();
-        dx.Stop();
+        dx.Stop(); WebHost.Stop();
         Tray(2);
         stopping = true;
         if (hook != 0) { W32.UnhookWindowsHookEx(hook); hook = 0; }

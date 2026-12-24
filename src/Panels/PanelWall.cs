@@ -62,7 +62,10 @@ sealed partial class Panel
         Chip("wdir_open", oLbl, Ico.Folder, X0 + WW - rw - pwBtn - owBtn - 26, y + 12, false, () => { Scenes.EnsureWallpapersDir(app.P.DataDir); app.P.OpenUrl(wallDir); });
         y += 66;
 
-        if (C.Scene == "own" && (string.IsNullOrEmpty(C.Own) || app.Own?.Error != null))
+        if (app.P.TubeOk || app.NoSave) y = TubeCard(y);
+        if (C.Scene == "own" && Tube.Is(C.Own) && app.Own?.Error != null)
+            y += DrawBanner(y, Theme.StatusWarn, Tube.Why(app.Own.Error, C.En), T("Знайти інше…", "Find another…"), () => app.P.BrowseTube(NearView, C.En, ""));
+        else if (C.Scene == "own" && (string.IsNullOrEmpty(C.Own) || app.Own?.Error != null))
         {
             bool missing = string.IsNullOrEmpty(C.Own) || app.Own?.Error == "no file";
             y += DrawBanner(y, Theme.StatusWarn, missing
@@ -188,6 +191,36 @@ sealed partial class Panel
         return SceneSettings(y);
     }
 
+    View NearView => app.Views.Find(v => v.Main) ?? (app.Views.Count > 0 ? app.Views[0] : null);
+    string tubeNote = ""; double tubeNoteAt;
+    /// <summary>YouTube: find a video in our own window, or take the link from the clipboard; the videos chosen lately</summary>
+    float TubeCard(float y)
+    {
+        bool has = C.Tubes.Count > 0; float h = has ? 100 : 56;
+        c.Rect(X0, y, WW, h, Theme.RadiusRow, Theme.BgElevated); c.Line(X0, y, WW, h, Theme.RadiusRow, 1f, Theme.BorderHairline);
+        c.Icon(Ico.Play, X0 + 14, y + 19, 18, Theme.AccentCyan);
+        string find = T("Знайти відео", "Find a video"), paste = T("Вставити посилання", "Paste a link"); float fw = c.Measure(find, 13, 2) + 44, pw = c.Measure(paste, 13, 2) + 28;
+        bool note = tubeNote != "" && app.Now - tubeNoteAt < 6; float tw = WW - fw - pw - 76;
+        c.Text(T("Відео з YouTube шпалерами", "A YouTube video as the wallpaper"), X0 + 40, y + 23, 13.5f, Theme.InkPrimary, 2, 0, tw);
+        c.Text(note ? tubeNote : T("Без звуку, по колу. Потрібен інтернет", "Without sound, on repeat. Needs the internet"), X0 + 40, y + 42, 11.5f, note ? Theme.StatusWarn : Theme.InkMuted, 1, 0, tw);
+        Chip("tube_paste", paste, null, X0 + WW - pw - 10, y + 12, false, () =>
+        {
+            string id = Tube.IdOf(app.P.Clipboard() ?? "");
+            if (id != "") { tubeNote = ""; desk.SetTube(id, ""); } else { tubeNote = T("Спершу скопіюйте посилання на відео", "Copy a link to a video first"); tubeNoteAt = app.Now; app.Animate(.3); }
+        });
+        Chip("tube_find", find, Ico.Search, X0 + WW - pw - fw - 18, y + 12, false, () => app.P.BrowseTube(NearView, C.En, ""));
+        if (has)
+        {
+            float x = X0 + 12; string now = C.Scene == "own" ? Tube.IdOf(C.Own) : "";
+            for (int i = 0; i < C.Tubes.Count; i++)
+            {
+                var (id, title) = C.Tubes[i]; string t = title == "" ? id : title; while (t.Length > 4 && c.Measure(t, 13, 2) > 190) t = t[..^(t.EndsWith('…') ? 2 : 1)].TrimEnd() + "…";
+                float w = c.Measure(t, 13, 2) + 28; if (x + w > X0 + WW - 12) break;
+                Chip("tube_" + i, t, null, x, y + 57, id == now, () => desk.SetTube(id, title)); x += w + 8;
+            }
+        }
+        return y + h + 10;
+    }
     float SceneSettings(float y)
     {
         Head(T("АВТОЗМІНА СЦЕН", "ROTATION"), ref y);

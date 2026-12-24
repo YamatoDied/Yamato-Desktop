@@ -53,6 +53,7 @@ sealed class Config
     public bool WinKeyOptIn, AltSpaceOptIn, CornerTrigger; public string PaletteHotkey = "Ctrl+Alt+Y", QuickPanelHotkey = "";
     public bool ConfigRecoveredFromBackup, ReadFailedWithoutBackup;
     public readonly List<string> Favorites = new(), RecentScenes = new();
+    public readonly List<(string id, string title)> Tubes = new();   // the YouTube videos chosen lately, the newest first
     public int RotateMinutes;
     public bool LightPanel, AutoAccent = true;
     public bool RememberApps, TrackActivity = true, SearchFiles = true;
@@ -137,6 +138,7 @@ sealed class Config
         }
         ReadKeys(o["favorites"], Favorites, Scenes.All.Length);
         ReadKeys(o["recent"], RecentScenes, 8);
+        Tubes.Clear(); if (o["tubes"] is JsonArray tubes) foreach (var x in tubes) if (x is JsonArray a && a.Count == 2 && Tube.ValidId(S(a[0], "")) && Tubes.Count < 9) Tubes.Add((S(a[0], ""), S(a[1], "")));
         RotateMinutes = I(o["rotate"], 0, 0, 1440);
         LightPanel = B(o["lightPanel"], false); AutoAccent = B(o["autoAccent"], true);
         RememberApps = B(o["rememberApps"], false);
@@ -300,7 +302,7 @@ sealed class Config
         {
             ["saver"] = new JsonObject { ["fps"] = SaverFps, ["games"] = GameLimit, ["lite"] = SaverLite,
                 ["windows"] = SaverWindows, ["silent"] = SaverSilent, ["gpu"] = SaverGpu, ["display60"] = Saver60Hz },
-            ["favorites"] = KeyList(Favorites), ["recent"] = KeyList(RecentScenes), ["rotate"] = RotateMinutes,
+            ["favorites"] = KeyList(Favorites), ["recent"] = KeyList(RecentScenes), ["tubes"] = new JsonArray(Tubes.ConvertAll(x => (JsonNode)new JsonArray((JsonNode)x.id, (JsonNode)x.title)).ToArray()), ["rotate"] = RotateMinutes,
             ["lightPanel"] = LightPanel, ["autoAccent"] = AutoAccent,
             ["rememberApps"] = RememberApps, ["activity"] = TrackActivity, ["fileSearch"] = SearchFiles,
             ["v"] = Ver, ["tipdrag"] = TipDrag, ["onboarded"] = Onboarded, ["lite"] = LiteGlass, ["rmotion"] = ReducedMotion, ["clean"] = CleanDesktop, ["ipgeo"] = IpGeoConsent,
@@ -413,7 +415,7 @@ sealed class Config
         Style = 0; ClockLook = 0; Zoom = 100; Titles = false;
         VizStyle = 1; VizH = 24; VizPos = 0; VizCol = 0; VizCount = 64; VizGain = 100; VizAlpha = 90; VizMirror = true; WallMusic = false;
         SaverFps = 30; GameLimit = 0; SaverLite = true; SaverWindows = SaverSilent = SaverGpu = false; Saver60Hz = default60Hz;
-        Favorites.Clear(); RecentScenes.Clear(); RotateMinutes = 0;
+        Favorites.Clear(); RecentScenes.Clear(); Tubes.Clear(); RotateMinutes = 0;
         LightPanel = false; AutoAccent = true;
         RememberApps = false; TrackActivity = true; SearchFiles = true;
         LiteGlass = false; ReducedMotion = false; CleanDesktop = false;

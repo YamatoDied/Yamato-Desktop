@@ -172,6 +172,18 @@ sealed class CommandPalette
         }
         else
         {
+            // 0) A link to a YouTube video, or "youtube something": the wallpaper
+            if (app.P.TubeOk && filter <= 1)
+            {
+                string tid = Tube.IdOf(q);
+                if (tid != "") list.Add(new Entry { Group = 1, GroupUa = "ВІДЕО З YOUTUBE", GroupEn = "YOUTUBE VIDEO", Title = L("Поставити це відео шпалерами", "Set this video as the wallpaper"), Sub = L("Грає без звуку, по колу", "Plays without sound, on repeat"), Ico = Ico.Play, Hint = L("Шпалери", "Wallpaper"), Run = () => desk.SetTube(tid, "") });
+                else if (System.Text.RegularExpressions.Regex.Match(q, @"^(?:youtube|ютуб|yt)\s+(\S.*)$", System.Text.RegularExpressions.RegexOptions.IgnoreCase) is { Success: true } ym)
+                {
+                    string words = ym.Groups[1].Value.Trim();
+                    list.Add(new Entry { Group = 1, GroupUa = "ВІДЕО З YOUTUBE", GroupEn = "YOUTUBE VIDEO", Title = L("Знайти відео для шпалер: ", "Find a video for the wallpaper: ") + words, Sub = L("Вікно YouTube з кнопкою «Поставити шпалерами»", "A YouTube window with a Set as wallpaper button"), Ico = Ico.Play, Hint = "YouTube", Run = () => app.P.BrowseTube(shell.Center?.Mon ?? app.Views.Find(v => v.Main), C.En, words) });
+                }
+            }
+
             // 1) Math calculator (a leading "=" forces it: "= 18*4")
             bool forceCalc = q.StartsWith("=");
             string expr = forceCalc ? q.Substring(1).Trim() : q;
@@ -201,6 +213,7 @@ sealed class CommandPalette
             const string gu = "КОМАНДИ Й НАЛАШТУВАННЯ", ge = "COMMANDS & SETTINGS";
             foreach (CommandDef d in Commands.All) { if (d.Id == "palette") continue; CommandDef dd = d; TryCmd(Commands.Title(desk, dd) + " " + L(dd.Ua, dd.En), dd.Keys, CmdEntry(dd, 2, gu, ge)); }
 
+            if (app.P.TubeOk) TryCmd(L("Відео з YouTube шпалерами", "YouTube video as the wallpaper"), "youtube ютуб yt video відео wallpaper шпалери", new Entry { Group = 2, GroupUa = gu, GroupEn = ge, Title = L("Відео з YouTube шпалерами", "YouTube video as the wallpaper"), Sub = L("Знайти відео й поставити його на стіл", "Find a video and put it on the desktop"), Ico = Ico.Play, Hint = "YouTube", Run = () => app.P.BrowseTube(shell.Center?.Mon ?? app.Views.Find(v => v.Main), C.En, "") });
             foreach (var qitem in desk.Prof.QuickItems(int.MaxValue))
             {
                 var qi = qitem;

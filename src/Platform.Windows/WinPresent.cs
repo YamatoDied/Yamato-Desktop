@@ -21,6 +21,9 @@ sealed unsafe class Dx
     delegate* unmanaged<nint, nint, uint, uint, uint, nint> reg; delegate* unmanaged<nint, nint, int> unreg;
     delegate* unmanaged<nint, int, nint*, int> lockObj, unlockObj;
     public bool Ok => gl != 0;
+    public nint Dev => dev;
+    public int Gen;                                       // grows with every new device: what was made with an old one is made again
+    readonly List<Shared> shares = new();
     public void ClearDeviceLost() { DeviceLost = false; lockFails = 0; }
 
     public bool Start(Func<string, nint> get)
@@ -35,7 +38,7 @@ sealed unsafe class Dx
         int hr = D3D11CreateDevice(ad, ad != 0 ? 0 : 1, 0, 0x20, 0, 0, 7, &d, &lvl, &x); Com.Free(ref ad); dev = d; ctx = x;
         if (hr < 0) { Log.Add("no Direct3D 11 device: 0x" + hr.ToString("X8")); Stop(); return false; }
         gl = open(dev); if (gl == 0) { Log.Add("wglDXOpenDeviceNV failed: error " + Marshal.GetLastPInvokeError()); Stop(); return false; }
-        return true;
+        Gen++; return true;
     }
     /// <summary>the DXGI adapter of the card OpenGL draws on (a laptop has two)</summary>
     nint Adapter()
@@ -121,5 +124,33 @@ sealed unsafe class Dx
         if (c.GlTex != 0) GL.Drop(ref c.GlTex); if (c.Fb != 0) { uint f = c.Fb; GL.DeleteFramebuffers(1, &f); c.Fb = 0; } c.Out.Free();
         Com.Free(ref c.Tex); Com.Free(ref c.Back); Com.Free(ref c.Visual); Com.Free(ref c.Target); Com.Free(ref c.Comp); Com.Free(ref c.Sc);
     }
-    public void Stop() { DeviceLost = false; lockFails = 0; if (gl != 0 && close != null) close(gl); gl = 0; Com.Free(ref ctx); Com.Free(ref dev); Com.Free(ref fac); }
+    /* ------------------------------------------------ the other way: a Direct3D picture (the captured web view) goes to OpenGL ------------------------------------------------ */
+    public sealed class Shared { public nint Tex, Obj; public uint GlTex, Fb; public int W, H; }
+    /// <summary>Windows fills the captured frames from its own thread on the same device</summary>
+    public void Shareable() { nint m = Com.Query(ctx, "9B7E4E00-342C-4106-A19F-4F2704F689F0"); if (m != 0) { ((delegate* unmanaged<nint, int, int>)Com.Fn(m, 5))(m, 1); Com.Free(ref m); } }
+    public Shared Share(int w, int h)
+    {
+        if (!Ok) return null; var s = new Shared { W = w, H = h }; uint* td = stackalloc uint[11] { (uint)w, (uint)h, 1, 1, 87, 1, 0, 0, 0x28, 0, 0 };
+        nint tex; int hr = ((delegate* unmanaged<nint, uint*, nint, nint*, int>)Com.Fn(dev, 5))(dev, td, 0, &tex); if (hr < 0) { Log.Add("no texture: 0x" + hr.ToString("X8")); return null; } s.Tex = tex;
+        uint t; GL.GenTextures(1, &t); s.GlTex = t; s.Obj = reg(gl, tex, t, GL.TEXTURE_2D, 0); shares.Add(s);
+        if (s.Obj == 0) { Log.Add("wglDXRegisterObjectNV failed: error " + Marshal.GetLastPInvokeError()); Free(s); return null; }
+        uint fb; GL.GenFramebuffers(1, &fb); s.Fb = fb; return s;
+    }
+    /// <summary>src (the same size and format) goes to the picture; the first row stays the top one</summary>
+    public bool Take(Shared s, nint src, Target to)
+    {
+        if (!Ok || s == null || s.Obj == 0) return false;
+        ((delegate* unmanaged<nint, nint, nint, void>)Com.Fn(ctx, 47))(ctx, s.Tex, src); to.Fit(s.W, s.H);
+        nint o = s.Obj; if (lockObj(gl, 1, &o) == 0) return false;
+        GL.BindFramebuffer(GL.READ_FRAMEBUFFER, s.Fb); GL.FramebufferTexture2D(GL.READ_FRAMEBUFFER, GL.COLOR0, GL.TEXTURE_2D, s.GlTex, 0); GL.BindFramebuffer(GL.DRAW_FRAMEBUFFER, to.Fb);
+        GL.BlitFramebuffer(0, 0, s.W, s.H, 0, 0, s.W, s.H, GL.COLOR_BIT, (uint)GL.NEAREST);
+        GL.BindFramebuffer(GL.FRAMEBUFFER, 0); unlockObj(gl, 1, &o); return true;
+    }
+    public void Free(Shared s)
+    {
+        if (s == null || !shares.Remove(s)) return;
+        if (s.Obj != 0 && gl != 0 && unreg != null) unreg(gl, s.Obj); s.Obj = 0;
+        if (s.GlTex != 0) GL.Drop(ref s.GlTex); if (s.Fb != 0) { uint f = s.Fb; GL.DeleteFramebuffers(1, &f); s.Fb = 0; } Com.Free(ref s.Tex);
+    }
+    public void Stop() { DeviceLost = false; lockFails = 0; foreach (Shared s in shares.ToArray()) Free(s); if (gl != 0 && close != null) close(gl); gl = 0; Com.Free(ref ctx); Com.Free(ref dev); Com.Free(ref fac); }
 }
