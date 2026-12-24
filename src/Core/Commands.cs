@@ -27,7 +27,7 @@ static class Commands
         D("autohold", "Утримати поточний стіл", "Hold the current desktop", "Автоперемикання за грою чи програмою стане на паузу", "Switching by game or program pauses", Ico.User, "auto hold profile set утримати набір профіль автоперемикання", keep: true, ext: false,
             onUa: "Увімкнути автоперемикання", onEn: "Resume auto switching"),
         D("quickpanel", "Центр керування", "Control Center", "Набори, медіа, звук і швидкі дії", "Sets, media, sound and quick actions", Ico.Sliders, "quick panel control center швидкі центр керування", keep: true),
-        D("palette", "Палітра команд", "Command Palette", "Пошук програм, файлів, команд і калькулятор", "Search apps, files, commands and calculate", Ico.Search, "palette search command палітра пошук"),
+        D("palette", "Пошук", "Search", "Програми, проєкти, файли, відкриті вікна й калькулятор", "Apps, projects, files, open windows and a calculator", Ico.Search, "palette search command палітра пошук"),
         D("panel", "Налаштування", "Settings", "Усі параметри Yamato", "All Yamato settings", Ico.Gear, "settings config options налаштування параметри"),
         D("auto", "Запускати разом із системою", "Start with the system", "Автозапуск після входу", "Start after sign-in", Ico.Bolt, "autostart startup boot автозапуск старт", keep: true, ext: false),
         D("quit", "Вимкнути Yamato", "Quit Yamato", "Завершити роботу програми", "Exit Yamato Desktop", Ico.Close, "quit exit close вихід закрити вимкнути"),

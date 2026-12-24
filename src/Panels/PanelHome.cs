@@ -124,7 +124,7 @@ sealed partial class Panel
         Head(T("Command Center і гарячі клавіші", "Command Center & hotkeys"), ref y);
 
         void SetPalHk(string hk) { C.PaletteHotkey = hk; ApplyHotkeys(); }
-        PickBlock("palhk", "Command Palette", T("пошук, команди, програми і калькулятор", "search, commands, apps & calculator"), new (string, bool, Action)[]
+        PickBlock("palhk", T("Пошук", "Search"), T("програми, проєкти, файли, вікна, калькулятор", "apps, projects, files, windows, calculator"), new (string, bool, Action)[]
         {
             ("Alt+Space", C.PaletteHotkey == "Alt+Space", () => SetPalHk("Alt+Space")),
             ("Ctrl+Alt+Y", C.PaletteHotkey == "Ctrl+Alt+Y", () => SetPalHk("Ctrl+Alt+Y")),
@@ -154,7 +154,7 @@ sealed partial class Panel
         Switch("corner", T("Кутовий тригер Quick Panel", "Bottom-right corner trigger"), T("вимкнено за замовчуванням; відкриває панель при наведенні в правий нижній кут", "off by default; opens panel on dwell in bottom-right corner"), C.CornerTrigger, () => { C.CornerTrigger = !C.CornerTrigger; S(); }, ref y);
 
         if (More("ctrl", ref y))
-            Switch("altsp", T("Перехоплювати Alt+Space для Command Palette", "Capture Alt+Space for Command Palette"), T("опційно (вимкнено за замовчуванням; може заважати системному меню вікон)", "opt-in (off by default; overrides window system menu shortcut)"), C.AltSpaceOptIn, () => { C.AltSpaceOptIn = !C.AltSpaceOptIn; ApplyHotkeys(); }, ref y);
+            Switch("altsp", T("Перехоплювати Alt+Space, навіть якщо її тримає інша програма", "Capture Alt+Space even when another app holds it"), T("опційно (вимкнено за замовчуванням; може заважати системному меню вікон)", "opt-in (off by default; overrides window system menu shortcut)"), C.AltSpaceOptIn, () => { C.AltSpaceOptIn = !C.AltSpaceOptIn; ApplyHotkeys(); }, ref y);
         if (more.Contains("ctrl"))
             Switch("wink", T("Перехоплювати клавішу Win замість меню «Пуск»", "Intercept Win key instead of Windows Start"), T("УВАГА: за замовчуванням клавіша Win завжди належить Windows Start", "CAUTION: Win key opens Windows Start by default"), C.WinKeyOptIn, () => { C.WinKeyOptIn = !C.WinKeyOptIn; ApplyHotkeys(); }, ref y);
 
