@@ -367,6 +367,26 @@ static unsafe partial class Test
         }
         app.Desk.Panel.Test("prof", c.Profs[1].Id); for (int i = 0; i < 3; i++) { q.Dirty = true; app.Frame(q, app.Now, true, t.Fb); } GL.BindFramebuffer(GL.FRAMEBUFFER, t.Fb); Save(Path.Combine(dir, "panel-prof-edit.png"), q.W, q.H);
         bad += Stage6Shots(app, q, t, dir);
+        // two screens: the menu and the bar of a widget, both desktops, the settings, every new button pressed like with the mouse
+        {
+            var side = new View { Id = "t2", X = 1920, W = 1920, H = 1080, WX = 1920, WW = 1920, WH = 1020, Scale = 1.25f, Wnd = 1 }; var kept = c.Places.ConvertAll(o => o.Copy()); bool still = c.ReducedMotion; c.ReducedMotion = true; int wasZoom = c.Zoom; c.Zoom = 100;
+            app.Desk.Panel.View = null; app.Views.Add(side); app.Desk.ForgetUndo();
+            c.Places.Clear(); c.Places.AddRange(new[] { new Place { Key = "clock", X = 12, Y = 4, W = 4, H = 2 }, new Place { Key = "now", X = 4, Y = 17, W = 2 }, new Place { Key = "cal", X = 12, Y = 17, W = 2 }, new Place { Key = "wx", X = 20, Y = 17, W = 2 }, new Place { Key = "pc", X = 28, Y = 17, W = 2 } }); app.Desk.Arrange();
+            void Paint(View w, string name) { t.Fit(w.W, w.H); for (int i = 0; i < 3; i++) { w.Dirty = true; w.DrawAt = app.Now - .05; app.Frame(w, app.Now, true, t.Fb); } if (name != "") { GL.BindFramebuffer(GL.FRAMEBUFFER, t.Fb); Save(Path.Combine(dir, name + ".png"), w.W, w.H); } }
+            bool Tap(View w, string id) { Paint(w, ""); var z = w.Ui.Zones.Find(z => z.Id == id); if (z.Id == null) return false; float x = z.X + z.W / 2, y = z.Y + z.H / 2; app.Desk.Input(w, Ev.Move, x, y, 0); app.Desk.Input(w, Ev.Down, x, y, 0); app.Desk.Input(w, Ev.Up, x, y, 0); return true; }
+            void Over(View w, Place p, Ev e) { var g = Desk.GridOf(w); app.Desk.Input(w, e, g.Px(p.X) + 60, g.Py(p.Y) + 50, 0); }
+            Paint(v, ""); Paint(side, ""); Place sun = c.Places[3]; Over(v, sun, Ev.Move); Paint(v, "screens-bar");
+            Ok2(Tap(v, "tbm3") && sun.Mon == "t2" && app.Desk.CanUndo, "screens: the button of the hover bar moves the widget", ref bad); app.Desk.ForgetUndo();
+            Paint(side, ""); Over(side, sun, Ev.Right); Paint(side, "screens-menu");
+            Ok2(Tap(side, "mgo") && sun.Mon == "" && sun.X == 20 && sun.Y == 17, "screens: the menu moves it back", ref bad); Over(v, sun, Ev.Right);
+            Ok2(Tap(v, "mall") && app.Desk.OnAll(sun) && c.Places.Count == 6, "screens: the menu puts it on both", ref bad); Over(v, sun, Ev.Right);
+            Ok2(Tap(v, "mall") && !app.Desk.OnAll(sun) && c.Places.Count == 5 && c.Places.Contains(sun), "screens: and off again, here it stays", ref bad);
+            app.Desk.ShowOn(c.Places, null); app.Desk.ForgetUndo(); app.Desk.Input(v, Ev.Leave, 0, 0, 1); app.Desk.Input(side, Ev.Leave, 0, 0, 1); d.Wx = wx; c.WLat = 49.84; c.WLon = 24.02; app.Desk.ShowTip("", 0); c.En = true; Paint(v, ""); Paint(side, ""); System.Threading.Thread.Sleep(700); Paint(v, "screens-main"); Paint(side, "screens-second"); c.WLat = c.WLon = double.NaN;
+            app.Desk.Panel.View = q; t.Fit(q.W, q.H); c.En = false;
+            foreach (string s in new[] { "wid", "wid:wx", "clock" }) foreach (bool en in new[] { false, true }) { c.En = en; app.Desk.Panel.Test(s); q.Dirty = true; app.Frame(q, app.Now, true, t.Fb); GL.BindFramebuffer(GL.FRAMEBUFFER, t.Fb); Save(Path.Combine(dir, $"screens-panel-{s.Replace(':', '-')}{(en ? "-en" : "")}.png"), q.W, q.H); }
+            c.En = false; bad += ButtonAudit(app, q, t, "wid", "wid:wx", "clock");
+            app.Views.Remove(side); side.Free(); c.Places.Clear(); c.Places.AddRange(kept); c.ReducedMotion = still; c.Zoom = wasZoom; app.Desk.ForgetUndo(); app.Desk.Arrange();
+        }
         Theme.Track = false; foreach (string o in Theme.Overflow) Console.WriteLine("text does not fit: " + o); bad += Theme.Overflow.Count;
         bad += ButtonAudit(app, q, t);
         uint e = GL.GetError(); Console.WriteLine("gl error " + e + ", layout problems " + bad); Mem("panel"); return (int)e + bad;
@@ -376,7 +396,7 @@ static unsafe partial class Test
     /// (Config, Panel, Desk, sets, Shell, platform switches) is compared before and after. A button that changes nothing is clicked again after
     /// each other button of its page (an option already chosen, the page already open); only one that never changes anything is reported.
     /// Skipped: buttons that touch the real system (autostart, global hotkeys, network, file dialogs, Explorer) or close the test window.</summary>
-    static int ButtonAudit(App app, View q, Target t)
+    static int ButtonAudit(App app, View q, Target t, params string[] pages)
     {
         string[] skip = { "homeSaver", "saverAction", "saverCheck", "saverSettings", "saverGraphics", "pundo", "psave", "hmbn", "privacyclear", "close", "quit", "hmedit", "auto", "palhk", "qphk", "altsp", "wink", "sysupd", "sysdiag", "wdir_pick", "wdir_open", "wxgo", "wxip", "s0" };
         bool Skip(string id) { string bare = id.TrimEnd('0', '1', '2', '3', '4', '5', '6', '7', '8', '9').TrimEnd('_'); return Array.IndexOf(skip, id) >= 0 || Array.IndexOf(skip, bare) >= 0; }
@@ -420,7 +440,7 @@ static unsafe partial class Test
             return Fp() != before;
         }
         int dead = 0, clicked = 0;
-        foreach (string page in new[] { "home", "presets", "wall", "wid", "wid:wx", "wid:now", "wid:pc", "clock", "look", "viz", "prof", "power", "rules", "saver", "ctrl", "sys", "tasks", "rem", "note" })
+        foreach (string page in pages.Length > 0 ? pages : new[] { "home", "presets", "wall", "wid", "wid:wx", "wid:now", "wid:pc", "clock", "look", "viz", "prof", "power", "rules", "saver", "ctrl", "sys", "tasks", "rem", "note" })
         {
             app.Desk.ForgetUndo();
             var ids = Draw(page).ConvertAll(z => z.Id); var still = new List<string>();
@@ -790,6 +810,68 @@ static unsafe partial class Test
             Check(free.X == 20 && free.Y == 0 && free.OnIcons, "Icons: a widget dragged onto them by hand stays there");
             dk.ForgetUndo(); at.Clear(); dk.Toggle("cal");
             Check(at.Count == 1 && !dk.UnderIcon(at[0]), "Icons: a new widget gets a clear place");
+        }
+
+        // 5b. Two screens: a widget goes over, stands on both, the screens are swapped, one is unplugged and comes back
+        {
+            var ap = new App(new NullPlatform()) { NoSave = true }; var c = ap.C; const int K = Desk.K; var at = c.Places;
+            View Main(string id = @"\\.\DISPLAY2") => new() { Id = id, W = 1920, H = 1080, WW = 1920, WH = 1032, Scale = 1, Main = true };
+            View Side(bool main = false) => new() { Id = @"\\.\DISPLAY1", X = main ? 0 : 1920, W = 1920, H = 1080, WX = main ? 0 : 1920, WW = 1920, WH = 1020, Scale = 1.25f, Main = main };
+            View A = Main(), B = Side(); ap.Views.AddRange(new[] { A, B }); var dk = ap.Desk = new Desk(ap); Desk.Grid ga = Desk.GridOf(A), gb = Desk.GridOf(B);
+            Place[] Day() => new[] { new Place { Key = "clock", X = 12, Y = 4, W = 4, H = 2 }, new Place { Key = "now", X = 4, Y = 17, W = 2 }, new Place { Key = "cal", X = 12, Y = 17, W = 2 }, new Place { Key = "wx", X = 20, Y = 17, W = 2 }, new Place { Key = "pc", X = 28, Y = 17, W = 2 }, new Place { Key = "act", X = 28, Y = 13, W = 2 } };
+            void Put(params Place[] l) { dk.ForgetUndo(); at.Clear(); at.AddRange(l); dk.Arrange(); }
+            void Screens(params View[] l) { ap.Views.Clear(); ap.Views.AddRange(l); dk.IconsMoved(); dk.Arrange(); }
+            string Look() => string.Join(" ", at.ConvertAll(p => $"{p.Key}@{p.Mon}:{p.X},{p.Y},{p.W}x{p.H}"));
+            List<Place> On(View v) => at.FindAll(p => dk.ScreenOf(new List<Place> { p }) is int i && i >= 0 && i < ap.Views.Count && ap.Views[i] == v || dk.OnAll(p) && (p.Mon == v.Id || p.Mon == "" && v.Main));
+            bool Sane(View v)
+            {
+                var g = Desk.GridOf(v); var l = On(v);
+                return l.TrueForAll(a => a.X >= 0 && a.Y >= 0 && a.X + a.W * K <= g.Sx && a.Y + a.H * K <= g.Sy && !l.Exists(b => a != b && a.X < b.X + b.W * K && b.X < a.X + a.W * K && a.Y < b.Y + b.H * K && b.Y < a.Y + a.H * K));
+            }
+            Put(Day()); string day = Look();
+
+            A.Ui = new Ui(ap); B.Ui = new Ui(ap); A.Ui.Begin(); B.Ui.Begin(); Place wx = at[3];
+            float px = ga.Px(wx.X) + 40, py = ga.Py(wx.Y) + 40; dk.Input(A, Ev.Down, px, py, 0); dk.Input(A, Ev.Move, px + 30, py, 0); dk.Input(B, Ev.Move, gb.Px(8) + 40, gb.Py(8) + 40, 0); dk.Input(B, Ev.Up, gb.Px(8) + 40, gb.Py(8) + 40, 0);
+            Check(wx.Mon == B.Id && wx.X == 8 && wx.Y == 8 && On(A).Count == 5 && On(B).Count == 1, "Screens: a widget is dragged over to the other screen");
+            dk.UndoLast(); Check(Look() == day, "Screens: Undo brings the dragged widget back");
+
+            wx = at[3]; var one = new List<Place> { wx }; bool went = dk.ShowOn(one, B);
+            int right = (int)MathF.Round(20f * (gb.Sx - 8) / (ga.Sx - 8)); Check(went && at.Count == 6 && at.Contains(wx) && wx.X == right && wx.Y == 17 + gb.Sy - ga.Sy && dk.ScreenOf(one) == 1 && Sane(B) && dk.CanUndo, "Screens: one click moves a widget to the other screen");
+            dk.UndoLast(); Check(Look() == day, "Screens: Undo brings the moved widget back");
+
+            wx = at[3]; one = new List<Place> { wx }; dk.ShowOn(one, null); Place twin = at.Find(p => p.Key == "wx" && p != wx);
+            Check(at.Count == 7 && dk.OnAll(wx) && dk.ScreenOf(one) == 2 && twin.Mon == B.Id && wx.X == 20 && wx.Y == 17 && !dk.ShowOn(one, null), "Screens: a widget on both, the first one does not move, asking again adds nothing");
+            dk.ResizeCopies(wx, 1, 1); bool both = wx.W == 1 && twin.W == 1; dk.UndoLast(); Check(both && at.FindAll(p => p.Key == "wx" && p.W == 2).Count == 2, "Screens: the settings resize both copies, one Undo for both");
+            wx = at.Find(p => p.Key == "wx" && p.Mon == ""); dk.Remove(at.Find(p => p.Key == "wx" && p.Mon == B.Id)); Check(at.Contains(wx) && at.Count == 6, "Screens: removing one copy leaves the other");
+            dk.ShowOn(new List<Place> { wx }, null); dk.Toggle("wx"); Check(!dk.Has("wx") && at.Count == 5, "Screens: the card of the settings takes both away"); dk.UndoLast(); Check(at.Count == 7, "Screens: and one Undo brings both back");
+            dk.ShowOn(new List<Place> { at.Find(p => p.Key == "wx" && p.Mon == "") }, B); Check(at.FindAll(p => p.Key == "wx").Count == 1 && On(B).Count == 1, "Screens: from both to only one");
+
+            Put(Day()); dk.ShowOn(at, null); var copies = On(B); int ax = On(A).Find(p => p.Key == "now").X, bx = copies.Find(p => p.Key == "now").X;
+            Check(at.Count == 12 && copies.Count == 6 && Sane(A) && Sane(B) && dk.ScreenOf(at) == 2 && Look().StartsWith(day) && copies.TrueForAll(p => On(A).Find(q => q.Key == p.Key) is Place q && (p.Key == "clock" || p.X - bx == q.X - ax)), "Screens: the whole desktop on both, the row keeps its shape");
+            string full = Look();
+            Screens(A); Check(On(A).Count == 6 && Look() == full, "Screens: the second screen is unplugged: no widget twice, nothing moves");
+            Screens(A, B); Check(Look() == full, "Screens: it is back, everything stands as before");
+            Screens(Side(main: true)); Check(ap.Views[0].Main && at.FindAll(p => dk.ScreenOf(new List<Place> { p }) == 0).Count == 6 && Look() == full, "Screens: only the laptop is left: its own copies, not both");
+            dk.Remove(at.Find(p => p.Key == "pc" && p.Mon == B.Id)); Check(!dk.Has("pc"), "Screens: a removed widget is not replaced by its hidden copy"); dk.UndoLast();
+            Screens(A, B); Check(Look() == full, "Screens: docked again, everything stands as before");
+
+            Put(Day()); at[4].Mon = at[5].Mon = B.Id; at[1].X = 0; foreach (Place o in at) o.On = ""; dk.Arrange(); string mixed = Look();
+            Screens(A); bool guests = On(A).Count == 6 && Sane(A); Screens(A, B); Check(guests && Look() == mixed, "Screens: widgets of a missing screen visit the other one and go back to their own places");
+            Screens(Side(main: true)); bool lap = On(ap.Views[0]).Count == 6 && Sane(ap.Views[0]); var kept = new Config(); kept.RestoreSettings(c.Snapshot(true).ToJsonString());
+            at.Clear(); at.AddRange(kept.Places); Screens(A, B); Check(lap && Look() == mixed, "Screens: also when Yamato was closed in between");
+            var low = Main(); low.W = low.WW = 1280; low.H = 720; low.WH = 672; Screens(low, B); bool fits = Sane(low); Screens(A, B); Check(fits && Look() == mixed, "Screens: a game changes the resolution and gives it back: every widget is where it was");
+            Screens(A); Place far = at[4]; far.X = 0; far.Y = 0; at[0].X = 12; far.Mon = ""; far.Settle(); Screens(A, B); Check(far.X == 0 && far.Y == 0 && at[4].Mon == "", "Screens: what the user puts somewhere else meanwhile stays there");
+
+            Put(Day()); at[4].Mon = at[5].Mon = B.Id; foreach (Place o in at) o.On = ""; dk.Arrange(); dk.SwapScreens(); var onA = On(A); var onB = On(B);
+            Check(onA.Count == 2 && onB.Count == 4 && onA.Exists(p => p.Key == "pc") && onB.Exists(p => p.Key == "clock") && Sane(A) && Sane(B), "Screens: swapped"); dk.SwapScreens();
+            Check(On(A).Count == 4 && On(B).Count == 2 && Sane(A) && Sane(B) && On(A).TrueForAll(p => Day() is var d && Array.Find(d, q => q.Key == p.Key) is Place q && Math.Abs(p.X - q.X) <= 1 && Math.Abs(p.Y - q.Y) <= 1), "Screens: swapped twice is as before");
+
+            Put(Day()); for (int i = 0; i < 40; i++) at.Add(new Place { Key = "face", Mon = B.Id, X = i % 10 * K, Y = i / 10 * K }); foreach (Place o in at) o.On = ""; dk.Arrange(); while (dk.DuplicateWidget(at.Find(p => p.Mon == B.Id && p.X >= 0))) { } int many = at.Count;
+            Check(!dk.ShowOn(new List<Place> { at[0] }, B) && at.Count == many && at[0].Mon == "" && at[0].X == 12, "Screens: no room over there: the widget stays where it was");
+
+            Put(new Place { Key = "stack", Stk = new() { "cal", "wx", "now" }, X = 0, Y = 0, W = 2 }); dk.ShowOn(at, null); at[1].At = 2; dk.StackAdd(at[0], "rem");
+            Check(at.Count == 2 && at[0].Stk.Count == 4 && at[1].Stk.Count == 3 && at[1].Shown == "now", "Screens: each copy of a stack turns by itself"); dk.StackAdd(at[1], "rem"); Check(at.Count == 2 && at[0].Stk.Contains("rem") && dk.OnAll(at[0]), "Screens: a stack takes no widget away from the other screen");
+            Screens(A); Check(!dk.ShowOn(at, null) && !dk.SwapScreens(), "Screens: with one screen there is nothing to do");
         }
 
         // 6. Calc power operator (^), Ui clip-rect hit test, Resize rollback, ShowTip

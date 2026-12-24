@@ -214,6 +214,12 @@ sealed class CommandPalette
             foreach (CommandDef d in Commands.All) { if (d.Id == "palette") continue; CommandDef dd = d; TryCmd(Commands.Title(desk, dd) + " " + L(dd.Ua, dd.En), dd.Keys, CmdEntry(dd, 2, gu, ge)); }
 
             if (app.P.TubeOk) TryCmd(L("Відео з YouTube шпалерами", "YouTube video as the wallpaper"), "youtube ютуб yt video відео wallpaper шпалери", new Entry { Group = 2, GroupUa = gu, GroupEn = ge, Title = L("Відео з YouTube шпалерами", "YouTube video as the wallpaper"), Sub = L("Знайти відео й поставити його на стіл", "Find a video and put it on the desktop"), Ico = Ico.Play, Hint = "YouTube", Run = () => app.P.BrowseTube(shell.Center?.Mon ?? app.Views.Find(v => v.Main), C.En, "") });
+            if (app.Views.Count > 1 && C.Places.Count > 0)
+            {
+                bool two = app.Views.Count == 2; string all = two ? L("Усі віджети на обох екранах", "All widgets on both screens") : L("Усі віджети на всіх екранах", "All widgets on all screens"), swap = L("Поміняти екрани місцями", "Swap the screens");
+                TryCmd(all, "screen monitor both widgets екран монітор обидва віджети", new Entry { Group = 2, GroupUa = gu, GroupEn = ge, Title = all, Sub = L("Кожен екран матиме свою копію", "Every screen gets its own copy"), Ico = Ico.Screen, Hint = L("Екрани", "Screens"), Run = () => desk.ShowOn(C.Places, null) });
+                TryCmd(swap, "swap screens monitors widgets екран монітор віджети поміняти", new Entry { Group = 2, GroupUa = gu, GroupEn = ge, Title = swap, Sub = L("Віджети одного екрана переходять на інший", "The widgets of one screen go to the other"), Ico = Ico.Screen, Hint = L("Екрани", "Screens"), Run = () => desk.SwapScreens() });
+            }
             foreach (var qitem in desk.Prof.QuickItems(int.MaxValue))
             {
                 var qi = qitem;

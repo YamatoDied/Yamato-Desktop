@@ -35,7 +35,6 @@ sealed partial class Desk
     }
     Grid GridFor(View v) => GridOf(v, false);
     static float Len(in Grid g, int n) => n * (g.S + Gap) - Gap;
-    View ViewOf(Place p) { foreach (View v in App.Views) if (v.Id == p.Mon) return v; foreach (View v in App.Views) if (v.Main) return v; return App.Views.Count > 0 ? App.Views[0] : null; }
     bool Free(View v, in Grid g, int x, int y, int w, int h, Place not)
     {
         if (x < 0 || y < 0 || x + w * K > g.Sx || y + h * K > g.Sy) return false;
@@ -70,15 +69,14 @@ sealed partial class Desk
     void StepAside()
     {
         if (icons.Length == 0) return;
-        var left = C.Places.FindAll(p => !p.Pinned && !p.OnIcons && p.X >= 0 && p.Y >= 0 && ViewOf(p) != null);
+        foreach (View v in App.Views) StepAside(v, C.Places.FindAll(p => !p.Pinned && !p.OnIcons && p.X >= 0 && p.Y >= 0 && ViewOf(p) == v));
+    }
+    void StepAside(View v, List<Place> left)
+    {
+        Grid g = GridFor(v);
         while (left.Count > 0)
         {
-            View v = ViewOf(left[0]); Grid g = GridFor(v);
-            var block = new List<Place> { left[0] }; left.RemoveAt(0);
-            for (int i = 0; i < block.Count; i++)
-                for (int j = left.Count - 1; j >= 0; j--)
-                    if (ViewOf(left[j]) == v && Touch(block[i], left[j])) { block.Add(left[j]); left.RemoveAt(j); }
-            if (!block.Exists(UnderIcon)) continue;
+            var block = Together(left); if (!block.Exists(UnderIcon)) continue;
             int best = int.MaxValue, bx = 0, by = 0;
             bool Fits(int dx, int dy)
             {
@@ -117,7 +115,7 @@ sealed partial class Desk
         if (!CanUndo && !C.CleanDesktop)
         {   // "Undo" puts them back where they were, and there they stay, icons or not
             var now = moved.ConvertAll(o => o.p.Copy());
-            foreach (var (p, x, y) in moved) { p.X = x; p.Y = y; p.Settle(); p.OnIcons = true; }
+            foreach (var (p, x, y) in moved) { p.X = x; p.Y = y; p.HomeX = p.HomeY = -1; p.OnIcons = true; }
             undo = Capture("Віджети обійшли іконки", "Widgets moved clear of icons", null); redo = null;
             for (int i = 0; i < now.Count; i++) { Place p = moved[i].p; p.X = now[i].X; p.Y = now[i].Y; p.HomeX = now[i].HomeX; p.HomeY = now[i].HomeY; p.OnIcons = now[i].OnIcons; }
         }
@@ -130,23 +128,24 @@ sealed partial class Desk
         if (spots.Count > 0) { var dead = new List<Place>(); foreach (var k in spots.Keys) if (!C.Places.Contains(k)) dead.Add(k); foreach (Place k in dead) spots.Remove(k); }
         Zoom = Math.Clamp(C.Zoom, 80, 125) / 100f; if (App.Views.Count == 0) return;
         if (C.Fresh && !C.CleanDesktop && C.Places.Count == 0) First();
-        bool seated = false;
+        bool seated = false; var guests = Follow();
         // First everything goes home, then around the icons of now. A home where another widget was put meanwhile is lost
         if (IconsKnown) foreach (Place p in C.Places)
         {
             if (p.HomeX < 0) continue; View hv = ViewOf(p);
             if (!C.Places.Exists(q => q != p && q.HomeX < 0 && ViewOf(q) == hv && Over(p.HomeX, p.HomeY, p.W, p.H, q))) { p.X = p.HomeX; p.Y = p.HomeY; }
-            p.Settle();
+            p.HomeX = p.HomeY = -1;
         }
-        foreach (Place p in new List<Place>(C.Places))
+        guests.AddRange(C.Places.FindAll(p => !guests.Contains(p)));   // who came over from another screen looks for a place around the others
+        foreach (Place p in guests)
         {
-            View v = ViewOf(p); Grid g = GridFor(v); p.W = Math.Min(p.W, g.Nx); p.H = Math.Min(p.H, g.Ny);
+            View v = ViewOf(p); if (v == null) continue; Grid g = GridFor(v); p.W = Math.Min(p.W, g.Nx); p.H = Math.Min(p.H, g.Ny);
             if (p.X == -1 && p.Y == -1) { seated = true; p.X = Math.Max(0, (g.Sx - p.W * K) / 2); p.Y = p.Key == "clock" ? (g.Ny > 3 ? K : 0) : g.Sy - p.H * K; }   // taken from the web version: the clock on top, the rest at the bottom
             if (Free(v, g, p.X, p.Y, p.W, p.H, p)) continue;
             if (Near(v, p.X, p.Y, p.W, p.H, p, out int x, out int y)) { p.X = x; p.Y = y; continue; }
             var all = SizesOf(p); (int w, int h) s = all.Length > 0 ? all[0] : (1, 1);   // no room in its size: the first one it has
             if (Near(v, p.X, p.Y, s.w, s.h, p, out x, out int y2)) { p.X = x; p.Y = y2; p.W = s.w; p.H = s.h; }
-            else { p.X = -100; p.Y = -100; }   // the screen is full: it waits off the grid (kept in the settings, not drawn) until there is room
+            else { if (p.X >= 0 && !p.Fitted) { p.Keep(); p.Fitted = true; } p.X = -100; p.Y = -100; }   // the screen is full: it waits off the grid (kept in the settings, not drawn) until there is room
         }
         StepAside();
         if (seated) App.Save();
@@ -161,7 +160,7 @@ sealed partial class Desk
 
     public List<Place> Lay(Profiles.Slot[] slots)
     {
-        var view = App.Views.Find(v => v.Main) ?? (App.Views.Count > 0 ? App.Views[0] : null);
+        var view = MainView;
         return view == null ? new() : Compose(GridFor(view), slots);
     }
 
@@ -225,9 +224,9 @@ sealed partial class Desk
 
     public bool PositionClock(int anchor = -1, int width = 0, int height = 0)
     {
-        Place p = C.Places.Find(w => w.Key == "clock");
+        Place p = C.Places.Find(w => w.Key == "clock" && ViewOf(w) != null);
         if (p?.Pinned == true || p == null && Has("clock")) return false;
-        View v = p == null ? App.Views.Find(x => x.Main) ?? App.Views[0] : ViewOf(p);
+        View v = p == null ? MainView : ViewOf(p);
         Grid g = GridFor(v);
         if (width == 0) { width = p?.W ?? 2; height = p?.H ?? 1; }
         int sx = g.Sx - width * K, sy = g.Sy - height * K;
@@ -237,7 +236,13 @@ sealed partial class Desk
         if (p != null && !C.CleanDesktop && p.X == x && p.Y == y && p.W == width && p.H == height) return true;
         Remember("Положення годинника", "Clock placement");
         if (p == null) { p = new Place { Key = "clock" }; C.Places.Add(p); }
-        p.W = width; p.H = height; p.X = x; p.Y = y; p.Settle(); p.OnIcons = false;
+        p.W = width; p.H = height; p.X = x; p.Y = y; p.Settle(); p.OnIcons = false; p.On = KeyOf(v);
+        foreach (Place q in Copies(p))   // the clock of the other screen gets the same size and the same corner
+        {
+            if (q == p || q.Pinned) continue; View o = ViewOf(q); Grid h = GridFor(o); int hx = h.Sx - width * K, hy = h.Sy - height * K;
+            if (!Near(o, anchor < 0 ? q.X + (q.W - width) * K / 2 : hx * (anchor % 3) / 2, anchor < 0 ? q.Y + (q.H - height) * K / 2 : hy * (anchor / 3) / 2, width, height, q, out int qx, out int qy)) continue;
+            q.W = width; q.H = height; q.X = qx; q.Y = qy; q.Settle(); q.OnIcons = false;
+        }
         C.CleanDesktop = false; Arrange(); App.Save(); App.Animate(.5); return true;
     }
     public bool Has(string key) => C.Places.Exists(p => p.Holds(key));
@@ -254,10 +259,10 @@ sealed partial class Desk
     }
     public void Toggle(string key)
     {
-        Place s = C.Places.Find(p => p.Stk != null && p.Stk.Contains(key)); int i = C.Places.FindIndex(p => p.Key == key);
-        if (s != null) { Remember("Стопка", "Stack"); s.Stk.Remove(key); Unstack(s); }
-        else if (i >= 0) Remove(C.Places[i]);
-        else if (App.Views.Count > 0) { Remember("Додано віджет", "Add widget"); Widget w = Widget.Get(key); View v = App.Views[0]; Grid g = GridFor(v); if (Near(v, (g.Sx - w.Sizes[0].w * K) / 2, (g.Sy - w.Sizes[0].h * K) / 2, w.Sizes[0].w, w.Sizes[0].h, null, out int x, out int y, clear: true)) C.Places.Add(new Place { Key = key, X = x, Y = y, W = w.Sizes[0].w, H = w.Sizes[0].h }); }
+        var s = C.Places.FindAll(p => p.Stk != null && p.Stk.Contains(key)); Place one = Standing(key) ?? C.Places.Find(p => p.Key == key);
+        if (s.Count > 0) { Remember("Стопка", "Stack"); foreach (Place p in s) { p.Stk.Remove(key); Unstack(p); } }
+        else if (one != null) Remove(one, everywhere: true);
+        else if (App.Views.Count > 0) { Remember("Додано віджет", "Add widget"); Widget w = Widget.Get(key); View v = MainView; Grid g = GridFor(v); if (Near(v, (g.Sx - w.Sizes[0].w * K) / 2, (g.Sy - w.Sizes[0].h * K) / 2, w.Sizes[0].w, w.Sizes[0].h, null, out int x, out int y, clear: true)) C.Places.Add(new Place { Key = key, X = x, Y = y, W = w.Sizes[0].w, H = w.Sizes[0].h }); }
         menu = null; App.Save();
     }
     public void SetEditMode(bool on)

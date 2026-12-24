@@ -44,7 +44,8 @@ static unsafe partial class Test
         if (d.Cpu < 0 || d.RamAll <= 0 || d.DiskAll <= 0) { bad++; Console.WriteLine("FAIL: no load"); }
         if (d.CoreCount <= 0 || d.Drives.Count == 0) { bad++; Console.WriteLine("FAIL: no cores or drives telemetry"); }
         if (OperatingSystem.IsWindows() && d.TopCpu.Count == 0 && d.TopRam.Count == 0) { bad++; Console.WriteLine("FAIL: no process list telemetry"); }
-        if (d.Gpu < 0) { bad++; Console.WriteLine("FAIL: no video card load"); }
+        if (d.Gpu < 0 && s is LinuxSys { GpuTells: false }) Console.WriteLine("video card load: not checked, no card here that tells it (a virtual machine, Intel)");
+        else if (d.Gpu < 0) { bad++; Console.WriteLine("FAIL: no video card load"); }
         for (int i = 0; i < 2; i++) { sw.Restart(); s.Media(d); Console.WriteLine($"player {sw.ElapsedMilliseconds} ms: playing {d.Playing}, title {d.Title.Length} letters, {d.Pos:0} of {d.Len:0} s"); }
         if (sw.ElapsedMilliseconds > 300) { bad++; Console.WriteLine("FAIL: the player answers slowly"); }
         sw.Restart(); var b = s.Batteries(); Console.WriteLine($"batteries {sw.ElapsedMilliseconds} ms: " + (b.Count == 0 ? "none" : string.Join(", ", b.ConvertAll(x => $"{x.Icon} {x.P}%{(x.Ch ? " charging" : "")}"))));

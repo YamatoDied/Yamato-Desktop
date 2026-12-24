@@ -73,10 +73,12 @@ sealed partial class Clock : Widget
         c.TextT(s, pad, base_, size, fg, 0, 0, -size * .02f);
         c.Rect(pad, lineY, lw, 1, 0, Col.A(fg, .24f));
         c.Rect(pad, lineY - 1, 3f * 14, Theme.DatumTick, 1.5f, lt ? Col.Mix(d.A, 0xFF101114, .35f) : Theme.AccentCyan);
-        c.Text(date, pad, dateY, ds, sh, 1, 0, lw * .7f); c.Text(date, pad, dateY - 1.2f, ds, soft, 1, 0, lw * .7f);
-        c.Text(t.ToString("dd.MM.yyyy"), pad + lw, dateY - 1.2f, ds * .86f, muted, Theme.MonoW, 2, lw * .3f);
+        c.Text(date, pad, dateY, ds, sh, 1, 0, lw); c.Text(date, pad, dateY - 1.2f, ds, soft, 1, 0, lw);
+        float room = lw - c.Measure(date, ds, 1) - ds;   // a small clock: the numeric date without the year, or none, but never a cut one
+        foreach (string f in Numeric) { string n = t.ToString(f); if (c.Measure(n, ds * .86f, Theme.MonoW) > room) continue; c.Text(n, pad + lw, dateY - 1.2f, ds * .86f, muted, Theme.MonoW, 2); break; }
     }
 
+    static readonly string[] Numeric = { "dd.MM.yyyy", "dd.MM" };
     static readonly string[] HU = { "дванадцята", "перша", "друга", "третя", "четверта", "п’ята", "шоста", "сьома", "восьма", "дев’ята", "десята", "одинадцята" }, HA = { "дванадцяту", "першу", "другу", "третю", "четверту", "п’яту", "шосту", "сьому", "восьму", "дев’яту", "десяту", "одинадцяту" };
     static readonly string[] HE = { "twelve", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven" };
     /// <summary>the time in words, to five minutes: "пів на шосту", "за чверть п’ята"; the last words are the hour</summary>

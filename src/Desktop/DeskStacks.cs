@@ -23,7 +23,7 @@ sealed partial class Desk
     public void StackAdd(Place p, string k)
     {
         Remember("Групування", "Group widgets");
-        Place o = C.Places.Find(q => q != p && q.Holds(k));   // it stands somewhere else: it moves in
+        View here = ViewOf(p); Place o = C.Places.Find(q => q != p && q.Holds(k) && ViewOf(q) == here);   // it stands somewhere else: it moves in
         if (o != null) { if (o.Stk != null) { o.Stk.Remove(k); Unstack(o); } else C.Places.Remove(o); }
         if (p.Stk == null) { p.Stk = new() { p.Key }; p.Key = "stack"; p.Auto = true; }
         p.Stk.Add(k); p.At = p.Stk.Count - 1; p.Smart = ""; p.SmartHold = false; p.SmartAt = -100; App.Save(); App.Animate(.6);
@@ -94,6 +94,13 @@ sealed partial class Desk
         redo = null; undo = before;
         App.Save(); App.Animate(); return true;
     }
+    /// <summary>the same size for the copies on the other screens, too (the settings of a widget that is on both). One "undo" for all of them</summary>
+    public bool ResizeCopies(Place p, int w, int h)
+    {
+        var l = Copies(p); if (!Resize(p, w, h)) return false; var first = undo;
+        foreach (Place q in l) if (q != p) Resize(q, w, h, quiet: true);
+        undo = first; return true;
+    }
     /// <summary>the widget gets the place, the ones that stand there step aside</summary>
     bool Push(View v, Place p, int x, int y)
     {
@@ -104,7 +111,7 @@ sealed partial class Desk
             if (!q.Pinned && Near(v, q.X, q.Y, q.W, q.H, q, out int a, out int b, clear: true)) { back.Add((q, q.X, q.Y)); q.X = a; q.Y = b; }
             else { foreach (var r in back) { r.Item1.X = r.Item2; r.Item1.Y = r.Item3; } p.X = ox; p.Y = oy; p.Mon = om; return false; }
         }
-        foreach (var r in back) r.Item1.Settle();
+        foreach (var r in back) r.Item1.Settle(); p.On = KeyOf(v);
         return true;
     }
 }

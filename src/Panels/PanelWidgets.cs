@@ -46,18 +46,25 @@ sealed partial class Panel
             Theme.Button(c, ui, "wedit", X0, y, Theme.ButtonWidth(c, weLbl, Ico.Pen), 38, weLbl, () => { desk.Command("edit"); View.Dirty = true; }, Ico.Pen, primary: !desk.EditMode, selected: desk.EditMode);
             HighlightIf("wedit", y, 38); y += 46;
             Switch("clean", T("Чистий стіл", "Clean desktop"), T("тимчасово приховує всі віджети без видалення розкладки", "temporarily hides all widgets without deleting your layout"), C.CleanDesktop, () => { desk.SetCleanDesktop(!C.CleanDesktop); View.Dirty = true; }, ref y);
+            if (app.Views.Count > 1)
+            {
+                Screens("allscr", T("Усі віджети на екрані", "All widgets on the screen"), C.Places, ref y);
+                string swap = T("Поміняти екрани місцями", "Swap the screens");
+                Theme.Button(c, ui, "wswap", X0, y, Theme.ButtonWidth(c, swap, Ico.Screen), 38, swap, () => { desk.SwapScreens(); View.Dirty = true; }, Ico.Screen);
+                HighlightIf("wswap", y, 38); y += 46;
+            }
             y += 8;
         }
         int cols = 3; float w = (WW - 12 * (cols - 1)) / cols, ph = 100, ch = ph + 56;
         for (int i = 0; i < Widget.All.Length; i++)
         {
             Widget g = Widget.All[i]; float x = X0 + i % cols * (w + 12), ty = y + i / cols * (ch + 12); bool on = desk.Has(g.Key), sel = g.Key == widSel;
-            Place activeP = C.Places.Find(q => q.Key == g.Key) ?? C.Places.Find(q => q.Holds(g.Key));
+            Place activeP = desk.Standing(g.Key);
             float h = ui.Button(c, "w_" + g.Key, x, ty, w, ch, () => { desk.Toggle(g.Key); View.Dirty = true; });
             c.Rect(x, ty, w, ch, Theme.RadiusPanel, on ? Theme.AccentCyanSoft : Col.Mix(Theme.BgElevated, Theme.BgSurfaceHover, h * .4f)); if (sel) c.Line(x - 2, ty - 2, w + 4, ch + 4, Theme.RadiusPanel + 2, 2f, Theme.BorderFocus); else if (h > 0) c.Line(x, ty, w, ch, Theme.RadiusPanel, 1.2f, Col.A(Theme.BorderHairline, .6f + h));
             var sz = First(g); Mini(g, x + 10, ty + 10, w - 42, ph - 4, sz.w, sz.h, a0, b0);
             c.Text(C.En ? g.En : g.Ua, x + 16, ty + ph + 24, 14.5f, Theme.InkPrimary, 2, 0, w - 64);
-            string stTxt = !on ? T("додати", "add") : activeP?.Stk != null ? T("у стопці", "stacked") : $"{activeP?.W ?? sz.w}×{activeP?.H ?? sz.h} · " + T("на столі", "on desktop");
+            string stTxt = !on ? T("додати", "add") : activeP?.Stk != null ? T("у стопці", "stacked") : $"{activeP?.W ?? sz.w}×{activeP?.H ?? sz.h} · " + (activeP != null && desk.OnAll(activeP) ? app.Views.Count == 2 ? T("обидва екрани", "both screens") : T("усі екрани", "all screens") : T("на столі", "on desktop"));
             c.Text(stTxt, x + 16, ty + ph + 44, 12, on ? Theme.AccentCyan : Theme.InkSecondary, on ? 2 : 1, 0, w - 64);
             c.Dot(x + w - 28, ty + ph + 26, 13, on ? Theme.AccentCyan : Theme.BgSurfacePressed); c.Icon(on ? Ico.Check : Ico.Plus, x + w - 36, ty + ph + 18, 16, on ? Theme.InkOnAccent : Theme.InkPrimary);
             float hs = ui.Button(c, "wset_" + g.Key, x + w - 34, ty + 8, 26, 26, () => { widgetTarget = null; widSel = g.Key; scroll = scrollTo = 0; View.Dirty = true; });
@@ -67,11 +74,18 @@ sealed partial class Panel
         y += (Widget.All.Length + cols - 1) / cols * (ch + 12) + 4;
         return y;
     }
+    /// <summary>one screen, another one, or each of them</summary>
+    void Screens(string id, string name, List<Place> what, ref float y)
+    {
+        int at = desk.ScreenOf(what); var l = new (string, bool, Action)[app.Views.Count + 1];
+        for (int i = 0; i < l.Length; i++) { View to = i < app.Views.Count ? app.Views[i] : null; l[i] = (desk.ScreenName(i), at == i, () => { desk.ShowOn(what, to); if (widgetTarget != null && !C.Places.Contains(widgetTarget)) widgetTarget = null; View.Dirty = true; }); }
+        Pick(id, name, l, ref y);
+    }
     /// <summary>the widget picked on the desktop: big preview, its sizes, what it can do</summary>
     float WidOne(Widget g, float y, uint a0, uint b0)
     {
         Place p = widgetTarget != null && C.Places.Contains(widgetTarget) && widgetTarget.Holds(g.Key)
-            ? widgetTarget : C.Places.Find(q => q.Key == g.Key) ?? C.Places.Find(q => q.Holds(g.Key));
+            ? widgetTarget : desk.Standing(g.Key);
         const float bh = 192; string key = g.Key; void S() { app.Save(); View.Dirty = true; }
         c.Rect(X0, y, WW, bh, Theme.RadiusWidget, Theme.BgElevated); c.Line(X0, y, WW, bh, Theme.RadiusWidget, 1.2f, Theme.BorderFocus);
         var sz = p != null && p.Stk == null ? (p.W, p.H) : First(g); Mini(g, X0 + 14, y + 14, 220, bh - 28, sz.Item1, sz.Item2, a0, b0);
@@ -96,18 +110,19 @@ sealed partial class Panel
             if (cx > x && cx + est > maxCx) { cx = x; cy += 34; }
             cx += Chip(cid, txt, ico, cx, cy, onChip, f) + 8;
         }
-        if (p != null && !p.Pinned && p.Stk == null && g.Sizes.Length > 1) foreach (var s in g.Sizes) { int sw = s.w, sh = s.h; AddChip("wsz" + sw + sh, sw + "×" + sh, null, p.W == sw && p.H == sh, () => { desk.Resize(p, sw, sh); S(); }); }
+        if (p != null && !p.Pinned && p.Stk == null && g.Sizes.Length > 1) foreach (var s in g.Sizes) { int sw = s.w, sh = s.h; AddChip("wsz" + sw + sh, sw + "×" + sh, null, p.W == sw && p.H == sh, () => { desk.ResizeCopies(p, sw, sh); S(); }); }
         if (key == "wx") { AddChip("wxc", "°C", null, !C.WF, () => { C.WF = false; S(); }); AddChip("wxf", "°F", null, C.WF, () => { C.WF = true; S(); }); }
         if (key is "clock" or "face") AddChip("wclk", T("Вигляд годинника", "Clock look"), Ico.Clock, false, () => Go("clock"));
-        if (p != null) AddChip("wrm", T("Прибрати", "Remove"), Ico.Trash, false, () => { desk.Remove(p); widgetTarget = null; widSel = ""; S(); });
+        if (p != null) AddChip("wrm", T("Прибрати", "Remove"), Ico.Trash, false, () => { desk.Remove(p, everywhere: true); widgetTarget = null; widSel = ""; S(); });
         else AddChip("wad", T("Поставити на стіл", "Put on the desktop"), Ico.Plus, false, () => { desk.Toggle(key); S(); });
         y += bh + 18;
         if (p != null)
         {
             Switch("pinwidget", T("Закріпити позицію", "Lock position"),
                 T("Блокує переміщення й зміну розміру", "Prevent moving and resizing"),
-                p.Pinned, () => { p.Pinned = !p.Pinned; S(); }, ref y);
-            Slide("opacity", T("Непрозорість", "Opacity"), (p.Opacity - 30) / 70f, p.Opacity + "%", f => p.Opacity = 30 + (int)(70 * f), ref y);
+                p.Pinned, () => { bool pin = !p.Pinned; foreach (Place o in desk.Copies(p)) o.Pinned = pin; S(); }, ref y);
+            Slide("opacity", T("Непрозорість", "Opacity"), (p.Opacity - 30) / 70f, p.Opacity + "%", f => { foreach (Place o in desk.Copies(p)) o.Opacity = 30 + (int)(70 * f); }, ref y);
+            if (app.Views.Count > 1 && !p.Pinned) Screens("scr", T("Екран", "Screen"), new List<Place> { p }, ref y);
         }
         if (key == "wx")
         {

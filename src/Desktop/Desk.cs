@@ -87,11 +87,13 @@ sealed partial class Desk
         Arrange(); EndSwap(); App.Save(); App.Animate(.8); App.Changed();
     }
     /// <summary>the widget goes; for 8 seconds a pill at the bottom can bring it back</summary>
-    public void Remove(Place p)
+    public void Remove(Place p, bool everywhere = false)
     {
         int i = C.Places.IndexOf(p); if (i < 0) return; Widget w = Widget.Get(p.Shown);
         if (p.Stk != null) Remember("Стопку прибрано", "The stack is removed", ViewOf(p)); else Remember("Прибрано: " + (w?.Ua ?? p.Key), "Removed: " + (w?.En ?? p.Key), ViewOf(p));
-        C.Places.RemoveAt(i); if (peek == p) peek = null; App.Save(); App.Animate(.4);
+        // a copy that waits for its screen would step in here at once, so it goes, too; the copies on the other screens stay, unless the widget is taken away in the settings
+        var gone = C.Places.FindAll(q => q == p || Same(p, q) && (ViewOf(q) is not View o || everywhere && o != ViewOf(p)));
+        C.Places.RemoveAll(gone.Contains); if (peek == p) peek = null; App.Save(); App.Animate(.4);
     }    /// <summary>the settings open on the page of this widget</summary>
     public void Settings(Place p)
     {
@@ -323,7 +325,7 @@ sealed partial class Desk
                 {
                     if (beforeDrag != null && dragStart != (drag.X, drag.Y, drag.Mon))
                     {
-                        drag.Settle(); drag.OnIcons = UnderIcon(drag);   // put on the icons by hand: there it stays
+                        drag.Settle(); if (ViewOf(drag) is View at) drag.On = KeyOf(at); drag.OnIcons = UnderIcon(drag);   // put on the icons by hand: there it stays
                         undo = beforeDrag; undo.T = App.Now; undo.V = dragV; redo = null; App.Save();
                     }
                     drag = null; beforeDrag = null; Ui.Down = "";

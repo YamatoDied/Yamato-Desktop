@@ -139,7 +139,8 @@ sealed partial class Desk
         }
         if (!toolbar) { c.Alpha = 1; return; }
         const float size = 30, gap = 2, height = 38;
-        float width = canSize ? 102 : 70;
+        bool canGo = App.Views.Count > 1 && !p.Pinned && !OnAll(p);
+        float width = 70 + (canSize ? 32 : 0) + (canGo ? 32 : 0);
         float x = MathF.Round(Math.Clamp(s.X + (w - width) / 2, 6, MathF.Max(6, v.LW - width - 6)));
         // In grid mode the row above can have a grip extending 9 dp into the 18 dp gap.
         float y = MathF.Round(MathF.Max(4, s.Y - (editMode ? Gap - 10 : height - 6)));
@@ -164,6 +165,7 @@ sealed partial class Desk
         }
         Tool("tbg" + idx, Ico.Gear, C.T("Налаштування", "Settings"), () => Settings(p));
         if (canSize) Tool("tbs" + idx, Ico.Size, C.T("Розмір", "Resize"), null);
+        if (canGo) Tool("tbm" + idx, Ico.Screen, App.Views.Count == 2 ? C.T("На інший екран", "To the other screen") : C.T("На наступний екран", "To the next screen"), () => ShowOn(new List<Place> { p }, Next(v)));
         Tool("tbx" + idx, Ico.Close, C.T("Прибрати", "Remove"), () => Remove(p), danger: true);
         c.Alpha = 1;
     }
@@ -232,7 +234,7 @@ sealed partial class Desk
         if (menuMode == "add")
         {
             title = C.T("Додати в стопку", "Add to the stack");
-            foreach (Widget j in Joiners(m)) { string k = j.Key; rows.Add(("mj" + k, Ico.Plus, C.En ? j.En : j.Ua, () => { StackAdd(m, k); menu = null; menuMode = ""; }, Has(k) ? -2 : -1)); }   // -2: it stands on the desktop now (it moves in)
+            foreach (Widget j in Joiners(m)) { string k = j.Key; rows.Add(("mj" + k, Ico.Plus, C.En ? j.En : j.Ua, () => { StackAdd(m, k); menu = null; menuMode = ""; }, C.Places.Exists(q => q.Holds(k) && ViewOf(q) == v) ? -2 : -1)); }   // -2: it stands on the desktop now (it moves in)
             if (rows.Count == 0) rows.Add(("mjn", Ico.Grid, C.T("Немає віджетів цього розміру", "No widgets of this size"), null, -1));
             rows.Add(("mjb", Ico.Prev, C.T("Назад", "Back"), () => menuMode = "", -1));
         }
@@ -244,6 +246,12 @@ sealed partial class Desk
             rows.Add(("mpin", Ico.Lock, C.T("Зафіксувати позицію", "Lock position"), () => { Remember("Фіксація віджета", "Position lock", v); m.Pinned = !m.Pinned; menu = null; App.Save(); }, m.Pinned ? 1 : 0));
             rows.Add(("mcopy", Ico.Layers, C.T("Дублювати", "Duplicate"), () => { menu = null; DuplicateWidget(m); }, -1));
             rows.Add(("mopacity", Ico.Eye, C.T("Непрозорість ", "Opacity ") + m.Opacity + "%", () => { Remember("Непрозорість віджета", "Widget opacity", v); m.Opacity = m.Opacity <= 40 ? 100 : m.Opacity - 20; menu = null; App.Save(); }, -1));
+            if (App.Views.Count > 1)
+            {
+                bool all = OnAll(m), two = App.Views.Count == 2;
+                if (!all && !m.Pinned) rows.Add(("mgo", Ico.Out, two ? C.T("На інший екран", "To the other screen") : C.T("На наступний екран", "To the next screen"), () => { menu = null; ShowOn(new List<Place> { m }, Next(v)); }, -1));
+                rows.Add(("mall", Ico.Screen, two ? C.T("На обох екранах", "On both screens") : C.T("На всіх екранах", "On all screens"), () => { menu = null; ShowOn(new List<Place> { m }, all ? v : null); }, all ? 1 : 0));
+            }
             if (w.Card) rows.Add(("madd", Ico.Layers, st ? C.T("Додати в стопку…", "Add to the stack…") : C.T("Зробити стопку…", "Make a stack…"), () => menuMode = "add", -1));
             if (st)
             {

@@ -326,6 +326,8 @@ sealed partial class Panel
         new("wall", "rotate", "Улюблені та ротація сцен", "Favourites and rotation", "Шпалери", "Wallpapers", "rotate playlist favourites favorites список улюблені зміна автоматична шпалери", false, "RotateMinutes"),
         new("wall", "dim", "Затемнення фону", "Wallpaper dim", "Шпалери", "Wallpapers", "dim brightness contrast затемнення яскравість", false, "Dim"),
         new("wid", "clean", "Чистий стіл (сховати віджети)", "Clean desktop (hide widgets)", "Віджети", "Widgets", "clean hide widgets чистий стіл сховати віджети", false, "CleanDesktop"),
+        new("wid", "allscr", "Віджети на одному чи обох екранах", "Widgets on one or both screens", "Віджети · екрани", "Widgets · screens", "screen monitor both second copy екран монітор обидва другий копія", false),
+        new("wid", "wswap", "Поміняти екрани місцями", "Swap the screens", "Віджети · екрани", "Widgets · screens", "swap screen monitor екран монітор поміняти свап", false),
         new("wid", "wedit", "Режим редагування столу", "Edit desktop mode", "Віджети · сітка", "Widgets · grid", "edit mode move resize редагувати перетягування", false),
         new("wid:wx", "wxip", "Місто погоди, °F та IP-геолокація", "Weather city, °F & IP geolocation", "Віджети · погода", "Widgets · weather", "weather city location ip geo fahrenheit погода місто геолокація фаренгейт", false, "WCity,IpGeoConsent,WF"),
         new("wid:pc", "pcdet", "Віджет «Комп’ютер»: детальність і що показувати", "Computer widget: detail and what to show", "Віджети · комп’ютер", "Widgets · computer", "pc cpu gpu ram vram disk net cores процесор відеокарта пам'ять ядра мережа диск", false, "PcDetail,PcShowCores,PcShowVram,PcShowDiskIo,PcShowNet,PcShowProcs"),

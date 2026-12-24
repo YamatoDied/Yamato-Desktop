@@ -28,6 +28,13 @@ Clock offers 18 faces, 4 sizes and 9 positions. Wallpapers includes 50 live scen
 Без звуку, по колу. Потрібен інтернет, інколи може з’явитися реклама.
 Settings -> Wallpapers -> Find a video, or Paste a link. No sound, plays over and over, needs the internet.
 
+ВІДЖЕТИ НА ДВОХ ЕКРАНАХ / WIDGETS ON TWO SCREENS
+------------------------------------------------
+Наведіть мишку на віджет і натисніть значок екрана: він перейде на інший екран.
+Правий клік -> «На обох екранах» ставить копію. Для всіх одразу: Налаштування -> Віджети.
+Point at a widget and click the screen icon to move it to the other screen.
+Right click -> On both screens. For all of them: Settings -> Widgets.
+
 ЕКОНОМІЯ ОДНИМ НАТИСКАННЯМ / POWER SAVER
 -----------------------------------------
 Відкрийте «Економія» → «Перевірити сумісність». Виберіть дії для кнопки на сторінці «Огляд» та у швидкій панелі.

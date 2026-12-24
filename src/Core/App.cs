@@ -65,7 +65,7 @@ sealed unsafe class App
     /// <summary>something moves for a moment: draw full speed until then</summary>
     public void Animate(double sec = .35) => animTo = Math.Max(animTo, Now + (C.ReducedMotion ? Math.Min(sec, .10) : sec));
     public void Changed() { foreach (View v in Views) v.Dirty = true; if (Desk?.Panel.View != null) Desk.Panel.View.Dirty = true; if (Desk?.Shell.Center != null) Desk.Shell.Center.Dirty = true; }
-    public void Save() { if (!NoSave) saveAt = Now + .8; Changed(); }
+    public void Save() { Desk?.Stamp(); if (!NoSave) saveAt = Now + .8; Changed(); }
     public bool SaveNow()
     {
         if (NoSave) return true;

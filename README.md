@@ -1,6 +1,6 @@
 # Yamato Desktop 2.4
 
-**New in 2.4.** Paste a YouTube link or find a video in Settings, Wallpapers: it plays without sound, over and over, behind your icons. The new search opens programs, windows, projects, files and settings. [What is new](docs/RELEASE-2.4.md).
+**New in 2.4.** Paste a YouTube link or find a video in Settings, Wallpapers: it plays without sound, over and over, behind your icons. The new search opens programs, windows, projects, files and settings. Every widget can stand on one screen, the other one, or both. [What is new](docs/RELEASE-2.4.md).
 
 **History and ranking.** System settings expose separate switches for file search, activity and app ranking, plus history removal. Ranking is off by default. If enabled, path hashes, counts and last launch times are retained for 30 days. The activity widget tracks app names for a day. The file index stays in memory.
 
@@ -79,7 +79,7 @@ YamatoDesktop/
 ### Widgets, Pro PC Telemetry & `Yamato Graphite`
 - **Yamato Graphite** design system (`#0D1118` / `#10151F`, `#22D3EE` / `#8B5CF6` cyan/violet accents, **`Lite Glass`** without GPU blur for laptops/iGPUs, `Reduced Motion`) with a monospace voice for telemetry and keycaps (`Cascadia Mono` / `Consolas`). The web version's iOS / Pixel / Nothing styles are retired in 2.1 (config v6; `core.backup-v5.json` is kept before the migration)
 - **15 presets** with distinct layouts for work, quiet time and games. Choose one of 18 faces, adjust the size, position and time format in Clock.
-- **14 widgets** support direct dragging. Click Resize to cycle sizes or drag the bottom-right corner for a preview. Locked widgets stay in place. `F2` or `Ctrl+Alt+E` shows the grid and resize handles.
+- **14 widgets** support direct dragging. Click Resize to cycle sizes or drag the bottom-right corner for a preview. Locked widgets stay in place. With two or more screens, the screen icon above a widget moves it to the next one, and a right click can put it on all of them. `F2` or `Ctrl+Alt+E` shows the grid and resize handles.
 - **Undo** reverts the last change. **Save** keeps the change and closes the bar. Automatic saving remains enabled.
 - **Power saver → Built-in display · 60 Hz** on Windows. Selected by default on compatible laptops. Press Enable to lower the refresh rate at the current resolution. Restore brings back the previous rate unless it changed manually. Wallpaper and game FPS limits are independent.
 - **Pro PC Monitor (`Pc`, zero-admin telemetry)**: 5 responsive sizes (`1×1`..`4×2`) + `520×480` Peek dashboard powered directly by native Windows APIs (`NtQuerySystemInformation`, `CallNtPowerInformation`, `GetPerformanceInfo`, DXGI VRAM, PDH GPU 3D/Video/Copy & PhysicalDisk I/O, `NetworkInterface`, `DriveInfo`) — showing per-core CPU bars & MHz, 60-sample rolling sparklines, VRAM/engines, Disk R/W MB/s & drives, Network ↓/↑ MB/s, and Top-5 CPU/RAM processes

@@ -16,10 +16,15 @@ sealed class Place
     public int HomeX = -1, HomeY = -1; public bool OnIcons;
     public int WantX => HomeX >= 0 ? HomeX : X; public int WantY => HomeX >= 0 ? HomeY : Y;
     /// <summary>this is its place now: nothing to go back to</summary>
-    public void Settle() => HomeX = HomeY = -1;
+    public void Settle() { HomeX = HomeY = -1; Fitted = false; }
+    // The place is good for one screen and one size of its grid (On, "\\.\DISPLAY1|41x22"). When that screen goes away or changes, the place waits in Was and is there again when the screen is.
+    // Fitted = the program found this place on another screen, the user did not choose it
+    public string On = ""; public bool Fitted; public List<(string on, int x, int y, int w, int h)> Was;
+    /// <summary>remember the place of now for the screen of now (the last four screens are kept, the newest is the last one)</summary>
+    public void Keep() { Was ??= new(); Was.RemoveAll(w => w.on == On); if (Was.Count > 3) Was.RemoveAt(0); Was.Add((On, Math.Max(0, WantX), Math.Max(0, WantY), W, H)); }
     public string Shown => Stk != null && Stk.Count > 0 ? Stk[Math.Clamp(At, 0, Stk.Count - 1)] : Key;
     public bool Holds(string k) => Key == k || Stk != null && Stk.Contains(k);
-    public Place Copy() => new() { Key = Key, Mon = Mon, X = X, Y = Y, W = W, H = H, Stk = Stk == null ? null : new List<string>(Stk), At = At, Auto = Auto, Pinned = Pinned, Opacity = Opacity, HomeX = HomeX, HomeY = HomeY, OnIcons = OnIcons };
+    public Place Copy() => new() { Key = Key, Mon = Mon, X = X, Y = Y, W = W, H = H, Stk = Stk == null ? null : new List<string>(Stk), At = At, Auto = Auto, Pinned = Pinned, Opacity = Opacity, HomeX = HomeX, HomeY = HomeY, OnIcons = OnIcons, On = On, Fitted = Fitted, Was = Was == null ? null : new(Was) };
 }
 /// <summary>a profile: a whole desktop (wallpaper, colours, widget style, widgets) switched with one click or by itself (Game = with a game in front, Apps = with these programs in front: exe file names). Lock = it always comes back as it was saved</summary>
 sealed class Prof
@@ -207,6 +212,11 @@ sealed class Config
             if (n is not JsonObject p) continue; var q = new Place { Pinned = B(p["pin"], false), Opacity = I(p["opacity"], 100, 30, 100), Key = S(p["k"], ""), Mon = S(p["m"], ""), X = I(p["x"], 0, 0, 480) * bk, Y = I(p["y"], 0, 0, 320) * bk, W = I(p["w"], 1, 1, 5), H = I(p["h"], 1, 1, 4) };
             if (p["hx"] != null && p["hy"] != null) { q.HomeX = I(p["hx"], -1, -1, 480); q.HomeY = q.HomeX < 0 ? -1 : I(p["hy"], 0, 0, 320); }
             q.OnIcons = B(p["ico"], false);
+            if (p["on"] != null && bk == 1)
+            {
+                q.On = S(p["on"], ""); q.Fitted = B(p["fit"], false);
+                if (p["was"] is JsonArray was) foreach (JsonNode o in was) if (o is JsonObject k && S(k["on"], "") is { Length: > 0 } on && q.Was?.Count is not >= 4) (q.Was ??= new()).Add((on, I(k["x"], 0, 0, 480), I(k["y"], 0, 0, 320), I(k["w"], 1, 1, 5), I(k["h"], 1, 1, 4)));
+            }
             if (p["s"] is JsonArray s)
             {
                 q.Stk = new(); foreach (JsonNode k in s) { string t = S(k, ""); if (t != "" && t != "stack" && !q.Stk.Contains(t)) q.Stk.Add(t); }
@@ -226,6 +236,9 @@ sealed class Config
             var o = new JsonObject { ["pin"] = p.Pinned, ["opacity"] = p.Opacity, ["k"] = p.Key, ["m"] = p.Mon, ["x"] = p.X, ["y"] = p.Y, ["w"] = p.W, ["h"] = p.H };
             if (p.HomeX >= 0) { o["hx"] = p.HomeX; o["hy"] = p.HomeY; }
             if (p.OnIcons) o["ico"] = true;
+            if (p.On != "") o["on"] = p.On;
+            if (p.Fitted) o["fit"] = true;
+            if (p.Was != null && p.Was.Count > 0) { var was = new JsonArray(); foreach (var k in p.Was) was.Add((JsonNode)new JsonObject { ["on"] = k.on, ["x"] = k.x, ["y"] = k.y, ["w"] = k.w, ["h"] = k.h }); o["was"] = was; }
             if (p.Stk != null) { var s = new JsonArray(); foreach (string k in p.Stk) s.Add((JsonNode)JsonValue.Create(k)); o["s"] = s; o["a"] = p.At; o["au"] = p.Auto; }
             w.Add((JsonNode)o);
         }

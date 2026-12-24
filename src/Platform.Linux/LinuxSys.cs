@@ -93,6 +93,8 @@ sealed class LinuxSys : Sys
         busy = b.ToArray(); nvidia = Lx.Which("nvidia-smi") != null && Directory.Exists("/proc/driver/nvidia");
     }
     static bool Sleeping(string dev) => dev != null && Lx.Text(Path.Combine(dev, "power", "runtime_status")) == "suspended";   // a laptop card that sleeps is not woken up to be asked
+    /// <summary>is there a card that tells its load at all? amdgpu and the driver of NVIDIA do; Intel and virtual machines do not</summary>
+    public bool GpuTells => busy is { Length: > 0 } || nvidia;
     static bool NvidiaSleeps()
     {
         try { foreach (string d in Directory.GetDirectories("/sys/bus/pci/devices")) if (Lx.Text(Path.Combine(d, "vendor")) == "0x10de" && (Lx.Text(Path.Combine(d, "class")) ?? "").StartsWith("0x03")) return Sleeping(d); } catch (Exception err) { Log.Once("linux: nvidia power", err); }

@@ -20,7 +20,7 @@ sealed partial class Panel
         thumbWant = false; bool made = false;
         var main = app.Views.Find(v => v.Main) ?? app.Views[0];
         var (a, b) = desk.Colors(main);
-        Place clock = C.Places.Find(p => p.Key == "clock");
+        Place clock = desk.Standing("clock"); if (clock?.Stk != null) clock = null;
         bool stacked = clock == null && desk.Has("clock");
         bool locked = stacked || clock?.Pinned == true;
         float px = X0 + 14;
