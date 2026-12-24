@@ -48,6 +48,8 @@ abstract class Platform
     public abstract void OpenPanel(View v, string title);               // the settings: a normal window with the keyboard
     public virtual void Front(View v) { }
     public virtual string Clipboard() => null;
+    public virtual bool SetClipboard(string s) => false;
+    public virtual bool FrontMoved() => false;                          // since Keys(v) another window came to the front
     public virtual bool Pointer(out int x, out int y) { x = y = 0; return false; }
     public virtual bool Single(string cmd) => true;                     // false: the program already runs, it got the command
     public abstract string[] Fonts(out List<string> spare);             // light, regular, semibold, bold

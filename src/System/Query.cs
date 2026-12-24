@@ -13,9 +13,9 @@ sealed class Query
     static readonly Dictionary<char, char> toLat = new() { ['ы'] = 's', ['э'] = '\'', ['ъ'] = ']', ['ґ'] = '\\' }, toUkr = new();
     static readonly (string ua, string en)[] names =
     {
-        ("хром", "chrome"), ("стім", "steam"), ("стим", "steam"), ("діскорд", "discord"), ("дискорд", "discord"), ("телеграм", "telegram"), ("спотіфай", "spotify"),
+        ("хром", "chrome"), ("гугл хром", "google chrome"), ("гугл", "google"), ("стім", "steam"), ("стим", "steam"), ("діскорд", "discord"), ("дискорд", "discord"), ("телеграм", "telegram"), ("спотіфай", "spotify"),
         ("роблокс", "roblox"), ("майнкрафт", "minecraft"), ("блендер", "blender"), ("обс", "obs"), ("едж", "edge"), ("ютуб", "youtube"), ("аутлук", "outlook"),
-        ("провідник", "file explorer"), ("калькулятор", "calculator"), ("налаштування", "settings"), ("диспетчер завдань", "task manager"), ("блокнот", "notepad"), ("термінал", "terminal")
+        ("провідник", "file explorer"), ("калькулятор", "calculator"), ("налаштування", "settings"), ("диспетчер завдань", "task manager"), ("блокнот", "notepad"), ("термінал", "terminal"), ("ворд", "word"), ("ексель", "excel"), ("фотошоп", "photoshop"), ("фортнайт", "fortnite"), ("клод", "claude"), ("чатгпт", "chatgpt"), ("фігма", "figma")
     };
     static Query()
     {
@@ -53,6 +53,23 @@ sealed class Query
         if (brand != "" && One(name, brand, Array.Empty<string>(), out rank)) { rank = Math.Max(1, rank); return true; }
         if (alt != "" && One(name, alt, altWords, out rank)) { rank += 4; return true; }
         rank = 9; return false;
+    }
+
+    /// <summary>one slip of the finger: a letter missing, extra, wrong or two swapped ("chorme"), compared with the beginning of every word. Only for the short list of programs, when nothing else matched</summary>
+    public bool Near(string name)
+    {
+        if (string.IsNullOrEmpty(name) || q.Length < 5 || words.Length != 1) return false;
+        for (int i = 0; i < name.Length; i++)
+            if (Start(name, i) && char.IsLetter(name[i])) for (int n = q.Length - 1; n <= q.Length + 1; n++) if (i + n <= name.Length && Slip(q, name.AsSpan(i, n))) return true;
+        return false;
+    }
+    static bool Slip(string a, ReadOnlySpan<char> b)
+    {
+        static bool Same(char x, char y) => char.ToLowerInvariant(x) == char.ToLowerInvariant(y);
+        int s = 0; while (s < a.Length && s < b.Length && Same(a[s], b[s])) s++;
+        int e = 0; while (e < a.Length - s && e < b.Length - s && Same(a[a.Length - 1 - e], b[b.Length - 1 - e])) e++;
+        int x = a.Length - s - e, y = b.Length - s - e;   // what is left between the equal beginning and the equal end
+        return x <= 1 && y <= 1 || x == 2 && y == 2 && Same(a[s], b[s + 1]) && Same(a[s + 1], b[s]);
     }
 
     /// <summary>a word begins here: after a space or a sign, or a capital inside CamelCase ("YBrawlStudio")</summary>

@@ -14,7 +14,7 @@ namespace Yamato;
 /// <summary>Windows for the dock and the bar: the open windows grouped by program, the programs of the Start menu, their icons, the sound, the keyboard layouts.
 /// The same rules as the web host (YamatoHost.cs: TaskWins, AppList, Snd, DeskHide), so the ids of the programs are the same. COM only through its tables.</summary>
 [System.Runtime.Versioning.SupportedOSPlatform("windows")]
-sealed unsafe class WinTasks : TaskSys
+sealed unsafe partial class WinTasks : TaskSys
 {
     static class N
     {
@@ -161,6 +161,12 @@ sealed unsafe class WinTasks : TaskSys
         else { if (W32.IsIconic(h)) N.ShowWindowAsync(h, 9); N.keybd_event(0xFC, 0, 0, 0); N.keybd_event(0xFC, 0, 2, 0); W32.SetForegroundWindow(h); }   // VK_NONAME: Windows lets only the program with the last input change the front window
         Ask("wins");
     }
+    /// <summary>the next new window comes to the front. The windows that are open now are read here and not taken from Wins: nobody may have asked for that list yet, and then any old window would count as the new one</summary>
+    void Expect()
+    {
+        var seen = new HashSet<nint>(); W32.EnumWindows((h, _) => { if (W32.IsWindowVisible(h)) seen.Add(h); return true; }, 0);
+        before = seen; launchAt = Environment.TickCount64; raising = true; N.AllowSetForegroundWindow(-1); wake.Set();
+    }
     /// <summary>Explorer starts the program, not this one: a program started here would be its child</summary>
     public override void Tool(string file, string args)
     {
@@ -168,7 +174,7 @@ sealed unsafe class WinTasks : TaskSys
         {
             try
             {
-                var seen = new HashSet<nint>(); foreach (TWin w in Wins) seen.Add(w.H); before = seen; launchAt = Environment.TickCount64; raising = true; N.AllowSetForegroundWindow(-1); wake.Set();
+                Expect();
                 using var p = Process.Start(new ProcessStartInfo(file, args ?? "") { UseShellExecute = true });
             }
             catch (Exception e) { Log.Add("tool " + file + ": " + e.Message); }
@@ -180,7 +186,7 @@ sealed unsafe class WinTasks : TaskSys
         string p = path.Trim();
         try
         {
-            var seen = new HashSet<nint>(); foreach (TWin w in Wins) seen.Add(w.H); before = seen; launchAt = Environment.TickCount64; raising = true; N.AllowSetForegroundWindow(-1); wake.Set();
+            Expect();
             bool safeShellUri = p.StartsWith(@"shell:AppsFolder\", StringComparison.OrdinalIgnoreCase) || p.StartsWith("ms-settings:", StringComparison.OrdinalIgnoreCase);
             if (!safeShellUri && !File.Exists(p) && !Directory.Exists(p)) return false;
             using var proc = Process.Start(new ProcessStartInfo(p) { UseShellExecute = true });

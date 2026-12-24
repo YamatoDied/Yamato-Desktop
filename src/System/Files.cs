@@ -6,10 +6,11 @@ using System.Threading;
 namespace Yamato;
 
 /// <summary>Files by name for the search: the names in the user's own folders (desktop, documents, downloads, pictures, music, videos), read by a background thread
-/// when the search opens (again after 10 minutes). Only names and paths are kept, in memory; nothing is written anywhere.</summary>
+/// soon after the start and when the search opens (again after 10 minutes). Only names and paths are kept, in memory; nothing is written anywhere.</summary>
 static class Files
 {
     sealed record Item(string N, string P, string Where, long T, bool Dir, bool Proj = false);
+    static volatile bool real;   // the names come from the disk and not from a test
     static volatile Item[] all = Array.Empty<Item>(); static long builtAt = long.MinValue / 2; static int busy;
     public static volatile int Gen; public static bool Busy => busy == 1;
     const int Max = 30000, PerRoot = 8000, PerExtra = 1500, Depth = 5, InProject = 2;   // every folder has its own share: a huge Desktop must not push Downloads out of the search
@@ -32,7 +33,7 @@ static class Files
         new Thread(() => { try { Build(request); } catch (Exception e) { Log.Add("files: " + e.Message); } finally { busy = 0; Gen++; } }) { IsBackground = true, Name = "files", Priority = ThreadPriority.BelowNormal }.Start();
     }
     /// <summary>tests: made-up files instead of the user's</summary>
-    public static void Fake(params string[] paths) { var l = new List<Item>(); foreach (string p in paths) l.Add(new Item(Path.GetFileName(p), p, Path.GetFileName(Path.GetDirectoryName(p)) ?? "", 0, false)); all = l.ToArray(); builtAt = Environment.TickCount64; Gen++; }
+    public static void Fake(params string[] paths) { var l = new List<Item>(); foreach (string p in paths) l.Add(new Item(Path.GetFileName(p), p, Path.GetFileName(Path.GetDirectoryName(p)) ?? "", 0, false)); real = false; all = l.ToArray(); builtAt = Environment.TickCount64; Gen++; }
 
     static List<(string dir, string name)> Roots()
     {
@@ -99,10 +100,12 @@ static class Files
                 catch (Exception err) { Log.Once("files: scan folder", err); }
             }
         }
-        if (AppUse.Any) foreach (Item it in o) if (AppUse.Score(it.P) > 0) lock (indexLock) used[it.P] = it;
-        lock (indexLock) { if (request != revision) return; all = o.ToArray(); builtAt = Environment.TickCount64; }
+        var again = new List<Item>(); if (AppUse.Any) foreach (Item it in o) if (AppUse.Score(it.P) > 0) again.Add(it);
+        lock (indexLock) { if (request != revision) return; used.Clear(); foreach (Item it in again) used[it.P] = it; real = true; all = o.ToArray(); builtAt = Environment.TickCount64; }
         Log.Add($"files: {o.Count} names read, {projects} projects");
     }
+    /// <summary>deleted or renamed since the folders were read: such a row would open nothing</summary>
+    static bool There(bool dir, string p) => !real || (dir ? Directory.Exists(p) : File.Exists(p));
     /// <summary>opened from the search: it is offered first next time</summary>
     public static void Touch(string path)
     {
@@ -114,11 +117,11 @@ static class Files
     {
         var o = new List<(string n, string p, string where, bool dir, bool proj, float use)>();
         lock (indexLock) foreach (Item it in used.Values) { float s = AppUse.Score(it.P); if (s > 0) o.Add((it.N, it.P, it.Where, it.Dir, it.Proj, s)); }
-        o.Sort((x, y) => y.use.CompareTo(x.use)); if (o.Count > n) o.RemoveRange(n, o.Count - n);
+        o.Sort((x, y) => y.use.CompareTo(x.use)); o.RemoveAll(x => !There(x.dir, x.p)); if (o.Count > n) o.RemoveRange(n, o.Count - n);
         return o;
     }
-    /// <summary>the best n by the rank of Query; a project goes before a file of the same rank, then newer first. What was opened before moves up</summary>
-    public static List<(string n, string p, string where, bool dir, bool proj, int r)> Find(string text, int n)
+    /// <summary>the best n by the rank of Query; a project goes before a file of the same rank, then newer first. What was opened before moves up (history: the user lets Yamato remember)</summary>
+    public static List<(string n, string p, string where, bool dir, bool proj, int r)> Find(string text, int n, bool history = true)
     {
         text = (text ?? "").Trim(); if (text.Length < 2 || n <= 0) return new();
         var q = new Query(text); Item[] a = all;
@@ -135,7 +138,8 @@ static class Files
                 for (int k = n - 1; k > 0 && Worse(best[k], best[k - 1]) < 0; k--) (best[k], best[k - 1]) = (best[k - 1], best[k]);
             }
         }
-        if (AppUse.Any) for (int i = 0; i < best.Count; i++) if (AppUse.Score(best[i].it.P) > 0) best[i] = (best[i].r - 3, best[i].t, best[i].it);
+        best.RemoveAll(b => !There(b.it.Dir, b.it.P));
+        if (history && AppUse.Any) for (int i = 0; i < best.Count; i++) if (AppUse.Score(best[i].it.P) > 0) best[i] = (best[i].r - 3, best[i].t, best[i].it);
         best.Sort(Worse);
         var o = new List<(string, string, string, bool, bool, int)>(best.Count);
         foreach (var b in best) o.Add((b.it.N, b.it.P, b.it.Where, b.it.Dir, b.it.Proj, Math.Max(0, b.r / 2)));

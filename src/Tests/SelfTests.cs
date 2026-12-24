@@ -868,6 +868,9 @@ static unsafe partial class Test
         public override string[] Fonts(out List<string> spare) { spare = new(); return Array.Empty<string>(); }
         public override string DataDir => Path.Combine(Path.GetTempPath(), "yamato-shell-test");
         public override void OpenUrl(string s) { LastLaunched = s; }
+        public string Copied = ""; public bool Moved;
+        public override bool SetClipboard(string s) { Copied = s; return true; }
+        public override bool FrontMoved() => Moved;
         public override void SetHotkeys(bool winKey, bool altSpace, string palette, string quickPanel) { HotkeyCalls++; LastWinOpt = winKey; LastAltSpOpt = altSpace; LastPalHk = palette ?? ""; LastQpHk = quickPanel ?? ""; }
     }
 
@@ -941,9 +944,47 @@ static unsafe partial class Test
             Ask("youtube.com"); Check(pal.HitGroup(0) == 5 && !CommandPalette.IsSite("notes.txt") && CommandPalette.IsSite("https://github.com/a/b"), "CommandPalette: an address opens the browser, a file name does not");
             Ask("studio-notes"); Check(pal.HitGroup(0) == 4, "CommandPalette: a file comes first when nothing matches better");
             desk.Input(desk.Shell.Center, Ev.Char, 0, 0, 127); Check(pal.Query == "", "CommandPalette: Ctrl+Backspace removes a word");
+
+            // open windows: found by the title and by the program, the switch goes to the right one, a minimized one too
+            Ask("youtube"); bool byTitle = pal.HitGroup(0) == 7 && pal.HitTitle(0).StartsWith("YouTube"); desk.Input(desk.Shell.Center, Ev.Char, 0, 0, 13);
+            Check(byTitle && p.FakeT.Did == "show 11" && !desk.Shell.IsPaletteOpen, "CommandPalette: a word of a title goes to that open window");
+            desk.Command("palette"); Ask("chrome"); int wins = 0; for (int i = 0; i < pal.HitCount; i++) if (pal.HitGroup(i) == 7) wins++;
+            Check(pal.HitGroup(0) == 3 && pal.HitTitle(0) == "Google Chrome" && wins == 2 && pal.HitTitle(1).StartsWith("GitHub"), "CommandPalette: the program first, then its windows, the one in front last");
+            Ask("іеуфь"); wins = 0; for (int i = 0; i < pal.HitCount; i++) if (pal.HitGroup(i) == 7) wins++; Check(wins == 1, "CommandPalette: a window is found in the wrong layout too");
+
+            // a slip of the finger
+            bool Near(string text, string name) => new Query(text).Near(name);
+            Check(Near("chorme", "Google Chrome") && Near("discrod", "Discord") && Near("telegam", "Telegram") && Near("steaam", "Steam") && Near("fortnitw", "Fortnite"), "Query: one slip of the finger is forgiven");
+            Check(!Near("cho", "Chrome") && !Near("crmhoe", "Chrome") && !Near("stat", "Discord") && !Near("notepad", "Steam") && !Near("", "Steam"), "Query: a different word is not a slip");
+            Ask("chorme"); Check(pal.HitTitle(0) == "Google Chrome", "CommandPalette: a misspelled program is offered"); Ask("гугл хром"); Check(pal.HitTitle(0) == "Google Chrome", "CommandPalette: two Ukrainian words name a program");
+
+            // the chosen row stays chosen when something is found meanwhile
+            Ask("st"); desk.Input(desk.Shell.Center, Ev.Key, 0, 0, 8); desk.Input(desk.Shell.Center, Ev.Key, 0, 0, 8); string chosen = pal.HitTitle(pal.Sel);
+            p.FakeT.Apps = new List<TApp>(p.FakeT.Apps) { new TApp { Id = "st1", Name = "Stardew", Path = @"C:\Games\stardew.exe" }, new TApp { Id = "st2", Name = "Star", Path = @"C:\Games\star.exe" } }; pal.EnsureBuilt();
+            Check(chosen != "" && pal.HitTitle(pal.Sel) == chosen && pal.HitTitle(0) == "Star", "CommandPalette: the chosen row stays chosen when the list grows");
+
+            // Ctrl+A, Ctrl+C, dates, a local page
+            Ask("1200*3"); desk.Input(desk.Shell.Center, Ev.Char, 0, 0, 3); bool sum = p.Copied == "3600"; Ask("studio-notes"); desk.Input(desk.Shell.Center, Ev.Char, 0, 0, 3);
+            Check(sum && p.Copied == @"C:\Users\u\Documents\Studio-notes.md", "CommandPalette: Ctrl+C copies the result or the path");
+            desk.Input(desk.Shell.Center, Ev.Char, 0, 0, 1); desk.Input(desk.Shell.Center, Ev.Char, 0, 0, (int)(char)0x78); bool typed = pal.Query == "x"; desk.Input(desk.Shell.Center, Ev.Char, 0, 0, 1); desk.Input(desk.Shell.Center, Ev.Char, 0, 0, 8);
+            Check(typed && pal.Query == "", "CommandPalette: Ctrl+A marks everything, the next key replaces it");
+            Ask("2026-12-24"); bool date = pal.HitGroup(0) != 1; Ask("2026-12"); date &= pal.HitGroup(0) != 1; Ask("=2026-12"); Check(date && pal.HitTitle(0).EndsWith("014") && CommandPalette.IsSite("localhost:3000"), "CommandPalette: a date is not a sum, = still counts");
+            Ask("localhost:3000"); desk.Input(desk.Shell.Center, Ev.Char, 0, 0, 13); Check(p.LastLaunched == "http://localhost:3000", "CommandPalette: a local page opens over http"); desk.Command("palette");
+
+            // speed: a full index has to answer between two keys
+            var many = new string[30000]; for (int i = 0; i < many.Length; i++) many[i] = @"C:\Users\u\Documents\Папка " + i % 700 + @"\Звіт про роботу " + i + " final_version-" + i * 7 % 1000 + ".docx";
+            Files.Fake(many); foreach (string text in new[] { "zv", "звіт 29", "сркщьу", "zzzz" }) Files.Find(text, 6);
+            var sw = System.Diagnostics.Stopwatch.StartNew(); int runs = 0; foreach (string text in new[] { "zv", "звіт 29", "сркщьу", "zzzz" }) for (int i = 0; i < 5; i++) { Files.Find(text, 6); runs++; }
+            Console.WriteLine($"     30000 names: {sw.Elapsed.TotalMilliseconds / runs:0.0} ms for one search");
+            Files.Fake(@"C:\Users\u\Documents\Studio-notes.md", @"C:\Users\u\Desktop\Telegram-фото.png");
+
+            // Alt+Tab: another window came to the front, the search does not keep the keyboard
+            p.Moved = true; desk.Step(.016f); Check(!desk.Shell.IsPaletteOpen && p.KeysTarget == null, "CommandPalette closes when another window comes to the front"); p.Moved = false; desk.Command("palette");
         }
         desk.Input(desk.Shell.Center, Ev.Leave, 0, 0, 2); // click outside
         Check(!desk.Shell.IsPaletteOpen && desk.Shell.Center == null, "Click outside (Ev.Leave 2) closes CommandPalette");
+
+        if (OperatingSystem.IsWindows()) Win.KeyChecks(Check);
 
         // 6. Desktop Actions + Profile AutoHold guard
         var gp = new Prof { Id = "g1", Name = "Games", Ico = "game", Game = true, Scene = "synth" };

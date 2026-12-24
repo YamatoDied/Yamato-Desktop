@@ -134,7 +134,7 @@ sealed partial class Panel
         }, ref y);
         if (app.P.PaletteError != "")
         {
-            c.Text(T("Конфлікт хоткея Palette: комбінація зайнята іншою програмою — виберіть іншу.", "Palette hotkey conflict: already taken by another app — pick another."), X0 + 4, y + 10, 12, Theme.StatusError, 1, 0, WW - 8);
+            c.Text(C.PaletteHotkey == "Alt+Space" ? T("Alt+Space зайняла інша програма. Поки що пошук відкриває Ctrl+Alt+Y.", "Alt+Space is taken by another app. For now Ctrl+Alt+Y opens the search.") : T("Конфлікт хоткея Palette: комбінація зайнята іншою програмою — виберіть іншу.", "Palette hotkey conflict: already taken by another app — pick another."), X0 + 4, y + 10, 12, Theme.StatusError, 1, 0, WW - 8);
             y += 24;
         }
 
@@ -244,14 +244,14 @@ sealed partial class Panel
     void Privacy(ref float y)
     {
         Head(T("ПРИВАТНІСТЬ", "PRIVACY"), ref y);
-        Switch("history", T("Враховувати запуски програм", "Rank apps by launches"),
-            T("Лише з Yamato. Локальні хеші шляхів за 30 днів.", "Yamato launches only. Local path hashes for 30 days."),
+        Switch("history", T("Пам’ятати, що я відкриваю", "Remember what I open"),
+            T("Для «Нещодавнього» в пошуку. Лише з Yamato, хеші шляхів за 30 днів.", "For Recent in the search. Yamato only, path hashes for 30 days."),
             C.RememberApps, () => { C.RememberApps = !C.RememberApps; app.Save(); }, ref y);
         Switch("track", T("Активність за добу", "Daily activity"),
             T("Назви програм і час лише за наявності віджета", "App names and time only while the widget is in use"),
             C.TrackActivity, () => { C.TrackActivity = !C.TrackActivity; app.Save(); }, ref y);
         Switch("fileindex", T("Пошук у моїх папках", "Search my folders"),
-            T("До 25 000 назв і шляхів у пам’яті. Вимкнення очищає індекс.", "Up to 25,000 names and paths in memory. Turn off to clear."),
+            T("До 30 000 назв і шляхів у пам’яті. Вимкнення очищає індекс.", "Up to 30,000 names and paths in memory. Turn off to clear."),
             C.SearchFiles, () => { C.SearchFiles = !C.SearchFiles; if (!C.SearchFiles) Files.Clear(); app.Save(); }, ref y);
         Theme.Button(c, ui, "privacyclear", X0, y, 248, 36,
             clearSure ? T("Видалити обидві історії?", "Delete both histories?") : T("Очистити локальну історію", "Clear local history"), () =>

@@ -103,9 +103,15 @@ sealed class Shell
         if (Center != null) Center.Dirty = true;
     }
 
-    double cornerAt; bool cornerFired;
+    double cornerAt; bool cornerFired, warmed; int filesGen;
     public void Step(float dt)
     {
+        if (IsPaletteOpen)   // what was read in the background shows up at once and not with the next key
+        {
+            Tick(); if (filesGen != Files.Gen) { filesGen = Files.Gen; Center.Dirty = true; }
+            if (app.P.FrontMoved()) CloseCenter();
+        }
+        if (!warmed && app.Now > 15) { warmed = true; if (T != null && !app.NoSave && !app.SafeMode && !app.Report && C.PaletteHotkey != "") { T.Ask("apps"); if (C.SearchFiles) Files.Warm(); } }   // the first search after the start already knows everything
         if (C.CornerTrigger && !app.SafeMode && !IsQuickOpen && !IsPaletteOpen && app.P.Pointer(out int cpx, out int cpy))
         {
             View cm = app.Views.Find(v => v.Main) ?? (app.Views.Count > 0 ? app.Views[0] : null);
@@ -129,6 +135,7 @@ sealed class Shell
             if (q == "") l.Add((0, C.RememberApps ? AppUse.Score(a.Path) : 0, a));
             else if (find.Hit(a.Name, out int r)) l.Add((r, C.RememberApps ? AppUse.Score(a.Path) : 0, a));
         }
+        if (l.Count == 0 && q != "") foreach (TApp a in T.Apps) if (find.Near(a.Name)) l.Add((8, C.RememberApps ? AppUse.Score(a.Path) : 0, a));
         l.Sort((x, y) =>
         {
             int c = x.r.CompareTo(y.r); if (c != 0) return c;
@@ -140,6 +147,19 @@ sealed class Shell
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);   // a program with a shortcut and an entry added by hand is still one program: the more used of the two stays
         for (int i = 0; i < l.Count && res.Count < lim; i++) if (names.Add(l[i].a.Name)) res.Add(l[i].a);
         return res;
+    }
+
+    /// <summary>open windows by their title or program: the search goes to a window that is already there. The one in front comes last</summary>
+    internal List<(TWin w, TGroup g, int r)> FoundWindows(Query find, int n)
+    {
+        var l = new List<(TWin w, TGroup g, int r)>(); if (T == null) return l; var groups = T.Groups;
+        foreach (TWin w in T.Wins)
+        {
+            groups.TryGetValue(w.G, out TGroup g); bool title = find.Hit(w.Title, out int r); int by = 9; bool name = g != null && find.Hit(g.Name, out by);
+            if (title || name) l.Add((w, g, Math.Min(r, by)));
+        }
+        l.Sort((x, y) => { int c = x.r.CompareTo(y.r); if (c == 0) c = x.w.Act.CompareTo(y.w.Act); return c != 0 ? c : string.Compare(x.w.Title, y.w.Title, StringComparison.CurrentCultureIgnoreCase); });
+        if (l.Count > n) l.RemoveRange(n, l.Count - n); return l;
     }
 
     internal void RunApp(string path)

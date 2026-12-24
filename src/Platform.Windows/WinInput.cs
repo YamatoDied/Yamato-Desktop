@@ -28,6 +28,10 @@ static unsafe partial class W32
     [DllImport(U)] public static extern nint GetClipboardData(uint f);
     [DllImport(K)] public static extern char* GlobalLock(nint h);
     [DllImport(K)] public static extern bool GlobalUnlock(nint h);
+    [DllImport(K)] public static extern nint GlobalAlloc(uint f, nuint n);
+    [DllImport(K)] public static extern nint GlobalFree(nint h);
+    [DllImport("user32.dll")] public static extern bool EmptyClipboard();
+    [DllImport("user32.dll")] public static extern nint SetClipboardData(uint f, nint h);
     [DllImport(K)] public static extern bool GetSystemPowerStatus(byte* p);
     [DllImport(K)] public static extern nint OpenProcess(uint a, bool i, uint pid);
     [DllImport(K)] public static extern bool CloseHandle(nint h);
@@ -152,7 +156,7 @@ sealed unsafe partial class Win
     }
     /// <summary>the window in front fills its whole monitor (a game, also a borderless one, a film): the Windows key is the system's there.
     /// Checked at the moment of the key itself: the "fullscreen" state of the monitor comes late or never for borderless games, and our list over a game made it stutter</summary>
-    static bool FullInFront()
+    static bool FullInFront(bool here = false)   // here: only when the pointer is on that monitor too; a film on one screen must not switch off the search on the other
     {
         nint h = W32.GetForegroundWindow(); if (h == 0) return false; nint r = W32.GetAncestor(h, 2); if (r != 0) h = r;
         if (!W32.IsWindowVisible(h) || W32.IsZoomed(h)) return false;
@@ -161,9 +165,18 @@ sealed unsafe partial class Win
         if (!W32.GetWindowRect(h, out W32.RECT w)) return false;
         var i = new W32.MONINFO { Size = sizeof(W32.MONINFO) };
         if (!W32.GetMonitorInfoW(W32.MonitorFromPoint(new W32.POINT { X = (w.L + w.R) / 2, Y = (w.T + w.B) / 2 }, 2), ref i)) return false;
+        if (here && W32.GetCursorPos(out W32.POINT p) && (p.X < i.Mon.L || p.Y < i.Mon.T || p.X >= i.Mon.R || p.Y >= i.Mon.B)) return false;
         return w.L <= i.Mon.L && w.T <= i.Mon.T && w.R >= i.Mon.R && w.B >= i.Mon.B;
     }
-    public override void Keys(View v) => keysV = v;
+    nint keysFront; long keysAt; readonly long[] eaten = new long[256];   // eaten: when this key last went to the open list and not to the program in front, 0 = it is not held
+    public override void Keys(View v) { keysFront = W32.GetForegroundWindow(); keysAt = Environment.TickCount64; keysV = v; }
+    /// <summary>another window came to the front (Alt+Tab, Start): what is typed now is meant for it and not for the open list</summary>
+    public override bool FrontMoved()
+    {
+        if (keysV == null) return false; nint fg = W32.GetForegroundWindow(); if (fg == 0 || fg == keysFront) return false;
+        W32.GetWindowThreadProcessId(fg, out uint pid); if (pid != (uint)Environment.ProcessId && Environment.TickCount64 - keysAt >= 700) return true;
+        keysFront = fg; return false;   // the menu or the shortcut the list was opened from is just closing
+    }
     nint KeyHook(int code, nint wp, nint lp)
     {
         if (code >= 0) try { if (Key((int)wp, (KB*)lp)) return 1; } catch (Exception err) { Log.Once("keyboard hook", err); }
@@ -171,8 +184,13 @@ sealed unsafe partial class Win
     }
     bool Key(int m, KB* k)
     {
-        if ((k->Flags & 0x10) != 0) return false;   // injected (also our own keys): never touched
         bool down = m is 0x100 or 0x104, up = m is 0x101 or 0x105; uint vk = k->Vk;
+        if (vk < 256 && eaten[vk] != 0)   // a key whose press the program in front never saw: it does not get the release or, after the list has closed, the repeats of a held Enter either
+        {
+            if (up) { eaten[vk] = 0; return true; }
+            if (keysV == null) { bool held = Environment.TickCount64 - eaten[vk] < 1200; eaten[vk] = held ? Environment.TickCount64 : 0; if (held) return true; }
+        }
+        if ((k->Flags & 0x10) != 0) return down && keysV is { Kind: "pal" } iv && Typed(iv, k);   // injected (also our own keys): only the open search takes them, so the on-screen keyboard and remote control can type there
         if (vk is 0x5B or 0x5C)
         {
             if (!winKeyOptIn) { winHeld = winOther = false; return false; }
@@ -188,7 +206,7 @@ sealed unsafe partial class Win
         if (winHeld) { if (down) winOther = true; return false; }
         // Alt+Space: opt-in search of Yamato (never in a game). A mask key keeps the program in front from opening its window menu when Alt goes up
         if (vk == 0x20 && up && altSpace && (k->Flags & 0x20) == 0) { altSpace = false; return true; }
-        if (altSpaceOptIn && !SafeMode && vk == 0x20 && (k->Flags & 0x20) != 0 && GetAsyncKeyState(0x11) >= 0 && GetAsyncKeyState(0x10) >= 0 && (altSpace || !FullInFront()))
+        if (altSpaceOptIn && !SafeMode && vk == 0x20 && (k->Flags & 0x20) != 0 && GetAsyncKeyState(0x11) >= 0 && GetAsyncKeyState(0x10) >= 0 && (altSpace || !FullInFront(true)))
         {
             if (down && !altSpace)
             {
@@ -198,25 +216,48 @@ sealed unsafe partial class Win
             if (up) altSpace = false;
             return true;
         }
-        View kv = keysV; if (kv == null || !down && !up) return false;
+        View kv = keysV; return kv != null && down && Typed(kv, k);
+    }
+#if YAMATO_TESTS
+    static bool Down(int vk) => Held?.Contains(vk) ?? GetAsyncKeyState(vk) < 0;
+#else
+    static bool Down(int vk) => GetAsyncKeyState(vk) < 0;
+#endif
+    /// <summary>a key pressed while a list is open; true = it went to the list</summary>
+    bool Typed(View kv, KB* k)
+    {
+        uint vk = k->Vk; bool Eat() { if (vk < 256) eaten[vk] = Environment.TickCount64; return true; }
         if (kv.Kind == "qp" && vk != 0x1B) return false;
-        bool ctrl = GetAsyncKeyState(0x11) < 0, alt = GetAsyncKeyState(0x12) < 0;
-        if (ctrl && !alt) { int cc = vk switch { 0x56 => 22, 0x0D => 10, 0x08 => 127, _ => 0 }; if (cc == 0 || kv.Kind != "pal" && cc != 22) return false; if (down) Add(kv, Ev.Char, 0, 0, cc); return true; }   // Ctrl+V, Ctrl+Enter, Ctrl+Backspace
-        if (alt && !ctrl) return false;
+        bool pal = kv.Kind == "pal", ctrl = Down(0x11), alt = Down(0x12), shift = Down(0x10);
+        if (pal && FrontMoved()) { keysV = null; Add(kv, Ev.Leave, 0, 0, 2); return false; }
+        if (ctrl && !alt)   // Ctrl+V, Ctrl+Enter, Ctrl+Backspace, Ctrl+A, Ctrl+C
+        {
+            int cc = vk switch { 0x56 => 22, 0x0D => 10, 0x08 => 127, 0x41 => 1, 0x43 => 3, _ => 0 };
+            if (cc != 0 && (pal && !shift || cc == 22)) { Add(kv, Ev.Char, 0, 0, cc); return Eat(); }
+            return pal && !shift && vk is >= 0x30 and <= 0x5A && Eat();   // Ctrl+X or Ctrl+W must not cut a text or close a tab of the program behind the search
+        }
+        bool slip = false;
+        if (alt && !ctrl)
+        {
+            if (!pal) return false;
+            if (vk == 0x73) { Add(kv, Ev.Leave, 0, 0, 2); return Eat(); }   // Alt+F4 closes the search, not the program behind it
+            slip = Environment.TickCount64 - keysAt < 1000 && vk is >= 0x30 and <= 0x5A or >= 0xBA and <= 0xE2; if (!slip) return false;   // the first letter came before Alt of Alt+Space went up
+        }
+        if (vk == 0xE7) { if (k->Scan < 32) return false; Add(kv, Ev.Char, 0, 0, (int)k->Scan); return Eat(); }   // a character without a key: the touch keyboard, emoji, remote control
         int key = vk switch { 0x1B => 6, 0x09 => 11, 0x25 => 1, 0x27 => 2, 0x26 => 7, 0x28 => 8, 0x24 => 3, 0x23 => 4, 0x2E => 5, 0x21 => 9, 0x22 => 10, _ => 0 };
         int ch = vk switch { 0x0D => 13, 0x08 => 8, _ => 0 };
         if (key == 0 && ch == 0 && vk is >= 0x20 and < 0x70 or >= 0xBA and <= 0xE2)
         {
             byte* st = stackalloc byte[256]; for (int i = 0; i < 256; i++) st[i] = 0;
-            if (GetAsyncKeyState(0x10) < 0) st[0x10] = st[0xA0] = 0x80;
+            if (shift) st[0x10] = st[0xA0] = 0x80;
             if (ctrl && alt) { st[0x11] = st[0xA2] = 0x80; st[0x12] = st[0xA5] = 0x80; }
             if ((GetKeyState(0x14) & 1) != 0) st[0x14] = 1;
             char* b = stackalloc char[8]; nint hkl = GetKeyboardLayout(W32.GetWindowThreadProcessId(W32.GetForegroundWindow(), out _));
             if (ToUnicodeEx(vk, k->Scan, st, b, 8, 4, hkl) == 1 && b[0] >= 32) ch = b[0];
         }
         if (key == 0 && ch == 0) return false;
-        if (down) { if (key != 0) Add(kv, Ev.Key, 0, 0, key); else Add(kv, Ev.Char, 0, 0, ch); }
-        return true;   // the program in front does not get it
+        if (key != 0) Add(kv, Ev.Key, 0, 0, key); else Add(kv, Ev.Char, 0, 0, ch);
+        return Eat();   // the program in front does not get it
     }
     bool Mouse(int m, W32.MSLL* e)
     {
@@ -324,7 +365,7 @@ sealed unsafe partial class Win
         {
             if (m == 0x0312)
             {
-                if (!SafeMode && !FullInFront())
+                if (!SafeMode && !FullInFront(true))
                 {
                     if ((int)w == HK_PALETTE) { if (palSpec.StartsWith("Alt+", StringComparison.OrdinalIgnoreCase)) { keybd_event(0xE8, 0, 0, 0); keybd_event(0xE8, 0, 2, 0); } Command("palette"); }   // the mask key: Alt going up must not open the menu of the program in front
                     else if ((int)w == HK_QUICKPANEL) Command("quickpanel");
@@ -485,6 +526,18 @@ sealed unsafe partial class Win
         }
     }
     public override string Clipboard() { if (!W32.OpenClipboard(helper)) return null; try { nint h = W32.GetClipboardData(13); if (h == 0) return null; char* p = W32.GlobalLock(h); if (p == null) return null; try { return new string(p); } finally { W32.GlobalUnlock(h); } } finally { W32.CloseClipboard(); } }
+    public override bool SetClipboard(string s)
+    {
+        if (string.IsNullOrEmpty(s) || !W32.OpenClipboard(helper)) return false;
+        try
+        {
+            W32.EmptyClipboard(); nint h = W32.GlobalAlloc(2, (nuint)((s.Length + 1) * 2)); if (h == 0) return false;
+            char* p = W32.GlobalLock(h); if (p == null) { W32.GlobalFree(h); return false; }
+            s.AsSpan().CopyTo(new Span<char>(p, s.Length)); p[s.Length] = '\0'; W32.GlobalUnlock(h);
+            if (W32.SetClipboardData(13, h) != 0) return true; W32.GlobalFree(h); return false;   // on success the memory belongs to Windows
+        }
+        finally { W32.CloseClipboard(); }
+    }
     public override bool Single(string cmd)
     {
         nint h = W32.FindWindowW("YamatoCoreWnd", "Yamato Core"); if (h == 0) return true; W32.PostMessageW(h, 0x8002, cmd == "quit" ? 1 : cmd == "next" ? 2 : cmd == "edit" ? 5 : cmd == "clean" ? 6 : cmd == "palette" ? 3 : 0, 0); return false;

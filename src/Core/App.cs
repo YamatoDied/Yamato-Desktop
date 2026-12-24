@@ -90,7 +90,7 @@ sealed unsafe class App
             Desk.ShowTip(C.T("Збереження вимкнено для захисту даних. Відкрийте «Огляд».", "Saving disabled to protect your data. Open Overview."), 12);
         while (!P.Quit)
         {
-            double now = Now, next = now + .5;
+            double now = Now, next = now + (Desk.Shell.IsPaletteOpen ? .05 : .5);   // the open search waits for programs, windows and files that are still being read
             if (!bootCleared && now >= 60.0) { ClearBootLock(); Log.Add("boot.lock cleared after 60 s"); }
             if (P.Paused)
             {
