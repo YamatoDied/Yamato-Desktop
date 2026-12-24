@@ -94,6 +94,18 @@ static unsafe partial class W32
     [DllImport("ntdll.dll")] public static extern int RtlGetVersion(int* v);
 
     public static string Class(nint h) { char* s = stackalloc char[64]; int n = GetClassNameW(h, s, 64); return new string(s, 0, Math.Max(0, n)); }
+    public static readonly bool Win11 = Build >= 22000;
+    /// <summary>a window of ours that is dark at the top and round at the corners: Windows 11 does both itself, Windows 10 needs the older number for the dark title and a cut for the corners</summary>
+    public static void Dress(nint h, float radius = 0, int w = 0, int hh = 0)
+    {
+        int dark = 1, round = 2; if (DwmSetWindowAttribute(h, 20, ref dark, 4) != 0) DwmSetWindowAttribute(h, 19, ref dark, 4);
+        if (radius <= 0) return; if (Win11) { DwmSetWindowAttribute(h, 33, ref round, 4); return; }
+        nint cut = CreateRoundRectRgn(0, 0, w + 1, hh + 1, (int)(radius * 2), (int)(radius * 2)); if (cut != 0 && SetWindowRgn(h, cut, false) == 0) DeleteObject(cut);   // the window owns it when it worked
+    }
+    [DllImport(G)] static extern nint CreateRoundRectRgn(int a, int b, int c, int d, int w, int h);
+    [DllImport(U)] static extern bool SystemParametersInfoW(uint what, uint a, out int v, uint f);
+    /// <summary>"Show animations in Windows". Without it Windows 10 never makes the layer behind the icons</summary>
+    public static bool Animations => !SystemParametersInfoW(0x1042, 0, out int on, 0) || on != 0;
     public static int Build { get { int* v = stackalloc int[71]; v[0] = 284; return RtlGetVersion(v) == 0 ? v[3] : 0; } }
 }
 
@@ -185,14 +197,22 @@ sealed unsafe partial class Win : Platform
         raised = W32.Build >= 26100;
         W32.SendMessageTimeoutW(progman, 0x052C, 0xD, 1, 0, 1000, out _); W32.SendMessageTimeoutW(progman, 0x052C, 0, 0, 0, 1000, out _);
         nint w = raised ? W32.FindWindowExW(progman, 0, "WorkerW", null) : 0;
-        if (w == 0) W32.EnumWindows((t, l) => { if (W32.FindWindowExW(t, 0, "SHELLDLL_DefView", null) != 0) { nint n = W32.FindWindowExW(0, t, "WorkerW", null); if (n != 0) w = n; } return true; }, 0);
+        // Windows 10 (and 11 before 24H2): the layer is the next WorkerW behind the window with the icons. Explorer has other WorkerW windows too, hidden or without a size: those are passed over
+        if (w == 0) W32.EnumWindows((t, l) =>
+        {
+            if (W32.FindWindowExW(t, 0, "SHELLDLL_DefView", null) == 0) return true;
+            for (nint n = t; (n = W32.FindWindowExW(0, n, "WorkerW", null)) != 0;) if (W32.IsWindowVisible(n) && W32.GetWindowRect(n, out W32.RECT r) && r.R - r.L > 64 && r.B - r.T > 64) { w = n; break; }
+            return w == 0;
+        }, 0);
         if (w == 0) w = W32.FindWindowExW(progman, 0, "WorkerW", null);
+        string bad = w != 0 ? "" : W32.Animations ? "none" : "animations";
+        if (bad != LayerError) { LayerError = bad; if (bad != "") Log.Add("the layer behind the icons was not found" + (bad == "animations" ? ": \"Show animations in Windows\" is off" : "")); }
         return w;
     }
     public override void Open(View v)
     {
         if (worker == 0 || !W32.IsWindow(worker)) worker = FindLayer();
-        if (worker == 0) { Log.Add("the layer behind the icons was not found"); return; }
+        if (worker == 0) return;
         var p = new W32.POINT { X = v.X, Y = v.Y }; W32.ScreenToClient(worker, ref p);
         v.Wnd = W32.CreateWindowExW(EX, "YamatoCoreWnd", "Yamato Core", CHILD | VISIBLE | CLIPS, p.X, p.Y, v.W, v.H, worker, 0, W32.GetModuleHandleW(null), 0);
         if (v.Wnd == 0) { Log.Add("no window: error " + Marshal.GetLastPInvokeError()); return; }

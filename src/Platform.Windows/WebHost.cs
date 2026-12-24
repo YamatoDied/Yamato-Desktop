@@ -10,7 +10,7 @@ using Microsoft.Win32;
 namespace Yamato;
 
 /// <summary>
-/// The web view of Windows (Microsoft Edge WebView2, part of Windows 11), used for YouTube only: nothing of it is loaded until a video is chosen.
+/// The web view of Windows (Microsoft Edge WebView2, part of Windows 11; Windows 10 mostly has it too), used for YouTube and the AI chats only: nothing of it is loaded until one is opened.
 /// Its objects live on their own thread with a message loop. No library is shipped: the runtime itself is asked, by function numbers as everywhere else here (Com).
 /// </summary>
 [SupportedOSPlatform("windows")]
@@ -127,6 +127,7 @@ static unsafe class WebHost
         nint ctl, web; bool closed;
         public Action<string> Message = delegate { }; public Action Moved = delegate { }, Failed = delegate { };
         public Func<string, bool> MayGo;   // null: only our own pages
+        public Func<string, bool> Popup = _ => false; public Action<string> Aside;   // Aside: where a link for a new window goes (null: this page). Popup true: this link gets a small window of its own (signing in with another account needs it)
         public string Url => web == 0 ? "" : Text(web, 4);
         public string Title => web == 0 ? "" : Text(web, 48);
 
@@ -170,7 +171,7 @@ static unsafe class WebHost
                 string u = Text(a, 3); if (u.StartsWith("https://" + Host + "/", StringComparison.Ordinal) || u == "about:blank" || MayGo != null && MayGo(u)) return;
                 ((delegate* unmanaged<nint, int, int>)Com.Fn(a, 8))(a, 1);
             });
-            On(44, "D4C185FE-C81C-4989-97AF-2D3FA7AB5651", a => { string u = Text(a, 3); ((delegate* unmanaged<nint, int, int>)Com.Fn(a, 6))(a, 1); if (MayGo != null && MayGo(u)) Go(u); });
+            On(44, "D4C185FE-C81C-4989-97AF-2D3FA7AB5651", a => { string u = Text(a, 3); if (Popup(u)) return; ((delegate* unmanaged<nint, int, int>)Com.Fn(a, 6))(a, 1); if (Aside != null) Aside(u); else if (MayGo != null && MayGo(u)) Go(u); });
             On(11, "3C067F9F-5388-4772-8B48-79F7EF1AB37C", _ => Moved());
             On(46, "F5F2B923-953E-4042-9F95-F3A118E1AFD4", _ => Moved());
             On(25, "79E0AEA4-990B-42D9-AA1D-0FCC2E5BC7F1", a => { int kind = -1; ((delegate* unmanaged<nint, int*, int>)Com.Fn(a, 3))(a, &kind); Log.Add("web: a process of the web view stopped, kind " + kind); if (kind == 0) Com.Free(ref env); if (kind <= 1) Failed(); });
@@ -194,21 +195,22 @@ static unsafe class WebHost
         Directory.CreateDirectory(dir);
         File.WriteAllText(Path.Combine(dir, "player.html"), PlayerPage); File.WriteAllText(Path.Combine(dir, "bar.html"), BarPage);
     }
-    /// <summary>The official embedded player, without sound. It writes the name of the video over it for some seconds after every start, so the picture is
-    /// asked for ("show") only after that. The next round starts early in a second player under the first one, which then fades away: no jump, no end screen.</summary>
+    /// <summary>The official embedded player, silent until sound(volume, captions, language) is called. It writes the name of the video over it for some seconds after every start, so the picture is
+    /// asked for ("show") only after that. Without sound the next round starts early in a second player under the first one, which then fades away: no jump, no end screen.</summary>
     const string PlayerPage = """
         <!doctype html><html><head><meta charset="utf-8"><meta name="referrer" content="strict-origin-when-cross-origin"><title>Yamato</title>
         <style>html,body{margin:0;height:100%;background:#000;overflow:hidden}iframe{position:fixed;inset:0;width:100%;height:100%;border:0;pointer-events:none;z-index:1}iframe.top{z-index:2}iframe.gone{z-index:2;opacity:0;transition:opacity .7s linear}</style></head>
         <body><script>
         const id = location.hash.slice(1), say = s => chrome.webview.postMessage(s), CLEAN = 5000, LEAD = 7, p = [null, null];
-        let cur = 0, next = false, clean = false, held = false;
+        let cur = 0, next = false, clean = false, held = false, vol = 0, cc = false, lang = 'uk', ticks = 0;
         const el = i => document.getElementById('p' + i), cover = () => { if (clean) say('cover'); clean = false; };
         function make(i) {
           const box = document.createElement('div'); box.id = 'p' + i; document.body.append(box); const q = p[i] = { on: false, t0: 0 };
           q.yt = new YT.Player(box.id, { host: 'https://www.youtube-nocookie.com', width: '100%', height: '100%', videoId: id,
             playerVars: { autoplay: 1, mute: 1, controls: 0, disablekb: 1, fs: 0, rel: 0, iv_load_policy: 3, playsinline: 1, origin: location.origin },
             events: {
-              onReady: () => { q.ready = true; q.yt.mute(); if (!held) q.yt.playVideo(); },
+              onReady: () => { q.ready = true; q.yt.mute(); tune(); if (!held) q.yt.playVideo(); },
+              onApiChange: () => { if (performance.now() - (q.at || 0) > 400) { q.set = ''; words(q); } },
               onError: e => { if (i === cur) say('err:' + e.data); },
               onStateChange: e => {
                 if (e.data === 1) { if (held) { q.yt.pauseVideo(); return; } if (!q.on) { q.on = true; q.t0 = performance.now(); } if (i === cur) say('play:' + ((q.yt.getVideoData && q.yt.getVideoData().title) || '')); }
@@ -217,15 +219,32 @@ static unsafe class WebHost
               } } });
           if (i === cur) el(i).className = 'top';
         }
+        // The sound of the player that is seen only; the captions of YouTube are taken off, unless they are wanted
+        function sound(v, c, l) { vol = v; cc = c; lang = l; tune(); }
+        function tune() {
+          p.forEach((q, i) => {
+            if (!q || !q.ready) return;
+            if (i === cur && vol > 0) { q.yt.setVolume(vol); if (q.yt.isMuted()) q.yt.unMute(); } else if (!q.yt.isMuted()) q.yt.mute();
+            words(q);
+          });
+        }
+        function words(q) {
+          const y = q.yt; if (!y || !y.getOptions) return; q.at = performance.now(); const has = (y.getOptions() || []).includes('captions');
+          if (!cc) { q.set = ''; if (has) { y.setOption('captions', 'track', {}); y.unloadModule('captions'); } return; }
+          if (!has) { y.loadModule('captions'); return; }
+          const l = y.getOption('captions', 'tracklist') || []; if (!l.length || q.set === lang) return; q.set = lang;   // once: every new choice loads them again
+          y.setOption('captions', 'track', l.find(t => t.languageCode === lang) || l.find(t => t.languageCode === 'en') || l[0]);
+        }
         function onYouTubeIframeAPIReady() { make(0); }
         setInterval(() => {
+          if (++ticks % 10 === 0) tune();
           const q = p[cur]; if (!q || !q.ready || held) return; const now = performance.now(), d = q.yt.getDuration(), t = q.yt.getCurrentTime(), info = q.yt.getVideoData ? q.yt.getVideoData() : {};
           if (!clean && q.on && now - q.t0 > CLEAN) { clean = true; say('show'); }
           if (!clean || info.isLive || !(d > 0)) return;
           if (d < 14) { if (t > d - .3) q.yt.seekTo(0, true); return; }
           const j = 1 - cur, o = p[j];
-          if (!next) { if (t > d - LEAD) { next = true; if (!o) make(j); else { o.on = false; o.yt.seekTo(0, true); o.yt.playVideo(); } } return; }
-          if (o.on && now - o.t0 > CLEAN) { el(cur).className = 'gone'; const old = cur; cur = j; next = false; setTimeout(() => { p[old].yt.pauseVideo(); el(old).className = ''; el(cur).className = 'top'; }, 800); }
+          if (!next) { if (!vol && t > d - LEAD) { next = true; if (!o) make(j); else { o.on = false; o.yt.seekTo(0, true); o.yt.playVideo(); } } return; }
+          if (o.on && now - o.t0 > CLEAN) { el(cur).className = 'gone'; const old = cur; cur = j; next = false; tune(); setTimeout(() => { p[old].yt.pauseVideo(); el(old).className = ''; el(cur).className = 'top'; }, 800); }
         }, 100);
         function hold(on) {
           if (held === on) return; held = on; cover(); const q = p[cur]; if (!q || !q.ready) return;
@@ -282,7 +301,7 @@ static unsafe class WebHost
             return null;
         });
         if (wnd == 0) { bad("no webview"); return; }
-        browse = wnd; int dark = 1; W32.DwmSetWindowAttribute(wnd, 20, ref dark, 4); W32.ShowWindow(wnd, 5); W32.SetForegroundWindow(wnd);
+        browse = wnd; W32.Dress(wnd); W32.ShowWindow(wnd, 5); W32.SetForegroundWindow(wnd);
         void Fail(string e) { if (browse == wnd) { CloseBrowse(); bad(e); } }
         Page.Make(wnd, p =>
         {
@@ -322,13 +341,58 @@ static unsafe class WebHost
     internal static nint BrowseWindow => browse;
 #if YAMATO_TESTS
     internal static void InBar(string js) => Do(() => bar?.Run(js));
+    internal static string ChatUrl = "", ChatTitle = ""; internal static void AskChat() => Do(() => (ChatUrl, ChatTitle) = (chatPage?.Url ?? "", chatPage?.Title ?? "")); internal static void InChat(string js) => Do(() => chatPage?.Run(js));
     internal static string TubeUrl = ""; internal static void AskUrl() => Do(() => TubeUrl = tube?.Url ?? "");
 #endif
+
+    /* ------------------------------------------------ a quick chat with an AI: its own site in a small window ------------------------------------------------ */
+    static nint chat; static Page chatPage; static Ai.Kind chatAi;
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern bool SetWindowTextW(nint h, string s);
+    static string HostOf(string u) => Uri.TryCreate(u, UriKind.Absolute, out Uri x) && x.Scheme == "https" ? x.Host.ToLowerInvariant() : "";
+    /// <summary>x, y, w, h: the work area of the monitor; the window stands in its lower right corner. The user signs in on the site itself: Yamato sees neither the password nor the talk</summary>
+    public static void Chat(int x, int y, int w, int h, float scale, Ai.Kind ai, Action<string> elsewhere, Action bad) => Do(() =>
+    {
+        void Head() { if (chat == 0) return; string at = HostOf(chatPage?.Url); SetWindowTextW(chat, chatAi.Name + (at == "" || Ai.Same(at, chatAi.Site) ? "" : " · " + at)); }   // the address is named while the page is not the service itself
+        if (chat != 0)
+        {
+            if (chatAi != ai) { chatAi = ai; chatPage?.Go(ai.Url); Head(); }
+            W32.ShowWindow(chat, W32.IsIconic(chat) ? 9 : 5); W32.SetForegroundWindow(chat); return;
+        }
+        int ww = Math.Min((int)(480 * scale), w - 24), hh = Math.Min((int)(760 * scale), h - 24), gap = (int)(12 * scale); chatAi = ai;
+        nint wnd = Window(0, 0x00CF0000 | 0x02000000, ai.Name, x + w - ww - gap, y + h - hh - gap, ww, hh, (m, a, b) =>
+        {
+            switch (m)
+            {
+                case 0x05: if (GetClientRect(chat, out W32.RECT r) && r.R > 0) chatPage?.Bounds(0, 0, r.R, r.B); return 0;
+                case 0x03: chatPage?.WindowMoved(); return null;
+                case 0x07: chatPage?.Focus(); return 0;
+                case 0x14: return 1;
+                case 0x24: { var i = (MINMAX*)b; i->MinTrack.X = (int)(340 * scale); i->MinTrack.Y = (int)(360 * scale); return 0; }
+                case 0x02E0: { var q = (W32.RECT*)b; W32.SetWindowPos(chat, 0, q->L, q->T, q->R - q->L, q->B - q->T, 0x14); return 0; }
+                case 0x10: CloseChat(); return 0;
+            }
+            return null;
+        });
+        if (wnd == 0) { bad(); return; }
+        chat = wnd; W32.Dress(wnd); W32.ShowWindow(wnd, 5); W32.SetForegroundWindow(wnd);
+        void Fail(string e) { if (chat != wnd) return; CloseChat(); bad(); }
+        Page.Make(wnd, p =>
+        {
+            if (chat != wnd) { p.Close(); return; }
+            chatPage = p; p.Failed = () => Fail("stopped"); p.Moved = Head; p.Popup = u => Ai.SignIn(HostOf(u));
+            p.MayGo = u => HostOf(u) != "";   // the page itself may lead to its sign-in, wherever that is
+            p.Aside = u => { if (Ai.Same(HostOf(u), chatAi.Site)) p.Go(u); else if (HostOf(u) != "") elsewhere(u); };
+            if (GetClientRect(wnd, out W32.RECT r)) p.Bounds(0, 0, r.R, r.B); p.Visible(true); p.Go(chatAi.Url); p.Focus();
+        }, Fail);
+    });
+    static void CloseChat() { chatPage?.Close(); chatPage = null; Drop(ref chat); }
+    /// <summary>the chat window, for the tests</summary>
+    internal static nint ChatWindow => chat;
 
     /// <summary>the program ends: close the pages, so that the browser writes its data and goes too</summary>
     public static void Stop()
     {
         if (thread == null) return; using var done = new ManualResetEventSlim();
-        Do(() => { CloseBrowse(); Com.Free(ref env); done.Set(); }); done.Wait(1500);
+        Do(() => { CloseBrowse(); CloseChat(); Com.Free(ref env); done.Set(); }); done.Wait(1500);
     }
 }

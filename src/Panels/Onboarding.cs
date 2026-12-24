@@ -17,7 +17,7 @@ sealed partial class Panel
         if (page == "onboard") page = "home";
     }
     string StarterTip() => OperatingSystem.IsWindows()
-        ? T("Ctrl+Alt+E — редагувати стіл · ", "Ctrl+Alt+E — edit desktop · ") + C.PaletteHotkey + T(" — палітра команд", " — command palette")
+        ? (C.EditHotkey == "" ? "" : C.EditHotkey + T(" — редагувати стіл · ", " — edit desktop · ")) + C.PaletteHotkey + T(" — палітра команд", " — command palette")
         : T("Змінюйте шпалери й віджети в налаштуваннях Yamato", "Manage wallpapers and widgets in Yamato settings");
 
     static readonly string[] onbWalls = { "glass", "aurora", "ridges", "synth" };

@@ -77,6 +77,14 @@ static unsafe class Scenes
         new() { Key = "loom", Id = "loom", Ua = "Північний атлас", En = "Midnight satin", Q = 0.8f, Accent = 0xFF6EC3FF, Accent2 = 0xFFADAFFF, Group = "design" },
         new() { Key = "contour", Id = "contour", Ua = "Атлас висот", En = "Elevation", Q = 0.75f, Accent = 0xFFE5CA74, Accent2 = 0xFF59C6A7, Group = "design" },
         new() { Key = "prism", Id = "prism", Ua = "Скляна мозаїка", En = "Prismatic tiles", Q = 0.88f, Accent = 0xFFFA94C2, Accent2 = 0xFF88ADEE, Group = "design" },
+        new() { Key = "mars", Id = "mars", Ua = "Червона планета", En = "Red planet", Q = 0.8f, Accent = 0xFFFF8A5C, Accent2 = 0xFFFFC79A, Group = "space" },
+        new() { Key = "galaxy", Id = "galaxy", Ua = "Спіральна галактика", En = "Spiral galaxy", Q = 0.75f, Accent = 0xFF7FA6FF, Accent2 = 0xFFFFC48A, Group = "space" },
+        new() { Key = "lavender", Id = "lavender", Ua = "Лавандове поле", En = "Lavender field", Q = 0.85f, Accent = 0xFFB48CFF, Accent2 = 0xFFFFB08A, Group = "land" },
+        new() { Key = "meadow", Id = "meadow", Ua = "Літня галявина", En = "Summer meadow", Q = 0.85f, Accent = 0xFF6FCB5A, Accent2 = 0xFF6BB8FF, Group = "land" },
+        new() { Key = "balloons", Id = "balloons", Ua = "Повітряні кулі", En = "Balloons at dawn", Q = 0.88f, Accent = 0xFFFF9E7A, Accent2 = 0xFF8FA0E0, Group = "land" },
+        new() { Key = "lanterns", Id = "lanterns", Ua = "Небесні ліхтарики", En = "Sky lanterns", Q = 0.85f, Accent = 0xFFFFA04D, Accent2 = 0xFF9A7BE0, Group = "land" },
+        new() { Key = "koi", Id = "koi", Ua = "Ставок із коропами", En = "Koi pond", Q = 0.85f, Accent = 0xFF3FD0B8, Accent2 = 0xFFFF8A4D, Group = "land" },
+        new() { Key = "autumn", Id = "autumn", Ua = "Золота осінь", En = "Golden autumn", Q = 0.82f, Accent = 0xFFFFB04A, Accent2 = 0xFFE0663A, Group = "land" },
     };
     public static readonly List<Def> UserDefs = new();
     public static Def Find(string key)

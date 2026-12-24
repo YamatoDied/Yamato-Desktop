@@ -43,7 +43,7 @@ abstract class Widget
     /// <summary>a click on the widget opens a bigger card next to it ("more"); its size at the usual block size, (0, 0) = none</summary>
     public virtual (float w, float h) PeekSize(in Draw d) => (0, 0);
     public virtual void Peek(in Draw d) { }
-    public static readonly Widget[] All = { new Clock(), new Face(), new Cal(), new Now(), new Pc(), new Bat(), new Timer(), new Tasks(), new Note(), new Weather(), new Rems(), new Prog(), new Calc(), new Act() };
+    public static readonly Widget[] All = { new Clock(), new Face(), new Cal(), new Now(), new Pc(), new Bat(), new Timer(), new Tasks(), new Note(), new Weather(), new Rems(), new Prog(), new Calc(), new Act(), new AiW() };
     public static Widget Get(string k) { foreach (Widget w in All) if (w.Key == k) return w; return null; }
 
     protected static readonly string[] MU = { "січня", "лютого", "березня", "квітня", "травня", "червня", "липня", "серпня", "вересня", "жовтня", "листопада", "грудня" }, MN = { "Січень", "Лютий", "Березень", "Квітень", "Травень", "Червень", "Липень", "Серпень", "Вересень", "Жовтень", "Листопад", "Грудень" };

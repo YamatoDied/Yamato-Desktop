@@ -39,13 +39,13 @@ sealed partial class Desk
             App.Save(); return;
         }
         var s = Array.IndexOf(w.Sizes, (p.W, p.H)) >= 0 ? (p.W, p.H) : w.Sizes[0];
-        if (!Near(v, p.X + p.W * K, p.Y, s.Item1, s.Item2, null, out int x, out int y, clear: true))
+        if (!Near(v, p.X + p.Sw, p.Y, Place.Steps(s.Item1, p.Zoom), Place.Steps(s.Item2, p.Zoom), null, out int x, out int y, clear: true))
         {
             ShowTip(C.T("На столі немає місця для виймання зі стопки", "No free space on desktop to unstack"), 4);
             return;
         }
         p.Stk.Remove(k); p.At = Math.Clamp(oldAt, 0, Math.Max(0, p.Stk.Count - 1)); Unstack(p);
-        C.Places.Add(new Place { Key = k, Mon = p.Mon, X = x, Y = y, W = s.Item1, H = s.Item2 });
+        C.Places.Add(new Place { Key = k, Mon = p.Mon, X = x, Y = y, W = s.Item1, H = s.Item2, Zoom = p.Zoom });
         App.Save(); App.Animate(.6);
     }
     void Unstack(Place p) { if (p.Stk == null) return; if (p.Stk.Count == 0) C.Places.Remove(p); else if (p.Stk.Count == 1) { p.Key = p.Stk[0]; p.Stk = null; p.At = 0; } }
@@ -76,17 +76,19 @@ sealed partial class Desk
         if (i >= 0 && i != p.At) { p.At = i; p.SmartAt = now; return true; }
         return false;
     }
-    public bool Resize(Place p, int w, int h, bool quiet = false)
+    /// <summary>the size of a widget in blocks and how big it is drawn (zoom in %, 0 = as it is now)</summary>
+    public bool Resize(Place p, int w, int h, bool quiet = false, int zoom = 0)
     {
         View v = ViewOf(p);
-        if (v == null || p.Pinned || !C.Places.Contains(p) || (w, h) == (p.W, p.H) || Array.IndexOf(SizesOf(p), (w, h)) < 0) return false;
+        zoom = zoom == 0 ? p.Zoom : Math.Clamp(zoom, Config.WidMin, Config.WidMax);
+        if (v == null || p.Pinned || !C.Places.Contains(p) || (w, h, zoom) == (p.W, p.H, p.Zoom) || Array.IndexOf(SizesOf(p), (w, h)) < 0) return false;
         Grid g = GridFor(v);
-        int x = Math.Min(p.X, g.Sx - w * K), y = Math.Min(p.Y, g.Sy - h * K);
+        int x = Math.Min(p.X, g.Sx - Place.Steps(w, zoom)), y = Math.Min(p.Y, g.Sy - Place.Steps(h, zoom));
         var before = Capture("Розмір віджета", "Resize widget", v);
-        int ow = p.W, oh = p.H; p.W = w; p.H = h;
+        int ow = p.W, oh = p.H, oz = p.Zoom; p.W = w; p.H = h; p.Zoom = zoom;
         if (x < 0 || y < 0 || !Push(v, p, x, y))
         {
-            p.W = ow; p.H = oh;
+            p.W = ow; p.H = oh; p.Zoom = oz;
             if (!quiet) ShowTip(C.T("Бракує місця для цього розміру", "Not enough room for this size"));
             return false;
         }
@@ -101,14 +103,33 @@ sealed partial class Desk
         foreach (Place q in l) if (q != p) Resize(q, w, h, quiet: true);
         undo = first; return true;
     }
+    Place zoomP; double zoomAt = -10; List<(Place p, int x, int y)> zoomWas; string zoomLeft = "";
+    /// <summary>where everything stands and how big it is: a change by anything else shows here</summary>
+    string Layout() => string.Join(";", C.Places.ConvertAll(q => $"{q.X},{q.Y},{q.Sw},{q.Sh},{(ViewOf(q) is View v ? KeyOf(v) : "")}"));
+    /// <summary>how big a widget is drawn, in % (and its copies). While a slider is moved the neighbours that stepped aside come back when there is room again. False = no room</summary>
+    public bool ZoomWidget(Place p, int zoom)
+    {
+        if (zoomP != p || App.Now - zoomAt > 3 || zoomLeft != Layout()) { zoomP = p; zoomWas = C.Places.ConvertAll(q => (q, q.X, q.Y)); }
+        zoomAt = App.Now; bool ok = false; zoom = Math.Clamp(zoom, Config.WidMin, Config.WidMax);
+        foreach (Place o in Copies(p))
+        {
+            if (ViewOf(o) is not View v || o.Pinned) continue; if (o.Zoom == zoom) { ok = true; continue; }
+            Grid g = GridFor(v); var now = C.Places.ConvertAll(q => (q, q.X, q.Y)); int was = o.Zoom;
+            foreach (var (q, a, b) in zoomWas) if (C.Places.Contains(q) && ViewOf(q) == v) { q.X = a; q.Y = b; }
+            o.Zoom = zoom; int x = Math.Min(o.X, g.Sx - o.Sw), y = Math.Min(o.Y, g.Sy - o.Sh);
+            if (x >= 0 && y >= 0 && Push(v, o, x, y)) { o.Settle(); o.OnIcons = UnderIcon(o); ok = true; continue; }
+            o.Zoom = was; foreach (var (q, a, b) in now) { q.X = a; q.Y = b; }
+        }
+        zoomLeft = Layout(); App.Animate(.4); App.Changed(); return ok;
+    }
     /// <summary>the widget gets the place, the ones that stand there step aside</summary>
     bool Push(View v, Place p, int x, int y)
     {
         int ox = p.X, oy = p.Y; string om = p.Mon; p.X = x; p.Y = y; p.Mon = v.Main ? "" : v.Id; var back = new List<(Place, int, int)>();
         foreach (Place q in C.Places)
         {
-            if (q == p || ViewOf(q) != v || !Over(x, y, p.W, p.H, q)) continue;
-            if (!q.Pinned && Near(v, q.X, q.Y, q.W, q.H, q, out int a, out int b, clear: true)) { back.Add((q, q.X, q.Y)); q.X = a; q.Y = b; }
+            if (q == p || ViewOf(q) != v || !Over(x, y, p.Sw, p.Sh, q)) continue;
+            if (!q.Pinned && Near(v, q.X, q.Y, q.Sw, q.Sh, q, out int a, out int b, clear: true)) { back.Add((q, q.X, q.Y)); q.X = a; q.Y = b; }
             else { foreach (var r in back) { r.Item1.X = r.Item2; r.Item1.Y = r.Item3; } p.X = ox; p.Y = oy; p.Mon = om; return false; }
         }
         foreach (var r in back) r.Item1.Settle(); p.On = KeyOf(v);

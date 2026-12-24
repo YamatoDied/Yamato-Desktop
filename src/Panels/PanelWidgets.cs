@@ -53,6 +53,7 @@ sealed partial class Panel
                 Theme.Button(c, ui, "wswap", X0, y, Theme.ButtonWidth(c, swap, Ico.Screen), 38, swap, () => { desk.SwapScreens(); View.Dirty = true; }, Ico.Screen);
                 HighlightIf("wswap", y, 38); y += 46;
             }
+            PickBlock("hover", T("Підсвітка й кнопки під мишкою", "Highlight and buttons under the mouse"), T("правий клік по віджету працює завжди", "a right click on a widget always works"), HoverModes(), ref y);
             y += 8;
         }
         int cols = 3; float w = (WW - 12 * (cols - 1)) / cols, ph = 100, ch = ph + 56;
@@ -74,6 +75,12 @@ sealed partial class Panel
         y += (Widget.All.Length + cols - 1) / cols * (ch + 12) + 4;
         return y;
     }
+    (string, bool, Action)[] HoverModes()
+    {
+        var l = new List<(string, bool, Action)>(); void Add(int mode, string name) => l.Add((name, C.HoverMode == mode, () => { C.HoverMode = mode; app.Save(); View.Dirty = true; }));
+        Add(1, T("Коли відкрите це вікно", "While this window is open")); if (OperatingSystem.IsWindows()) Add(2, T("Із Ctrl", "With Ctrl")); Add(3, T("Лише в редагуванні", "Only while editing")); Add(0, T("Завжди", "Always"));
+        return l.ToArray();
+    }
     /// <summary>one screen, another one, or each of them</summary>
     void Screens(string id, string name, List<Place> what, ref float y)
     {
@@ -82,6 +89,37 @@ sealed partial class Panel
         Pick(id, name, l, ref y);
     }
     /// <summary>the widget picked on the desktop: big preview, its sizes, what it can do</summary>
+    /// <summary>which AIs the user has, how much of each is used and when it is free again</summary>
+    void AiLimits(ref float y)
+    {
+        void S() { app.Save(); View.Dirty = true; }
+        Head(T("Мої ШІ", "My AIs"), ref y); float x = X0, y0 = y;
+        foreach (Ai.Kind k in Ai.Known)
+        {
+            float est = c.Measure(k.Name, 13, 2) + 28; if (x > X0 && x + est > X0 + WW) { x = X0; y += 40; } bool on = C.Ais.Exists(a => a.Id == k.Id);
+            x += Chip("aik_" + k.Id, k.Name, null, x, y, on, () => { if (on) C.Ais.RemoveAll(a => a.Id == k.Id); else Ai.Toggle(C.Ais, k.Id, k.Hours); S(); }) + 8;
+        }
+        y += 48; HighlightIf("ailist", y0, y - y0 - 12);
+        string before = "";
+        foreach (Ai one in C.Ais.ToArray())
+        {
+            Ai a = one.Fresh(); Ai.Kind k = a.Of;
+            if (a.Id != before)   // the name of the AI, which of its limits are shown, its chat
+            {
+                before = a.Id; x = X0 + 4; c.Text(k.Name, x, y + 21, 15, Theme.InkPrimary, 2); x += MathF.Max(98, c.Measure(k.Name, 15, 2) + 14);
+                foreach (var w in Ai.Windows) x += Chip("aiw" + w.h + a.Id, T(w.ua, w.en), null, x, y, C.Ais.Exists(o => o.Id == k.Id && o.Hours == w.h), () => { Ai.Toggle(C.Ais, k.Id, w.h); S(); }) + 6;
+                float cw = c.Measure(T("Чат", "Chat"), 13, 2) + 44; Chip("aic" + a.Id, T("Чат", "Chat"), Ico.Chat, X0 + WW - cw, y, false, () => app.P.Chat(C.En, k)); y += 42;
+            }
+            string name = a.Window(C.En, false); Num("ai:" + a.Key, char.ToUpper(name[0]) + name[1..] + T(", використано", ", used"), a.Used, 0, 100, "%", v => a.Use((int)v), ref y);
+            if (a.Used > 0)
+            {
+                bool days = a.Hours > 24; int left = a.Minutes;
+                if (days) Num("aih:" + a.Key, T("Скине через", "Free again in"), (left + 59) / 60, 1, a.Hours, T(" год", " h"), v => a.Minutes = (int)v * 60, ref y);
+                else Num("aih:" + a.Key, T("Скине через", "Free again in"), left, 1, a.Hours * 60, T(" хв", " min"), v => a.Minutes = (int)v, ref y);
+            }
+            y += 8;
+        }
+    }
     float WidOne(Widget g, float y, uint a0, uint b0)
     {
         Place p = widgetTarget != null && C.Places.Contains(widgetTarget) && widgetTarget.Holds(g.Key)
@@ -98,6 +136,7 @@ sealed partial class Panel
             "pc" => T("Натисни на віджет для повної панелі (ядра, VRAM, диск, мережа, топ-процеси). Доступні розміри 1×1..4×2.", "Click the widget on desktop for full dashboard (cores, VRAM, disk IO, network, top processes)."),
             "bat" => T("Клік: усі пристрої з рівнем заряду.", "A click: every device with its level."),
             "cal" => T("Клік: місяць і найближчі нагадування.", "A click: the month and the next reminders."),
+            "ai" => T("Клік по назві відкриває чат, клік по відсотку дає ввести свій. Сервіси не віддають ліміти іншим програмам, тому їх ставиш ти.", "A click on a name opens the chat, a click on the percent lets you type yours. The services do not share the limits, so you set them."),
             "act" => T("Клік: години дня й до восьми програм. Рахується лише на цьому ПК.", "A click: the hours of the day and up to eight programs. Counted on this PC only."),
             "clock" => T("Вигляд годинника вибирається на сторінці «Годинник».", "The look of the clock is picked on the page Clock."),
             _ => p != null ? T("Правий клік по віджету: редагувати стіл, розмір, стопка, прибрати.", "Right click on the widget: edit desktop, size, stack, remove.") : T("Цього віджета ще немає на столі.", "This widget is not on the desktop yet."),
@@ -116,12 +155,14 @@ sealed partial class Panel
         if (p != null) AddChip("wrm", T("Прибрати", "Remove"), Ico.Trash, false, () => { desk.Remove(p, everywhere: true); widgetTarget = null; widSel = ""; S(); });
         else AddChip("wad", T("Поставити на стіл", "Put on the desktop"), Ico.Plus, false, () => { desk.Toggle(key); S(); });
         y += bh + 18;
+        if (key == "ai") AiLimits(ref y);
         if (p != null)
         {
             Switch("pinwidget", T("Закріпити позицію", "Lock position"),
                 T("Блокує переміщення й зміну розміру", "Prevent moving and resizing"),
                 p.Pinned, () => { bool pin = !p.Pinned; foreach (Place o in desk.Copies(p)) o.Pinned = pin; S(); }, ref y);
-            Slide("opacity", T("Непрозорість", "Opacity"), (p.Opacity - 30) / 70f, p.Opacity + "%", f => { foreach (Place o in desk.Copies(p)) o.Opacity = 30 + (int)(70 * f); }, ref y);
+            if (!p.Pinned) Num("widzoom", T("Масштаб: текст і кнопки", "Scale: text and buttons"), p.Zoom, Config.WidMin, Config.WidMax, "%", f => { if (!desk.ZoomWidget(p, (int)f)) desk.ShowTip(T("Бракує місця для цього розміру", "Not enough room for this size")); }, ref y, 5);
+            Num("opacity", T("Непрозорість", "Opacity"), p.Opacity, 30, 100, "%", f => { foreach (Place o in desk.Copies(p)) o.Opacity = (int)f; }, ref y);
             if (app.Views.Count > 1 && !p.Pinned) Screens("scr", T("Екран", "Screen"), new List<Place> { p }, ref y);
         }
         if (key == "wx")

@@ -17,10 +17,10 @@ sealed partial class Panel
             Pick("vizp", T("Де", "Where"), P(Viz.PosUa, Viz.PosEn, () => C.VizPos, q => C.VizPos = q), ref y);
             Pick("vizc", T("Кольори", "Colours"), P(Viz.ColUa, Viz.ColEn, () => C.VizCol, q => C.VizCol = q), ref y);
             Switch("vizm", T("Бас посередині", "Bass in the middle"), T("вимкнено: зліва направо від низьких до високих", "off: left to right, low to high"), C.VizMirror, () => { C.VizMirror = !C.VizMirror; app.Save(); }, ref y);
-            Slide("vizh", T("Висота", "Height"), (C.VizH - 8) / 52f, C.VizH + "%", v => C.VizH = 8 + (int)MathF.Round(v * 52), ref y);
-            Slide("vizn", T("Кількість смужок", "Number of bars"), (C.VizCount - 16) / 144f, C.VizCount.ToString(), v => C.VizCount = 16 + (int)MathF.Round(v * 144), ref y);
-            Slide("vizg", T("Чутливість", "Sensitivity"), (C.VizGain - 30) / 220f, C.VizGain + "%", v => C.VizGain = 30 + (int)MathF.Round(v * 220), ref y);
-            Slide("viza", T("Прозорість", "Opacity"), (C.VizAlpha - 20) / 80f, C.VizAlpha + "%", v => C.VizAlpha = 20 + (int)MathF.Round(v * 80), ref y);
+            Num("vizh", T("Висота", "Height"), C.VizH, 8, 60, "%", v => C.VizH = (int)v, ref y);
+            Num("vizn", T("Кількість смужок", "Number of bars"), C.VizCount, 16, 160, "", v => C.VizCount = (int)v, ref y);
+            Num("vizg", T("Чутливість", "Sensitivity"), C.VizGain, 30, 250, "%", v => C.VizGain = (int)v, ref y);
+            Num("viza", T("Прозорість", "Opacity"), C.VizAlpha, 20, 100, "%", v => C.VizAlpha = (int)v, ref y);
         }
         return y;
     }

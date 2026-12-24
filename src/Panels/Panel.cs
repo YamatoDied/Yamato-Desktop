@@ -25,14 +25,21 @@ sealed partial class Panel
         if (p == "onboard") StartOnboarding(false);
         else if (p != null) { Go(p); widgetTarget = target; }
         if (View != null) { app.P.Front(View); return; }
-        View m = app.Views[0]; float k = MathF.Min(m.Scale, MathF.Min(m.W / (PW + 40f), m.H / (PH + 80f)));
+        View m = app.Views[0]; float k = ScaleOn(m);
         View = new View { Id = "panel", W = (int)(PW * k), H = (int)(PH * k), Scale = k, Hz = m.Hz }; View.X = m.X + (m.W - View.W) / 2; View.Y = m.Y + (m.H - View.H) / 2;
         string title = page == "onboard" ? T("Ласкаво просимо до Yamato", "Welcome to Yamato") : T("Налаштування Yamato", "Yamato settings");
         app.P.OpenPanel(View, title); if (View.Dc == 0) { View = null; return; } app.Animate(1); app.Changed(); desk.Prof.Watch = page == "prof";
     }
+    static float ScaleOn(View m) => MathF.Min(m.Scale * Desk.UiZoom, MathF.Min(m.W / (PW + 40f), m.H / (PH + 80f)));
+    /// <summary>every second: the user chose another size of the windows, so this one opens again in it (not while the slider is held)</summary>
+    public void FitWindow()
+    {
+        if (View == null || numId != "" || View.Ui != null && View.Ui.Down != "" || app.Views.Count == 0 || MathF.Abs(View.Scale - ScaleOn(app.Views[0])) < .005f) return;
+        string p = page; float at = scrollTo; Close(); Show(p); scroll = scrollTo = at;
+    }
     public void Close()
     {
-        DiscardDraft();
+        EndNum(false); DiscardDraft();
         if (View == null) return; desk.Prof.Watch = false; app.P.Current(View); foreach (Target t in thumbs.Values) t.Free(); thumbs.Clear(); preview.Free(); FreeOwnThumbs(); View.Free(); app.P.Close(View); View = null; app.P.Current(app.Views[0]);
         var used = new HashSet<string>(); foreach (View v in app.Views) used.Add(app.SceneOf(v)); Scenes.Keep(used); app.Changed();
     }
@@ -47,7 +54,7 @@ sealed partial class Panel
     void Go(string p)
     {
         if (page == "onboard" && p != page) DiscardDraft();
-        clearSure = false; clearResult = ""; focusId = "";
+        clearSure = false; clearResult = ""; focusId = ""; numId = "";
         widgetTarget = null; presetId = ""; presetScroll = 0; clockNotice = "";
         widSel = p.StartsWith("wid:") ? p.Substring(4) : ""; if (widSel != "") p = "wid";
         if (p == "dock") p = "ctrl";
@@ -104,6 +111,7 @@ sealed partial class Panel
                 focusId = "";
                 int z = u.At(x, y);
                 string zid = z >= 0 ? u.Zones[z].Id : "";
+                if (zid != numId + "#") EndNum(true);
                 if (zid == "psearch") { searchFocus = true; searchCaret = searchText.Length; }
                 else if (zid != "psclr") searchFocus = false;
                 endAdjustment = x >= 216 && y >= 66 ? BeginAdjustment(zid) : null;
@@ -115,6 +123,12 @@ sealed partial class Panel
             case Ev.Wheel: scrollTo = Math.Clamp(scrollTo - n * 90, 0, maxScroll); break;
             case Ev.Leave: u.Leave(); break;
             case Ev.Key:
+                if (numId != "")
+                {
+                    if (n is 7 or 8 && int.TryParse(num, out int was)) { num = ((int)Math.Clamp(was + (n == 7 ? 1 : -1), numFor.lo, numFor.hi)).ToString(); numAll = false; }
+                    if (n == 6) EndNum(false); if (n is not (11 or 12)) break;
+                    EndNum(true);
+                }
                 if (n is 11 or 12) { FocusNext(u, n == 11 ? 1 : -1); break; }
                 if (n is 9 or 10) { focusId = ""; scrollTo = Math.Clamp(scrollTo + (n == 9 ? -460 : 460), 0, maxScroll); break; }
                 if (n == 6)
@@ -151,6 +165,13 @@ sealed partial class Panel
                 if (n == 5 && caret < text.Length) { text = text.Remove(caret, 1); Typed(); } break;
             case Ev.Char:
                 if (n == 9) break;
+                if (numId != "")
+                {
+                    string add = n == 22 ? new string(Array.FindAll((app.P.Clipboard() ?? "").ToCharArray(), char.IsAsciiDigit)) : n is >= '0' and <= '9' ? ((char)n).ToString() : "";
+                    if (n == 13) { EndNum(true); break; }
+                    if (n == 8) num = numAll || num == "" ? "" : num[..^1]; else if (add == "") break; else num = numAll ? add : num + add;
+                    if (num.Length > 4) num = num[..4]; numAll = false; break;
+                }
                 if (focusId is not ("" or "text") && !searchFocus)
                 {
                     if (n is 13 or 32)
@@ -332,7 +353,12 @@ sealed partial class Panel
         new("wid:wx", "wxip", "Місто погоди, °F та IP-геолокація", "Weather city, °F & IP geolocation", "Віджети · погода", "Widgets · weather", "weather city location ip geo fahrenheit погода місто геолокація фаренгейт", false, "WCity,IpGeoConsent,WF"),
         new("wid:pc", "pcdet", "Віджет «Комп’ютер»: детальність і що показувати", "Computer widget: detail and what to show", "Віджети · комп’ютер", "Widgets · computer", "pc cpu gpu ram vram disk net cores процесор відеокарта пам'ять ядра мережа диск", false, "PcDetail,PcShowCores,PcShowVram,PcShowDiskIo,PcShowNet,PcShowProcs"),
         new("look", "pal", "Кольори й акценти віджетів", "Widget colours & accents", "Вигляд", "Appearance", "palette color two mono style theme graphite кольори палітра акцент стиль тема вигляд", false, "Palette,C1,C2"),
-        new("look", "zoom", "Розмір віджетів", "Widget size", "Вигляд", "Appearance", "zoom size масштаб розмір віджетів", false, "Zoom"),
+        new("look", "zoom", "Розмір віджетів", "Widget size", "Вигляд", "Appearance", "zoom size scale масштаб розмір віджетів текст більше", false, "Zoom"),
+        new("look", "uizoom", "Розмір вікон, меню й кнопок", "Size of windows, menus and buttons", "Вигляд", "Appearance", "zoom size scale text buttons bigger масштаб розмір текст кнопки більше вікно меню", false, "UiZoom"),
+        new("wid", "hover", "Підсвітка й кнопки віджетів під мишкою", "Highlight and buttons of widgets under the mouse", "Віджети", "Widgets", "hover highlight toolbar ctrl підсвітка наведення кнопки мишка вимкнути", false, "HoverMode"),
+        new("wid:ai", "ailist", "Ліміти ШІ: ChatGPT, Claude, Gemini та інші", "AI limits: ChatGPT, Claude, Gemini and others", "Віджети · ШІ", "Widgets · AI", "ai chatgpt claude gemini copilot grok limit quota chat ші ліміт чат", false, "Ais"),
+        new("wall", "tvol", "YouTube: гучність і субтитри", "YouTube: volume and captions", "Шпалери", "Wallpapers", "youtube volume sound mute captions subtitles ютуб звук гучність субтитри", false, "TubeVol,TubeCc"),
+        new("ctrl", "edhk", "Гаряча клавіша редагування столу", "Edit desktop hotkey", "Керування і панелі", "Controls & panels", "edit hotkey редагувати комбінація клавіша налаштування віджетів", false, "EditHotkey"),
         new("look", "glow", "Кольорове світіння скла", "Coloured glass glow", "Вигляд · додатково", "Appearance · more", "glow світіння скло", true, "Glow"),
         new("look", "titles", "Назви під віджетами", "Titles under widgets", "Вигляд · додатково", "Appearance · more", "titles назви підписи", true, "Titles"),
         new("clock", "h12", "Годинник: вигляд, 12/24 год і секунди", "Clock look, 12/24h & seconds", "Годинник", "Clock", "clock годинник 12 24 seconds секунди вигляд часу", false, "ClockLook,H12,Sec"),
@@ -448,7 +474,34 @@ sealed partial class Panel
     void Head(string s, ref float y) => Theme.Head(c, s, X0, ref y);
     void Switch(string id, string n, string note, bool on, Action f, ref float y) { float y0 = y; Theme.Switch(c, ui, id, X0, y, WW, n, note, on, f, ref y); HighlightIf(id, y0, y - y0 - 8); }
     void Pick(string id, string n, (string n, bool on, Action f)[] l, ref float y) { float y0 = y; Theme.Pick(c, ui, id, X0, y, WW, n, l, ref y); HighlightIf(id, y0, y - y0 - 8); }
-    void Slide(string id, string n, float v, string t, Action<float> set, ref float y) { float y0 = y; Theme.Slide(c, ui, id, X0, y, WW, n, v, t, set, () => { app.Save(); View.Dirty = true; }, ref y, A, B); HighlightIf(id, y0, y - y0 - 8); }
+
+    /* a slider with a number: the number itself can be clicked and typed */
+    string numId = "", num = ""; bool numAll; (float lo, float hi, Action<float> set) numFor;
+    /// <summary>a slider for a number from lo to hi (step: how it goes while it is dragged). A click on the number lets the user type his own</summary>
+    void Num(string id, string n, float val, float lo, float hi, string unit, Action<float> set, ref float y, int step = 1)
+    {
+        float y0 = y, span = hi - lo;
+        Theme.Slide(c, ui, id, X0, y, WW, n, (val - lo) / span, "", f => set(Math.Clamp(lo + MathF.Round(f * span / step) * step, lo, hi)), () => { app.Save(); View.Dirty = true; }, ref y, A, B, nudge: MathF.Max(.05f, step / span));
+        NumBox(id, X0 + WW - 72, y0 + 10, 66, val, lo, hi, unit, set); HighlightIf(id, y0, y - y0 - 8);
+    }
+    void NumBox(string id, float x, float y, float w, float val, float lo, float hi, string unit, Action<float> set)
+    {
+        bool typing = numId == id; string was = ((int)MathF.Round(val)).ToString();
+        float h = ui.Button(c, id + "#", x, y, w, 32, () => { if (numId == id) return; numId = id; num = was; numAll = true; numFor = (lo, hi, set); focusId = ""; searchFocus = false; }), r = x + w - 10, fs = Theme.TypeBodyStrong.Size;
+        if (typing) numFor = (lo, hi, set);
+        if (typing || h > 0) { c.Rect(x, y, w, 32, 9, Col.A(Theme.BgSurfacePressed, typing ? 1 : h)); c.Line(x, y, w, 32, 9, 1.3f, Col.A(Theme.BorderFocus, typing ? 1 : h * .6f)); }
+        float uw = unit == "" ? 0 : c.MeasureT(unit, fs, Theme.TypeBodyStrong.Weight), nw = typing ? c.MeasureT(num, fs, Theme.TypeBodyStrong.Weight) : 0;
+        if (typing && numAll) c.Rect(r - uw - nw - 2, y + 6, nw + 4, 20, 4, Theme.AccentCyanSoft); else if (typing) c.Rect(r - uw + .5f, y + 7, 1.5f, 18, 0, Theme.AccentCyan);
+        c.TextT((typing ? num : was) + unit, r, y + 21, fs, typing || h > 0 ? Theme.InkPrimary : Theme.InkSecondary, Theme.TypeBodyStrong.Weight, 2);
+    }
+    /// <summary>a click on the percent of an AI: its number is ready to be typed</summary>
+    public void TypeAi(Ai a) { Show("wid:ai"); if (View == null) return; numId = highlightKey = "ai:" + a.Key; highlightUntil = app.Now + 3.5; scrolledToHit = false; num = a.Used.ToString(); numAll = true; numFor = default; View.Dirty = true; }
+    void EndNum(bool apply)
+    {
+        if (numId == "") return; string id = numId; numId = "";
+        if (apply && numFor.set != null && int.TryParse(num, out int v)) { var done = BeginAdjustment(id); numFor.set(Math.Clamp(v, numFor.lo, numFor.hi)); app.Save(); done?.Invoke(); }
+        if (View != null) View.Dirty = true;
+    }
 
     void AppearanceTabs(ref float y)
     {
@@ -481,7 +534,9 @@ sealed partial class Panel
         float w = (WW - 7 * 10) / 8; for (int i = 0; i < pairs.Length; i++) { var q = pairs[i]; float x = X0 + i * (w + 10); bool on = C.Palette == "two" && C.C1 == q.a && C.C2 == q.b; float h = ui.Button(c, "c" + i, x, y, w, 46, () => { C.C1 = q.a; C.C2 = q.b; P("two"); }); c.Grad(x, y, w, 46, 14, q.a, q.b, 30); if (on || h > 0) c.Line(x - 3, y - 3, w + 6, 52, 17, 2, Col.A(Col.White, on ? 1 : h * .6f)); }
         y += 60;
         Head(T("Розмір", "Size"), ref y);
-        Slide("zoom", T("Розмір віджетів", "Widget size"), (C.Zoom - 80) / 45f, C.Zoom + "%", v => { int z = 80 + (int)MathF.Round(v * 9) * 5; if (z != C.Zoom) { C.Zoom = z; desk.Arrange(); } }, ref y);
+        Num("zoom", T("Усі віджети", "All widgets"), C.Zoom, Config.ZoomMin, Config.ZoomMax, "%", v => { if ((int)v != C.Zoom) { C.Zoom = (int)v; desk.Arrange(); } }, ref y, 5);
+        Num("uizoom", T("Вікна, меню й кнопки", "Windows, menus, buttons"), C.UiZoom, Config.UiMin, Config.UiMax, "%", v => { if ((int)v != C.UiZoom) { C.UiZoom = (int)v; desk.Arrange(); } }, ref y, 5);
+        c.Text(T("Окремий віджет: потягни його за кут або відкрий його налаштування.", "One widget: pull its corner or open its settings."), X0 + 4, y + 10, 12.5f, Theme.InkSecondary, 1, 0, WW - 8); y += 28;
         if (More("look", ref y)) Switch("glow", T("Кольорове світіння скла", "Coloured glass glow"), T("м’який відблиск кольорів шпалер на краях віджетів", "a soft glow of the wallpaper colours on the widget edges"), C.Glow, () => { C.Glow = !C.Glow; app.Save(); }, ref y);
         if (more.Contains("look")) Switch("titles", T("Назви під віджетами", "Names under the widgets"), T("як на екрані телефона", "like on the home screen of a phone"), C.Titles, () => { C.Titles = !C.Titles; app.Save(); }, ref y);
         return y;

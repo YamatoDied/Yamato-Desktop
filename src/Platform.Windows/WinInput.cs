@@ -100,8 +100,9 @@ sealed unsafe partial class Win
     volatile bool winKeyOptIn, altSpaceOptIn;
     const int HK_PALETTE = 1, HK_QUICKPANEL = 2, HK_EDIT = 3; bool regPalette, regQuickPanel, regEdit; string palSpec = "", qpSpec = "";
     public override void WinKey(View v) => winKeyV = v;
+    public override bool CtrlHeld => GetAsyncKeyState(0x11) < 0;
     public override bool FullFront() => FullInFront();
-    public override void SetHotkeys(bool winKey, bool altSpace, string palette, string quickPanel)
+    public override void SetHotkeys(bool winKey, bool altSpace, string palette, string quickPanel, string edit)
     {
         if (TestDirectory != null) return;
         winKeyOptIn = winKey; altSpaceOptIn = altSpace;
@@ -110,12 +111,12 @@ sealed unsafe partial class Win
         if (regQuickPanel) { W32.UnregisterHotKey(helper, HK_QUICKPANEL); regQuickPanel = false; }
         if (regEdit) { W32.UnregisterHotKey(helper, HK_EDIT); regEdit = false; }
         palSpec = palette ?? ""; qpSpec = quickPanel ?? "";
-        PaletteError = QuickPanelError = "";
+        PaletteError = QuickPanelError = EditError = "";
         if (SafeMode) return;
         regPalette = RegisterNamedHotkey(HK_PALETTE, palSpec, out PaletteError);
         if (!regPalette && string.Equals(palSpec, "Alt+Space", StringComparison.OrdinalIgnoreCase)) regPalette = RegisterNamedHotkey(HK_PALETTE, "Ctrl+Alt+Y", out _);   // other launchers like it too: the search must stay reachable
         regQuickPanel = RegisterNamedHotkey(HK_QUICKPANEL, qpSpec, out QuickPanelError);
-        regEdit = RegisterNamedHotkey(HK_EDIT, "Ctrl+Alt+E", out _);
+        regEdit = RegisterNamedHotkey(HK_EDIT, edit, out EditError);
     }
     bool RegisterNamedHotkey(int id, string spec, out string error)
     {
@@ -348,7 +349,7 @@ sealed unsafe partial class Win
     public override void OpenPanel(View v, string title)
     {
         v.Wnd = panelWnd = W32.CreateWindowExW(0x40000, "YamatoCoreWnd", title, POPUP | CLIPS, v.X, v.Y, v.W, v.H, 0, 0, W32.GetModuleHandleW(null), 0); if (v.Wnd == 0) return;
-        int round = 2; W32.DwmSetWindowAttribute(v.Wnd, 33, ref round, 4); int dark = 1; W32.DwmSetWindowAttribute(v.Wnd, 20, ref dark, 4);
+        W32.Dress(v.Wnd, Theme.RadiusPanel * v.Scale, v.W, v.H);
         v.Dc = W32.GetDC(v.Wnd); Format(v.Dc); panel = v; byWnd[v.Wnd] = v; Current(v); Vsync(0); W32.ShowWindow(v.Wnd, 5); Front(v);
     }
     public override void Front(View v)

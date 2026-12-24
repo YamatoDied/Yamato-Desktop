@@ -8,7 +8,7 @@ sealed partial class Panel
 {
     public void ApplyHotkeys()
     {
-        app.P.SetHotkeys(C.WinKeyOptIn, C.AltSpaceOptIn, C.PaletteHotkey, C.QuickPanelHotkey);
+        app.P.SetHotkeys(C.WinKeyOptIn, C.AltSpaceOptIn, C.PaletteHotkey, C.QuickPanelHotkey, C.EditHotkey);
         app.Save();
     }
 
@@ -26,6 +26,10 @@ sealed partial class Panel
             y += DrawBanner(y, Theme.StatusWarn, T("Новіший формат налаштувань. Зміни не збережуться.", "Newer settings format. Changes will not be saved."), "", null);
         else if (C.WriteFailed)
             y += DrawBanner(y, Theme.StatusError, T("Зміни не збережено. Повторюємо запис.", "Changes not saved. Retrying."), T("Повторити", "Retry"), app.Save);
+        else if (app.P.LayerError == "animations")
+            y += DrawBanner(y, Theme.StatusWarn, T("Шпалери не видно: у Windows вимкнено «Показувати анімацію»", "Wallpaper hidden: “Show animations in Windows” is off"), T("Увімкнути", "Turn on"), () => app.P.OpenUrl(W32.Win11 ? "ms-settings:easeofaccess-visualeffects" : "ms-settings:easeofaccess-display"));
+        else if (app.P.LayerError != "")
+            y += DrawBanner(y, Theme.StatusWarn, T("Шпалери не видно: Провідник ще не дав місця за іконками. Пробую знову.", "Wallpaper hidden: Explorer gave no place behind the icons yet. Trying again."), "", null);
         else if (app.SafeMode)
             y += DrawBanner(y, Theme.StatusWarn, T("Активний Safe Mode (30 FPS, без хуків і розмиття)", "Safe Mode active (30 FPS, hooks and blur disabled)"), "", null);
         else if (C.ReadFailedWithoutBackup)
@@ -148,6 +152,21 @@ sealed partial class Panel
         if (app.P.QuickPanelError != "")
         {
             c.Text(T("Конфлікт хоткея Quick Panel: комбінація зайнята іншою програмою.", "Quick Panel hotkey conflict: already taken by another app."), X0 + 4, y + 10, 12, Theme.StatusError, 1, 0, WW - 8);
+            y += 24;
+        }
+
+        void SetEdHk(string hk) { C.EditHotkey = hk; ApplyHotkeys(); }
+        PickBlock("edhk", T("Редагування столу", "Edit desktop"), T("показує кнопки й сітку для всіх віджетів", "shows the buttons and the grid of all widgets"), new (string, bool, Action)[]
+        {
+            ("Ctrl+Alt+E", C.EditHotkey == "Ctrl+Alt+E", () => SetEdHk("Ctrl+Alt+E")),
+            ("Ctrl+Shift+E", C.EditHotkey == "Ctrl+Shift+E", () => SetEdHk("Ctrl+Shift+E")),
+            ("Ctrl+Alt+W", C.EditHotkey == "Ctrl+Alt+W", () => SetEdHk("Ctrl+Alt+W")),
+            ("Ctrl+F2", C.EditHotkey == "Ctrl+F2", () => SetEdHk("Ctrl+F2")),
+            (T("Вимкнено", "Off"), C.EditHotkey == "", () => SetEdHk("")),
+        }, ref y);
+        if (app.P.EditError != "")
+        {
+            c.Text(T("Цю комбінацію зайняла інша програма. Виберіть іншу.", "Another app holds this combination. Pick another one."), X0 + 4, y + 10, 12, Theme.StatusError, 1, 0, WW - 8);
             y += 24;
         }
 

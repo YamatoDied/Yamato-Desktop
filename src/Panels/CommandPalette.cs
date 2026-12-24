@@ -84,7 +84,7 @@ sealed class CommandPalette
     /// <summary>the scale the palette is drawn at: the monitor's own, smaller when it would not fit the work area</summary>
     public static float FitScale(View m)
     {
-        float sc = m.Scale > 0 ? m.Scale : 1;
+        float sc = (m.Scale > 0 ? m.Scale : 1) * Desk.UiZoom;
         int ww = m.WW > 0 ? m.WW : m.W, wh = m.WH > 0 ? m.WH : m.H;
         float need = MathF.Max((Height + Pad * 2 + 8) / Math.Max(1, wh), (Width + Pad * 2 + 8) / Math.Max(1, ww));
         return MathF.Max(.5f, MathF.Min(sc, 1 / need));
@@ -109,7 +109,7 @@ sealed class CommandPalette
     Entry CmdEntry(CommandDef d, int group, string gua, string gen)
     {
         string id = d.Id;
-        string hint = id == "edit" ? "Ctrl+Alt+E" : id == "quickpanel" && C.QuickPanelHotkey != "" ? C.QuickPanelHotkey : group == 0 ? L("Дія", "Action") : L("Команда", "Command");
+        string hint = id == "edit" && C.EditHotkey != "" ? C.EditHotkey : id == "quickpanel" && C.QuickPanelHotkey != "" ? C.QuickPanelHotkey : group == 0 ? L("Дія", "Action") : L("Команда", "Command");
         return new Entry { Group = group, GroupUa = gua, GroupEn = gen, Title = Commands.Title(desk, d), Sub = Commands.Sub(desk, d), Ico = Commands.IconOf(desk, d), Hint = hint, Keep = d.Keep,
             Run = () => { if (id == "quickpanel") shell.OpenCenter("qp"); else if (id == "panel") desk.Panel.Show(); else desk.Command(id); Invalidate(); } };
     }

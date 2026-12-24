@@ -36,7 +36,7 @@ sealed partial class Desk
         DrawGhosts(v, c, g, a, b);
         for (int pass = 0; pass < 2; pass++)
         {
-            foreach (Place p in C.Places) if (ViewOf(p) == v && (p == drag || p == resizing) == (pass == 1) && (p == drag || p.X >= 0 && p.Y >= 0 && p.X + p.W * K <= g.Sx && p.Y + p.H * K <= g.Sy)) One(v, c, g, p, a, b);
+            foreach (Place p in C.Places) if (ViewOf(p) == v && (p == drag || p == resizing) == (pass == 1) && (p == drag || p.X >= 0 && p.Y >= 0 && p.X + p.Sw <= g.Sx && p.Y + p.Sh <= g.Sy)) One(v, c, g, p, a, b);
         }
         foreach (var q in pillQ) Pill(v, c, g, q.p, q.idx, q.toolbar);
         if (peek != null && peekV == v && drag == null) PeekDraw(v, c, g, a, b);
@@ -59,7 +59,7 @@ sealed partial class Desk
     void One(View v, Canvas c, in Grid g, Place p, uint a, uint b)
     {
         bool st = p.Stk != null; Widget w = Widget.Get(p.Shown); if (w == null) return;
-        int idx = C.Places.IndexOf(p); float tx = g.Px(p.X), ty = g.Py(p.Y), W = Len(g, p.W), H = Len(g, p.H); bool rm = C.ReducedMotion, dragging = p == drag, sizing = p == resizing;
+        int idx = C.Places.IndexOf(p); float tx = g.Px(p.X), ty = g.Py(p.Y), W = LenS(g, p.Sw), H = LenS(g, p.Sh); bool rm = C.ReducedMotion, dragging = p == drag, sizing = p == resizing;
         if (!spots.TryGetValue(p, out Spot s)) spots[p] = s = new Spot { Born = App.Now + Math.Min(.6, Math.Max(0, idx) * .05) };   // a new widget pops in; the first ones one after another
         float dt = MathF.Min(v.Dt, .033f);
         if (dragging) { s.X = dx; s.Y = dy; s.Vx = s.Vy = 0; s.Set = true; }
@@ -72,7 +72,8 @@ sealed partial class Desk
         }
         string cid = BodyId(p, idx), hot = ui.Hot;
         bool act = hot == cid || ToolOf(hot, idx) || hot is "note" or "nowart" && p == hoverCover;
-        float hvT = (act || editMode) && drag == null && resizing == null && menu == null && !dragging && !sizing ? 1 : 0; float hk = MathF.Min(1, dt * (rm ? 40 : 13));
+        bool lit = Lit; if (act && ctrl) v.Slide = true;   // Ctrl is held: look every frame if it still is
+        float hvT = (act && lit || editMode) && drag == null && resizing == null && menu == null && !dragging && !sizing ? 1 : 0; float hk = MathF.Min(1, dt * (rm ? 40 : 13));
         s.Hv += (hvT - s.Hv) * hk; if (MathF.Abs(hvT - s.Hv) < .02f) s.Hv = hvT; else v.Slide = true;
         s.Lift += ((dragging ? 1f : 0f) - s.Lift) * MathF.Min(1, dt * (rm ? 40 : 16)); if (MathF.Abs((dragging ? 1f : 0f) - s.Lift) < .01f) s.Lift = dragging ? 1 : 0; else v.Slide = true;
         float born = rm ? 1 : (float)Math.Clamp((App.Now - s.Born) / .55, 0, 1); if (born < 1) v.Slide = true;
@@ -92,10 +93,10 @@ sealed partial class Desk
         }
         if (s.Lift > .02f) { c.Alpha = ba; c.Shadow(ox + 8, oy + 20 * s.Lift, W2 - 16, H2, r * sc, 30 * s.Lift + 6, Col.A(0xFF000000, .5f * s.Lift)); }
         bool inert = editMode || dragging || sizing;
-        float hov = ui.Button(c, cid, s.X, s.Y, W, H, editMode ? null : () => Tap(v, p)); box.Add(s.X); box.Add(s.Y); box.Add(W); box.Add(H);
+        float hov = ui.Button(c, cid, s.X, s.Y, W, H, editMode ? null : () => Tap(v, p)); if (!lit && !editMode) hov = 0; box.Add(s.X); box.Add(s.Y); box.Add(W); box.Add(H);
         c.Alpha = ba * p.Opacity / 100f; c.Dx = ox; c.Dy = oy; r *= sc;
         if (w.Card || st) Look.Card(c, C.Style, W2, H2, r, hov, dragging, a, b, C.Glow, App.Lite);
-        var (ia, ib) = Look.Ink(C.Style, a, b); var d = new Draw { C = c, Ui = inert ? editInertUi : ui, App = App, Data = Data, W = W2, H = H2, Bw = p.W, Bh = p.H, S = g.S / 172f * sc, A = ia, B = ib, Hover = hov, Style = C.Style, R = r, Light = !w.Card && s.Light };
+        var (ia, ib) = Look.Ink(C.Style, a, b); var d = new Draw { C = c, Ui = inert ? editInertUi : ui, App = App, Data = Data, W = W2, H = H2, Bw = p.W, Bh = p.H, S = g.S / 172f * sc * ZoomOf(g, p), A = ia, B = ib, Hover = hov, Style = C.Style, R = r, Light = !w.Card && s.Light };
         if (!st) w.Draw(d); else Stack(v, c, p, s, d, r);
         c.NoClip(); c.Alpha = 1;
         if (s.Hv > .02f && !sizing && !dragging)
@@ -108,45 +109,47 @@ sealed partial class Desk
         if (sizing)
         {
             // Draw above the old card so a smaller preview and its size label remain visible.
-            float rw = Len(g, resW), rh = Len(g, resH);
-            float rx = g.Px(Math.Min(p.X, g.Sx - resW * K)), ry = g.Py(Math.Min(p.Y, g.Sy - resH * K));
+            int gw = Place.Steps(resW, resZ), gh = Place.Steps(resH, resZ); float rw = LenS(g, gw), rh = LenS(g, gh);
+            float rx = g.Px(Math.Min(p.X, g.Sx - gw)), ry = g.Py(Math.Min(p.Y, g.Sy - gh));
             c.Rect(rx, ry, rw, rh, r, Theme.AccentCyanSoft);
             c.Line(rx, ry, rw, rh, r, 2, Theme.AccentCyan);
-            string label = $"{resW}×{resH}";
+            string label = resZ == 100 ? $"{resW}×{resH}" : $"{resW}×{resH} · {resZ}%";
             float bw = c.Measure(label, 13, 2) + 22;
             c.Rect(rx + (rw - bw) / 2, ry + rh - 36, bw, 26, 8, Theme.BgElevated);
             c.Text(label, rx + rw / 2, ry + rh - 18, 13, Theme.AccentCyan, 2, 1);
         }
         if (s.Hv > .02f && drag == null && resizing == null && menu == null) pillQ.Add((p, idx, !editMode || act));
     }
+    /// <summary>may a widget light up and show its buttons under the mouse now? (Config.HoverMode)</summary>
+    bool Lit => C.HoverMode switch { 0 => true, 1 => Panel.View != null, 2 => ctrl = App.P.CtrlHeld, _ => false };
     // Fixed targets keep the buttons under the pointer as hover changes.
     void Pill(View v, Canvas c, in Grid g, Place p, int idx, bool toolbar)
     {
-        Spot s = spots[p];
-        float w = Len(g, p.W), h = Len(g, p.H);
-        bool canSize = !p.Pinned && SizesOf(p).Length > 1;
+        Spot s = spots[p]; float u = UiZoom; c.Magnify(u);
+        float w = LenS(g, p.Sw) / u, h = LenS(g, p.Sh) / u, px = s.X / u, py = s.Y / u, sw = v.LW / u;
+        bool canSize = !p.Pinned;
         // Keep the handles visible in grid mode, with only the hovered card's toolbar expanded.
         c.Alpha = s.Hv;
         if (canSize)
         {
-            float gx = MathF.Round(s.X + w - 19), gy = MathF.Round(s.Y + h - 19);
+            float gx = MathF.Round(px + w - 19), gy = MathF.Round(py + h - 19);
             float hover = ui.Button(c, "edrs" + idx, gx, gy, 28, 28, null);
-            box.Add(gx); box.Add(gy); box.Add(28); box.Add(28);
+            Take(c, gx, gy, 28, 28);
             uint ink = Col.Mix(Theme.InkPrimary, Theme.AccentCyan, hover);
             c.Dot(gx + 14, gy + 14, 12, Theme.BgElevated);
             c.Hand(gx + 18, gy + 8, gx + 8, gy + 18, 1.8f, ink);
             c.Hand(gx + 19, gy + 14, gx + 14, gy + 19, 1.8f, ink);
         }
-        if (!toolbar) { c.Alpha = 1; return; }
+        if (!toolbar) { c.Alpha = 1; c.Magnify(1); return; }
         const float size = 30, gap = 2, height = 38;
         bool canGo = App.Views.Count > 1 && !p.Pinned && !OnAll(p);
         float width = 70 + (canSize ? 32 : 0) + (canGo ? 32 : 0);
-        float x = MathF.Round(Math.Clamp(s.X + (w - width) / 2, 6, MathF.Max(6, v.LW - width - 6)));
+        float x = MathF.Round(Math.Clamp(px + (w - width) / 2, 6, MathF.Max(6, sw - width - 6)));
         // In grid mode the row above can have a grip extending 9 dp into the 18 dp gap.
-        float y = MathF.Round(MathF.Max(4, s.Y - (editMode ? Gap - 10 : height - 6)));
+        float y = MathF.Round(MathF.Max(4, py - (editMode ? Gap - 10 : height - 6)));
         BarSurface(c, x, y, width, height, 13);
         ui.Button(c, "tbb" + idx, x, y, width, height, null);
-        box.Add(x); box.Add(y); box.Add(width); box.Add(height);
+        Take(c, x, y, width, height);
         float bx = x + 4;
         void Tool(string id, string icon, string label, Action click, bool danger = false)
         {
@@ -157,7 +160,7 @@ sealed partial class Desk
             if (ui.Hot == id && hover > .78f)
             {
                 float tw = c.Measure(label, 12.5f, 2) + 18, ty = y >= 36 ? y - 32 : y + height + 6;
-                float tx = Math.Clamp(bx + (size - tw) / 2, 4, MathF.Max(4, v.LW - tw - 4));
+                float tx = Math.Clamp(bx + (size - tw) / 2, 4, MathF.Max(4, sw - tw - 4));
                 c.Rect(tx, ty, tw, 26, Theme.RadiusCard, Theme.BgElevated);
                 c.Text(label, tx + tw / 2, ty + 17, 12.5f, Theme.InkPrimary, 2, 1);
             }
@@ -167,7 +170,7 @@ sealed partial class Desk
         if (canSize) Tool("tbs" + idx, Ico.Size, C.T("Розмір", "Resize"), null);
         if (canGo) Tool("tbm" + idx, Ico.Screen, App.Views.Count == 2 ? C.T("На інший екран", "To the other screen") : C.T("На наступний екран", "To the next screen"), () => ShowOn(new List<Place> { p }, Next(v)));
         Tool("tbx" + idx, Ico.Close, C.T("Прибрати", "Remove"), () => Remove(p), danger: true);
-        c.Alpha = 1;
+        c.Alpha = 1; c.Magnify(1);
     }
     static void BarSurface(Canvas c, float x, float y, float w, float h, float radius)
     {
@@ -180,15 +183,17 @@ sealed partial class Desk
         string title = C.T("Редагування · Esc для виходу", "Editing · Esc to exit");
         string add = C.T("Додати віджет", "Add widget"), done = C.T("Готово", "Done");
         float aw = Theme.ButtonWidth(c, add, Ico.Plus), dw = Theme.ButtonWidth(c, done, Ico.Check);
-        float width = MathF.Min(v.LW - 24, c.Measure(title, 14, 2) + aw + dw + 54), x = (v.LW - width) / 2;
-        float bottom = v.WH > 0 ? (v.WY - v.Y + v.WH) / v.Scale : v.LH, y = bottom - BottomOf(false) - 74;
+        c.Magnify(UiZoom); float lw = v.LW / UiZoom;
+        float width = MathF.Min(lw - 24, c.Measure(title, 14, 2) + aw + dw + 54), x = (lw - width) / 2;
+        float bottom = (v.WH > 0 ? (v.WY - v.Y + v.WH) / v.Scale : v.LH) / UiZoom, y = bottom - BottomOf(false) - 74;
         BarSurface(c, x, y, width, 52, Theme.RadiusOverlay);
         ui.Button(c, "ebbar", x, y, width, 52, null);
-        box.Add(x); box.Add(y); box.Add(width); box.Add(52);
+        Take(c, x, y, width, 52);
         float rx = x + width - 8 - dw;
         if (width > aw + dw + 80) c.Text(title, x + 18, y + 31, 14, Theme.InkPrimary, 2, 0, width - aw - dw - 54);
         Theme.Button(c, ui, "ebdone", rx, y + 8, dw, 36, done, () => SetEditMode(false), Ico.Check, primary: true);
         Theme.Button(c, ui, "ebadd", rx - aw - 8, y + 8, aw, 36, add, () => Panel.Show("wid"), Ico.Plus);
+        c.Magnify(1);
     }
     void DrawGhosts(View v, Canvas c, in Grid g, uint a, uint b)
     {
@@ -196,10 +201,10 @@ sealed partial class Desk
         {
             Ghost q = leaving[i]; float k = (float)((App.Now - q.T) / .3); if (k >= 1) { leaving.RemoveAt(i); continue; }
             v.Slide = true; if (q.V != v) continue; Widget w = Widget.Get(q.P.Shown); if (w == null) continue; bool stk = q.P.Stk != null;
-            float W = Len(g, q.P.W), H = Len(g, q.P.H), sc = 1 - .07f * k, W2 = W * sc, H2 = H * sc, r = (C.Style == 0 ? Theme.WidgetRadius(g.S) : g.S * Look.Round(C.Style)) * sc;
+            float W = LenS(g, q.P.Sw), H = LenS(g, q.P.Sh), sc = 1 - .07f * k, W2 = W * sc, H2 = H * sc, r = (C.Style == 0 ? Theme.WidgetRadius(g.S) : g.S * Look.Round(C.Style)) * sc;
             c.Alpha = 1 - k * k; c.Dx = q.X - (W2 - W) / 2; c.Dy = q.Y - (H2 - H) / 2 + 12 * k;
             if (w.Card || stk) Look.Card(c, C.Style, W2, H2, r, 0, false, a, b, C.Glow, App.Lite);
-            if (!stk) { var (ia, ib) = Look.Ink(C.Style, a, b); w.Draw(new Draw { C = c, Ui = editInertUi, App = App, Data = Data, W = W2, H = H2, Bw = q.P.W, Bh = q.P.H, S = g.S / 172f * sc, A = ia, B = ib, Style = C.Style, R = r }); }
+            if (!stk) { var (ia, ib) = Look.Ink(C.Style, a, b); w.Draw(new Draw { C = c, Ui = editInertUi, App = App, Data = Data, W = W2, H = H2, Bw = q.P.W, Bh = q.P.H, S = g.S / 172f * sc * ZoomOf(g, q.P), A = ia, B = ib, Style = C.Style, R = r }); }
             c.Dx = c.Dy = 0; c.NoClip(); c.Alpha = 1;
         }
     }
@@ -245,6 +250,8 @@ sealed partial class Desk
             rows.Add(("mset", Ico.Gear, C.T("Налаштування віджета", "Widget settings"), () => { menu = null; Settings(m); }, -1));
             rows.Add(("mpin", Ico.Lock, C.T("Зафіксувати позицію", "Lock position"), () => { Remember("Фіксація віджета", "Position lock", v); m.Pinned = !m.Pinned; menu = null; App.Save(); }, m.Pinned ? 1 : 0));
             rows.Add(("mcopy", Ico.Layers, C.T("Дублювати", "Duplicate"), () => { menu = null; DuplicateWidget(m); }, -1));
+            if (!m.Pinned) foreach (int step in new[] { 25, -25 }) if (m.Zoom + step is >= Config.WidMin and <= Config.WidMax)
+                rows.Add((step > 0 ? "mbig" : "msmall", step > 0 ? Ico.Plus : Ico.Minus, (step > 0 ? C.T("Більше тексти й кнопки · ", "Bigger text and buttons · ") : C.T("Менше · ", "Smaller · ")) + (m.Zoom + step) + "%", () => { Resize(m, m.W, m.H, zoom: m.Zoom + step); menu = null; App.Save(); }, -1));
             rows.Add(("mopacity", Ico.Eye, C.T("Непрозорість ", "Opacity ") + m.Opacity + "%", () => { Remember("Непрозорість віджета", "Widget opacity", v); m.Opacity = m.Opacity <= 40 ? 100 : m.Opacity - 20; menu = null; App.Save(); }, -1));
             if (App.Views.Count > 1)
             {
@@ -263,8 +270,9 @@ sealed partial class Desk
             rows.Add(("mdel", Ico.Trash, st ? C.T("Прибрати стопку", "Remove the stack") : C.T("Прибрати віджет", "Remove widget"), () => { Remove(m); menu = null; App.Save(); }, -1));
         }
         var sizes = menuMode == "" && !m.Pinned ? SizesOf(m) : Array.Empty<(int w, int h)>();
-        float mw = 252, top = sizes.Length > 0 ? 86 : 48, mh = top + rows.Count * 36 + 8, x = Math.Clamp(menuX, 10, MathF.Max(10, v.LW - mw - 10)), y = Math.Clamp(menuY, 10, MathF.Max(10, v.LH - mh - 10));
-        Theme.SurfaceL2(c, x, y, mw, mh, Theme.RadiusOverlay, a, b, App.Lite, C.Glow); ui.Button(c, "menu", x, y, mw, mh, null); box.Add(x); box.Add(y); box.Add(mw); box.Add(mh);
+        float top = sizes.Length > 0 ? 86 : 48, mh = top + rows.Count * 36 + 8, u = MathF.Min(UiZoom, (v.LH - 20) / mh); c.Magnify(u);
+        float mw = 252, x = Math.Clamp(menuX / u, 10, MathF.Max(10, v.LW / u - mw - 10)), y = Math.Clamp(menuY / u, 10, MathF.Max(10, v.LH / u - mh - 10));
+        Theme.SurfaceL2(c, x, y, mw, mh, Theme.RadiusOverlay, a, b, App.Lite, C.Glow); ui.Button(c, "menu", x, y, mw, mh, null); Take(c, x, y, mw, mh);
         c.Text(title, x + 18, y + 30, 14, Theme.InkPrimary, 2, 0, mw - 36);
         float bx = x + 14;
         foreach (var s in sizes)
@@ -281,6 +289,7 @@ sealed partial class Desk
             if (r.on >= 0) { float sx = x + mw - 52; c.Rect(sx, ry + 8, 34, 18, 9, r.on == 1 ? Theme.AccentCyan : 0x40FFFFFFu); c.Dot(sx + (r.on == 1 ? 25 : 9), ry + 17, 7, r.on == 1 ? Theme.InkOnAccent : Theme.InkPrimary); }
             ry += 36;
         }
+        c.Magnify(1);
     }
     /// <summary>tests: the menu of a widget open at x, y ("" or "add")</summary>
     public void Pose(Place p, string mode, float x, float y) { menu = p; menuMode = mode; menuV = App.Views[0]; menuX = x; menuY = y; }

@@ -71,7 +71,7 @@ sealed partial class Desk
                     if (only == null) { m.Pinned = false; m.Was = null; C.Places.Add(m); continue; }
                     if (spots.TryGetValue(p, out Spot s) && s.Set) leaving.Add(new Ghost { P = p.Copy(), X = s.X, Y = s.Y, T = App.Now, V = from });
                     spots.Remove(p); if (peek == p) peek = null;   // it pops in over there instead of flying in from the edge
-                    p.X = m.X; p.Y = m.Y; p.W = m.W; p.H = m.H; p.Mon = m.Mon; p.On = m.On; p.OnIcons = false; p.Settle();
+                    p.X = m.X; p.Y = m.Y; p.W = m.W; p.H = m.H; p.Zoom = m.Zoom; p.Mon = m.Mon; p.On = m.On; p.OnIcons = false; p.Settle();
                 }
             }
         }
@@ -101,9 +101,10 @@ sealed partial class Desk
     /// <summary>a free place for p on this screen, as near as can be; if there is none in its size, in a smaller one</summary>
     bool Seat(View v, Place p)
     {
-        Grid g = GridFor(v); if (Free(v, g, p.X, p.Y, p.W, p.H, p)) return true;
-        if (Near(v, p.X, p.Y, p.W, p.H, p, out int x, out int y, clear: true)) { p.X = x; p.Y = y; return true; }
-        foreach (var s in SizesOf(p)) if (s.w * s.h < p.W * p.H && Near(v, p.X, p.Y, s.w, s.h, p, out x, out y, clear: true)) { p.X = x; p.Y = y; p.W = s.w; p.H = s.h; return true; }
+        Grid g = GridFor(v); if (Free(v, g, p.X, p.Y, p.Sw, p.Sh, p)) return true;
+        if (Near(v, p.X, p.Y, p.Sw, p.Sh, p, out int x, out int y, clear: true)) { p.X = x; p.Y = y; return true; }
+        if (p.Zoom > 100 && Near(v, p.X, p.Y, p.W * K, p.H * K, p, out x, out y, clear: true)) { p.X = x; p.Y = y; p.Zoom = 100; return true; }
+        foreach (var s in SizesOf(p)) if (s.w * s.h < p.W * p.H && Near(v, p.X, p.Y, s.w * K, s.h * K, p, out x, out y, clear: true)) { p.X = x; p.Y = y; p.W = s.w; p.H = s.h; p.Zoom = Math.Min(p.Zoom, 100); return true; }
         return false;
     }
     /// <summary>takes the first widget and everything that touches it out of the list</summary>
@@ -120,7 +121,7 @@ sealed partial class Desk
         while (left.Count > 0)
         {
             var block = Together(left); int x0 = int.MaxValue, y0 = int.MaxValue, x1 = 0, y1 = 0;
-            foreach (Place p in block) { x0 = Math.Min(x0, p.X); y0 = Math.Min(y0, p.Y); x1 = Math.Max(x1, p.X + p.W * K); y1 = Math.Max(y1, p.Y + p.H * K); }
+            foreach (Place p in block) { x0 = Math.Min(x0, p.X); y0 = Math.Min(y0, p.Y); x1 = Math.Max(x1, p.X + p.Sw); y1 = Math.Max(y1, p.Y + p.Sh); }
             int dx = Shift(x0, fx - (x1 - x0), to.Sx - (x1 - x0)), dy = Shift(y0, fy - (y1 - y0), to.Sy - (y1 - y0));
             foreach (Place p in block) { p.X += dx; p.Y += dy; }
         }
@@ -148,7 +149,7 @@ sealed partial class Desk
             changed = true; if (!p.Fitted || p.Was == null || p.Was.Count == 0) p.Keep();
             int i = p.Was.FindIndex(w => w.on == key); bool known = i >= 0; var was = p.Was[known ? i : p.Was.Count - 1];
             if (known) { p.Was.RemoveAt(i); p.Was.Add(was); }
-            p.Settle(); p.X = was.x; p.Y = was.y; p.W = was.w; p.H = was.h; p.Fitted = !known; p.On = key; if (known) continue;
+            p.Settle(); p.X = was.x; p.Y = was.y; p.W = was.w; p.H = was.h; p.Zoom = was.z; p.Fitted = !known; p.On = key; if (known) continue;
             guests.Add(p); if (!from.TryGetValue((was.on, v), out var l)) from[(was.on, v)] = l = new(); l.Add(p);
         }
         foreach (var kv in from) if (Steps(kv.Key.Item1, out int sx, out int sy)) Carry(kv.Value, sx, sy, GridFor(kv.Key.Item2));

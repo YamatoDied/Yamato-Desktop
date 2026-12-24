@@ -39,7 +39,9 @@ sealed unsafe class Canvas
     public bool HasClip; public float ClipL, ClipT, ClipR, ClipB;
     public struct Run { public uint Tex; public int From; } public readonly List<Run> Runs = new();
 
-    public void Begin(Atlas f, float scale) { Font = f; N = 0; K = scale; Dx = Dy = 0; Alpha = 1; Runs.Clear(); NoClip(); }
+    /// <summary>how much bigger the next things are drawn than usual (the size of the menus and buttons): their coordinates are then those of a smaller screen</summary>
+    public float U = 1; public void Magnify(float u) { K = K / U * u; U = u; }
+    public void Begin(Atlas f, float scale) { Font = f; N = 0; K = scale; U = 1; Dx = Dy = 0; Alpha = 1; Runs.Clear(); NoClip(); }
     public void NoClip() { HasClip = false; l0 = l1 = -1e6f; l2 = l3 = 1e6f; }
     public void Clip(float x, float y, float w, float h) { HasClip = true; ClipL = x + Dx; ClipT = y + Dy; ClipR = ClipL + w; ClipB = ClipT + h; l0 = ClipL * K; l1 = ClipT * K; l2 = ClipR * K; l3 = ClipB * K; }
 

@@ -144,6 +144,7 @@ static unsafe partial class Test
           c.PcDetail = wasDet; Ok2(differ, "PC widget: every level of detail looks different at every size", ref bad); }
         // Drive the actual rendered controls, including the short tbs0 id and both change actions.
         {
+            c.HoverMode = 0;   // the pictures show the buttons of a widget under the mouse
             var pc = new Place { Key = "pc", X = 16, Y = 5, W = 2 };
             c.Places.Clear(); c.Places.Add(pc); app.Desk.Arrange();
             void Frame(string name = null)
@@ -356,10 +357,15 @@ static unsafe partial class Test
         }
         Ok2(c.Dim == (startDim == 0 ? 80 : 0), "Tab and Home/End adjust a visible slider", ref bad);
         Ok2(PressControl("pundo") && c.Dim == startDim && c.RotateMinutes == 15, "Undo a keyboard adjustment without losing the earlier selection", ref bad);
+        void Type(string s) { foreach (char ch in s) app.Desk.Panel.Input(q.Ui, Ev.Char, 0, 0, ch); }
+        bool opened = PressControl("dim#"); Type("4x2\r"); Ok2(opened && c.Dim == 42, "A click on the percent lets the user type his own number", ref bad);
+        opened = PressControl("dim#"); Type("999\r"); Ok2(opened && c.Dim == 80, "A typed number stays inside its limits", ref bad);
+        opened = PressControl("dim#"); Type("7"); app.Desk.Panel.Input(q.Ui, Ev.Key, 0, 0, 6); Ok2(opened && c.Dim == 80, "Esc leaves the old number", ref bad);
         app.Desk.ForgetUndo();
         c.Dim = startDim; c.RotateMinutes = startMinutes; c.ReducedMotion = motion;
         Theme.Track = true; Theme.Overflow.Clear();   // the words of the settings pages must fit their buttons, switches and picks
-        foreach (string s in new[] { "presets", "wall", "wid", "wid:wx", "wid:now", "wid:pc", "clock", "look", "prof", "ctrl", "sys", "tasks", "rem", "note" })
+        c.Ais.Clear(); c.Ais.AddRange(new[] { new Ai { Id = "claude", Used = 72, Reset = DateTimeOffset.UtcNow.ToUnixTimeSeconds() + 7900 }, new Ai { Id = "claude", Used = 91, Hours = 168, Reset = DateTimeOffset.UtcNow.ToUnixTimeSeconds() + 190000 }, new Ai { Id = "gpt", Used = 35, Hours = 168, Reset = DateTimeOffset.UtcNow.ToUnixTimeSeconds() + 300000 }, new Ai { Id = "gemini", Used = 0, Hours = 24 } });
+        foreach (string s in new[] { "presets", "wall", "wid", "wid:wx", "wid:now", "wid:pc", "wid:ai", "clock", "look", "prof", "ctrl", "sys", "tasks", "rem", "note" })
         {
             app.Desk.Panel.Test(s); for (int i = 0; i < (s is "wall" or "prof" or "presets" or "clock" ? 18 : 1); i++) { q.Dirty = true; app.Frame(q, app.Now, true, t.Fb); }
             if (s == "wall") { System.Threading.Thread.Sleep(1500); for (int i = 0; i < 4; i++) { q.Dirty = true; app.Frame(q, app.Now, true, t.Fb); } }
@@ -375,7 +381,7 @@ static unsafe partial class Test
             void Paint(View w, string name) { t.Fit(w.W, w.H); for (int i = 0; i < 3; i++) { w.Dirty = true; w.DrawAt = app.Now - .05; app.Frame(w, app.Now, true, t.Fb); } if (name != "") { GL.BindFramebuffer(GL.FRAMEBUFFER, t.Fb); Save(Path.Combine(dir, name + ".png"), w.W, w.H); } }
             bool Tap(View w, string id) { Paint(w, ""); var z = w.Ui.Zones.Find(z => z.Id == id); if (z.Id == null) return false; float x = z.X + z.W / 2, y = z.Y + z.H / 2; app.Desk.Input(w, Ev.Move, x, y, 0); app.Desk.Input(w, Ev.Down, x, y, 0); app.Desk.Input(w, Ev.Up, x, y, 0); return true; }
             void Over(View w, Place p, Ev e) { var g = Desk.GridOf(w); app.Desk.Input(w, e, g.Px(p.X) + 60, g.Py(p.Y) + 50, 0); }
-            Paint(v, ""); Paint(side, ""); Place sun = c.Places[3]; Over(v, sun, Ev.Move); Paint(v, "screens-bar");
+            c.HoverMode = 1; Paint(v, ""); Paint(side, ""); Place sun = c.Places[3]; Over(v, sun, Ev.Move); Paint(v, "hover-off"); Ok2(!v.Ui.Zones.Exists(z => z.Id.StartsWith("tb") || z.Id.StartsWith("edrs")), "hover: no buttons over a widget while the settings are closed", ref bad); c.HoverMode = 0; Over(v, sun, Ev.Move); Paint(v, "screens-bar");
             Ok2(Tap(v, "tbm3") && sun.Mon == "t2" && app.Desk.CanUndo, "screens: the button of the hover bar moves the widget", ref bad); app.Desk.ForgetUndo();
             Paint(side, ""); Over(side, sun, Ev.Right); Paint(side, "screens-menu");
             Ok2(Tap(side, "mgo") && sun.Mon == "" && sun.X == 20 && sun.Y == 17, "screens: the menu moves it back", ref bad); Over(v, sun, Ev.Right);
@@ -386,6 +392,15 @@ static unsafe partial class Test
             foreach (string s in new[] { "wid", "wid:wx", "clock" }) foreach (bool en in new[] { false, true }) { c.En = en; app.Desk.Panel.Test(s); q.Dirty = true; app.Frame(q, app.Now, true, t.Fb); GL.BindFramebuffer(GL.FRAMEBUFFER, t.Fb); Save(Path.Combine(dir, $"screens-panel-{s.Replace(':', '-')}{(en ? "-en" : "")}.png"), q.W, q.H); }
             c.En = false; bad += ButtonAudit(app, q, t, "wid", "wid:wx", "clock");
             app.Views.Remove(side); side.Free(); c.Places.Clear(); c.Places.AddRange(kept); c.ReducedMotion = still; c.Zoom = wasZoom; app.Desk.ForgetUndo(); app.Desk.Arrange();
+        }
+        {   // the sizes: every widget bigger, one widget bigger still, bigger windows and menus; the AI widget in its sizes
+            var kept = c.Places.ConvertAll(o => o.Copy()); bool still = c.ReducedMotion; c.ReducedMotion = true; int z0 = c.Zoom, u0 = c.UiZoom, m0 = c.HoverMode; c.HoverMode = 0; app.Desk.Panel.View = null;
+            void Shot(string name) { t.Fit(v.W, v.H); for (int i = 0; i < 3; i++) { v.Dirty = true; v.DrawAt = app.Now - .05; app.Frame(v, app.Now, true, t.Fb); } GL.BindFramebuffer(GL.FRAMEBUFFER, t.Fb); Save(Path.Combine(dir, name + ".png"), v.W, v.H); }
+            c.Places.Clear(); c.Places.AddRange(new[] { new Place { Key = "ai", X = 0, Y = 0 }, new Place { Key = "ai", X = 4, Y = 0, W = 2 }, new Place { Key = "ai", X = 12, Y = 0, W = 2, H = 2 }, new Place { Key = "wx", X = 20, Y = 0, W = 2, Zoom = 150 }, new Place { Key = "pc", X = 0, Y = 8, W = 2 } }); app.Desk.Arrange(); Shot("ai-widget");
+            Ok2(c.Places.TrueForAll(a => c.Places.TrueForAll(b => a == b || a.X + a.Sw <= b.X || b.X + b.Sw <= a.X || a.Y + a.Sh <= b.Y || b.Y + b.Sh <= a.Y)), "sizes: a widget at 150% stands apart from its neighbours", ref bad);
+            var none = c.Ais.ToArray(); c.Ais.Clear(); Shot("ai-empty"); c.Ais.AddRange(none);
+            foreach (int zoom in new[] { 80, 150 }) { c.Zoom = c.UiZoom = zoom; app.Desk.Arrange(); Shot("zoom-" + zoom); var g = Desk.GridOf(v); app.Desk.Input(v, Ev.Move, g.Px(c.Places[3].X) + 60, g.Py(c.Places[3].Y) + 50, 0); app.Desk.Input(v, Ev.Right, g.Px(c.Places[3].X) + 60, g.Py(c.Places[3].Y) + 50, 0); Shot("zoom-" + zoom); app.Desk.Input(v, Ev.Leave, 0, 0, 1); }
+            c.Zoom = z0; c.UiZoom = u0; c.HoverMode = m0; c.Places.Clear(); c.Places.AddRange(kept); c.ReducedMotion = still; app.Desk.ForgetUndo(); app.Desk.Arrange(); app.Desk.Panel.View = q; t.Fit(q.W, q.H);
         }
         Theme.Track = false; foreach (string o in Theme.Overflow) Console.WriteLine("text does not fit: " + o); bad += Theme.Overflow.Count;
         bad += ButtonAudit(app, q, t);
@@ -398,7 +413,7 @@ static unsafe partial class Test
     /// Skipped: buttons that touch the real system (autostart, global hotkeys, network, file dialogs, Explorer) or close the test window.</summary>
     static int ButtonAudit(App app, View q, Target t, params string[] pages)
     {
-        string[] skip = { "homeSaver", "saverAction", "saverCheck", "saverSettings", "saverGraphics", "pundo", "psave", "hmbn", "privacyclear", "close", "quit", "hmedit", "auto", "palhk", "qphk", "altsp", "wink", "sysupd", "sysdiag", "wdir_pick", "wdir_open", "wxgo", "wxip", "s0" };
+        string[] skip = { "homeSaver", "saverAction", "saverCheck", "saverSettings", "saverGraphics", "pundo", "psave", "hmbn", "privacyclear", "close", "quit", "hmedit", "auto", "palhk", "qphk", "altsp", "wink", "sysupd", "sysdiag", "wdir_pick", "wdir_open", "wxgo", "wxip", "s0", "aicgpt", "aicclaude", "aicgemini", "tubewv" };
         bool Skip(string id) { string bare = id.TrimEnd('0', '1', '2', '3', '4', '5', '6', '7', '8', '9').TrimEnd('_'); return Array.IndexOf(skip, id) >= 0 || Array.IndexOf(skip, bare) >= 0; }
         var fl = System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
         string Fp()
@@ -440,7 +455,7 @@ static unsafe partial class Test
             return Fp() != before;
         }
         int dead = 0, clicked = 0;
-        foreach (string page in pages.Length > 0 ? pages : new[] { "home", "presets", "wall", "wid", "wid:wx", "wid:now", "wid:pc", "clock", "look", "viz", "prof", "power", "rules", "saver", "ctrl", "sys", "tasks", "rem", "note" })
+        foreach (string page in pages.Length > 0 ? pages : new[] { "home", "presets", "wall", "wid", "wid:wx", "wid:now", "wid:pc", "clock", "look", "viz", "prof", "power", "rules", "saver", "ctrl", "sys", "tasks", "rem", "note", "wid:ai" })
         {
             app.Desk.ForgetUndo();
             var ids = Draw(page).ConvertAll(z => z.Id); var still = new List<string>();
@@ -502,6 +517,14 @@ static unsafe partial class Test
             Check(c2.Scene == "silk" && c2.Places.Count == 1 && c2.Places[0].X == 2 * Desk.K && c2.Places[0].Y == 1 * Desk.K && c2.Profs.Count == 1 && c2.Profs[0].Places[0].X == 1 * (Desk.K / 2) && c2.Tasks.Count == 1 && c2.Done[0] && c2.Onboarded && !c2.IpGeoConsent, "v2 -> v5 migration");
             c2.Save();
             Check(File.Exists(Path.Combine(d2, "core.backup-v2.json")), "v2 pre-migration backup created");
+            Check(c2.HoverMode == 1 && c2.UiZoom == 100 && c2.Places[0].Zoom == 100 && c2.TubeVol == 0 && !c2.TubeCc && c2.EditHotkey == "Ctrl+Alt+E", "old settings get the defaults of the new ones");
+
+            // the sizes, the buttons on hover, the sound of the video, the AI limits: written and read back; nonsense is cut to the limits
+            string dn = Path.Combine(root, "new"); Directory.CreateDirectory(dn); var cn = new Config(); cn.Load(dn); cn.UiZoom = 135; cn.HoverMode = 3; cn.TubeVol = 45; cn.TubeCc = true; cn.EditHotkey = ""; cn.Places.Clear(); cn.Places.Add(new Place { Key = "pc", W = 2, H = 1, Zoom = 175 }); cn.Ais.Add(new Ai { Id = "claude", Used = 61, Hours = 168, Reset = 1900000000 }); cn.Ais.Add(new Ai { Id = "claude", Used = 5, Hours = 5 }); cn.Save();
+            var cr = new Config(); cr.Load(dn);
+            Check(cr.UiZoom == 135 && cr.HoverMode == 3 && cr.TubeVol == 45 && cr.TubeCc && cr.EditHotkey == "" && cr.Places[0].Zoom == 175 && cr.Ais.Count == 2 && cr.Ais[1].Hours == 5 && cr.Ais[0].Id == "claude" && cr.Ais[0].Used == 61 && cr.Ais[0].Hours == 168 && cr.Ais[0].Reset == 1900000000, "sizes, hover mode, video sound and AI limits roundtrip");
+            string raw = File.ReadAllText(Path.Combine(dn, "core.json")).Replace("\"uizoom\":135", "\"uizoom\":9000").Replace("\"uizoom\": 135", "\"uizoom\": 9000").Replace("\"claude\"", "\"nobody\""); File.WriteAllText(Path.Combine(dn, "core.json"), raw); cr = new Config(); cr.Load(dn);
+            Check(cr.UiZoom == Config.UiMax && cr.Ais.Count == 0, "a size out of range is cut, an unknown AI is left out");
 
             // 3. v3 -> v5 migration + pre-migration backup
             string d3 = Path.Combine(root, "v3"); Directory.CreateDirectory(d3);
@@ -691,6 +714,47 @@ static unsafe partial class Test
         desk.Input(v, Ev.Key, 0, 0, 6);
         Check(!desk.EditMode, "Esc exits Edit Mode");
         ui.Begin();
+
+        // one widget bigger: whole grid steps, everything in it grows, and back
+        desk.SaveChanges(); int sw = pc.Sw, sh = pc.Sh; desk.Remember("Масштаб", "Scale", v);
+        Check(desk.ZoomWidget(pc, 150) && pc.Zoom == 150 && pc.Sw == (sw * 3 + 1) / 2 && pc.Sh == (sh * 3 + 1) / 2, "Scale of one widget: 150% takes one and a half of its place");
+        Check(desk.CanUndo, "Scale of one widget can be undone"); desk.UndoLast(); pc = app.C.Places[0]; Check(pc.Zoom == 100 && pc.Sw == sw, "Undo brings the scale back");
+        var beside = new Place { Key = "cal", X = pc.X + pc.Sw, Y = pc.Y, W = 2, H = 1 }; app.C.Places.Add(beside); desk.Arrange(); desk.ZoomWidget(pc, 200);
+        Check(pc.Zoom == 200 && (beside.X >= pc.X + pc.Sw || beside.X + beside.Sw <= pc.X || beside.Y >= pc.Y + pc.Sh || beside.Y + beside.Sh <= pc.Y), "A growing widget moves its neighbour aside");
+        desk.ZoomWidget(pc, 100); app.C.Places.Remove(beside); desk.SaveChanges();
+        float block = Desk.GridOf(v).St; app.C.Zoom = 150; desk.Arrange(); Check(Desk.GridOf(v).St > block * 1.35f, "Scale of all widgets grows the whole grid"); app.C.Zoom = 100; desk.Arrange();
+
+        // 1500 random steps with the three sizes: no widget lies on another one or leaves the screen
+        var wasAll = app.C.Places.ConvertAll(q => q.Copy()); var dice = new Random(7); string wrong = ""; var some = new[] { "clock", "pc", "cal", "wx", "ai", "now" };
+        app.C.Places.Clear(); foreach (string k in some) { var (bw, bh) = Widget.Get(k).Sizes[0]; app.C.Places.Add(new Place { Key = k, W = bw, H = bh }); }
+        desk.Arrange();
+        for (int i = 0; i < 1500 && wrong == ""; i++)
+        {
+            Place one = app.C.Places[dice.Next(app.C.Places.Count)]; int zoom = dice.Next(Config.WidMin, Config.WidMax + 1); string did; var sizes = Widget.Get(one.Key).Sizes; var to = sizes[dice.Next(sizes.Length)];
+            switch (dice.Next(4))
+            {
+                case 0: did = "scale " + zoom; desk.ZoomWidget(one, zoom); break;
+                case 1: did = $"size {to.w}x{to.h} {zoom}"; desk.Resize(one, to.w, to.h, true, zoom); break;
+                case 2: did = $"size {to.w}x{to.h}"; desk.Resize(one, to.w, to.h, true); break;
+                default: did = "all " + (app.C.Zoom = dice.Next(Config.ZoomMin, Config.ZoomMax + 1)); desk.Arrange(); break;
+            }
+            Desk.Grid fg = Desk.GridOf(v);
+            foreach (Place a in app.C.Places) foreach (Place o in app.C.Places)
+                if (a.X == -100 && a.Y == -100) continue;   // the screen is full: it waits
+                else if (a.X < 0 || a.Y < 0 || a.X + a.Sw > fg.Sx || a.Y + a.Sh > fg.Sy) wrong = $"step {i} ({did} of {one.Key}): {a.Key} is outside, {a.X},{a.Y} {a.Sw}x{a.Sh} at {a.Zoom}%, grid {fg.Sx}x{fg.Sy}, all {app.C.Zoom}%";
+                else if (a != o && o.X >= 0 && a.X < o.X + o.Sw && o.X < a.X + a.Sw && a.Y < o.Y + o.Sh && o.Y < a.Y + a.Sh) wrong = $"step {i} ({did} of {one.Key}): {a.Key} lies on {o.Key}, all {app.C.Zoom}%";
+        }
+        Check(wrong == "", "1500 random changes of the sizes keep every widget on the screen and beside the others" + (wrong == "" ? "" : ": " + wrong));
+        app.C.Zoom = 100; app.C.Places.Clear(); app.C.Places.AddRange(wasAll); pc = app.C.Places[0]; desk.Arrange(); desk.SaveChanges();
+
+        // the limits of the AIs: the time starts with the first percent and frees the limit when it is over
+        long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds(); var ai = new Ai { Id = "claude" }; ai.Use(40);
+        Check(ai.Used == 40 && Math.Abs(ai.Reset - now - 5 * 3600) < 5 && ai.Minutes is 299 or 300, "AI limit: 40% typed, the 5 hours start to run");
+        ai.Use(55); ai.Minutes = 90; Check(ai.Used == 55 && Math.Abs(ai.Reset - now - 5400) < 5, "AI limit: the time to the reset can be set");
+        var lims = new List<Ai>(); Ai.Toggle(lims, "claude", 168); Ai.Toggle(lims, "gpt", 5); Ai.Toggle(lims, "claude", 5); bool order = lims.ConvertAll(a => a.Key) is { Count: 3 } ks && ks[0] == "claude-5" && ks[1] == "claude-168" && ks[2] == "gpt-5"; Ai.Toggle(lims, "claude", 168);
+        Check(order && lims.Count == 2 && lims[0].Key == "claude-5", "AI limits: 5 hours, the week or both of one AI, the short one first");
+        ai.Reset = now - 1; Check(ai.Fresh().Used == 0 && ai.Reset == 0, "AI limit: free again after the reset"); ai.Use(500); Check(ai.Used == 100, "AI limit: never over 100%"); ai.Use(0); Check(ai.Reset == 0, "AI limit: nothing used, no time runs");
+        Check(Array.TrueForAll(Ai.Known, k => Uri.TryCreate(k.Url, UriKind.Absolute, out Uri u) && u.Scheme == "https" && Ai.Same(u.Host.StartsWith("www.") ? u.Host[4..] : u.Host, k.Site)) && !Ai.Same("evilclaude.ai", "claude.ai") && !Ai.SignIn("accounts.google.com.evil.example"), "AI chat: every address is https and on its own site");
 
         // 2c. "next" goes through the scenes and leaves a photo for the first scene
         app.C.Scene = "own"; app.C.Own = @"C:\x.png"; desk.Command("next");
@@ -978,7 +1042,7 @@ static unsafe partial class Test
         public string Copied = ""; public bool Moved;
         public override bool SetClipboard(string s) { Copied = s; return true; }
         public override bool FrontMoved() => Moved;
-        public override void SetHotkeys(bool winKey, bool altSpace, string palette, string quickPanel) { HotkeyCalls++; LastWinOpt = winKey; LastAltSpOpt = altSpace; LastPalHk = palette ?? ""; LastQpHk = quickPanel ?? ""; }
+        public override void SetHotkeys(bool winKey, bool altSpace, string palette, string quickPanel, string edit) { HotkeyCalls++; LastWinOpt = winKey; LastAltSpOpt = altSpace; LastPalHk = palette ?? ""; LastQpHk = quickPanel ?? ""; }
     }
 
     /// <summary>L1 headless tests for Stage 5: independent Command Center, QuickPanel, CommandPalette, hotkeys/defaults, AutoHold</summary>
@@ -1250,8 +1314,8 @@ static unsafe partial class Test
         }
 
         var keys = new HashSet<string>();
-        Check(global::Yamato.Scenes.All.Length == 50 && Array.TrueForAll(global::Yamato.Scenes.All, s =>
-            keys.Add(s.Key) && s.Group is "land" or "city" or "space" or "design"), "Gallery has 50 unique scene keys with categories");
+        Check(global::Yamato.Scenes.All.Length == 58 && Array.TrueForAll(global::Yamato.Scenes.All, s =>
+            keys.Add(s.Key) && s.Group is "land" or "city" or "space" or "design"), "Gallery has 58 unique scene keys with categories");
         var faces = new HashSet<int>(Clock.LookOrder);
         Check(faces.Count == 18 && Clock.LookEn.Length == faces.Count && Clock.LookUa.Length == faces.Count &&
               Array.TrueForAll(Clock.LookOrder, i => i >= 0 && i < faces.Count), "18 localized clock designs with distinct IDs");

@@ -4,6 +4,7 @@ namespace Yamato;
 
 sealed partial class Panel
 {
+    static bool OldWindows => OperatingSystem.IsWindows() && !W32.Win11;   // the power modes of Windows 11 are not there on 10
     string PowerResult(StepStatus status) => status switch
     {
         StepStatus.Available => T("Доступно", "Available"),
@@ -109,8 +110,8 @@ sealed partial class Panel
             c.Text(T("Перевірити сумісність", "Check compatibility"), X0 + WW - 4, y - 13, 13, h > 0 ? Theme.InkPrimary : Theme.AccentCyan, 2, 2);
         }
         Option("saveWin", T("Енергоефективність Windows 11", "Windows 11 power efficiency"),
-            T("Найкраща енергоефективність від мережі та від батареї", "Best power efficiency on AC and battery"),
-            C.SaverWindows, () => C.SaverWindows = !C.SaverWindows, external, ref y);
+            OldWindows ? T("Потрібна Windows 11", "Needs Windows 11") : T("Найкраща енергоефективність від мережі та від батареї", "Best power efficiency on AC and battery"),
+            C.SaverWindows && !OldWindows, () => C.SaverWindows = !C.SaverWindows, external && !OldWindows, ref y);
         Option("saveSilent", "ASUS Silent",
             T("Тихий профіль через запущений G-Helper", "Silent mode via a running G-Helper"),
             C.SaverSilent, () => C.SaverSilent = !C.SaverSilent, external, ref y);
