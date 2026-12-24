@@ -11,6 +11,9 @@ sealed class Place
 {
     public string Key, Mon = ""; public int X, Y, W = 1, H = 1; public List<string> Stk; public int At; public bool Auto = true; public string Smart = "";
     public double SmartAt = -100; public bool SmartHold, Pinned; public int Opacity = 100;
+    /// <summary>how big the widget is drawn, in % (its letters and buttons grow with it); Sw x Sh = the steps of the grid it takes then</summary>
+    public int Zoom = 100; public int Sw => Steps(W, Zoom); public int Sh => Steps(H, Zoom);
+    public static int Steps(int blocks, int zoom) => (blocks * Desk.K * zoom + 99) / 100;
     // The icons of Windows stand in front of the widgets, so a widget steps aside. HomeX / HomeY = where it really belongs (-1 = where it stands): it goes back when the icons are gone.
     // OnIcons = the user put it on the icons: there it stays
     public int HomeX = -1, HomeY = -1; public bool OnIcons;
@@ -19,12 +22,12 @@ sealed class Place
     public void Settle() { HomeX = HomeY = -1; Fitted = false; }
     // The place is good for one screen and one size of its grid (On, "\\.\DISPLAY1|41x22"). When that screen goes away or changes, the place waits in Was and is there again when the screen is.
     // Fitted = the program found this place on another screen, the user did not choose it
-    public string On = ""; public bool Fitted; public List<(string on, int x, int y, int w, int h)> Was;
+    public string On = ""; public bool Fitted; public List<(string on, int x, int y, int w, int h, int z)> Was;
     /// <summary>remember the place of now for the screen of now (the last four screens are kept, the newest is the last one)</summary>
-    public void Keep() { Was ??= new(); Was.RemoveAll(w => w.on == On); if (Was.Count > 3) Was.RemoveAt(0); Was.Add((On, Math.Max(0, WantX), Math.Max(0, WantY), W, H)); }
+    public void Keep() { Was ??= new(); Was.RemoveAll(w => w.on == On); if (Was.Count > 3) Was.RemoveAt(0); Was.Add((On, Math.Max(0, WantX), Math.Max(0, WantY), W, H, Zoom)); }
     public string Shown => Stk != null && Stk.Count > 0 ? Stk[Math.Clamp(At, 0, Stk.Count - 1)] : Key;
     public bool Holds(string k) => Key == k || Stk != null && Stk.Contains(k);
-    public Place Copy() => new() { Key = Key, Mon = Mon, X = X, Y = Y, W = W, H = H, Stk = Stk == null ? null : new List<string>(Stk), At = At, Auto = Auto, Pinned = Pinned, Opacity = Opacity, HomeX = HomeX, HomeY = HomeY, OnIcons = OnIcons, On = On, Fitted = Fitted, Was = Was == null ? null : new(Was) };
+    public Place Copy() => new() { Key = Key, Mon = Mon, X = X, Y = Y, W = W, H = H, Stk = Stk == null ? null : new List<string>(Stk), At = At, Auto = Auto, Pinned = Pinned, Opacity = Opacity, Zoom = Zoom, HomeX = HomeX, HomeY = HomeY, OnIcons = OnIcons, On = On, Fitted = Fitted, Was = Was == null ? null : new(Was) };
 }
 /// <summary>a profile: a whole desktop (wallpaper, colours, widget style, widgets) switched with one click or by itself (Game = with a game in front, Apps = with these programs in front: exe file names). Lock = it always comes back as it was saved</summary>
 sealed class Prof
@@ -53,12 +56,15 @@ sealed class Config
     public int Style;   // the widget style: always 0 (Yamato Graphite) since 2.1; 1..3 stay only for the --desk pictures of Look.cs
     public int VizPos, VizCol, VizCount = 64, VizGain = 100, VizAlpha = 90; public bool VizMirror = true, WallMusic;   // where (0 bottom, 1 top, 2 middle), colour (0 wallpaper, 1 widgets, 2 rainbow, 3 white), bars, sensitivity %, opacity %, bass in the middle; WallMusic: the wallpapers themselves move with the music (off by default: only the visualizer scenes and the spectrum do)
     public int VizStyle = 1, VizH = 24;   // the spectrum along the bottom edge: 0 off, 1 bars, 2 round, 3 LED, 4 wave; its height in % of the screen (Viz.cs)
-    public int ClockLook, Zoom = 100; public bool Titles;   // the design of the big clock (Clock.Looks), the size of the widgets in % of the usual, names under the widgets
+    public int ClockLook, Zoom = 100, UiZoom = 100; public bool Titles;   // the design of the big clock (Clock.Looks), the size of the widgets in % of the usual, the size of the windows, menus and buttons of the program in %, names under the widgets
     public bool Onboarded, LiteGlass, ReducedMotion, CleanDesktop, IpGeoConsent;
-    public bool WinKeyOptIn, AltSpaceOptIn, CornerTrigger; public string PaletteHotkey = "Ctrl+Alt+Y", QuickPanelHotkey = "";
+    public bool WinKeyOptIn, AltSpaceOptIn, CornerTrigger; public string PaletteHotkey = "Ctrl+Alt+Y", QuickPanelHotkey = "", EditHotkey = "Ctrl+Alt+E";
+    public int HoverMode = 1;   // when a widget under the mouse lights up and shows its buttons (settings, resize, remove): 0 always, 1 while the window of the settings is open, 2 while Ctrl is held, 3 never. Editing the desktop shows them in any case
     public bool ConfigRecoveredFromBackup, ReadFailedWithoutBackup;
     public readonly List<string> Favorites = new(), RecentScenes = new();
     public readonly List<(string id, string title)> Tubes = new();   // the YouTube videos chosen lately, the newest first
+    public int TubeVol; public bool TubeCc;   // the sound of the YouTube wallpaper in % (0 = silent) and its captions
+    public readonly List<Ai> Ais = new();   // the AI services and how much of their limits is used (AiWidget.cs)
     public int RotateMinutes;
     public bool LightPanel, AutoAccent = true;
     public bool RememberApps, TrackActivity = true, SearchFiles = true;
@@ -69,12 +75,14 @@ sealed class Config
     bool protectBackup;
     public bool NewerFormat => loadedVer > Ver;
     public bool WriteFailed { get; private set; }
+    public const int ZoomMin = 80, ZoomMax = 200, UiMin = 80, UiMax = 175, WidMin = 75, WidMax = 250;   // the limits of the three sizes, %: all widgets, the windows of the program, one widget
     internal static string Wallpaper(string key) => key == "own" || key.StartsWith("user:", StringComparison.Ordinal) ? key : Scenes.Find(key).Key;
     public const int Ver = 8; // 8: workspace rules, power presets, history controls.
        // 1: state.json. 2: whole blocks. 3: half blocks. 4: Desk.K steps. 5: Yamato 2.0 schema + safe defaults. 6: Yamato 2.1: borrowed styles (iOS/Pixel/Nothing) retired, one Graphite look. 7: 2.2: the retired dock / top bar and settings no screen used are no longer kept
 
     static bool B(JsonNode n, bool d) { try { return n == null ? d : n.GetValueKind() == JsonValueKind.True || n.GetValueKind() != JsonValueKind.False && n.GetValueKind() == JsonValueKind.Number && (double)n != 0; } catch (Exception) { return d; } }
     static int I(JsonNode n, int d, int lo, int hi) { try { return n == null ? d : Math.Clamp((int)(double)n, lo, hi); } catch (Exception) { return d; } }
+    static long Time(JsonNode n) { try { return n == null ? 0 : Math.Clamp((long)(double)n, 0, 4102444800); } catch (Exception) { return 0; } }
     static string S(JsonNode n, string d) { try { return n == null ? d : (string)n; } catch (Exception) { return d; } }
     static JsonObject Read(string f) { try { return File.Exists(f) ? JsonNode.Parse(File.ReadAllText(f)) as JsonObject : null; } catch (Exception) { return null; } }
 
@@ -153,7 +161,7 @@ sealed class Config
         if (o["mon"] is JsonObject m) foreach (var k in m) MonScene[k.Key] = Wallpaper(S(k.Value, "glass"));
         if (o["tune"] is JsonObject t) foreach (var k in t) if (k.Value is JsonArray a && a.Count >= 4) MonTune(k.Key, a);
         if (o["w"] is JsonArray w) Places.AddRange(PlacesOf(w, bk));
-        Style = ver < 6 ? 0 : I(o["style"], 0, 0, 3); if (ver >= 2 && ver < 6 && I(o["style"], 0, 0, 3) != 0) Log.Add("2.1 migration: widget style " + I(o["style"], 0, 0, 3) + " retired, switched to Yamato Graphite"); ClockLook = I(o["clk"], 0, 0, 60); Zoom = I(o["zoom"], 100, 80, 125); Titles = B(o["titles"], false); VizStyle = I(o["viz"], 1, 0, 9); VizH = I(o["vizh"], 24, 8, 60); VizPos = I(o["vizp"], 0, 0, 2); VizCol = I(o["vizc"], 0, 0, 3); VizCount = I(o["vizn"], 64, 16, 160); VizGain = I(o["vizg"], 100, 30, 250); VizAlpha = I(o["viza"], 90, 20, 100); VizMirror = B(o["vizm"], true); WallMusic = B(o["wmusic"], false); ProfCur = S(o["pcur"], ""); ProfBack = S(o["pback"], "");
+        Style = ver < 6 ? 0 : I(o["style"], 0, 0, 3); if (ver >= 2 && ver < 6 && I(o["style"], 0, 0, 3) != 0) Log.Add("2.1 migration: widget style " + I(o["style"], 0, 0, 3) + " retired, switched to Yamato Graphite"); ClockLook = I(o["clk"], 0, 0, 60); Zoom = I(o["zoom"], 100, ZoomMin, ZoomMax); UiZoom = I(o["uizoom"], 100, UiMin, UiMax); HoverMode = I(o["hover"], 1, 0, 3); TubeVol = I(o["tvol"], 0, 0, 100); TubeCc = B(o["tcc"], false); Titles = B(o["titles"], false); VizStyle = I(o["viz"], 1, 0, 9); VizH = I(o["vizh"], 24, 8, 60); VizPos = I(o["vizp"], 0, 0, 2); VizCol = I(o["vizc"], 0, 0, 3); VizCount = I(o["vizn"], 64, 16, 160); VizGain = I(o["vizg"], 100, 30, 250); VizAlpha = I(o["viza"], 90, 20, 100); VizMirror = B(o["vizm"], true); WallMusic = B(o["wmusic"], false); ProfCur = S(o["pcur"], ""); ProfBack = S(o["pback"], "");
         if (ver < 5)
         {
             Onboarded = true; LiteGlass = false; ReducedMotion = false; CleanDesktop = false;
@@ -165,7 +173,7 @@ sealed class Config
             Onboarded = B(o["onboarded"], false); TipDrag = B(o["tipdrag"], false); LiteGlass = B(o["lite"], false); ReducedMotion = B(o["rmotion"], false); CleanDesktop = B(o["clean"], false); IpGeoConsent = B(o["ipgeo"], false);
             var hk = o["hk"] as JsonObject;
             PaletteHotkey = S(hk?["pal"] ?? o["hk.pal"], "Ctrl+Alt+Y");
-            QuickPanelHotkey = S(hk?["qp"] ?? o["hk.qp"], "");
+            QuickPanelHotkey = S(hk?["qp"] ?? o["hk.qp"], ""); EditHotkey = S(hk?["edit"], "Ctrl+Alt+E");
             WinKeyOptIn = B(hk?["win"] ?? o["hk.win"], false);
             AltSpaceOptIn = B(hk?["altsp"] ?? o["hk.altsp"], false);
             var qp = o["qp"] as JsonObject;
@@ -184,7 +192,7 @@ sealed class Config
         {
             var f = new Prof { Id = S(p["id"], ""), Name = S(p["n"], "?"), Ico = S(p["ic"], "home"), Tp = S(p["tp"], ""), Scene = S(p["sc"], "glass"), Own = S(p["own"], ""), Pal = S(p["pal"], "scene"), Fit = I(p["fit"], 0, 0, 2), Style = ver < 6 ? 0 : I(p["st"], 0, 0, 3), Dim = I(p["dim"], 0, 0, 80),
                 C1 = Col.Hex(S(p["c1"], ""), C1), C2 = Col.Hex(S(p["c2"], ""), C2), Glow = B(p["gl"], true), Game = B(p["g"], false), Lock = B(p["lk"], false),
-                PcDetail = I(p["pc"], -1, -1, 2), ClockLook = I(p["ck"], -1, -1, 60), Zoom = I(p["zm"], -1, -1, 125), VizStyle = I(p["vs"], -1, -1, 9), VizPos = I(p["vp"], -1, -1, 2), VizCol = I(p["vc"], -1, -1, 3), VizH = I(p["vh"], -1, -1, 60), Titles = B(p["tt"], false), VizMirror = B(p["vm"], true), Rich = B(p["rich"], false) };
+                PcDetail = I(p["pc"], -1, -1, 2), ClockLook = I(p["ck"], -1, -1, 60), Zoom = I(p["zm"], -1, -1, ZoomMax), VizStyle = I(p["vs"], -1, -1, 9), VizPos = I(p["vp"], -1, -1, 2), VizCol = I(p["vc"], -1, -1, 3), VizH = I(p["vh"], -1, -1, 60), Titles = B(p["tt"], false), VizMirror = B(p["vm"], true), Rich = B(p["rich"], false) };
             f.Trigger = I(p["trigger"], 0, 0, 6); f.Priority = I(p["priority"], 1, 0, 2);
             f.StartHour = I(p["start"], 9, 0, 23); f.EndHour = I(p["end"], 18, 0, 23); f.Days = I(p["days"], 0, 0, 2);
             f.FrameLimit = I(p["fps"], 0, 0, 240); f.Lite = B(p["lite"], false);
@@ -194,6 +202,8 @@ sealed class Config
             if (p["ap"] is JsonArray ap) foreach (JsonNode a in ap) if (a is JsonArray qa && qa.Count >= 2 && S(qa[0], "") != "") f.Apps.Add((S(qa[0], "").ToLowerInvariant(), S(qa[1], "")));
             Profs.Add(f);
         }
+        Ais.Clear(); if (o["ais"] is JsonArray ais) foreach (JsonNode n in ais) if (n is JsonObject x && S(x["id"], "") is string id && Ai.Find(id) != null && I(x["h"], 5, 1, 744) is int hours && !Ais.Exists(a => a.Id == id && a.Hours == hours))
+            Ais.Add(new Ai { Id = id, Used = I(x["used"], 0, 0, 100), Hours = hours, Reset = Time(x["reset"]) });
         if (!Profs.Exists(f => f.Id == ProfCur)) ProfCur = ""; if (!Profs.Exists(f => f.Id == ProfBack)) ProfBack = "";
         if (o["wx"] is JsonObject wx) Weather(wx);
         if (settingsOnly) return;
@@ -209,13 +219,13 @@ sealed class Config
         var l = new List<Place>();
         foreach (JsonNode n in w)
         {
-            if (n is not JsonObject p) continue; var q = new Place { Pinned = B(p["pin"], false), Opacity = I(p["opacity"], 100, 30, 100), Key = S(p["k"], ""), Mon = S(p["m"], ""), X = I(p["x"], 0, 0, 480) * bk, Y = I(p["y"], 0, 0, 320) * bk, W = I(p["w"], 1, 1, 5), H = I(p["h"], 1, 1, 4) };
+            if (n is not JsonObject p) continue; var q = new Place { Pinned = B(p["pin"], false), Opacity = I(p["opacity"], 100, 30, 100), Zoom = I(p["z"], 100, WidMin, WidMax), Key = S(p["k"], ""), Mon = S(p["m"], ""), X = I(p["x"], 0, 0, 480) * bk, Y = I(p["y"], 0, 0, 320) * bk, W = I(p["w"], 1, 1, 5), H = I(p["h"], 1, 1, 4) };
             if (p["hx"] != null && p["hy"] != null) { q.HomeX = I(p["hx"], -1, -1, 480); q.HomeY = q.HomeX < 0 ? -1 : I(p["hy"], 0, 0, 320); }
             q.OnIcons = B(p["ico"], false);
             if (p["on"] != null && bk == 1)
             {
                 q.On = S(p["on"], ""); q.Fitted = B(p["fit"], false);
-                if (p["was"] is JsonArray was) foreach (JsonNode o in was) if (o is JsonObject k && S(k["on"], "") is { Length: > 0 } on && q.Was?.Count is not >= 4) (q.Was ??= new()).Add((on, I(k["x"], 0, 0, 480), I(k["y"], 0, 0, 320), I(k["w"], 1, 1, 5), I(k["h"], 1, 1, 4)));
+                if (p["was"] is JsonArray was) foreach (JsonNode o in was) if (o is JsonObject k && S(k["on"], "") is { Length: > 0 } on && q.Was?.Count is not >= 4) (q.Was ??= new()).Add((on, I(k["x"], 0, 0, 480), I(k["y"], 0, 0, 320), I(k["w"], 1, 1, 5), I(k["h"], 1, 1, 4), I(k["z"], 100, WidMin, WidMax)));
             }
             if (p["s"] is JsonArray s)
             {
@@ -236,9 +246,10 @@ sealed class Config
             var o = new JsonObject { ["pin"] = p.Pinned, ["opacity"] = p.Opacity, ["k"] = p.Key, ["m"] = p.Mon, ["x"] = p.X, ["y"] = p.Y, ["w"] = p.W, ["h"] = p.H };
             if (p.HomeX >= 0) { o["hx"] = p.HomeX; o["hy"] = p.HomeY; }
             if (p.OnIcons) o["ico"] = true;
+            if (p.Zoom != 100) o["z"] = p.Zoom;
             if (p.On != "") o["on"] = p.On;
             if (p.Fitted) o["fit"] = true;
-            if (p.Was != null && p.Was.Count > 0) { var was = new JsonArray(); foreach (var k in p.Was) was.Add((JsonNode)new JsonObject { ["on"] = k.on, ["x"] = k.x, ["y"] = k.y, ["w"] = k.w, ["h"] = k.h }); o["was"] = was; }
+            if (p.Was != null && p.Was.Count > 0) { var was = new JsonArray(); foreach (var k in p.Was) was.Add((JsonNode)new JsonObject { ["on"] = k.on, ["x"] = k.x, ["y"] = k.y, ["w"] = k.w, ["h"] = k.h, ["z"] = k.z }); o["was"] = was; }
             if (p.Stk != null) { var s = new JsonArray(); foreach (string k in p.Stk) s.Add((JsonNode)JsonValue.Create(k)); o["s"] = s; o["a"] = p.At; o["au"] = p.Auto; }
             w.Add((JsonNode)o);
         }
@@ -302,7 +313,7 @@ sealed class Config
         var wxo = new JsonObject { ["city"] = WCity, ["unit"] = WF ? "F" : "C" }; if (!double.IsNaN(WLat) && !double.IsNaN(WLon)) { wxo["lat"] = WLat; wxo["lon"] = WLon; }
         var q = new JsonArray(); if (!settingsOnly) for (int i = 0; i < Tasks.Count; i++) q.Add((JsonNode)JsonValue.Create(((i < Done.Count && Done[i]) ? "+" : "-") + Tasks[i]));
         var rem = new JsonArray(); if (!settingsOnly) foreach (Rem r in Rems) rem.Add((JsonNode)new JsonArray(r.T, r.D, r.Done));
-        var hk = new JsonObject { ["pal"] = PaletteHotkey, ["qp"] = QuickPanelHotkey, ["win"] = WinKeyOptIn, ["altsp"] = AltSpaceOptIn };
+        var hk = new JsonObject { ["pal"] = PaletteHotkey, ["qp"] = QuickPanelHotkey, ["edit"] = EditHotkey, ["win"] = WinKeyOptIn, ["altsp"] = AltSpaceOptIn };
         var qp = new JsonObject { ["corner"] = CornerTrigger };
         var pco = new JsonObject { ["det"] = PcDetail, ["cores"] = PcShowCores, ["vram"] = PcShowVram, ["disk"] = PcShowDiskIo, ["net"] = PcShowNet, ["procs"] = PcShowProcs };
         static JsonArray KeyList(List<string> keys)
@@ -321,7 +332,7 @@ sealed class Config
             ["v"] = Ver, ["tipdrag"] = TipDrag, ["onboarded"] = Onboarded, ["lite"] = LiteGlass, ["rmotion"] = ReducedMotion, ["clean"] = CleanDesktop, ["ipgeo"] = IpGeoConsent,
             ["lang"] = En ? "en" : "uk", ["scene"] = Scene, ["own"] = Own, ["fit"] = Fit, ["fps"] = Fps, ["dim"] = Dim, ["eco"] = Eco, ["h12"] = H12, ["sec"] = Sec, ["glow"] = Glow, ["sync"] = Sync, ["pal"] = Palette,
             ["c1"] = "#" + (C1 & 0xFFFFFF).ToString("x6"), ["c2"] = "#" + (C2 & 0xFFFFFF).ToString("x6"), ["note"] = settingsOnly ? "" : Note, ["mon"] = mon, ["tune"] = tune, ["w"] = w, ["tasks"] = q, ["rem"] = rem, ["wx"] = wxo, ["hk"] = hk, ["qp"] = qp, ["pc"] = pco,
-            ["style"] = Style, ["clk"] = ClockLook, ["zoom"] = Zoom, ["titles"] = Titles, ["viz"] = VizStyle, ["vizh"] = VizH, ["vizp"] = VizPos, ["vizc"] = VizCol, ["vizn"] = VizCount, ["vizg"] = VizGain, ["viza"] = VizAlpha, ["vizm"] = VizMirror, ["wmusic"] = WallMusic, ["prof"] = prof, ["pcur"] = ProfCur, ["pback"] = ProfBack
+            ["style"] = Style, ["clk"] = ClockLook, ["zoom"] = Zoom, ["uizoom"] = UiZoom, ["hover"] = HoverMode, ["tvol"] = TubeVol, ["tcc"] = TubeCc, ["ais"] = new JsonArray(Ais.ConvertAll(a => (JsonNode)new JsonObject { ["id"] = a.Id, ["used"] = a.Used, ["h"] = a.Hours, ["reset"] = a.Reset }).ToArray()), ["titles"] = Titles, ["viz"] = VizStyle, ["vizh"] = VizH, ["vizp"] = VizPos, ["vizc"] = VizCol, ["vizn"] = VizCount, ["vizg"] = VizGain, ["viza"] = VizAlpha, ["vizm"] = VizMirror, ["wmusic"] = WallMusic, ["prof"] = prof, ["pcur"] = ProfCur, ["pback"] = ProfBack
         };
         return o;
     }
@@ -425,7 +436,7 @@ sealed class Config
         Scene = "glass"; Own = ""; Fit = 0; Palette = "scene"; Dim = 0;
         C1 = 0xFF22D3EE; C2 = 0xFF8B5CF6;
         Fps = 60; Eco = true; Glow = true; Sync = true; H12 = false; Sec = false;
-        Style = 0; ClockLook = 0; Zoom = 100; Titles = false;
+        Style = 0; ClockLook = 0; Zoom = UiZoom = 100; Titles = false; HoverMode = 1; TubeVol = 0; TubeCc = false; Ais.Clear();
         VizStyle = 1; VizH = 24; VizPos = 0; VizCol = 0; VizCount = 64; VizGain = 100; VizAlpha = 90; VizMirror = true; WallMusic = false;
         SaverFps = 30; GameLimit = 0; SaverLite = true; SaverWindows = SaverSilent = SaverGpu = false; Saver60Hz = default60Hz;
         Favorites.Clear(); RecentScenes.Clear(); Tubes.Clear(); RotateMinutes = 0;
@@ -434,7 +445,7 @@ sealed class Config
         LiteGlass = false; ReducedMotion = false; CleanDesktop = false;
         IpGeoConsent = false; WCity = ""; WLat = double.NaN; WLon = double.NaN; WF = false;
         WinKeyOptIn = false; AltSpaceOptIn = false; CornerTrigger = false;
-        PaletteHotkey = "Ctrl+Alt+Y"; QuickPanelHotkey = "";
+        PaletteHotkey = "Ctrl+Alt+Y"; QuickPanelHotkey = ""; EditHotkey = "Ctrl+Alt+E";
         PcDetail = 1; PcShowCores = PcShowVram = PcShowDiskIo = PcShowNet = PcShowProcs = true;
         Places.Clear(); Profs.Clear(); ProfCur = ""; ProfBack = "";
         MonScene.Clear(); Tunes.Clear();

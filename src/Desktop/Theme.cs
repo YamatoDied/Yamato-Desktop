@@ -419,12 +419,13 @@ static class Theme
         yNext = y + h + 6;
     }
 
-    public static void Slide(Canvas c, Ui ui, string id, float x, float y, float w, string title, float val, string text, Action<float> onSet, Action onSave, ref float yNext, uint accentA = 0, uint accentB = 0, bool enabled = true)
+    public static void Slide(Canvas c, Ui ui, string id, float x, float y, float w, string title, float val, string text, Action<float> onSet, Action onSave, ref float yNext, uint accentA = 0, uint accentB = 0, bool enabled = true, float nudge = .05f)
     {
         float prevA = c.Alpha;
         if (!enabled) c.Alpha = prevA * 0.42f;
         const float h = 52;
         c.Rect(x, y, w, h, RadiusRow, BgSurfaceSubtle);
+        Fits(c, id, title, TypeBody.Size, TypeBody.Weight, 204);
         c.Text(title, x + Sp4, y + 31, TypeBody.Size, InkPrimary, TypeBody.Weight);
 
         float sx = x + 230, sw = MathF.Max(80, w - 310);
@@ -434,7 +435,7 @@ static class Theme
             onSave?.Invoke();
         }, key =>
         {
-            onSet(key switch { 3 => 0, 4 => 1, 1 or 8 => Math.Max(0, val - .05f), _ => Math.Min(1, val + .05f) });
+            onSet(key switch { 3 => 0, 4 => 1, 1 or 8 => Math.Max(0, val - nudge), _ => Math.Min(1, val + nudge) });
             onSave?.Invoke();
         }) : 0f;
 

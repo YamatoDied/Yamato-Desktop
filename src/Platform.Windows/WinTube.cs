@@ -97,10 +97,10 @@ sealed class TubeFilm : LiveFilm
                 page = p; p.Failed = () => stopped = true;
                 p.Message = s =>
                 {
-                    if (s.StartsWith("play:", StringComparison.Ordinal)) { string t = Tube.Clean(s[5..]); if (t != "") Title = t; playing = true; }
+                    if (s.StartsWith("play:", StringComparison.Ordinal)) { string t = Tube.Clean(s[5..]); if (t != "") Title = t; playing = true; p.Run(SoundJs()); }
                     else if (s.StartsWith("err:", StringComparison.Ordinal)) Error = Tube.FromPlayer(s[4..]);
                     else if (s is "show" or "cover") clean = s == "show";
-                    else if (s == "net") offline = true;
+                    else if (s == "net") offline = true; else if (s.StartsWith("t:", StringComparison.Ordinal)) Said = s;
                 };
                 p.Bounds(0, 0, ww, wh); p.Go("https://" + WebHost.Host + "/player.html#" + id); shown = w;
             }, e => { if (e == "stopped") stopped = true; else Error = e; });
@@ -136,8 +136,15 @@ sealed class TubeFilm : LiveFilm
         if ((offline || stopped || !playing && Now - bornAt > 45) && retryAt == 0) { retryAt = Now + (stopped ? 3 : Math.Min(120, 8 << Math.Min(4, tries++))); }
         if (retryAt > 0 && Now > retryAt) { Log.Add("web: the video starts again"); cap?.Free(); cap = null; CloseWindow(); Open(); }
     }
-    int tries;
+    int tries; volatile int vol; volatile bool words, en;
+    string SoundJs() => $"sound({vol},{(words ? "true" : "false")},'{(en ? "en" : "uk")}')";
+    public override void Sound(int volume, bool captions, bool english)
+    {
+        if (volume == vol && captions == words && english == en) return; vol = volume; words = captions; en = english;
+        WebHost.Do(() => { if (playing) page?.Run(SoundJs()); });   // before it plays the player is not there yet: it gets these when it starts
+    }
     internal void Js(string s) => WebHost.Do(() => page?.Run(s));   // tests
+    internal volatile string Said;                                      // tests: what the page answered
     internal bool Playing => playing;
     internal bool Held => held;
     public override void Dispose() { closed = true; cap?.Free(); cap = null; rgb.Free(); CloseWindow(); }
@@ -145,11 +152,24 @@ sealed class TubeFilm : LiveFilm
 
 sealed unsafe partial class Win
 {
-    string webPath;
-    public override bool TubeOk { get { if (TestDirectory != null) return false; webPath ??= WebHost.Runtime(); return webPath != ""; } }
+    string webPath = ""; long webAt;
+    public override bool TubeOk
+    {
+        get
+        {   // it can be installed while the program runs: look again every 3 seconds
+            if (TestDirectory != null) return false; if (webPath != "" || webAt != 0 && Environment.TickCount64 - webAt < 3000) return webPath != "";
+            webAt = Environment.TickCount64; webPath = WebHost.Runtime(); return webPath != "";
+        }
+    }
     public override LiveFilm OpenTube(string id)
     {
         WebHost.DataDir = DataDir; int w = 1920; foreach (View v in Monitors()) w = Math.Max(w, Math.Min(2560, v.W)); return new TubeFilm(id, dx, w, w * 9 / 16);
+    }
+    public override void Chat(bool en, Ai.Kind ai)
+    {
+        if (TestDirectory != null) return; if (WebHost.Runtime() == "") { OpenUrl(ai.Url); return; }
+        W32.GetCursorPos(out W32.POINT p); View v = At(p.X, p.Y) ?? (live.Count > 0 ? live[0] : null); var (x, y, w, h) = v != null ? Work(v) : (0, 0, 1280, 720);
+        WebHost.DataDir = DataDir; WebHost.Chat(x, y, w, h, v?.Scale ?? 1, ai, u => OpenUrl(u), () => OpenUrl(ai.Url));
     }
     public override void BrowseTube(View near, bool en, string query)
     {

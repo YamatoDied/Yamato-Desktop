@@ -33,7 +33,8 @@ abstract class Platform
     public Func<View, float, float, int> Hit = (v, x, y) => 0;          // 0 nothing, 1 a widget is there (called from the mouse thread: must be quick)
     public volatile bool Quit;
     public bool SafeMode;
-    public string PaletteError = "", QuickPanelError = "";
+    public string PaletteError = "", QuickPanelError = "", EditError = "";
+    public string LayerError = "";                                      // why nothing can be shown behind the icons: "animations" (switched off in Windows), "none"; "" = it can
 
     public abstract bool Start(bool hidden);                            // hidden: only a graphics context, no window on the screen (tests)
     public abstract List<View> Monitors();
@@ -68,6 +69,8 @@ abstract class Platform
     public virtual bool TubeOk => false;
     public virtual LiveFilm OpenTube(string id) => null;
     public virtual void BrowseTube(View near, bool en, string query) { }   // a window with youtube.com; the answer comes in TubePick or TubeBad
+    /// <summary>a small window with the chat of an AI service (its own site, its own sign-in); without a web view it opens in the browser</summary>
+    public virtual void Chat(bool en, Ai.Kind ai) => OpenUrl(ai.Url);
     readonly object tubeLock = new(); (string id, string title)? tubePick; string tubeBad;   // written by the web thread
     public (string id, string title)? TubePick { get { lock (tubeLock) { var p = tubePick; tubePick = null; return p; } } set { lock (tubeLock) tubePick = value; } }
     public string TubeBad { get { lock (tubeLock) { string s = tubeBad; tubeBad = null; return s; } } set { lock (tubeLock) tubeBad = value; } }
@@ -89,7 +92,8 @@ abstract class Platform
     public virtual bool FullFront() => false;                            // the window in front fills its whole monitor (a game, a film)
     public virtual void WinKey(View v) { }                              // the Windows key pressed alone: Input(v, Key, n = 100) instead of the Start menu and the Windows taskbar. null = the system has it
     public virtual void Keys(View v) { }                                // the keyboard goes to v (Char / Key) although it never takes the focus; null = nobody
-    public virtual void SetHotkeys(bool winKey, bool altSpace, string palette, string quickPanel) { }
+    public virtual void SetHotkeys(bool winKey, bool altSpace, string palette, string quickPanel, string edit) { }
+    public virtual bool CtrlHeld => false;
     public virtual bool TestHotkey(string spec) => true;
     public virtual bool Paused => false;
     public virtual bool NeedsReset => false;

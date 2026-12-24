@@ -16,6 +16,8 @@ abstract class LiveFilm : IDisposable
     public abstract bool Take();
     /// <summary>asked twice a second: is somebody looking at it</summary>
     public abstract void Pause(bool on);
+    /// <summary>volume 0..100 (0 = silent), the captions and their language</summary>
+    public virtual void Sound(int volume, bool captions, bool english) { }
     public abstract void Dispose();
 }
 

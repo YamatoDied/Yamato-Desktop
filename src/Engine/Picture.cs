@@ -50,6 +50,7 @@ sealed unsafe class Picture
         if (prog != 0) { GL.DeleteProgram(prog); prog = 0; }
         path = null; Moving = false; W = H = 0;
     }
+    public void Sound(int volume, bool captions, bool english) => live?.Sound(volume, captions, english);
     public void Pause(bool on) { if (film != null) film.Pause = on; live?.Pause(on); }
     public bool Ready(string p)
     {

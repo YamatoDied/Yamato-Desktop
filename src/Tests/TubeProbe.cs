@@ -29,6 +29,21 @@ sealed unsafe partial class Win
         film.Pause(false); Row(2, .2, 1, 3, 5, 6, 7); taken = 0; Run(1); Console.WriteLine($"after the pause {taken} frames in a second");
         SaveTarget(sheet, file); film.Dispose(); Pump(100); WebHost.Stop(); return 0;
     }
+    /// <summary>L3, by hand (--chat folder): every AI opens in the small window, far outside of the screens, with a clean profile</summary>
+    public int ChatProbe(string dir)
+    {
+        Directory.CreateDirectory(dir); int bad = 0; void Check(bool ok, string what) { Console.WriteLine((ok ? "OK    " : "FAIL  ") + what); if (!ok) bad++; }
+        if (!Start(true) || !dx.Start(n => W32.wglGetProcAddress(n))) return 1; WebHost.DataDir = Path.Combine(Path.GetTempPath(), "yamato-chat-test"); var clock = Stopwatch.StartNew(); var show = new Target(); int failed = 0;
+        void For(double sec) { double t = clock.Elapsed.TotalSeconds; while (clock.Elapsed.TotalSeconds < t + sec) Pump(20); }
+        foreach (Ai.Kind k in Ai.Known)
+        {
+            WebHost.Chat(-9000, -9000, 1400, 900, 1, k, u => Console.WriteLine("      elsewhere " + u), () => failed++); For(6); WebHost.AskChat(); For(.3); nint w = WebHost.ChatWindow;
+            Check(w != 0 && Uri.TryCreate(WebHost.ChatUrl, UriKind.Absolute, out Uri at) && (Ai.Same(at.Host, k.Site) || Ai.SignIn(at.Host)), k.Name + ": " + WebHost.ChatUrl.Split('?')[0]); if (w == 0) continue;
+            Capture c = Yamato.Capture.Start(dx, w); if (c == null) continue; WebHost.InChat("document.title = innerWidth + 'x' + innerHeight + ' ' + document.visibilityState + ' text ' + document.body.innerText.length + ' ' + document.body.innerText.slice(0, 60).replace(/\\s+/g, ' ')"); For(.6); WebHost.AskChat(); For(.3); Console.WriteLine("      " + WebHost.ChatTitle); bool got = false; for (int i = 0; i < 80; i++) { Pump(10); if (c.Fresh()) got |= c.Take(show); } if (got) SaveTarget(show, Path.Combine(dir, "chat-" + k.Id + ".png")); c.Free();
+        }
+        WebHost.Do(() => W32.PostMessageW(WebHost.ChatWindow, 0x10, 0, 0)); For(.4); Check(WebHost.ChatWindow == 0 && failed == 0, "the window closed, no errors");
+        WebHost.Stop(); show.Free(); return bad == 0 ? 0 : 1;
+    }
     public int TubeProbe(string link, string dir)
     {
         Directory.CreateDirectory(dir); int bad = 0; void Check(bool ok, string what) { Console.WriteLine((ok ? "OK    " : "FAIL  ") + what); if (!ok) bad++; }
@@ -46,6 +61,11 @@ sealed unsafe partial class Win
             Scenes.Init(); Post.Init(); Shot("tube-1.png");
             using var me = Process.GetCurrentProcess(); TimeSpan cpu = me.TotalProcessorTime; int n = Count(6); me.Refresh();
             Console.WriteLine($"      {n / 6.0:0.0} frames a second, this process {(me.TotalProcessorTime - cpu).TotalSeconds / 6 * 100:0.0}% of a core"); Check(n > 60, "the video moves"); Shot("tube-2.png"); Check(!File.ReadAllBytes(Path.Combine(dir, "tube-1.png")).AsSpan().SequenceEqual(File.ReadAllBytes(Path.Combine(dir, "tube-2.png"))), "two moments of it are two pictures");
+            // the sound and the captions, as the player itself tells them
+            string Ask() { film.Said = null; film.Js("(() => { const y = p[cur].yt, o = y.getOptions() || []; say('t:' + JSON.stringify({ vol: y.getVolume(), muted: y.isMuted(), captions: o.includes('captions'), track: o.includes('captions') ? (y.getOption('captions', 'track') || {}).languageCode || '' : '' })); })()"); Wait(() => film.Said != null, 5); return film.Said ?? "no answer"; }
+            string a = Ask(); Check(a.Contains("\"muted\":true") && a.Contains("\"track\":\"\""), "silent and without captions at the start: " + a);
+            film.Sound(1, true, true); Count(6); a = Ask(); Check(a.Contains("\"vol\":1,") && a.Contains("\"muted\":false") && a.Contains("\"captions\":true"), "sound at 1%, captions on: " + a); film.Js("p[cur].yt.seekTo(p[cur].yt.getDuration()*.5, true)"); Count(7); Shot("tube-words-on.png"); film.Js("say('t:list ' + JSON.stringify([(p[cur].yt.getOption('captions', 'tracklist') || []).map(t => t.languageCode), p[cur].yt.getOption('captions', 'track')]))"); Count(1); Console.WriteLine("      " + film.Said);
+            film.Sound(0, false, true); Count(4); a = Ask(); Check(a.Contains("\"muted\":true") && a.Contains("\"track\":\"\""), "silent again, captions gone: " + a); film.Js("p[cur].yt.seekTo(p[cur].yt.getDuration()*.5, true)"); Count(7); Shot("tube-words-off.png");
         }
         film.Dispose(); Pump(100);
         // the window for choosing: far outside of the screens, its picture through the same capture

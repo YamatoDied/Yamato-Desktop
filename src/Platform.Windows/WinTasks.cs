@@ -515,7 +515,7 @@ sealed unsafe partial class WinTasks : TaskSys
     }
     public override void Open(string what)
     {
-        if (what == "notif") { Keys(0x5B, 0x4E); return; }   // Win + N
+        if (what == "notif") { Keys(0x5B, W32.Win11 ? (byte)0x4E : (byte)0x41); return; }   // Win + N, on Windows 10 Win + A
         if (what == "tray") { Job(() => Keys(0x5B, 0x42)); return; }
         if (what == "start") { N.keybd_event(0x5B, 0, 1, 0); N.keybd_event(0x5B, 0, 3, 0); return; }
         string u = what switch { "sound" => "ms-settings:sound", "net" => "ms-settings:network", "nets" => "ms-availablenetworks:", "bt" => "ms-settings:bluetooth", "power" => "ms-settings:batterysaver", "lang" => "ms-settings:regionlanguage", "date" => "ms-settings:dateandtime", _ => null };

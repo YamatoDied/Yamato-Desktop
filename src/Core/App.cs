@@ -51,7 +51,7 @@ sealed unsafe class App
         C.Load(P.DataDir, display60); Usage.Use(P.DataDir); AppUse.Load(P.DataDir); Font = new Atlas(P.Fonts(out List<string> spare), spare, OperatingSystem.IsWindows() ? Atlas.FindMono(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "Fonts")) : null); Font.Init();
         Own = new Picture { OpenTube = P.OpenTube }; Desk = new Desk(this); Desk.Prof.ResetSwitch(); P.Input = Desk.Input; P.Hit = Desk.Hit; P.Command = Desk.Command; if (OperatingSystem.IsWindows() && P is Win w) { w.Word = C.T; w.IsOn = id => Commands.IsOn(Desk, id); }
         if (SafeMode) P.Tasks()?.Restore();
-        if (!hidden) P.SetHotkeys(C.WinKeyOptIn, C.AltSpaceOptIn, C.PaletteHotkey, C.QuickPanelHotkey);
+        if (!hidden) P.SetHotkeys(C.WinKeyOptIn, C.AltSpaceOptIn, C.PaletteHotkey, C.QuickPanelHotkey, C.EditHotkey);
         if (!hidden && !NoSave && !SafeMode && !Report) P.RepairAutostart();
         // Перший запуск проходить без примусового автостарту — користувач обирає в Onboarding.
         return true;

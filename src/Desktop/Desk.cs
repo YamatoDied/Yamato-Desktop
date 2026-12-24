@@ -10,7 +10,7 @@ sealed partial class Desk
     sealed class Spot { public float X, Y, K = -1, Vx, Vy, Hv, Lift; public bool Set, Light; public double Born; } readonly Dictionary<Place, Spot> spots = new();
     sealed class Ghost { public Place P; public float X, Y; public double T; public View V; } readonly List<Ghost> leaving = new(); List<(Place p, Spot s)> pre;   // widgets that are going away fade out; the ones that stay glide to their new places
     int lastGx = -1, lastGy = -1; View lastGv;   // the grid step the mouse was on last while dragging
-    Place drag, menu, resizing, press, hoverCover; View dragV, menuV, resizeV; float dx, dy, px, py, menuX, menuY; bool pressed, moved, editMode; int resW, resH; string menuMode = ""; double gridT = -100;
+    Place drag, menu, resizing, press, hoverCover; View dragV, menuV, resizeV; float dx, dy, px, py, menuX, menuY; bool pressed, moved, editMode, ctrl; int resW, resH, resZ; string menuMode = ""; double gridT = -100;
     UndoSnap beforeDrag;
     (int x, int y, string mon) dragStart;
     string tipText = ""; double tipStart, tipUntil;
@@ -78,11 +78,11 @@ sealed partial class Desk
     {
         menu = peek = null;
         BeginSwap();
-        var keys = (C.WinKeyOptIn, C.AltSpaceOptIn, C.PaletteHotkey, C.QuickPanelHotkey);
+        var keys = (C.WinKeyOptIn, C.AltSpaceOptIn, C.PaletteHotkey, C.QuickPanelHotkey, C.EditHotkey);
         var weather = (C.WCity, C.WLat, C.WLon, C.IpGeoConsent);
         C.RestoreSettings(snap.Settings);
         Prof.ResetSwitch();
-        if (keys != (C.WinKeyOptIn, C.AltSpaceOptIn, C.PaletteHotkey, C.QuickPanelHotkey)) Panel.ApplyHotkeys();
+        if (keys != (C.WinKeyOptIn, C.AltSpaceOptIn, C.PaletteHotkey, C.QuickPanelHotkey, C.EditHotkey)) Panel.ApplyHotkeys();
         if (weather != (C.WCity, C.WLat, C.WLon, C.IpGeoConsent)) { Data.Wx = null; Data.WxAgain(); }
         Arrange(); EndSwap(); App.Save(); App.Animate(.8); App.Changed();
     }
@@ -114,9 +114,10 @@ sealed partial class Desk
     void PeekDraw(View v, Canvas c, in Grid g, uint a, uint b)
     {
         Place p = peek; Widget w = Widget.Get(p.Shown); if (w == null || !C.Places.Contains(p)) { peek = null; return; }
-        float S = g.S / 172f; var (ia, ib) = Look.Ink(C.Style, a, b); var d = new Draw { C = c, Ui = ui, App = App, Data = Data, S = S, A = ia, B = ib, Style = C.Style, Bw = 2, Bh = 2 };
+        var (rw, rh) = w.PeekSize(new Draw { C = c, App = App, Data = Data, S = 1, Bw = 2, Bh = 2 }); if (rw <= 0) { peek = null; return; }
+        float S = MathF.Min(g.S / 172f * MathF.Max(1, ZoomOf(g, p)), MathF.Min((v.LW - 24) / rw, (v.LH - 24) / rh)); var (ia, ib) = Look.Ink(C.Style, a, b); var d = new Draw { C = c, Ui = ui, App = App, Data = Data, S = S, A = ia, B = ib, Style = C.Style, Bw = 2, Bh = 2 };
         var (pw, ph) = w.PeekSize(d); if (pw <= 0) { peek = null; return; } pw *= S; ph *= S; d.W = pw; d.H = ph;
-        spots.TryGetValue(p, out Spot sp); float tx = sp != null ? sp.X : g.Px(p.X), ty = sp != null ? sp.Y : g.Py(p.Y), W = Len(g, p.W), H = Len(g, p.H), gap = 14, x, y;
+        spots.TryGetValue(p, out Spot sp); float tx = sp != null ? sp.X : g.Px(p.X), ty = sp != null ? sp.Y : g.Py(p.Y), W = LenS(g, p.Sw), H = LenS(g, p.Sh), gap = 14, x, y;
         if (tx + W + gap + pw <= v.LW - 12) { x = tx + W + gap; y = Math.Clamp(ty, 12, v.LH - ph - 12); }        // at the right
         else if (tx - gap - pw >= 12) { x = tx - gap - pw; y = Math.Clamp(ty, 12, v.LH - ph - 12); }             // at the left
         else { x = Math.Clamp(tx + W / 2 - pw / 2, 12, v.LW - pw - 12); y = ty + H + gap + ph <= v.LH - 12 ? ty + H + gap : Math.Max(12, ty - gap - ph); }
@@ -153,7 +154,7 @@ sealed partial class Desk
             action, repeat ? RedoLast : UndoLast, Ico.Undo, selected: true);
         Theme.Button(c, controls, panel ? "psave" : "toast_save", sx, y + pad, sw, h - 2 * pad,
             save, SaveChanges, Ico.Check, primary: true);
-        if (!panel) { box.Add(x); box.Add(y); box.Add(width); box.Add(h); }
+        if (!panel) Take(c, x, y, width, h);
     }
     void Toast(View v, Canvas c)
     {
@@ -165,9 +166,11 @@ sealed partial class Desk
         float k = C.ReducedMotion ? 1 : (float)Math.Clamp(Math.Min(age / .16, (UndoSec - age) / .25), 0, 1);
         if (k < 1) v.Slide = true;
         c.Alpha = k;
-        ChangeBar(c, ui, v.LW / 2, bottom - BottomOf(false) - 22 + (1 - k) * 6, v.LW - 24, false);
-        c.Alpha = 1;
+        c.Magnify(UiZoom); ChangeBar(c, ui, v.LW / 2 / UiZoom, (bottom - BottomOf(false) - 22 + (1 - k) * 6) / UiZoom, (v.LW - 24) / UiZoom, false);
+        c.Magnify(1); c.Alpha = 1;
     }
+    /// <summary>the mouse belongs to the program here</summary>
+    void Take(Canvas c, float x, float y, float w, float h) { box.Add(x * c.U); box.Add(y * c.U); box.Add(w * c.U); box.Add(h * c.U); }
     void Tip(View v, Canvas c, uint a, uint b)
     {
         if (tipText == "" || App.Now >= tipUntil || CanUndo || editMode || drag != null || resizing != null) return;
@@ -176,15 +179,15 @@ sealed partial class Desk
         double inDur = C.ReducedMotion ? .10 : .18;
         float k = (float)Math.Clamp(Math.Min(age / inDur, left / .35), 0, 1);
         if (age < inDur || left < .35) v.Slide = true;
-        c.Alpha = k;
-        float fs = 13.5f, tw = c.Measure(tipText, fs, 1), hh = 42, ww = MathF.Min(v.LW - 32, tw + 64), x = (v.LW - ww) / 2;
-        float wBot = v.WH > 0 ? (v.WY - v.Y + v.WH) / v.Scale : v.LH;
+        c.Alpha = k; c.Magnify(UiZoom); float lw = v.LW / UiZoom;
+        float fs = 13.5f, tw = c.Measure(tipText, fs, 1), hh = 42, ww = MathF.Min(lw - 32, tw + 64), x = (lw - ww) / 2;
+        float wBot = (v.WH > 0 ? (v.WY - v.Y + v.WH) / v.Scale : v.LH) / UiZoom;
         float y = wBot - BottomOf(false) - hh - 20 + (C.ReducedMotion ? 0 : (1 - k) * 10);
         Theme.SurfaceL2(c, x, y, ww, hh, hh / 2, a, b, C.LiteGlass, C.Glow);
         c.Icon(Ico.Bolt, x + 16, y + 12, 16, Theme.AccentCyan);
         c.Text(tipText, x + 38, y + 26, fs, Theme.InkPrimary, 1, 0, ww - 56);
         ui.Button(c, "tip_hide", x, y, ww, hh, () => { tipUntil = 0; tipText = ""; App.Changed(); });
-        box.Add(x); box.Add(y); box.Add(ww); box.Add(hh);
+        Take(c, x, y, ww, hh); c.Magnify(1);
         c.Alpha = 1;
     }
     /// <summary>how light the wallpaper is under a part of the screen (0..1), from the small blurred copy read every 2 s; -1 = not known yet</summary>
@@ -212,10 +215,11 @@ sealed partial class Desk
             if (ViewOf(p) != v || p.X < 0 || p.Y < 0) continue;
             bool drawn = spots.TryGetValue(p, out Spot s) && s.Set;
             float a = drawn ? s.X : g.Px(p.X), b = drawn ? s.Y : g.Py(p.Y);
-            if (x >= a && y >= b && x < a + Len(g, p.W) && y < b + Len(g, p.H)) return p;
+            if (x >= a && y >= b && x < a + LenS(g, p.Sw) && y < b + LenS(g, p.Sh)) return p;
         }
         return null;
     }
+    static readonly int[] GripZooms = { 100, 125, 150, 175, 200, 250 };
     static bool ResizeId(string id, out int idx)
     {
         idx = -1;
@@ -236,15 +240,16 @@ sealed partial class Desk
                     if (v != resizeV) return;
                     if (MathF.Abs(x - px) + MathF.Abs(y - py) > 5) moved = true;
                     // The toolbar and corner grip use the same relative motion from the initial press.
-                    float wantW = resizing.W + (x - px) / (gr.S + Gap), wantH = resizing.H + (y - py) / (gr.S + Gap);
-                    float best = float.MaxValue; int bw = resizing.W, bh = resizing.H;
-                    foreach (var sz in SizesOf(resizing))
+                    // A size of its own comes first; between and beyond them the widget grows as a whole, with its letters and buttons.
+                    float wantW = resizing.Sw + (x - px) / gr.St, wantH = resizing.Sh + (y - py) / gr.St;
+                    float best = float.MaxValue; int bw = resizing.W, bh = resizing.H, bz = resizing.Zoom;
+                    foreach (var sz in SizesOf(resizing)) foreach (int zoom in GripZooms)
                     {
-                        if (sz.w > gr.Nx || sz.h > gr.Ny) continue;
-                        float dist = (sz.w - wantW) * (sz.w - wantW) + (sz.h - wantH) * (sz.h - wantH);
-                        if (dist < best) { best = dist; bw = sz.w; bh = sz.h; }
+                        int sw = Place.Steps(sz.w, zoom), sh = Place.Steps(sz.h, zoom); if (sw > gr.Sx || sh > gr.Sy) continue;
+                        float dist = (sw - wantW) * (sw - wantW) + (sh - wantH) * (sh - wantH) + (zoom == 100 ? 0 : 1.5f);
+                        if (dist < best) { best = dist; bw = sz.w; bh = sz.h; bz = zoom; }
                     }
-                    resW = bw; resH = bh; App.Animate(.3); App.Changed(); return;
+                    resW = bw; resH = bh; resZ = bz; App.Animate(.3); App.Changed(); return;
                 }
                 if (pressed && !moved && press != null && !press.Pinned && !C.CleanDesktop && menu == null &&
                     (v != dragV || MathF.Abs(x - px) + MathF.Abs(y - py) > 6) && C.Places.Contains(press))
@@ -259,17 +264,18 @@ sealed partial class Desk
                 if (drag != null)
                 {
                     Grid g = GridFor(v);
-                    if (g.Sx < drag.W * K || g.Sy < drag.H * K) return;
-                    dx = x - px; dy = y - py; int gx = Math.Clamp((int)MathF.Round((dx - g.X) / g.St), 0, g.Sx - drag.W * K), gy = Math.Clamp((int)MathF.Round((dy - g.Y) / g.St), 0, g.Sy - drag.H * K);
+                    if (g.Sx < drag.Sw || g.Sy < drag.Sh) return;
+                    dx = x - px; dy = y - py; int gx = Math.Clamp((int)MathF.Round((dx - g.X) / g.St), 0, g.Sx - drag.Sw), gy = Math.Clamp((int)MathF.Round((dy - g.Y) / g.St), 0, g.Sy - drag.Sh);
                     // the neighbours never move while a widget is dragged (pushing them made them bounce like ping-pong): it only takes the free place nearest to the mouse, next to them
                     if (gx != lastGx || gy != lastGy || v != lastGv)
                     {
                         lastGx = gx; lastGy = gy; lastGv = v;
-                        if (Free(v, g, gx, gy, drag.W, drag.H, drag) || Near(v, gx, gy, drag.W, drag.H, drag, out gx, out gy)) { dragV = v; drag.X = gx; drag.Y = gy; drag.Mon = v.Main ? "" : v.Id; }
+                        if (Free(v, g, gx, gy, drag.Sw, drag.Sh, drag) || Near(v, gx, gy, drag.Sw, drag.Sh, drag, out gx, out gy)) { dragV = v; drag.X = gx; drag.Y = gy; drag.Mon = v.Main ? "" : v.Id; }
                     }
                     App.Animate(.5); App.Changed(); return;
                 }
-                bool hotChanged = Ui.Move(x, y);
+                bool hotChanged = Ui.Move(x, y), held = C.HoverMode == 2 && App.P.CtrlHeld;
+                if (held != ctrl) { ctrl = held; hotChanged = true; }
                 Place cover = Ui.Hot is "note" or "nowart" ? At(v, x, y) : null;
                 if (hotChanged || cover != hoverCover)
                 {
@@ -289,7 +295,7 @@ sealed partial class Desk
                 if (ResizeId(zid, out int ri) && ri >= 0 && ri < C.Places.Count)
                 {
                     if (C.Places[ri].Pinned || ViewOf(C.Places[ri]) != v) { pressed = false; return; }
-                    resizing = C.Places[ri]; resizeV = v; resW = resizing.W; resH = resizing.H; menu = null; peek = null;
+                    resizing = C.Places[ri]; resizeV = v; resW = resizing.W; resH = resizing.H; resZ = resizing.Zoom; menu = null; peek = null;
                     App.Animate(.2); App.Changed(); return;
                 }
                 Place q = InPeek(x, y) ? null : At(v, x, y);
@@ -318,7 +324,7 @@ sealed partial class Desk
                         }
                         if ((rp.W, rp.H) == (resW, resH)) ShowTip(C.T("Бракує місця для іншого розміру", "No room for another size"));
                     }
-                    else if (resW != rp.W || resH != rp.H) Resize(rp, resW, resH);
+                    else if (resW != rp.W || resH != rp.H || resZ != rp.Zoom) Resize(rp, resW, resH, zoom: resZ);
                     resizing = null; Ui.Down = ""; App.Animate(.5); App.Changed(); break;
                 }
                 if (drag != null)
@@ -365,8 +371,9 @@ sealed partial class Desk
             if (lastPreviewTick != tick) { lastPreviewTick = tick; Panel.View.Dirty = true; }
         }
         if (App.Saver.Poll()) App.Changed();
-        Panel.Tick(); Shell.Tick(); Prof.Tick(); RotateScene(); keys.Clear();
-        if (!C.TipDrag && C.Onboarded && App.Now > 5 && C.Places.Count > 0 && Panel.View == null && !C.CleanDesktop && App.Views.Count > 0) { C.TipDrag = true; App.Save(); ShowTip(C.T("Тягни віджет мишкою. Щоб змінити розмір, натисни ↗ або потягни за нижній правий кут.", "Drag a widget to move it. Click Resize or drag the bottom-right corner to change its size."), 10); }
+        if (C.HoverMode == 2 && App.P.CtrlHeld != ctrl) App.Changed();   // Ctrl pressed while the mouse stands still on a widget
+        Panel.Tick(); Panel.FitWindow(); Shell.Tick(); Prof.Tick(); RotateScene(); keys.Clear();
+        if (!C.TipDrag && C.Onboarded && App.Now > 5 && C.Places.Count > 0 && Panel.View == null && !C.CleanDesktop && App.Views.Count > 0) { C.TipDrag = true; App.Save(); ShowTip(C.T("Тягни віджет мишкою. Розмір і налаштування: правий клік", "Drag a widget to move it. Size and settings: right click") + (C.EditHotkey == "" || !OperatingSystem.IsWindows() ? "" : C.T(" або ", " or ") + C.EditHotkey), 10); }
         bool pcBig = false;
         if (!C.CleanDesktop || editMode) foreach (Place p in C.Places) { if (p.Stk != null) keys.UnionWith(p.Stk); else keys.Add(p.Key); if (p.Shown == "pc" && (p.W >= 3 || p.H >= 2 && C.PcDetail == 2)) pcBig = true; }
         Data.PcDetailNeed = keys.Contains("pc") && (pcBig || peek?.Shown == "pc");
@@ -382,7 +389,9 @@ sealed partial class Desk
             if (App.SafeMode || !App.Views.Exists(v => App.SceneOf(v) == "own")) App.Own.Free();
             else
             {
-                App.Own.Pause(App.BgPaused || !App.Views.Exists(v => !v.Covered && App.SceneOf(v) == "own"));
+                // a video that is listened to goes on under the windows; only a game or a film over the whole screen stops it
+                App.Own.Sound(C.TubeVol, C.TubeCc, C.En);
+                App.Own.Pause(App.BgPaused || !App.Views.Exists(v => !v.Covered && App.SceneOf(v) == "own") && (C.TubeVol == 0 || App.P.FullFront()));
                 TubeNews();
             }
         }
@@ -420,6 +429,7 @@ sealed partial class Desk
             case "panel": Shell.CloseCenter(); Panel.Show(); break;
             case "palette": Shell.TogglePalette(); break;
             case "quickpanel": Shell.ToggleQuickPanel(); break;
+            case "aichat": App.P.Chat(C.En, C.Ais.Count > 0 ? C.Ais[0].Of : Ai.Known[0]); break;
             case "pausebg": App.BgPaused = !App.BgPaused; App.Animate(.2); App.Changed(); break;
             case "edit": SetEditMode(!editMode); break;
             case "clean": SetCleanDesktop(!C.CleanDesktop); break;

@@ -62,7 +62,7 @@ sealed partial class Panel
         Chip("wdir_open", oLbl, Ico.Folder, X0 + WW - rw - pwBtn - owBtn - 26, y + 12, false, () => { Scenes.EnsureWallpapersDir(app.P.DataDir); app.P.OpenUrl(wallDir); });
         y += 66;
 
-        if (app.P.TubeOk || app.NoSave) y = TubeCard(y);
+        if (app.P.TubeOk || app.NoSave) y = TubeCard(y); else if (OperatingSystem.IsWindows()) y = NoTubeCard(y);
         if (C.Scene == "own" && Tube.Is(C.Own) && app.Own?.Error != null)
             y += DrawBanner(y, Theme.StatusWarn, Tube.Why(app.Own.Error, C.En), T("Знайти інше…", "Find another…"), () => app.P.BrowseTube(NearView, C.En, ""));
         else if (C.Scene == "own" && (string.IsNullOrEmpty(C.Own) || app.Own?.Error != null))
@@ -202,7 +202,7 @@ sealed partial class Panel
         string find = T("Знайти відео", "Find a video"), paste = T("Вставити посилання", "Paste a link"); float fw = c.Measure(find, 13, 2) + 44, pw = c.Measure(paste, 13, 2) + 28;
         bool note = tubeNote != "" && app.Now - tubeNoteAt < 6; float tw = WW - fw - pw - 76;
         c.Text(T("Відео з YouTube шпалерами", "A YouTube video as the wallpaper"), X0 + 40, y + 23, 13.5f, Theme.InkPrimary, 2, 0, tw);
-        c.Text(note ? tubeNote : T("Без звуку, по колу. Потрібен інтернет", "Without sound, on repeat. Needs the internet"), X0 + 40, y + 42, 11.5f, note ? Theme.StatusWarn : Theme.InkMuted, 1, 0, tw);
+        c.Text(note ? tubeNote : T("Грає по колу. Потрібен інтернет", "On repeat. Needs the internet"), X0 + 40, y + 42, 11.5f, note ? Theme.StatusWarn : Theme.InkMuted, 1, 0, tw);
         Chip("tube_paste", paste, null, X0 + WW - pw - 10, y + 12, false, () =>
         {
             string id = Tube.IdOf(app.P.Clipboard() ?? "");
@@ -219,6 +219,25 @@ sealed partial class Panel
                 Chip("tube_" + i, t, null, x, y + 57, id == now, () => desk.SetTube(id, title)); x += w + 8;
             }
         }
+        y += h + 6; if (!has) return y + 4;
+        void Hear() => app.Own.Sound(C.TubeVol, C.TubeCc, C.En);
+        if (C.Scene == "own" && Tube.IdOf(C.Own) != "")
+        {
+            string title = app.Own?.Title is { Length: > 0 } t ? t : T("Відео", "Video"); bool off = app.BgPaused;
+            Theme.Row(c, ui, "tube_play", X0, y, WW, 48, title, off ? T("на паузі, натисни, щоб грало", "paused, click to play") : T("грає, натисни для паузи", "playing, click to pause"), off ? Ico.Play : Ico.Pause, () => desk.Command("pausebg")); y += 54;
+        }
+        Num("tvol", T("Гучність відео", "Video volume"), C.TubeVol, 0, 100, "%", v => { C.TubeVol = (int)v; Hear(); }, ref y, 5);
+        Switch("tcc", T("Субтитри", "Captions"), T("якщо вони є у відео", "when the video has them"), C.TubeCc, () => { C.TubeCc = !C.TubeCc; Hear(); app.Save(); }, ref y);
+        return y + 4;
+    }
+    /// <summary>Windows 10 without WebView2: what is missing and where to get it (the program itself downloads nothing)</summary>
+    float NoTubeCard(float y)
+    {
+        const float h = 56; c.Rect(X0, y, WW, h, Theme.RadiusRow, Theme.BgElevated); c.Line(X0, y, WW, h, Theme.RadiusRow, 1f, Theme.BorderHairline);
+        c.Icon(Ico.Play, X0 + 14, y + 19, 18, Theme.InkMuted); string get = T("Сторінка Microsoft", "Microsoft page"); float gw = c.Measure(get, 13, 2) + 44;
+        c.Text(T("Відео з YouTube шпалерами", "A YouTube video as the wallpaper"), X0 + 40, y + 23, 13.5f, Theme.InkPrimary, 2, 0, WW - gw - 60);
+        c.Text(T("Потрібен безкоштовний Microsoft Edge WebView2 Runtime", "Needs the free Microsoft Edge WebView2 Runtime"), X0 + 40, y + 42, 11.5f, Theme.StatusWarn, 1, 0, WW - gw - 60);
+        Chip("tube_get", get, Ico.Out, X0 + WW - gw - 10, y + 12, false, () => app.P.OpenUrl("https://developer.microsoft.com/microsoft-edge/webview2/"));
         return y + h + 10;
     }
     float SceneSettings(float y)
@@ -230,7 +249,7 @@ sealed partial class Panel
                 (T("15 хв", "15 min"), C.RotateMinutes == 15, () => { C.RotateMinutes = 15; app.Save(); }),
                 (T("1 год", "1 h"), C.RotateMinutes == 60, () => { C.RotateMinutes = 60; app.Save(); }),
                 (T("6 год", "6 h"), C.RotateMinutes == 360, () => { C.RotateMinutes = 360; app.Save(); }) }, ref y);
-        Slide("dim", T("Затемнення", "Dim"), C.Dim / 80f, C.Dim + "%", v => C.Dim = (int)(v * 80 + .5f), ref y);
+        Num("dim", T("Затемнення", "Dim"), C.Dim, 0, 80, "%", v => C.Dim = (int)v, ref y);
         if (C.Scene == "own")
         {
             Pick("fit", T("Розмір картинки", "Picture size"), new (string, bool, Action)[] { (T("Заповнити", "Fill"), C.Fit == 0, () => { C.Fit = 0; app.Save(); }), (T("Вмістити", "Fit"), C.Fit == 1, () => { C.Fit = 1; app.Save(); }), (T("Розтягнути", "Stretch"), C.Fit == 2, () => { C.Fit = 2; app.Save(); }) }, ref y);
@@ -239,14 +258,14 @@ sealed partial class Panel
         else if (More("wall", ref y))
         {
             string k = C.Scene; Tune u = C.Tunes.TryGetValue(k, out Tune w) ? w : Tune.Def;
-            Slide("sp", T("Швидкість", "Speed"), u.Speed / 2, (int)(u.Speed * 100 + .5f) + "%", v => { Tune n = u; n.Speed = MathF.Round(v * 40) / 20; C.Tunes[k] = n; }, ref y);
-            Slide("scenezoom", T("Масштаб", "Zoom"), (u.Zoom - .5f) / 1.5f, (int)(u.Zoom * 100) + "%", v => { Tune n = u; n.Zoom = .5f + v * 1.5f; C.Tunes[k] = n; }, ref y);
-            Slide("tint", T("Тонування кольорами віджетів", "Widget colour tint"), u.Tint, (int)(u.Tint * 100) + "%", v =>
+            Num("sp", T("Швидкість", "Speed"), u.Speed * 100, 0, 200, "%", v => { Tune n = u; n.Speed = v / 100; C.Tunes[k] = n; }, ref y, 5);
+            Num("scenezoom", T("Масштаб", "Zoom"), u.Zoom * 100, 50, 200, "%", v => { Tune n = u; n.Zoom = v / 100; C.Tunes[k] = n; }, ref y);
+            Num("tint", T("Відтінок віджетів", "Widget colour tint"), u.Tint * 100, 0, 100, "%", v =>
             {
-                Tune n = u; n.Tint = v; n.C1 = A; n.C2 = B; C.Tunes[k] = n;
+                Tune n = u; n.Tint = v / 100; n.C1 = A; n.C2 = B; C.Tunes[k] = n;
             }, ref y);
-            Slide("br", T("Яскравість", "Brightness"), (u.Bright - .3f) / 1.1f, (int)(u.Bright * 100 + .5f) + "%", v => { Tune n = u; n.Bright = .3f + v * 1.1f; C.Tunes[k] = n; }, ref y);
-            Slide("sa", T("Насиченість", "Saturation"), u.Sat / 2, (int)(u.Sat * 100 + .5f) + "%", v => { Tune n = u; n.Sat = v * 2; C.Tunes[k] = n; }, ref y);
+            Num("br", T("Яскравість", "Brightness"), u.Bright * 100, 30, 140, "%", v => { Tune n = u; n.Bright = v / 100; C.Tunes[k] = n; }, ref y);
+            Num("sa", T("Насиченість", "Saturation"), u.Sat * 100, 0, 200, "%", v => { Tune n = u; n.Sat = v / 100; C.Tunes[k] = n; }, ref y);
         }
         return y;
     }

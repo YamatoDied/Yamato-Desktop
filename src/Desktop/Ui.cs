@@ -15,6 +15,7 @@ sealed class Ui
     {
         float x0 = x + c.Dx, y0 = y + c.Dy, x1 = x0 + w, y1 = y0 + h;
         if (c.HasClip) { x0 = MathF.Max(x0, c.ClipL); y0 = MathF.Max(y0, c.ClipT); x1 = MathF.Min(x1, c.ClipR); y1 = MathF.Min(y1, c.ClipB); }
+        x0 *= c.U; y0 *= c.U; x1 *= c.U; y1 *= c.U;
         if (x1 > x0 && y1 > y0) Zones.Add(new Zone { X = x0, Y = y0, W = x1 - x0, H = y1 - y0, Id = id, Click = click, Drag = slide, Adjust = adjust });
         return hov.TryGetValue(id, out float f) ? f : 0;
     }
@@ -53,7 +54,7 @@ sealed class Ui
 static class Ico
 {
     public const string Play = "M8 5.5v13l10.5-6.5z", Pause = "M7 5h3.5v14H7zM13.5 5H17v14h-3.5z", Next = "M6 6v12l8.5-6zM15.5 6H18v12h-2.5z", Prev = "M18 6v12l-8.5-6zM6 6h2.5v12H6z", Close = "M6.4 5 12 10.6 17.6 5 19 6.4 13.4 12 19 17.6 17.6 19 12 13.4 6.4 19 5 17.6 10.6 12 5 6.4z";
-    public const string Plus = "M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z", Check = "M9.5 16.2 5.3 12 3.9 13.4l5.6 5.6L20.1 8.4 18.7 7z", Reset = "M12 5V1L7 6l5 5V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7z", Bolt = "M13 2 5 14h6l-1 8 9-13h-6z", Music = "M10 4v10.3A3.5 3.5 0 1 0 12 17.5V8h6V4z";
+    public const string Plus = "M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z", Minus = "M5 11h14v2H5z", Chat = "M5 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-7l-5 4v-4H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z", Check = "M9.5 16.2 5.3 12 3.9 13.4l5.6 5.6L20.1 8.4 18.7 7z", Reset = "M12 5V1L7 6l5 5V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7z", Bolt = "M13 2 5 14h6l-1 8 9-13h-6z", Music = "M10 4v10.3A3.5 3.5 0 1 0 12 17.5V8h6V4z";
     public const string Phones = "M12 3a9 9 0 0 0-9 9v6a3 3 0 0 0 3 3h3v-8H5v-1a7 7 0 0 1 14 0v1h-4v8h3a3 3 0 0 0 3-3v-6a9 9 0 0 0-9-9z", Mouse = "M11 2.1A6 6 0 0 0 6 8v1h5zM13 2.1V9h5V8a6 6 0 0 0-5-5.9zM6 11v5a6 6 0 0 0 12 0v-5z", Laptop = "M5 5h14v10H5zM2 17h20v2H2z";
     public const string Phone = "M7 2h10a1.5 1.5 0 0 1 1.5 1.5v17A1.5 1.5 0 0 1 17 22H7a1.5 1.5 0 0 1-1.5-1.5v-17A1.5 1.5 0 0 1 7 2zM7.5 5v12.5h9V5z", Keys = "M3 6h18a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1z", Pad = "M7 6h10a6 6 0 0 1 5.6 8.2l-1 2.6a2.6 2.6 0 0 1-4.4.8L15.5 15h-7l-1.7 2.6a2.6 2.6 0 0 1-4.4-.8l-1-2.6A6 6 0 0 1 7 6z", Dot = "M12 7a5 5 0 1 1 0 10 5 5 0 0 1 0-10z";
     public const string Picture = "M4 4h16a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM5 17h14l-4.5-6-3.5 4.5-2.5-3z", Grid = "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z", Drop = "M12 2.5s7 7.6 7 12a7 7 0 0 1-14 0c0-4.4 7-12 7-12z", Gear = "M10.3 2h3.4l.5 2.6 1.6.9 2.5-.9 1.7 3-2 1.7v1.8l2 1.7-1.7 3-2.5-.9-1.6.9-.5 2.6h-3.4l-.5-2.6-1.6-.9-2.5.9-1.7-3 2-1.7V9.3L4 7.6l1.7-3 2.5.9 1.6-.9zM12 7a3.2 3.2 0 1 0 0 6.4A3.2 3.2 0 0 0 12 7z";

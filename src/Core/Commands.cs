@@ -16,7 +16,7 @@ static class Commands
 
     public static readonly CommandDef[] All =
     {
-        D("edit", "Редагувати стіл", "Edit desktop", "Перетягування й розмір віджетів · Ctrl+Alt+E", "Move and resize widgets · Ctrl+Alt+E", Ico.Pen, "edit move resize layout редагувати перемістити розмір сітка",
+        D("edit", "Редагувати стіл", "Edit desktop", "Перетягування й розмір віджетів", "Move and resize widgets", Ico.Pen, "edit move resize layout редагувати перемістити розмір сітка",
             onUa: "Завершити редагування", onEn: "Finish editing", shUa: "Редагувати", shEn: "Edit", onShUa: "Готово", onShEn: "Done"),
         D("clean", "Сховати віджети", "Hide widgets", "Чистий стіл: розкладка лишається", "Clean desktop: the layout stays", Ico.Eye, "clean hide show widgets чистий сховати показати віджети", keep: true,
             onUa: "Показати віджети", onEn: "Show widgets", shUa: "Сховати", shEn: "Hide", onShUa: "Показати", onShEn: "Show"),
@@ -28,6 +28,7 @@ static class Commands
             onUa: "Увімкнути автоперемикання", onEn: "Resume auto switching"),
         D("quickpanel", "Центр керування", "Control Center", "Набори, медіа, звук і швидкі дії", "Sets, media, sound and quick actions", Ico.Sliders, "quick panel control center швидкі центр керування", keep: true),
         D("palette", "Пошук", "Search", "Програми, проєкти, файли, відкриті вікна й калькулятор", "Apps, projects, files, open windows and a calculator", Ico.Search, "palette search command палітра пошук"),
+        D("aichat", "Чат із ШІ", "AI chat", "Маленьке вікно з першим ШІ зі списку", "A small window with the first AI of the list", Ico.Chat, "ai chat chatgpt claude gemini ші чат бот"),
         D("panel", "Налаштування", "Settings", "Усі параметри Yamato", "All Yamato settings", Ico.Gear, "settings config options налаштування параметри"),
         D("auto", "Запускати разом із системою", "Start with the system", "Автозапуск після входу", "Start after sign-in", Ico.Bolt, "autostart startup boot автозапуск старт", keep: true, ext: false),
         D("quit", "Вимкнути Yamato", "Quit Yamato", "Завершити роботу програми", "Exit Yamato Desktop", Ico.Close, "quit exit close вихід закрити вимкнути"),
@@ -37,7 +38,7 @@ static class Commands
     public static readonly string[] QuickPanel = { "edit", "clean", "next", "pausebg" };
     public static readonly string[] PaletteQuick = { "edit", "clean", "next", "quickpanel" };
     /// <summary>the tray menu (Windows); "-" is a separator</summary>
-    public static readonly string[] Tray = { "quickpanel", "palette", "-", "panel", "next", "edit", "clean", "auto", "-", "quit" };
+    public static readonly string[] Tray = { "quickpanel", "palette", "aichat", "-", "panel", "next", "edit", "clean", "auto", "-", "quit" };
     /// <summary>asked by the program itself, not offered anywhere (a full-screen program came or left)</summary>
     static readonly string[] Internal = { "full", "ctrl" };
 
