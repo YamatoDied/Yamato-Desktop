@@ -1,2 +1,2 @@
-8ecb26695feae7471bceb0aae21fde517cf912156043c3ceaf26bd694181db96  YamatoCore.exe
-ab70395cbb54ddbcf44a07812eaa5602774c3593100cf8c454f78db76e59e190  YamatoDesktop-2.3-Setup.exe
+21c909c99a510fa5c799c74cc965839de004ff5289a4dfa2e108d1fefd26e322  YamatoCore.exe
+0eea174d44f6eb8af87c4dcbdfcba0ccf42359bb1cab1a2b93c66c9a47bc1c16  YamatoDesktop-2.4-Setup.exe

@@ -13,17 +13,30 @@
 [![Runtime](https://img.shields.io/badge/.NET%2010-OpenGL%203.3%20%2B%20DXGI-8B5CF6.svg?style=for-the-badge)](YamatoCore.csproj)
 [![License](https://img.shields.io/badge/license-GPL--3.0-2ea44f.svg?style=for-the-badge)](LICENSE)
 
-[**Release Notes (2.3)**](docs/RELEASE-2.4.md) • [Folder Layout](#folder-layout) • [Features](#features) • [Performance](#performance) • [Build & Install](#build-from-source) • [Українською](README.uk.md)
+[**Release Notes (2.4)**](docs/RELEASE-2.4.md) • [Folder Layout](#folder-layout) • [Features](#features) • [Performance](#performance) • [Build & Install](#build-from-source) • [Українською](README.uk.md)
 
 </div>
 
 ---
 
-## What Yamato Desktop 2.3 Is
+<div align="center">
+
+| Any YouTube video as the wallpaper | A search for everything |
+|---|---|
+| ![Yamato Desktop with a YouTube video behind the clock and the PC monitor](docs/images-2.4/youtube.jpg) | ![The search with programs and open windows](docs/images-2.4/search.jpg) |
+| ![Preset with a torii at sunset, a dial and a calendar](docs/images-2.4/kyoto.jpg) | ![Preset with a black hole and the big PC monitor](docs/images-2.4/monitor.jpg) |
+
+<sub>Video in the first picture: Big Buck Bunny, © Blender Foundation, CC BY 3.0. Names and numbers in the others are made up.</sub>
+
+</div>
+
+---
+
+## What Yamato Desktop 2.4 Is
 
 Yamato Desktop renders live GPU wallpapers and interactive desktop widgets **behind your Windows desktop icons** (`Progman` / `WorkerW` via `OpenGL 3.3` + `DXGI` / DirectComposition), alongside an independent **Command Center** (`Quick Panel` and `Command Palette`).
 
-Open **Presets** in the sidebar, preview a card, browse with ← → and select Apply preset. Return to an earlier layout through My desktops. [Presets and clocks](docs/RELEASE-2.4.md) · [Power saver and automation](docs/RELEASE-2.2.md) · [Validation](docs/validation-2.3/README.md).
+Open **Presets** in the sidebar, preview a card, browse with ← → and select Apply preset. Return to an earlier layout through My desktops. [Presets and clocks](docs/RELEASE-2.3.md) · [Power saver and automation](docs/RELEASE-2.2.md) · [Validation](docs/validation-2.3/README.md).
 
 Version **2.1** introduced the **Yamato Horizon** composition (a large clock anchored bottom-left, a structural widget rail top-right), a reworked Quick Panel and Command Palette, and real previews of your own photos and videos in Settings.
 
