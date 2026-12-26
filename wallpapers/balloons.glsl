@@ -17,13 +17,14 @@ void main(){
         vec3 rock=mix(vec3(.86,.58,.58),vec3(.3,.2,.32),f*.33);
         rock+=vec3(.26,.13,.06)*ydHalo(vec2(p.x+.42,0.),.5)*(1.-.2*f)-.06*vn(vec2(p.x*30.,p.y*60.));
         c=mix(c,rock,cover(d,1.4*pxl()));
-        float mist=fbm3(vec2(p.x*2.6+.016*t*(1.+f),p.y*9.+f*4.));
+        float mist=fbm3(vec2(p.x*2.6+.034*t*(1.+f),p.y*9.+f*4.));
         c=mix(c,vec3(1.03,.75,.69),sat(exp(-max(p.y-e+.09,0.)*13.)*mist*(.95-.17*f))*step(d,.12));
     }
+    for(int i=0;i<5;i++){ float f=float(i); vec2 o=vec2(mod(.028*t+f*.026+.4,2.3)-1.15,.05+.013*f*(f-2.)+.012*sin(.5*t+f)); c=mix(c,vec3(.36,.24,.36),.8*ydBird((p-o)*72.,sin(4.7*t+f*1.8))); }
     for(int i=0;i<8;i++){
         float f=float(i); vec4 h=hs4(vec2(f,41.)); float b=.024+.013*f*f*.17+.012*h.x;
-        float lap=fract(h.y+t*.00115*(.6+h.z)+f*.137);
-        vec2 o=vec2((fract(f*.618+.19)-.5)*1.62+.02*sin(t*.11+f*2.),mix(-.3,.62,lap)+.008*sin(t*.23+f)), q=(p-o)/b;
+        float lap=fract(h.y+t*.0034*(.6+h.z)+f*.137);
+        vec2 o=vec2((fract(f*.618+.19)-.5)*1.62+.035*sin(t*.17+f*2.),mix(-.3,.62,lap)+.008*sin(t*.23+f)), q=(p-o)/b;
         if(abs(q.x)>1.3||q.y>1.3||q.y<-2.3) continue;
         float px=1.5*pxl()/b, cut=q.y>-.35?length(q)-1.:max(abs(q.x)-mix(.937,.26,sat((-.35-q.y)/.95)),-1.3-q.y);
         float nx=clamp(q.x/max(q.y>-.35?sqrt(max(1.-q.y*q.y,.02)):mix(.937,.26,sat((-.35-q.y)/.95)),.05),-1.,1.), gore=asin(nx)*2.55+.5;

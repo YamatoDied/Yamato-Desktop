@@ -10,8 +10,8 @@ sealed partial class Panel
     readonly App app; readonly Desk desk; Config C => page == "onboard" && draft != null ? draft : app.C; public View View; string page = "home"; public const int PW = 940, PH = 640; float scroll, scrollTo, maxScroll; Ui ui; Canvas c;
     readonly Dictionary<string, Target> thumbs = new(); string text = ""; int caret; double blink;
     public Panel(App a, Desk d) { app = a; desk = d; }
-    public bool PreviewOnly => page == "wall" && livePreview && !thumbWant && MathF.Abs(scroll - scrollTo) <= .5f;
-    public bool Moving => (page == "onboard" && onbStep == 1 && thumbWant) || (page == "onboard" && onbStep == 2 && Array.Exists(onbWalls, k => !thumbs.ContainsKey(k))) || (page != "onboard" && (MathF.Abs(scroll - scrollTo) > .5f || page == "wall" && (thumbWant || livePreview) || (page is "prof" or "home" or "presets" or "clock") && thumbWant));
+    public bool PreviewOnly => !mini && page == "wall" && livePreview && !thumbWant && MathF.Abs(scroll - scrollTo) <= .5f;
+    public bool Moving => !mini && ((page == "onboard" && onbStep == 1 && thumbWant) || (page == "onboard" && onbStep == 2 && Array.Exists(onbWalls, k => !thumbs.ContainsKey(k))) || (page != "onboard" && (MathF.Abs(scroll - scrollTo) > .5f || page == "wall" && (thumbWant || livePreview) || (page is "prof" or "home" or "presets" or "clock") && thumbWant)));
     string sel = ""; bool sure, resetSure, quitSure, thumbWant;
     readonly List<string> wallFiles = new();
     volatile List<GeoCity> wxCities = new(); volatile bool wxSearching; string wxErr = ""; int wxReq;
@@ -24,22 +24,41 @@ sealed partial class Panel
     {
         if (p == "onboard") StartOnboarding(false);
         else if (p != null) { Go(p); widgetTarget = target; }
+        if (View != null && mini) Close();   // the settings are asked for while only their small bar is open
         if (View != null) { app.P.Front(View); return; }
-        View m = app.Views[0]; float k = ScaleOn(m);
-        View = new View { Id = "panel", W = (int)(PW * k), H = (int)(PH * k), Scale = k, Hz = m.Hz }; View.X = m.X + (m.W - View.W) / 2; View.Y = m.Y + (m.H - View.H) / 2;
+        View m = app.Views[0]; float k = ScaleOn(m); int w = mini ? MW : PW, h = mini ? MH : PH;
+        View = new View { Id = "panel", W = (int)(w * k), H = (int)(h * k), Scale = k, Hz = m.Hz }; View.X = m.X + (m.W - View.W) / 2; View.Y = mini ? m.WY + (int)(10 * k) : m.Y + (m.H - View.H) / 2;
         string title = page == "onboard" ? T("Ласкаво просимо до Yamato", "Welcome to Yamato") : T("Налаштування Yamato", "Yamato settings");
         app.P.OpenPanel(View, title); if (View.Dc == 0) { View = null; return; } app.Animate(1); app.Changed(); desk.Prof.Watch = page == "prof";
     }
     static float ScaleOn(View m) => MathF.Min(m.Scale * Desk.UiZoom, MathF.Min(m.W / (PW + 40f), m.H / (PH + 80f)));
+    /// <summary>a look at the desktop without closing the settings: the window becomes a small bar at the top and comes back on the same page, at the same place</summary>
+    const int MW = 404, MH = 58; bool mini; int miniNext;   // miniNext: 1 = the bar is wanted, 2 = the settings. The window changes in the next Tick, not inside a click in it
+    internal bool Small { get => mini; set => mini = value; }   // set: tests
+    internal int SmallNext => miniNext;
+    internal void Shrink(bool on) => miniNext = on ? 1 : 2;
+    void SwapMini()
+    {
+        if (miniNext == 0) return; bool to = miniNext == 1; miniNext = 0; if (View == null || to == mini) return;
+        float at = scrollTo; Place target = widgetTarget; Close(); mini = to; Show(); scroll = scrollTo = at; widgetTarget = target; if (View == null) mini = false;
+    }
+    void DrawMini()
+    {
+        c.Rect(0, 0, MW, MH, Theme.RadiusPanel, Theme.BgBase); c.Line(0, 0, MW, MH, Theme.RadiusPanel, 1, Theme.BorderHairline);
+        c.Grad(13, 13, 32, 32, 10, Theme.AccentCyan, Theme.AccentViolet, 42); c.Icon("M2 5h5l5 7 5-7h5l-8 11v5h-4v-5z", 17.5f, 17, 23, 0xFF0B1728);
+        Theme.Button(c, ui, "miniback", 58, 11, 206, 36, T("До налаштувань", "Back to settings"), () => Shrink(false), Ico.Up, primary: true);
+        Theme.Button(c, ui, "minidone", 272, 11, 120, 36, T("Готово", "Done"), Close, Ico.Check);
+        FocusRing();
+    }
     /// <summary>every second: the user chose another size of the windows, so this one opens again in it (not while the slider is held)</summary>
     public void FitWindow()
     {
         if (View == null || numId != "" || View.Ui != null && View.Ui.Down != "" || app.Views.Count == 0 || MathF.Abs(View.Scale - ScaleOn(app.Views[0])) < .005f) return;
-        string p = page; float at = scrollTo; Close(); Show(p); scroll = scrollTo = at;
+        string p = page; float at = scrollTo; bool small = mini; Close(); mini = small; Show(small ? null : p); scroll = scrollTo = at;
     }
     public void Close()
     {
-        EndNum(false); DiscardDraft();
+        EndNum(false); DiscardDraft(); mini = false; miniNext = 0;
         if (View == null) return; desk.Prof.Watch = false; app.P.Current(View); foreach (Target t in thumbs.Values) t.Free(); thumbs.Clear(); preview.Free(); FreeOwnThumbs(); View.Free(); app.P.Close(View); View = null; app.P.Current(app.Views[0]);
         var used = new HashSet<string>(); foreach (View v in app.Views) used.Add(app.SceneOf(v)); Scenes.Keep(used); app.Changed();
     }
@@ -54,12 +73,12 @@ sealed partial class Panel
     void Go(string p)
     {
         if (page == "onboard" && p != page) DiscardDraft();
-        clearSure = false; clearResult = ""; focusId = ""; numId = "";
+        clearSure = false; clearResult = ""; focusId = ""; numId = ""; miniNext = 0;
         widgetTarget = null; presetId = ""; presetScroll = 0; clockNotice = "";
         widSel = p.StartsWith("wid:") ? p.Substring(4) : ""; if (widSel != "") p = "wid";
-        if (p == "dock") p = "ctrl";
+        if (p == "dock") p = "ctrl"; bool eyes = p == "wall:eyes"; if (eyes) p = "wall";
         page = p; scroll = scrollTo = 0; scrolledToHit = false; text = p == "note" ? C.Note : ""; caret = text.Length; sel = ""; sure = false; resetSure = false; quitSure = false; searchText = ""; searchCaret = 0; searchSel = 0; searchFocus = false; wxCities = new(); wxErr = ""; wxSearching = false; diagSaved = ""; desk.Prof.Watch = p == "prof" && View != null; app.Animate(); if (View != null) View.Dirty = true;
-        if (p == "wall") { wallAdjust = false; wallFiles.Clear(); wallFiles.AddRange(Scenes.UserWallpapers(Scenes.WallpapersDir(app.P.DataDir))); }
+        if (p == "wall") { wallAdjust = false; eyesTab = eyes || Scenes.Find(C.Scene).Follow; wallFiles.Clear(); wallFiles.AddRange(Scenes.UserWallpapers(Scenes.WallpapersDir(app.P.DataDir))); }
         if (p == "prof") desk.Shell.Tasks?.Ask("wins");
     }
 
@@ -90,10 +109,10 @@ sealed partial class Panel
     Action endAdjustment;
     Action BeginAdjustment(string id)
     {
-        if (id is "" or "pundo" or "psave" or "close" or "text" or "psearch") return null;
+        if (id is "" or "pundo" or "psave" or "close" or "peek" or "text" or "psearch") return null;
         return page switch
         {
-            "wid" => desk.BeginAdjustment("Налаштування віджетів", "Widget settings"),
+            "wid" or "widlook" => desk.BeginAdjustment("Налаштування віджетів", "Widget settings"),
             "wall" => desk.BeginAdjustment("Шпалери", "Wallpaper"),
             "clock" => desk.BeginAdjustment("Годинник", "Clock"),
             "look" or "viz" => desk.BeginAdjustment("Вигляд", "Appearance"),
@@ -120,9 +139,10 @@ sealed partial class Panel
                 u.Release(x, y);
                 endAdjustment?.Invoke(); endAdjustment = null;
                 break;
-            case Ev.Wheel: scrollTo = Math.Clamp(scrollTo - n * 90, 0, maxScroll); break;
+            case Ev.Wheel: if (mini) break; scrollTo = Math.Clamp(scrollTo - n * 90, 0, maxScroll); break;
             case Ev.Leave: u.Leave(); break;
             case Ev.Key:
+                if (mini) { if (n == 6) Shrink(false); else if (n is 11 or 12) FocusNext(u, n == 11 ? 1 : -1); break; }
                 if (numId != "")
                 {
                     if (n is 7 or 8 && int.TryParse(num, out int was)) { num = ((int)Math.Clamp(was + (n == 7 ? 1 : -1), numFor.lo, numFor.hi)).ToString(); numAll = false; }
@@ -164,7 +184,7 @@ sealed partial class Panel
                 if (n == 1) caret = Math.Max(0, caret - 1); if (n == 2) caret = Math.Min(text.Length, caret + 1); if (n == 3) caret = 0; if (n == 4) caret = text.Length;
                 if (n == 5 && caret < text.Length) { text = text.Remove(caret, 1); Typed(); } break;
             case Ev.Char:
-                if (n == 9) break;
+                if (n == 9 || mini && focusId == "") break;
                 if (numId != "")
                 {
                     string add = n == 22 ? new string(Array.FindAll((app.P.Clipboard() ?? "").ToCharArray(), char.IsAsciiDigit)) : n is >= '0' and <= '9' ? ((char)n).ToString() : "";
@@ -218,6 +238,7 @@ sealed partial class Panel
 
     void DrawSettings()
     {
+        if (mini) { DrawMini(); return; }
         if (page == "onboard") { c.Rect(0, 0, PW, PH, 14, Theme.BgBase); DrawOnboarding(); FocusRing(); return; }
         float k = C.ReducedMotion ? 1 : MathF.Min(1, View.Dt * 16); scroll += (scrollTo - scroll) * k; if (MathF.Abs(scroll - scrollTo) <= .5f) scroll = scrollTo;
         c.Rect(0, 0, PW, PH, Theme.RadiusPanel, Theme.BgBase); c.Line(0, 0, PW, PH, Theme.RadiusPanel, 1, Theme.BorderHairline);
@@ -249,7 +270,7 @@ sealed partial class Panel
             var m = menu[i];
             if (m.id == "look") { y += 10; c.Rect(24, y, 168, 1, 0, Theme.BorderHairline); y += 14; }
             if (m.id == "tasks") { y += 6; c.Text(T("МОЇ ЗАПИСИ", "MY NOTES"), 24, y + 16, Theme.TypeMicro.Size, Theme.InkMuted, Theme.TypeMicro.Weight, 0, 170, Theme.TypeMicro.TrackPx); y += 26; }
-            string id = m.id; bool on = (id == page || id == "look" && page == "viz") && searchText.Trim() == "";
+            string id = m.id; bool on = (id == page || id == "look" && page == "viz" || id == "wid" && page == "widlook") && searchText.Trim() == "";
             float h = ui.Button(c, "p" + id, 14, y, 188, 36, () => { searchText = ""; searchCaret = 0; searchFocus = false; Go(id); });
             c.Rect(14, y, 188, 36, Theme.RadiusCard, on ? Theme.AccentCyanSoft : Col.A(Theme.BgSurfaceHover, h));
             if (on) c.Rect(14, y + 8, 3, 20, 1.5f, Theme.AccentCyan);
@@ -273,6 +294,7 @@ sealed partial class Panel
             "presets" => PresetsPage(),
             "wall" => Wall(),
             "wid" => Wid(),
+            "widlook" => WidLook(),
             "clock" => ClockPage(),
             "look" => Look(),
             "prof" => ProfPage(),
@@ -291,9 +313,10 @@ sealed partial class Panel
         if (footer > 0) desk.ChangeBar(c, ui, 216 + (PW - 216) / 2f, PH - 12, PW - 216 - 48, true);
 
         // Top Content Header (title + inline search + Close); what is rarely needed waits under "More" in its own section
-        string title = searchText.Trim() != "" ? T("Пошук", "Search") : page switch { "clock" => T("Годинник", "Clock"), "viz" => T("Звук і спектр", "Sound & visuals"), _ => Array.Find(menu, m => m.id == page).n ?? "Yamato" };
+        string title = searchText.Trim() != "" ? T("Пошук", "Search") : page switch { "clock" => T("Годинник", "Clock"), "viz" => T("Звук і спектр", "Sound & visuals"), "widlook" => T("Віджети", "Widgets"), _ => Array.Find(menu, m => m.id == page).n ?? "Yamato" };
         c.Text(title, 244, 44, Theme.TypeTitleLg.Size, Theme.InkPrimary, Theme.TypeTitleLg.Weight, 0, 228);
-        DrawSearchBox(PW - 444, 16, 380, 34);
+        DrawSearchBox(PW - 444, 16, 222, 34);
+        Theme.Button(c, ui, "peek", PW - 214, 16, 154, 34, T("Перегляд столу", "View desktop"), () => Shrink(true), Ico.Eye);   // look at the desktop before the settings are closed
 
         float q = ui.Button(c, "close", PW - 52, 16, 34, 34, Close); c.Dot(PW - 35, 33, 17, Col.Mix(Theme.BgSurfaceSubtle, Theme.BgSurfaceHover, q)); c.Icon(Ico.Close, PW - 44, 24, 18, Theme.InkPrimary);
         FocusRing();
@@ -346,21 +369,23 @@ sealed partial class Panel
         new("wall", "sp", "Живі шпалери: сцена, швидкість, яскравість", "Live wallpapers: scene, speed, brightness", "Шпалери · сцена", "Wallpapers · scene", "wallpaper scene шпалери фон відео швидкість яскравість насиченість", true, "Scene,Own,Fit"),
         new("wall", "rotate", "Улюблені та ротація сцен", "Favourites and rotation", "Шпалери", "Wallpapers", "rotate playlist favourites favorites список улюблені зміна автоматична шпалери", false, "RotateMinutes"),
         new("wall", "dim", "Затемнення фону", "Wallpaper dim", "Шпалери", "Wallpapers", "dim brightness contrast затемнення яскравість", false, "Dim"),
+        new("wall:eyes", "eyetap", "Очі: як зіниця реагує на клік", "Eyes: how the pupil answers a click", "Шпалери · очі", "Wallpapers · eyes", "eye eyes pupil click tap naruto anime sharingan око очі зіниця клік натискання аніме наруто шарінган", false, "EyeTap"),
         new("wid", "clean", "Чистий стіл (сховати віджети)", "Clean desktop (hide widgets)", "Віджети", "Widgets", "clean hide widgets чистий стіл сховати віджети", false, "CleanDesktop"),
         new("wid", "allscr", "Віджети на одному чи обох екранах", "Widgets on one or both screens", "Віджети · екрани", "Widgets · screens", "screen monitor both second copy екран монітор обидва другий копія", false),
         new("wid", "wswap", "Поміняти екрани місцями", "Swap the screens", "Віджети · екрани", "Widgets · screens", "swap screen monitor екран монітор поміняти свап", false),
         new("wid", "wedit", "Режим редагування столу", "Edit desktop mode", "Віджети · сітка", "Widgets · grid", "edit mode move resize редагувати перетягування", false),
         new("wid:wx", "wxip", "Місто погоди, °F та IP-геолокація", "Weather city, °F & IP geolocation", "Віджети · погода", "Widgets · weather", "weather city location ip geo fahrenheit погода місто геолокація фаренгейт", false, "WCity,IpGeoConsent,WF"),
         new("wid:pc", "pcdet", "Віджет «Комп’ютер»: детальність і що показувати", "Computer widget: detail and what to show", "Віджети · комп’ютер", "Widgets · computer", "pc cpu gpu ram vram disk net cores процесор відеокарта пам'ять ядра мережа диск", false, "PcDetail,PcShowCores,PcShowVram,PcShowDiskIo,PcShowNet,PcShowProcs"),
-        new("look", "pal", "Кольори й акценти віджетів", "Widget colours & accents", "Вигляд", "Appearance", "palette color two mono style theme graphite кольори палітра акцент стиль тема вигляд", false, "Palette,C1,C2"),
-        new("look", "zoom", "Розмір віджетів", "Widget size", "Вигляд", "Appearance", "zoom size scale масштаб розмір віджетів текст більше", false, "Zoom"),
-        new("look", "uizoom", "Розмір вікон, меню й кнопок", "Size of windows, menus and buttons", "Вигляд", "Appearance", "zoom size scale text buttons bigger масштаб розмір текст кнопки більше вікно меню", false, "UiZoom"),
+        new("widlook", "style", "Стиль віджетів: Графіт, Скло чи Код", "Style of the widgets: Graphite, Glass or Code", "Віджети · вигляд", "Widgets · look", "style glass liquid iphone ios transparent code terminal mono ascii hacker graphite look стиль скло скляний прозорий айфон код термінал моноширинний хакер графіт вигляд", false, "Style"),
+        new("widlook", "pal", "Кольори й акценти віджетів", "Widget colours & accents", "Віджети · вигляд", "Widgets · look", "palette color two mono style theme graphite кольори палітра акцент стиль тема вигляд", false, "Palette,C1,C2"),
+        new("widlook", "zoom", "Розмір віджетів", "Widget size", "Віджети · вигляд", "Widgets · look", "zoom size scale масштаб розмір віджетів текст більше", false, "Zoom"),
+        new("look", "uizoom", "Розмір вікон і меню", "Size of windows and menus", "Вигляд", "Appearance", "zoom size scale text buttons bigger масштаб розмір текст кнопки більше вікно меню", false, "UiZoom"),
         new("wid", "hover", "Підсвітка й кнопки віджетів під мишкою", "Highlight and buttons of widgets under the mouse", "Віджети", "Widgets", "hover highlight toolbar ctrl підсвітка наведення кнопки мишка вимкнути", false, "HoverMode"),
         new("wid:ai", "ailist", "Ліміти ШІ: ChatGPT, Claude, Gemini та інші", "AI limits: ChatGPT, Claude, Gemini and others", "Віджети · ШІ", "Widgets · AI", "ai chatgpt claude gemini copilot grok limit quota chat ші ліміт чат", false, "Ais"),
         new("wall", "tvol", "YouTube: гучність і субтитри", "YouTube: volume and captions", "Шпалери", "Wallpapers", "youtube volume sound mute captions subtitles ютуб звук гучність субтитри", false, "TubeVol,TubeCc"),
         new("ctrl", "edhk", "Гаряча клавіша редагування столу", "Edit desktop hotkey", "Керування і панелі", "Controls & panels", "edit hotkey редагувати комбінація клавіша налаштування віджетів", false, "EditHotkey"),
-        new("look", "glow", "Кольорове світіння скла", "Coloured glass glow", "Вигляд · додатково", "Appearance · more", "glow світіння скло", true, "Glow"),
-        new("look", "titles", "Назви під віджетами", "Titles under widgets", "Вигляд · додатково", "Appearance · more", "titles назви підписи", true, "Titles"),
+        new("widlook", "glow", "Кольорове світіння карток", "Coloured glow of the cards", "Віджети · вигляд", "Widgets · look", "glow світіння скло графіт", false, "Glow"),
+        new("widlook", "titles", "Назви під віджетами", "Titles under widgets", "Віджети · вигляд", "Widgets · look", "titles назви підписи", false, "Titles"),
         new("clock", "h12", "Годинник: вигляд, 12/24 год і секунди", "Clock look, 12/24h & seconds", "Годинник", "Clock", "clock годинник 12 24 seconds секунди вигляд часу", false, "ClockLook,H12,Sec"),
         new("viz", "viz", "Спектр звуку й реакція шпалер", "Audio spectrum & music reaction", "Вигляд · звук", "Appearance · sound", "spectrum equalizer bars sound music спектр візуалізація звук музика", false, "VizStyle,WallMusic"),
         new("viz", "vizn", "Спектр: де, кольори, висота, смужки, чутливість", "Spectrum: where, colours, height, bars, gain", "Вигляд · звук · додатково", "Appearance · sound · more", "fft gain sensitivity opacity bars height position смужки чутливість прозорість висота", true, "VizPos,VizCol,VizMirror,VizH,VizCount,VizGain,VizAlpha"),
@@ -373,6 +398,7 @@ sealed partial class Panel
         new("sys", "lang", "Мова інтерфейсу (Українська / English)", "Interface language", "Система · мова", "System · language", "language uk en мова українська english", false, "En"),
         new("sys", "auto", "Запускати разом із системою", "Start with the system", "Система · запуск", "System · startup", "autostart автозапуск windows boot старт", false),
         new("look", "uitheme", "Тема панелі", "Settings theme", "Вигляд", "Appearance", "світла темна тема акцент light dark accent", false, "LightPanel,AutoAccent"),
+        new("look", "uiskin", "Стиль вікон і меню: звичайний, скляні меню чи Код", "Style of windows and menus: usual, glass menus or Code", "Вигляд", "Appearance", "style glass code terminal mono menu window search interface стиль скло код термінал меню вікна пошук інтерфейс", false, "Skin"),
         new("power", "mode", "Якість, баланс та економія", "Quality, balance and eco", "Продуктивність", "Performance", "power mode режим якість баланс еко пам’ять cpu", false),
         new("rules", "rules", "Автоматизація наборів", "Workspace automation", "Автоматизація", "Automation", "rules schedule time автоматизація профілі час розклад умови", false),
         new("saver", "saveFps", "Економія одним натисканням", "One-click power saver", "Економія", "Power saver", "battery laptop energy silent asus tuf g-helper nvidia eco intel rtss fps gpu ноутбук ігри енергозбереження відеокарта тихий", false, "SaverFps,SaverLite,SaverWindows,SaverSilent,SaverGpu,GameLimit"),
@@ -391,8 +417,8 @@ sealed partial class Panel
         new("note", "note", "Нотатка робочого столу", "Desktop note", "Мої записи", "My notes", "note нотатка текст", false, "Note"),
     };
     /// <summary>Config fields that are state, not settings (the L1 registry test skips them)</summary>
-    internal static readonly string[] NotSettings = { "Style", "Onboarded", "ConfigRecoveredFromBackup", "ReadFailedWithoutBackup", "TipDrag", "ProfCur", "ProfBack", "WLat", "WLon" };
-    internal static readonly string[] Pages = { "home", "presets", "wall", "power", "saver", "rules", "wid", "look", "clock", "viz", "prof", "ctrl", "sys", "tasks", "rem", "note" };
+    internal static readonly string[] NotSettings = { "Onboarded", "ConfigRecoveredFromBackup", "ReadFailedWithoutBackup", "TipDrag", "ProfCur", "ProfBack", "WLat", "WLon" };
+    internal static readonly string[] Pages = { "home", "presets", "wall", "power", "saver", "rules", "wid", "widlook", "look", "clock", "viz", "prof", "ctrl", "sys", "tasks", "rem", "note" };
 
     public List<SearchHit> SearchSettings(string raw)
     {
@@ -426,7 +452,7 @@ sealed partial class Panel
         searchText = ""; searchCaret = 0; searchSel = 0; searchFocus = false;
         highlightKey = h.Key; highlightUntil = app.Now + 3.5; scrolledToHit = false;
         Go(h.Page);
-        if (page == "wall") wallAdjust = true;
+        if (page == "wall") wallAdjust = h.Key != "eyetap";
         if (page == "presets")
         {
             presetFilter = 0;
@@ -507,7 +533,7 @@ sealed partial class Panel
     {
         var tabs = new (string id, string label)[]
         {
-            ("look", T("Кольори й розмір", "Colours & size")),
+            ("look", T("Вікна й меню", "Windows & menus")),
             ("viz", T("Звук і спектр", "Sound & visuals")),
         };
         float x = X0;
@@ -524,21 +550,17 @@ sealed partial class Panel
     {
         float y = 70 - scroll; AppearanceTabs(ref y);
         Pick("uitheme", T("Тема панелі", "Settings theme"), new (string, bool, Action)[] {
-            (T("Графіт", "Graphite"), !C.LightPanel, () => { C.LightPanel = false; app.Save(); }),
+            (T("Темна", "Dark"), !C.LightPanel, () => { C.LightPanel = false; app.Save(); }),
             (T("Світла", "Light"), C.LightPanel, () => { C.LightPanel = true; app.Save(); }) }, ref y);
+        void Skin(int s) { C.Skin = s; app.Save(); View.Dirty = true; }
+        Pick("uiskin", T("Стиль вікон і меню", "Style of windows and menus"), new (string, bool, Action)[] {
+            (T("Звичайний", "Usual"), C.Skin == 0, () => Skin(0)), (T("Скляні меню", "Glass menus"), C.Skin == global::Yamato.Look.Glass, () => Skin(global::Yamato.Look.Glass)), (T("Код", "Code"), C.Skin == global::Yamato.Look.Code, () => Skin(global::Yamato.Look.Code)) }, ref y);
         Switch("accent", T("Акцент із палітри столу", "Desktop accent"),
             T("Колір кнопок підлаштовується до шпалер або вибраної пари", "Tint controls using your wallpaper or colour pair"),
             C.AutoAccent, () => { C.AutoAccent = !C.AutoAccent; app.Save(); }, ref y);
-        Head(T("Кольори віджетів", "Colours of the widgets"), ref y); void P(string p) { C.Palette = p; app.Save(); }
-        Pick("pal", T("Колір береться з", "The colour comes from"), new (string, bool, Action)[] { (T("Шпалери", "Wallpaper"), C.Palette == "scene", () => P("scene")), (T("Два кольори", "Two colours"), C.Palette == "two", () => P("two")), (T("Спокійне скло", "Calm glass"), C.Palette == "mono", () => P("mono")) }, ref y);
-        float w = (WW - 7 * 10) / 8; for (int i = 0; i < pairs.Length; i++) { var q = pairs[i]; float x = X0 + i * (w + 10); bool on = C.Palette == "two" && C.C1 == q.a && C.C2 == q.b; float h = ui.Button(c, "c" + i, x, y, w, 46, () => { C.C1 = q.a; C.C2 = q.b; P("two"); }); c.Grad(x, y, w, 46, 14, q.a, q.b, 30); if (on || h > 0) c.Line(x - 3, y - 3, w + 6, 52, 17, 2, Col.A(Col.White, on ? 1 : h * .6f)); }
-        y += 60;
-        Head(T("Розмір", "Size"), ref y);
-        Num("zoom", T("Усі віджети", "All widgets"), C.Zoom, Config.ZoomMin, Config.ZoomMax, "%", v => { if ((int)v != C.Zoom) { C.Zoom = (int)v; desk.Arrange(); } }, ref y, 5);
-        Num("uizoom", T("Вікна, меню й кнопки", "Windows, menus, buttons"), C.UiZoom, Config.UiMin, Config.UiMax, "%", v => { if ((int)v != C.UiZoom) { C.UiZoom = (int)v; desk.Arrange(); } }, ref y, 5);
-        c.Text(T("Окремий віджет: потягни його за кут або відкрий його налаштування.", "One widget: pull its corner or open its settings."), X0 + 4, y + 10, 12.5f, Theme.InkSecondary, 1, 0, WW - 8); y += 28;
-        if (More("look", ref y)) Switch("glow", T("Кольорове світіння скла", "Coloured glass glow"), T("м’який відблиск кольорів шпалер на краях віджетів", "a soft glow of the wallpaper colours on the widget edges"), C.Glow, () => { C.Glow = !C.Glow; app.Save(); }, ref y);
-        if (more.Contains("look")) Switch("titles", T("Назви під віджетами", "Names under the widgets"), T("як на екрані телефона", "like on the home screen of a phone"), C.Titles, () => { C.Titles = !C.Titles; app.Save(); }, ref y);
+        Num("uizoom", T("Розмір вікон і меню", "Size of windows and menus"), C.UiZoom, Config.UiMin, Config.UiMax, "%", v => { if ((int)v != C.UiZoom) { C.UiZoom = (int)v; desk.Arrange(); } }, ref y, 5);
+        y += 6;
+        Theme.Row(c, ui, "towidlook", X0, y, WW, 56, T("Стиль, кольори й розмір віджетів", "Style, colours and size of the widgets"), T("скло, код чи графіт: лише віджети на столі", "glass, code or graphite: only the widgets on the desktop"), Ico.Grid, () => Go("widlook"), rightText: T("Відкрити →", "Open →")); y += 64;
         return y;
     }
     /// <summary>a small rounded button with a word (and an icon); its width</summary>

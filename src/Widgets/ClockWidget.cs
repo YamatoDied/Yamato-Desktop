@@ -7,20 +7,22 @@ namespace Yamato;
 sealed partial class Clock : Widget
 {
     public Clock() { Key = "clock"; Ua = "Годинник"; En = "Clock"; Card = false; Sizes = new[] { (2, 1), (3, 2), (4, 2), (5, 3) }; }   // every step is visibly bigger. A wider clock of the same height is not (the digits fill the height), so 3x1 and 4x1 are only read from old settings
-    public override bool Live(Config c, Data d, int s) => c.Sec || s == 0;
+    public override bool Live(Config c, Data d, int s) => c.Sec || s == 0 || c.ClockLook == 19 && !c.ReducedMotion;   // the signs of the digits change by themselves
     /// <summary>the size is worked out from the widest time of this shape ("12:34" -> "00:00"), so it does not grow and shrink with the time</summary>
     static string Wide(string s) => new string(Array.ConvertAll(s.ToCharArray(), ch => char.IsDigit(ch) ? '0' : ch));
     /* ------------------------------------------------ the designs of the big clock (Config.ClockLook; 0 = as the widget style). Only append: the number is saved ------------------------------------------------ */
-    public static readonly string[] LookUa = { "Горизонт", "Рідке скло", "Тонкий", "Стовпчиком", "Перекидний", "Неон", "Табло", "Крапки", "Збоку", "Словами", "Орбіта", "Меридіан", "Редакція", "Вокзал", "Панорама", "Вежа", "Дует", "Дихання" };
-    public static readonly string[] LookEn = { "Horizon", "Liquid glass", "Thin", "Stacked", "Flip", "Neon", "LCD", "Dots", "Side", "In words", "Orbit", "Meridian", "Editorial", "Station", "Panorama", "Tower", "Duet", "Breath" };
+    public static readonly string[] LookUa = { "Горизонт", "Рідке скло", "Тонкий", "Стовпчиком", "Перекидний", "Неон", "Табло", "Крапки", "Збоку", "Словами", "Орбіта", "Меридіан", "Редакція", "Вокзал", "Панорама", "Вежа", "Дует", "Дихання", "Термінал", "Символи" };
+    public static readonly string[] LookEn = { "Horizon", "Liquid glass", "Thin", "Stacked", "Flip", "Neon", "LCD", "Dots", "Side", "In words", "Orbit", "Meridian", "Editorial", "Station", "Panorama", "Tower", "Duet", "Breath", "Terminal", "Characters" };
     /// <summary>the order in the settings: the best looking first</summary>
-    public static readonly int[] LookOrder = { 11, 14, 10, 13, 12, 17, 15, 16, 0, 1, 2, 3, 8, 4, 5, 7, 6, 9 };
+    public static readonly int[] LookOrder = { 1, 11, 14, 19, 18, 5, 10, 13, 12, 17, 15, 16, 0, 2, 3, 8, 4, 7, 6, 9 };
     public static int Force = -1;   // the settings draw every design in a small preview
+    /// <summary>the time to draw instead of now, and the times and dates that take the most room (Desk.Ink)</summary>
+    public static DateTime? At; public static readonly DateTime[] Widest = { new(2026, 11, 30, 20, 58, 58), new(2026, 9, 30, 12, 38, 38), new(2026, 9, 28, 10, 48, 48) };
     /// <summary>the biggest size at which s fits w x h (cap height)</summary>
     static float Fit(Canvas c, string s, int weight, float w, float h, float track = 0) { float w1 = c.MeasureT(Wide(s), 100, weight, track * 100) / 100; return MathF.Min(w / MathF.Max(.01f, w1), h / MathF.Max(.3f, c.Font.Face(weight).CapH)); }
     public override void Draw(in Draw d)
     {
-        DateTime t = DateTime.Now; Config cf = d.App.C; string s = Time(cf, t); if (cf.Sec) s += t.Second.ToString(":00"); string date = DateText(cf.En, t) + (cf.H12 ? (t.Hour < 12 ? "  AM" : "  PM") : ""); Canvas c = d.C; float x = d.W / 2;
+        DateTime t = At ?? DateTime.Now; Config cf = d.App.C; string s = Time(cf, t); if (cf.Sec) s += t.Second.ToString(":00"); string date = DateText(cf.En, t) + (cf.H12 ? (t.Hour < 12 ? "  AM" : "  PM") : ""); Canvas c = d.C; float x = d.W / 2;
         int look = Force >= 0 ? Force : cf.ClockLook; if (look >= 10 && look < LookUa.Length) { Studio(d, look, t, s, date); return; }
         if (look > 0 && look < LookUa.Length) { Designs(d, look, t, s, date); return; }
         if (d.Style == 0) { Horizon(d, t, s, date); return; }   // 2.1: the default clock is the frameless Horizon anchor
@@ -118,7 +120,7 @@ sealed partial class Clock : Widget
                 float size = Fit(c, s, 3, W * .94f, H * (tall ? .6f : .7f) - ds * 1.4f, -.03f), cap = size * c.Font.Face(3).CapH, y = (H + cap + ds * 1.5f) / 2, dy = y - cap - ds * .95f;
                 Date(dy);
                 c.TextT(s, x, y + size * .03f, size, lt ? 0x14000000u : 0x22000000u, 3, 1, -size * .03f);
-                c.GlassOn(size * .09f, lt ? .1f : -.06f, lt ? 0 : .025f); c.TextT(s, x, y, size, Col.A(d.A, lt ? .03f : .05f), 3, 1, -size * .03f, 0xFFFFFFFF); c.GlassOff();
+                c.GlassOn(size * .055f, lt ? .1f : -.1f, lt ? 0 : .17f); c.TextT(s, x, y, size, Col.A(d.A, lt ? .03f : .06f), 3, 1, -size * .03f, 0xFFFFFFFF); c.GlassOff();
                 return;
             }
             case 2:   // THIN: a large light time, small spaced capitals above it

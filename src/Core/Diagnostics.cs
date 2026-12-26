@@ -62,7 +62,7 @@ static class Diagnostics
 
             sb.AppendLine();
             sb.AppendLine("[ConfigFlags]");
-            sb.AppendLine($"Style: {c.Style}, Scene: {(Array.Exists(Scenes.All, d => d.Key == c.Scene) ? c.Scene : "<custom>")}, Fps: {c.Fps}, LiteGlass: {c.LiteGlass}, ReducedMotion: {c.ReducedMotion}, Eco: {c.Eco}");
+            sb.AppendLine($"Style: {c.Style}, Skin: {c.Skin}, Scene: {(Array.Exists(Scenes.All, d => d.Key == c.Scene) ? c.Scene : "<custom>")}, Fps: {c.Fps}, LiteGlass: {c.LiteGlass}, ReducedMotion: {c.ReducedMotion}, Eco: {c.Eco}");
             sb.AppendLine($"Shell: WinKeyOptIn={c.WinKeyOptIn}, AltSpaceOptIn={c.AltSpaceOptIn}, CornerTrigger={c.CornerTrigger}, PaletteConfigured={c.PaletteHotkey.Length > 0}");
             sb.AppendLine($"Privacy: IpGeoConsent={c.IpGeoConsent}, Onboarded={c.Onboarded}");
             var wkeys = new List<string>(c.Places.Count);

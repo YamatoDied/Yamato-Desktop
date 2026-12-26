@@ -12,18 +12,19 @@ static unsafe partial class Test
     static void Save(string f, int w, int h) { byte[] px = new byte[w * h * 4]; fixed (byte* q = px) GL.ReadPixels(0, 0, w, h, GL.RGBA, GL.UBYTE, q); Png.Save(f, px, w, h, true); }
 
     /// <summary>every living wallpaper, with the time the graphics card needed</summary>
-    /// <summary>only: one scene key or "" for all; day: the time of day 0..1 (.8 = 19:12); time: the scene clock in seconds</summary>
-    public static int Scenes(Platform p, string dir, string only = "", float day = .8f, float time = 40)
+    /// <summary>only: scene keys with commas, "eye*" for all that begin so or "" for all; day: the time of day 0..1 (.8 = 19:12); time: the scene clock in seconds; mx, my: the cursor, 0..1 from the left and from the bottom (only the scenes that follow it change)</summary>
+    public static int Scenes(Platform p, string dir, string only = "", float day = .8f, float time = 40, float mx = .5f, float my = .5f, float tap = 0, float turn = 0)
     {
-        Directory.CreateDirectory(dir); Log.Open(dir); if (!p.Start(true)) return 1; Console.WriteLine(GL.Str(GL.VENDOR) + " | " + GL.Str(GL.RENDERER) + " | " + GL.Str(GL.VERSION)); Yamato.Scenes.Init(); Post.Init(); int w = 1920, h = 1080, bad = 0; var t = new Target();
-        if (!Yamato.Scenes.VerifyAll(out var verifyErrs)) { bad += verifyErrs.Count; foreach (string err in verifyErrs) Console.WriteLine("VERIFY FAIL: " + err); }
+        Yamato.Scenes.Tap = tap; Yamato.Scenes.TapSum = tap * .5f; Yamato.Scenes.Turn = turn; Directory.CreateDirectory(dir); Log.Open(dir); if (!p.Start(true)) return 1; Console.WriteLine(GL.Str(GL.VENDOR) + " | " + GL.Str(GL.RENDERER) + " | " + GL.Str(GL.VERSION)); Yamato.Scenes.Init(); Post.Init(); int w = 1920, h = 1080, bad = 0; var t = new Target();
+        bool Wanted(string k) => only == "" || only.EndsWith('*') && k.StartsWith(only[..^1], StringComparison.Ordinal) || Array.IndexOf(only.Split(','), k) >= 0;
+        if (!Yamato.Scenes.VerifyAll(out var verifyErrs, Wanted)) { bad += verifyErrs.Count; foreach (string err in verifyErrs) Console.WriteLine("VERIFY FAIL: " + err); }
         foreach (string k in Yamato.Scenes.Keys) if (!Array.Exists(Yamato.Scenes.All, d => d.Key == k)) { bad++; Console.WriteLine(k + ": not in Scenes.All"); }
         foreach (var d in Yamato.Scenes.All)
             try
             {
-                if (only != "" && only != d.Key) continue;
-                Yamato.Scenes.Render(d.Key, t, w, h, time, .5f, .5f, day, Tune.Def); GL.Finish(); var sw = Stopwatch.StartNew(); for (int i = 0; i < 20; i++) Yamato.Scenes.Render(d.Key, t, w, h, time + i / 60f, .5f, .5f, day, Tune.Def); GL.Finish(); double ms = sw.Elapsed.TotalMilliseconds / 20;
-                Yamato.Scenes.Render(d.Key, t, w, h, time, .5f, .5f, day, Tune.Def);
+                if (!Wanted(d.Key)) continue;
+                Yamato.Scenes.Render(d.Key, t, w, h, time, mx, my, day, Tune.Def); GL.Finish(); var sw = Stopwatch.StartNew(); for (int i = 0; i < 20; i++) Yamato.Scenes.Render(d.Key, t, w, h, time + i / 60f, mx, my, day, Tune.Def); GL.Finish(); double ms = sw.Elapsed.TotalMilliseconds / 20;
+                Yamato.Scenes.Render(d.Key, t, w, h, time, mx, my, day, Tune.Def);
                 Save(Path.Combine(dir, d.Key + ".png"), w, h); uint e = GL.GetError(); if (e != 0) bad++; Console.WriteLine($"{d.Key,-10} {ms,6:0.00} ms  error {e}{(Yamato.Scenes.Hdr(d.Key) ? "  native" : "")}");
             }
             catch (Exception e) { bad++; Console.WriteLine(d.Key + " FAILED: " + e.Message); }

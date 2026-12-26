@@ -1,4 +1,4 @@
-YAMATO DESKTOP 2.5 — ШВИДКИЙ ДОВІДНИК / QUICK GUIDE
+YAMATO DESKTOP 2.6 — ШВИДКИЙ ДОВІДНИК / QUICK GUIDE
 ===================================================
 
 ЯК ЗАПУСТИТИ / HOW TO RUN
@@ -15,12 +15,31 @@ YamatoCore.exe — повністю автономна нативна прогр
 ПРЕСЕТИ / PRESETS
 -----------------
 «Пресети» — другий пункт у налаштуваннях. Відкрийте картку, гортайте стрілками ← →,
-натисніть «Застосувати». Esc поверне до списку. Персональні версії є в «Моїх столах».
-«Годинник» — 18 циферблатів, 4 розміри й 9 позицій. «Шпалери» — 58 живих сцен.
+натисніть «Застосувати». Esc поверне до списку. Пресетів 34. Персональні версії є в «Моїх столах».
+«Годинник» — 20 циферблатів, 4 розміри й 9 позицій. «Шпалери» — 105 живих сцен, 47 із них очі.
 
-In Settings, open Presets, preview a card, then choose Apply preset.
+In Settings, open Presets, preview one of the 34 cards, then choose Apply preset.
 Use the arrow keys to browse and Esc to go back. My desktops keeps your own versions.
-Clock offers 18 faces, 4 sizes and 9 positions. Wallpapers includes 58 live scenes.
+Clock offers 20 faces, 4 sizes and 9 positions. Wallpapers includes 105 live scenes, 47 of them eyes.
+
+ОЧІ З КОДУ / EYES OF CODE
+-------------------------
+Налаштування -> Шпалери -> «Очі». Око стежить за курсором, а від кліку по ньому зіниця звужується.
+Поки кнопку затиснуто, зіниця лишається вузькою, а райдужка крутиться.
+Наскільки сильно, задає повзунок «Зіниця на клік» там само.
+Settings -> Wallpapers -> Eyes. The eye follows the cursor, and a click on it makes the pupil shrink.
+Hold the button and the pupil stays small while the iris turns.
+The slider in the same place sets how much.
+
+ВИГЛЯД ВІДЖЕТІВ / HOW WIDGETS LOOK
+----------------------------------
+Налаштування -> Віджети -> «Вигляд віджетів»: стиль «Графіт», «Скло» або «Код», кольори, розмір.
+Один віджет: правий клік по ньому на столі. Там розмір, стиль, масштаб і непрозорість.
+Settings -> Widgets -> How they look: Graphite, Glass or Code, the colours and the size.
+One widget: right click on it on the desktop for its size, style, scale and opacity.
+
+Кнопка «Перегляд столу» вгорі налаштувань згортає вікно до смужки, щоб побачити стіл.
+View desktop at the top of Settings folds the window into a small bar, so you can see the desktop.
 
 ВІДЕО З YOUTUBE ШПАЛЕРАМИ / YOUTUBE WALLPAPER
 --------------------------------------------
@@ -38,11 +57,11 @@ Right click -> On both screens. For all of them: Settings -> Widgets.
 
 РОЗМІР І КНОПКИ / SIZE AND BUTTONS
 ----------------------------------
-Налаштування -> Вигляд: розмір усіх віджетів і розмір вікон, меню й кнопок.
-Один віджет: потягніть за нижній правий кут або правий клік -> «Більше тексти й кнопки».
+Налаштування -> Віджети -> «Вигляд віджетів»: розмір усіх віджетів. Налаштування -> Вигляд: розмір вікон, меню й кнопок.
+Один віджет: потягніть за нижній правий кут або правий клік -> «Масштаб».
 Натисніть на число біля повзунка, щоб вписати своє.
 Коли під мишкою з’являються кнопки: Налаштування -> Віджети -> «Підсвітка й кнопки під мишкою».
-Settings -> Appearance: the size of all widgets, and of windows, menus and buttons. One widget: pull its corner.
+Settings -> Widgets -> How they look: the size of all widgets. Settings -> Appearance: windows, menus and buttons. One widget: pull its corner.
 Click the number next to a slider to type your own. Settings -> Widgets decides when buttons show under the mouse.
 
 ЛІМІТИ ШІ Й ШВИДКИЙ ЧАТ / AI LIMITS AND A QUICK CHAT

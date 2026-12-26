@@ -8,14 +8,18 @@ namespace Yamato;
 sealed partial class Panel
 {
     Ui pv; Ui Pv => pv ??= new Ui(app);   // the buttons of the small previews go here: nobody clicks them
-    /// <summary>a widget drawn small, live, in the size bw x bh blocks, in the middle of x, y, w, h</summary>
-    void Mini(Widget g, float x, float y, float w, float h, int bw, int bh, uint a, uint b)
+    /// <summary>a widget drawn small, live, in the size bw x bh blocks, in the middle of x, y, w, h. data: the made-up readings of a preset, then nothing of the user is shown</summary>
+    void Mini(Widget g, float x, float y, float w, float h, int bw, int bh, uint a, uint b, int style = -1, Data data = null)
     {
-        float wp = bw * 172 + (bw - 1) * 18, hp = bh * 172 + (bh - 1) * 18, S = MathF.Min(w / wp, h / hp), W = wp * S, H = hp * S, r = 172 * S * global::Yamato.Look.Round(C.Style);
+        if (style < 0) style = C.Style; bool code = c.Code; c.Code = false;
+        float wp = bw * 172 + (bw - 1) * 18, hp = bh * 172 + (bh - 1) * 18, S = MathF.Min(w / wp, h / hp), W = wp * S, H = hp * S, r = 172 * S * global::Yamato.Look.Round(style); c.Thin = Math.Clamp(S, .4f, 1);
         float ox = c.Dx, oy = c.Dy; c.Dx += x + (w - W) / 2; c.Dy += y + (h - H) / 2;
-        if (g.Card) global::Yamato.Look.Card(c, C.Style, W, H, r, 0, false, a, b, C.Glow, C.LiteGlass);
-        var (ia, ib) = global::Yamato.Look.Ink(C.Style, a, b);
-        g.Draw(new Draw { C = c, Ui = Pv, App = app, Data = desk.Data, W = W, H = H, Bw = bw, Bh = bh, S = S, A = ia, B = ib, Style = C.Style, R = r });
+        var page = Theme.Cur; c.Code = style == global::Yamato.Look.Code; Theme.Cur = Theme.Desktop(C, a, style);   // as on the desktop, on a light page, too
+        if (g.Card) global::Yamato.Look.Card(c, style, W, H, r, 0, false, a, b, C.Glow, C.LiteGlass);
+        var (ia, ib) = global::Yamato.Look.Ink(style, a, b); c.Shade = g.Card ? global::Yamato.Look.Shade(style) : 0;
+        if (data != null && g.Key is "tasks" or "note" or "rem" or "act" or "ai") Outline(g, W, H, S, ia, ib);
+        else g.Draw(new Draw { C = c, Ui = Pv, App = app, Data = data ?? desk.Data, W = W, H = H, Bw = bw, Bh = bh, S = S, A = ia, B = ib, Style = style, R = r });
+        c.Shade = 0; c.Thin = 1; Theme.Cur = page; c.Code = code;
         c.Dx = ox; c.Dy = oy; c.Alpha = 1;
     }
     void SearchCity()
@@ -36,7 +40,7 @@ sealed partial class Panel
     static (int w, int h) First(Widget g) => g.Key == "pc" ? (2, 2) : g.Sizes[0];
     float Wid()
     {
-        float y = 70 - scroll; var (a0, b0) = desk.Colors(app.Views[0]);
+        float y = 70 - scroll; var (a0, b0) = desk.Colors(app.Views[0]); WidTabs(ref y);
         if (widSel != "" && Widget.Get(widSel) is Widget sw) y = WidOne(sw, y, a0, b0);
         else
         {
@@ -64,7 +68,7 @@ sealed partial class Panel
             float h = ui.Button(c, "w_" + g.Key, x, ty, w, ch, () => { desk.Toggle(g.Key); View.Dirty = true; });
             c.Rect(x, ty, w, ch, Theme.RadiusPanel, on ? Theme.AccentCyanSoft : Col.Mix(Theme.BgElevated, Theme.BgSurfaceHover, h * .4f)); if (sel) c.Line(x - 2, ty - 2, w + 4, ch + 4, Theme.RadiusPanel + 2, 2f, Theme.BorderFocus); else if (h > 0) c.Line(x, ty, w, ch, Theme.RadiusPanel, 1.2f, Col.A(Theme.BorderHairline, .6f + h));
             var sz = First(g); Mini(g, x + 10, ty + 10, w - 42, ph - 4, sz.w, sz.h, a0, b0);
-            c.Text(C.En ? g.En : g.Ua, x + 16, ty + ph + 24, 14.5f, Theme.InkPrimary, 2, 0, w - 64);
+            c.Text(C.En ? g.En : g.Ua, x + 16, ty + ph + 24, 14, Theme.InkPrimary, 2, 0, w - 58);
             string stTxt = !on ? T("додати", "add") : activeP?.Stk != null ? T("у стопці", "stacked") : $"{activeP?.W ?? sz.w}×{activeP?.H ?? sz.h} · " + (activeP != null && desk.OnAll(activeP) ? app.Views.Count == 2 ? T("обидва екрани", "both screens") : T("усі екрани", "all screens") : T("на столі", "on desktop"));
             c.Text(stTxt, x + 16, ty + ph + 44, 12, on ? Theme.AccentCyan : Theme.InkSecondary, on ? 2 : 1, 0, w - 64);
             c.Dot(x + w - 28, ty + ph + 26, 13, on ? Theme.AccentCyan : Theme.BgSurfacePressed); c.Icon(on ? Ico.Check : Ico.Plus, x + w - 36, ty + ph + 18, 16, on ? Theme.InkOnAccent : Theme.InkPrimary);
@@ -73,6 +77,45 @@ sealed partial class Panel
             c.Icon(Ico.Gear, x + w - 28, ty + 14, 14, sel ? Theme.InkOnAccent : Theme.InkPrimary);
         }
         y += (Widget.All.Length + cols - 1) / cols * (ch + 12) + 4;
+        return y;
+    }
+    /// <summary>the page has two parts: the widgets and how all of them look</summary>
+    void WidTabs(ref float y)
+    {
+        float half = (WW - 8) / 2; bool look = page == "widlook";
+        Theme.Button(c, ui, "widtab0", X0, y, half, 42, T("Віджети", "Widgets"), () => Go("wid"), Ico.Grid, selected: !look, focused: !look);
+        Theme.Button(c, ui, "widtab1", X0 + half + 8, y, half, 42, T("Вигляд віджетів", "How they look"), () => Go("widlook"), Ico.Drop, selected: look, focused: look);
+        y += 54;
+    }
+    static readonly (int s, string ua, string en)[] styleWords = { (0, "темні спокійні картки", "dark calm cards"), (global::Yamato.Look.Glass, "прозорі, як на iPhone", "clear, like on an iPhone"), (global::Yamato.Look.Code, "чорні, як термінал", "black, like a terminal") };
+    /// <summary>the look of all the widgets: the style (each one shown live), the colours, the size</summary>
+    float WidLook()
+    {
+        float y = 70 - scroll; thumbWant = false; bool made = false; View main = app.Views[0]; var (a, b) = desk.Colors(main); WidTabs(ref y);
+        float y0 = y, w = (WW - 24) / 3, ph = MathF.Round(w * .6f), h = ph + 58; Widget show = Widget.Get("cal"); string scene = app.SceneOf(main); int own = C.Places.FindAll(p => p.Style >= 0).Count;
+        for (int i = 0; i < styleWords.Length; i++)
+        {
+            var (s, ua, en) = styleWords[i]; float x = X0 + i * (w + 12); bool on = C.Style == s; float hv = ui.Button(c, "style" + s, x, y, w, h, () => { desk.SetStyle(s); View.Dirty = true; });
+            c.Rect(x, y, w, h, Theme.RadiusPanel, on ? Theme.AccentCyanSoft : Col.Mix(Theme.BgElevated, Theme.BgSurfaceHover, hv * .4f));
+            Pic(scene, x + 4, y + 4, w - 8, ph, Theme.RadiusPanel - 3, ref made); c.Behind(x + 4, y + 4, w - 8, (w - 8) * main.H / Math.Max(1, main.W)); Mini(show, x + 22, y + 18, w - 44, ph - 28, 2, 1, a, b, s); c.Behind(0, 0, 0, 0);
+            if (on) c.Line(x, y, w, h, Theme.RadiusPanel, 2, Theme.BorderFocus); else if (hv > 0) c.Line(x, y, w, h, Theme.RadiusPanel, 1.2f, Col.A(Theme.BorderHairline, .6f + hv));
+            c.Text(global::Yamato.Look.Title(s, C.En), x + 16, y + ph + 28, 15, Theme.InkPrimary, 2); c.Text(T(ua, en), x + 16, y + ph + 46, 12, on ? Theme.AccentCyan : Theme.InkSecondary, 1, 0, w - 26);
+            if (on) { c.Dot(x + w - 24, y + ph + 24, 11, Theme.AccentCyan); c.Icon(Ico.Check, x + w - 31, y + ph + 17, 14, Theme.InkOnAccent); }
+        }
+        y += h; HighlightIf("style", y0, h); y += 10;
+        foreach (string l in Note.Wrap(c, own > 0 ? T("Деякі віджети мають свій стиль. Вибери стиль тут, і він стане однаковим для всіх.", "Some widgets have a style of their own. Pick one here and all of them take it.")
+            : T("Один віджет може мати свій стиль: правий клік по ньому на столі, рядок «Стиль».", "One widget can have a style of its own: right click on it on the desktop, the line Style."), 12.5f, WW - 8)) { c.Text(l, X0 + 4, y + 12, 12.5f, Theme.InkSecondary, 1); y += 18; }
+        c.Text(T("Вікна й меню програми при цьому не змінюються.", "The windows and menus of the program stay as they are."), X0 + 4, y + 12, 12.5f, Theme.InkSecondary, 1, 0, WW - 8); y += 18;
+        y += 12;
+        Head(T("Кольори", "Colours"), ref y); void P(string p) { C.Palette = p; app.Save(); }
+        Pick("pal", T("Колір береться з", "The colour comes from"), new (string, bool, Action)[] { (T("Шпалери", "Wallpaper"), C.Palette == "scene", () => P("scene")), (T("Два кольори", "Two colours"), C.Palette == "two", () => P("two")), (T("Спокійні", "Calm"), C.Palette == "mono", () => P("mono")) }, ref y);
+        float cw = (WW - 7 * 10) / 8; for (int i = 0; i < pairs.Length; i++) { var q = pairs[i]; float x = X0 + i * (cw + 10); bool on = C.Palette == "two" && C.C1 == q.a && C.C2 == q.b; float hv = ui.Button(c, "c" + i, x, y, cw, 46, () => { C.C1 = q.a; C.C2 = q.b; P("two"); }); c.Grad(x, y, cw, 46, 14, q.a, q.b, 30); if (on || hv > 0) c.Line(x - 3, y - 3, cw + 6, 52, 17, 2, Col.A(Theme.InkPrimary, on ? 1 : hv * .6f)); }
+        y += 60;
+        Head(T("Розмір і дрібниці", "Size and details"), ref y);
+        Num("zoom", T("Розмір усіх віджетів", "Size of all widgets"), C.Zoom, Config.ZoomMin, Config.ZoomMax, "%", v => { if ((int)v != C.Zoom) { C.Zoom = (int)v; desk.Arrange(); } }, ref y, 5);
+        Switch("titles", T("Назви під віджетами", "Names under the widgets"), T("як на екрані телефона", "like on the home screen of a phone"), C.Titles, () => { C.Titles = !C.Titles; app.Save(); }, ref y);
+        Switch("glow", T("Кольорове світіння карток", "Coloured glow of the cards"), T("відблиск кольорів шпалер, лише в стилі «Графіт»", "a glow of the wallpaper colours, only in the style Graphite"), C.Glow, () => { C.Glow = !C.Glow; app.Save(); }, ref y);
+        y += 6; Theme.Row(c, ui, "tolook", X0, y, WW, 56, T("Стиль вікон і меню", "Style of windows and menus"), T("окремо від віджетів: звичайний, скляні меню чи код", "apart from the widgets: usual, glass menus or code"), Ico.Drop, () => Go("look"), rightText: T("Відкрити →", "Open →")); y += 64;
         return y;
     }
     (string, bool, Action)[] HoverModes()
@@ -126,7 +169,7 @@ sealed partial class Panel
             ? widgetTarget : desk.Standing(g.Key);
         const float bh = 192; string key = g.Key; void S() { app.Save(); View.Dirty = true; }
         c.Rect(X0, y, WW, bh, Theme.RadiusWidget, Theme.BgElevated); c.Line(X0, y, WW, bh, Theme.RadiusWidget, 1.2f, Theme.BorderFocus);
-        var sz = p != null && p.Stk == null ? (p.W, p.H) : First(g); Mini(g, X0 + 14, y + 14, 220, bh - 28, sz.Item1, sz.Item2, a0, b0);
+        var sz = p != null && p.Stk == null ? (p.W, p.H) : First(g); Mini(g, X0 + 14, y + 14, 220, bh - 28, sz.Item1, sz.Item2, a0, b0, desk.StyleOf(p));
         float x = X0 + 254, ty = y + 34; c.Text(C.En ? g.En : g.Ua, x, ty, 19, Theme.InkPrimary, 2, 0, WW - 300);
         float q = ui.Button(c, "wclose", X0 + WW - 46, y + 12, 34, 34, () => { widgetTarget = null; widSel = ""; View.Dirty = true; }); c.Dot(X0 + WW - 29, y + 29, 17, Col.Mix(Theme.BgSurfaceSubtle, Theme.BgSurfaceHover, q)); c.Icon(Ico.Close, X0 + WW - 38, y + 20, 18, Theme.InkPrimary);
         string note = key switch
@@ -138,11 +181,11 @@ sealed partial class Panel
             "cal" => T("Клік: місяць і найближчі нагадування.", "A click: the month and the next reminders."),
             "ai" => T("Клік по назві відкриває чат, клік по відсотку дає ввести свій. Сервіси не віддають ліміти іншим програмам, тому їх ставиш ти.", "A click on a name opens the chat, a click on the percent lets you type yours. The services do not share the limits, so you set them."),
             "act" => T("Клік: години дня й до восьми програм. Рахується лише на цьому ПК.", "A click: the hours of the day and up to eight programs. Counted on this PC only."),
-            "clock" => T("Вигляд годинника вибирається на сторінці «Годинник».", "The look of the clock is picked on the page Clock."),
-            _ => p != null ? T("Правий клік по віджету: редагувати стіл, розмір, стопка, прибрати.", "Right click on the widget: edit desktop, size, stack, remove.") : T("Цього віджета ще немає на столі.", "This widget is not on the desktop yet."),
+            "clock" => T("Вигляд годинника: сторінка «Годинник» або правий клік по ньому на столі.", "The look of the clock: the page Clock or a right click on it on the desktop."),
+            _ => p != null ? T("Усе це є й на столі: правий клік по віджету.", "All of this is on the desktop, too: right click on the widget.") : T("Цього віджета ще немає на столі.", "This widget is not on the desktop yet."),
         };
         ty += 12; foreach (string l in Note.Wrap(c, note, 12.5f, WW - 274)) { ty += 18; c.Text(l, x, ty, 12.5f, Theme.InkSecondary, 1); if (ty > y + 86) break; }
-        float cx = x, cy = y + 104, maxCx = X0 + WW - 14;
+        float cx = x, cy = MathF.Max(y + 104, ty + 12), maxCx = X0 + WW - 14;
         void AddChip(string cid, string txt, string ico, bool onChip, Action f)
         {
             float est = c.Measure(txt, 13, 2) + (ico != null ? 44 : 28);
@@ -158,6 +201,7 @@ sealed partial class Panel
         if (key == "ai") AiLimits(ref y);
         if (p != null)
         {
+            if (g.Card || p.Stk != null) Pick("wstyle", T("Стиль цього віджета", "Style of this widget"), Array.ConvertAll(global::Yamato.Look.Pick, s => (global::Yamato.Look.Title(s, C.En), desk.StyleOf(p) == s, (Action)(() => { desk.SetStyleOf(p, s); View.Dirty = true; }))), ref y);
             Switch("pinwidget", T("Закріпити позицію", "Lock position"),
                 T("Блокує переміщення й зміну розміру", "Prevent moving and resizing"),
                 p.Pinned, () => { bool pin = !p.Pinned; foreach (Place o in desk.Copies(p)) o.Pinned = pin; S(); }, ref y);

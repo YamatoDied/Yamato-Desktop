@@ -101,6 +101,8 @@ sealed unsafe partial class Win
     const int HK_PALETTE = 1, HK_QUICKPANEL = 2, HK_EDIT = 3; bool regPalette, regQuickPanel, regEdit; string palSpec = "", qpSpec = "";
     public override void WinKey(View v) => winKeyV = v;
     public override bool CtrlHeld => GetAsyncKeyState(0x11) < 0;
+    [DllImport("user32.dll")] static extern int GetSystemMetrics(int i);
+    public override bool LeftHeld => GetAsyncKeyState(GetSystemMetrics(23) != 0 ? 2 : 1) < 0;   // 23: the buttons are swapped, and the state is that of the real button
     public override bool FullFront() => FullInFront();
     public override void SetHotkeys(bool winKey, bool altSpace, string palette, string quickPanel, string edit)
     {
@@ -272,7 +274,7 @@ sealed unsafe partial class Win
         if (m == 0x205 && heldRight) { held = null; heldRight = false; Add(v, Ev.Right, x, y, 0); return true; }
         bool over = Hit(v, x, y) != 0 && OverDesk(p) && !OnIcon(p);
         if (m == 0x200) { if (over) { if (inside != null && inside != v) Add(inside, Ev.Leave, 0, 0, 0); inside = v; Add(v, Ev.Move, x, y, 0); } else if (inside != null) { Add(inside, Ev.Leave, 0, 0, 0); inside = null; } Pad(p, over); return false; }
-        if (!over) { if (m is 0x201 or 0x204) Add(v, Ev.Leave, 0, 0, 1); return false; }   // a click somewhere else closes the menu
+        if (!over) { if (m is 0x201 or 0x204) { Add(v, Ev.Leave, 0, 0, 1); if (m == 0x201 && OverDesk(p)) Add(v, Ev.Click, x, y, OnIcon(p) ? 0 : 1); } return false; }   // a click somewhere else closes the menu
         switch (m)
         {
             case 0x201: if (held == null) { held = v; heldRight = false; Add(v, Ev.Down, x, y, 0); } return true;

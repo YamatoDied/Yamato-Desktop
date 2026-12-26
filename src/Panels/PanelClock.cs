@@ -81,14 +81,12 @@ sealed partial class Panel
             bool on = C.ClockLook == n;
             float hover = ui.Button(c, "ck"+n, x,ty,tw,th+31,() =>
             {
-                if (C.ClockLook == n) return;
-                desk.Remember("Циферблат", "Clock design");
-                C.ClockLook = n; app.Save(); app.Animate(.5);
+                desk.SetFace(n);
             });
             if (C.Scene == "own" && main.Scene.Tex != 0) c.Image(main.Scene.Tex,x,ty,tw,th,14,0,1,1,0);
             else Pic(C.Scene,x,ty,tw,th,14,ref made);
             c.Rect(x,ty,tw,th,14,Col.A(0xFF030611, Math.Clamp(.24f+C.Dim/120f,.24f,.78f)));
-            PreviewClock(n,x+11,ty+8,tw-22,th-16,clock?.W ?? 4,clock?.H ?? 2,a,b);
+            PreviewClock(n,x+11,ty+8,tw-22,th-16,clock?.W ?? 4,clock?.H ?? 2,a,b,C.Style);
             c.Line(x-1,ty-1,tw+2,th+2,15,on ? 2 : 1,on || hover>0 ? Theme.AccentCyan : Theme.BorderHairline);
             c.Text(C.En ? Clock.LookEn[n] : Clock.LookUa[n],x+3,ty+th+22,14,on ? Theme.AccentCyan : Theme.InkPrimary,2,0,tw-30);
             if (on) c.Icon(Ico.Check,x+tw-21,ty+th+8,17,Theme.AccentCyan);

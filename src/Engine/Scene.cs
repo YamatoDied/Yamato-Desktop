@@ -24,7 +24,7 @@ struct Tune { public float Speed, Zoom, Sat, Bright, Tint; public uint C1, C2; p
 /// <summary>The living wallpapers: pure OpenGL 3.3 fragment shaders from wallpapers/*.glsl plus optional user shaders.</summary>
 static unsafe class Scenes
 {
-    public sealed class Def { public string Key, Id, Ua, En, Group; public float Q = .6f; public uint Accent, Accent2; public bool User; }
+    public sealed class Def { public string Key, Id, Ua, En, Group; public float Q = .6f; public uint Accent, Accent2; public bool User, Follow; }   // Follow: it looks at the cursor (App.Look) and is drawn point for point, because it is made of letters
     public static readonly Def[] All =
     {
         new() { Key = "glass", Group = "design", Id = "g2glass", Ua = "Кольорове скло", En = "Colour glass", Q = .5f, Accent = 0xFFFF6FA6, Accent2 = 0xFF6FA8FF },
@@ -37,17 +37,17 @@ static unsafe class Scenes
         new() { Key = "blackhole", Group = "space", Id = "g2bh", Ua = "Чорна діра", En = "Black hole", Q = .52f, Accent = 0xFFFF9A3D, Accent2 = 0xFFFFD9A0 },
         new() { Key = "blaze", Group = "space", Id = "blaze", Ua = "Сліпуча чорна діра", En = "Blazing black hole", Q = .52f, Accent = 0xFFE8ECFF, Accent2 = 0xFFFFB070 },
         new() { Key = "liquid", Group = "design", Id = "g2liquid", Ua = "Рідкий хром", En = "Liquid chrome", Q = .42f, Accent = 0xFFC79BFF, Accent2 = 0xFF7FD6FF },
-        new() { Key = "rain", Group = "city", Id = "g2rain", Ua = "Дощ на склі", En = "Rain on glass", Q = .42f, Accent = 0xFFFFA050, Accent2 = 0xFF7AA8FF },
-        new() { Key = "bokeh", Group = "city", Id = "g2bokeh", Ua = "Боке", En = "Bokeh", Q = .36f, Accent = 0xFFFFB070, Accent2 = 0xFFC58BFF },
+        new() { Key = "rain", Group = "city", Id = "g2rain", Ua = "Дощ на склі", En = "Rain on glass", Q = .58f, Accent = 0xFFFFA050, Accent2 = 0xFF7AA8FF },
+        new() { Key = "bokeh", Group = "city", Id = "g2bokeh", Ua = "Боке", En = "Bokeh", Q = .6f, Accent = 0xFFFFB070, Accent2 = 0xFFC58BFF },
         new() { Key = "synth", Group = "city", Id = "g2synth", Ua = "Нічна траса", En = "Night drive", Accent = 0xFFFF4FB8, Accent2 = 0xFFFFCF5A },
         new() { Key = "lava", Group = "design", Id = "g2lava", Ua = "Лава-лампа", En = "Lava lamp", Accent = 0xFFFF5A6A, Accent2 = 0xFFFFB03A },
         new() { Key = "dots", Group = "design", Id = "g2dots", Ua = "Крапки під музику", En = "Dot pulse", Q = 1, Accent = 0xFFFF2B2B, Accent2 = 0xFFFFFFFF },
         new() { Key = "mesh", Group = "design", Id = "mesh", Ua = "Градієнтна сітка", En = "Mesh gradient", Q = .7f, Accent = 0xFFFF4773, Accent2 = 0xFF5973FF },
         new() { Key = "eq", Group = "design", Id = "eq", Ua = "Еквалайзер", En = "Equalizer", Q = .8f, Accent = 0xFFFF3870, Accent2 = 0xFF4D80FF },
-        new() { Key = "ridges", Group = "land", Id = "ridges", Ua = "Гори в тумані", En = "Misty ridges", Q = .6f, Accent = 0xFFFF8557, Accent2 = 0xFF6F8FD6 },
-        new() { Key = "clouds", Group = "land", Id = "clouds", Ua = "Хмари на світанку", En = "Sunrise clouds", Q = .5f, Accent = 0xFFFFA070, Accent2 = 0xFF7B8DD8 },
-        new() { Key = "warp", Group = "space", Id = "warp", Ua = "Політ крізь зорі", En = "Star flight", Q = .8f, Accent = 0xFF9C7BFF, Accent2 = 0xFF5CB0FF },
-        new() { Key = "crystal", Group = "design", Id = "crystal", Ua = "Кристали", En = "Crystals", Q = .7f, Accent = 0xFF7A8CFF, Accent2 = 0xFFE63DB3 },
+        new() { Key = "ridges", Group = "land", Id = "ridges", Ua = "Гори в тумані", En = "Misty ridges", Q = .7f, Accent = 0xFFFF8557, Accent2 = 0xFF6F8FD6 },
+        new() { Key = "clouds", Group = "land", Id = "clouds", Ua = "Хмари на світанку", En = "Sunrise clouds", Q = .66f, Accent = 0xFFFFA070, Accent2 = 0xFF7B8DD8 },
+        new() { Key = "warp", Group = "space", Id = "warp", Ua = "Політ крізь зорі", En = "Star flight", Q = .9f, Accent = 0xFF9C7BFF, Accent2 = 0xFF5CB0FF },
+        new() { Key = "crystal", Group = "design", Id = "crystal", Ua = "Кристали", En = "Crystals", Q = .85f, Accent = 0xFF7A8CFF, Accent2 = 0xFFE63DB3 },
         new() { Key = "torii", Id = "torii", Ua = "Брама сонця", En = "Gate of the sun", Q = 0.78f, Accent = 0xFFFF987E, Accent2 = 0xFFE6BE83, Group = "land" },
         new() { Key = "fjord", Id = "fjord", Ua = "Скляне озеро", En = "Mirror lake", Q = 0.66f, Accent = 0xFF93EBD8, Accent2 = 0xFFFAB486, Group = "land" },
         new() { Key = "terrace", Id = "terrace", Ua = "Чайні пагорби", En = "Tea hills", Q = 0.78f, Accent = 0xFFCADA8A, Accent2 = 0xFF4DAD97, Group = "land" },
@@ -85,8 +85,57 @@ static unsafe class Scenes
         new() { Key = "lanterns", Id = "lanterns", Ua = "Небесні ліхтарики", En = "Sky lanterns", Q = 0.85f, Accent = 0xFFFFA04D, Accent2 = 0xFF9A7BE0, Group = "land" },
         new() { Key = "koi", Id = "koi", Ua = "Ставок із коропами", En = "Koi pond", Q = 0.85f, Accent = 0xFF3FD0B8, Accent2 = 0xFFFF8A4D, Group = "land" },
         new() { Key = "autumn", Id = "autumn", Ua = "Золота осінь", En = "Golden autumn", Q = 0.82f, Accent = 0xFFFFB04A, Accent2 = 0xFFE0663A, Group = "land" },
+        new() { Key = "eye", Id = "eye", Ua = "Око з коду", En = "Eye of code", Q = 1, Follow = true, Accent = 0xFFE6ECFF, Accent2 = 0xFF8FA3C8, Group = "eyes" },
+        new() { Key = "eyesharingan", Id = "eyesharingan", Ua = "Шарінган", En = "Sharingan", Q = 1, Follow = true, Accent = 0xFFFF2A32, Accent2 = 0xFFFF9A8C, Group = "naruto" },
+        new() { Key = "eyeawake", Id = "eyeawake", Ua = "Пробудження шарінгана", En = "Sharingan awakens", Q = 1, Follow = true, Accent = 0xFFFF3038, Accent2 = 0xFFC8D2E6, Group = "naruto" },
+        new() { Key = "eyeitachi", Id = "eyeitachi", Ua = "Мангекьо Ітачі", En = "Mangekyo of Itachi", Q = 1, Follow = true, Accent = 0xFFFF1E2A, Accent2 = 0xFFB8C0D8, Group = "naruto" },
+        new() { Key = "eyesasuke", Id = "eyesasuke", Ua = "Мангекьо Саске", En = "Mangekyo of Sasuke", Q = 1, Follow = true, Accent = 0xFFFF2230, Accent2 = 0xFF9AA8FF, Group = "naruto" },
+        new() { Key = "eyeeternal", Id = "eyeeternal", Ua = "Вічний мангекьо Саске", En = "Eternal Mangekyo of Sasuke", Q = 1, Follow = true, Accent = 0xFFFF2230, Accent2 = 0xFFB070FF, Group = "naruto" },
+        new() { Key = "eyekamui", Id = "eyekamui", Ua = "Камуї Какаші", En = "Kamui of Kakashi", Q = 1, Follow = true, Accent = 0xFFFF3036, Accent2 = 0xFF9FB4D8, Group = "naruto" },
+        new() { Key = "eyeobito", Id = "eyeobito", Ua = "Обіто під маскою", En = "Obito behind the mask", Q = 1, Follow = true, Accent = 0xFFFF3A20, Accent2 = 0xFFFF9A3C, Group = "naruto" },
+        new() { Key = "eyemadara", Id = "eyemadara", Ua = "Вічний мангекьо Мадари", En = "Eternal Mangekyo of Madara", Q = 1, Follow = true, Accent = 0xFFFF2428, Accent2 = 0xFF6C86FF, Group = "naruto" },
+        new() { Key = "eyeshisui", Id = "eyeshisui", Ua = "Мангекьо Шісуї", En = "Mangekyo of Shisui", Q = 1, Follow = true, Accent = 0xFFFF3032, Accent2 = 0xFF7CFFB0, Group = "naruto" },
+        new() { Key = "eyeizuna", Id = "eyeizuna", Ua = "Мангекьо Ізуни", En = "Mangekyo of Izuna", Q = 1, Follow = true, Accent = 0xFFFF262C, Accent2 = 0xFFD8DCE8, Group = "naruto" },
+        new() { Key = "eyesarada", Id = "eyesarada", Ua = "Мангекьо Саради", En = "Mangekyo of Sarada", Q = 1, Follow = true, Accent = 0xFFFF3448, Accent2 = 0xFFFFC0C8, Group = "naruto" },
+        new() { Key = "eyeindra", Id = "eyeindra", Ua = "Око Індри", En = "Eye of Indra", Q = 1, Follow = true, Accent = 0xFFFF2C36, Accent2 = 0xFFB090FF, Group = "naruto" },
+        new() { Key = "eyerinnegan", Id = "eyerinnegan", Ua = "Рінеган", En = "Rinnegan", Q = 1, Follow = true, Accent = 0xFFB8A4F0, Accent2 = 0xFF7C68C8, Group = "naruto" },
+        new() { Key = "eyerinnesasuke", Id = "eyerinnesasuke", Ua = "Рінеган Саске", En = "Rinnegan of Sasuke", Q = 1, Follow = true, Accent = 0xFFA070FF, Accent2 = 0xFFFF4A58, Group = "naruto" },
+        new() { Key = "eyerinnesharingan", Id = "eyerinnesharingan", Ua = "Рінне-шарінган", En = "Rinne Sharingan", Q = 1, Follow = true, Accent = 0xFFFF2A3A, Accent2 = 0xFFFFB8A0, Group = "naruto" },
+        new() { Key = "eyebyakugan", Id = "eyebyakugan", Ua = "Бьякуган", En = "Byakugan", Q = 1, Follow = true, Accent = 0xFFD8D4F8, Accent2 = 0xFF9AA0D8, Group = "naruto" },
+        new() { Key = "eyetenseigan", Id = "eyetenseigan", Ua = "Тенсейган", En = "Tenseigan", Q = 1, Follow = true, Accent = 0xFF4CE8FF, Accent2 = 0xFFF0FFD8, Group = "naruto" },
+        new() { Key = "eyejougan", Id = "eyejougan", Ua = "Джьоган Боруто", En = "Jogan of Boruto", Q = 1, Follow = true, Accent = 0xFF78D8FF, Accent2 = 0xFF1E3C78, Group = "naruto" },
+        new() { Key = "eyeisshiki", Id = "eyeisshiki", Ua = "Око Іссікі", En = "Eye of Isshiki", Q = 1, Follow = true, Accent = 0xFFFFC030, Accent2 = 0xFFFF7A18, Group = "naruto" },
+        new() { Key = "eyesage", Id = "eyesage", Ua = "Режим мудреця", En = "Sage Mode", Q = 1, Follow = true, Accent = 0xFFFFC020, Accent2 = 0xFFFF6A1C, Group = "naruto" },
+        new() { Key = "eyeshukaku", Id = "eyeshukaku", Ua = "Шукаку", En = "Shukaku", Q = 1, Follow = true, Accent = 0xFFFFC850, Accent2 = 0xFFD8A050, Group = "naruto" },
+        new() { Key = "eyekurama", Id = "eyekurama", Ua = "Курама за ґратами", En = "Kurama in the cage", Q = 1, Follow = true, Accent = 0xFFFF6A1C, Accent2 = 0xFFFFC070, Group = "naruto" },
+        new() { Key = "eyedenji", Id = "eyedenji", Ua = "Денджі: Людина-бензопила", En = "Denji: Chainsaw Man", Q = 1, Follow = true, Accent = 0xFFFF6A2A, Accent2 = 0xFFFFC27A, Group = "anime" },
+        new() { Key = "eyemakima", Id = "eyemakima", Ua = "Макіма", En = "Makima", Q = 1, Follow = true, Accent = 0xFFFFB830, Accent2 = 0xFFFF5A4A, Group = "anime" },
+        new() { Key = "eyepower", Id = "eyepower", Ua = "Павер", En = "Power", Q = 1, Follow = true, Accent = 0xFFFFC020, Accent2 = 0xFFFF6A3A, Group = "anime" },
+        new() { Key = "eyegojo", Id = "eyegojo", Ua = "Шість очей Ґоджо", En = "Six Eyes of Gojo", Q = 1, Follow = true, Accent = 0xFF5CCBFF, Accent2 = 0xFFEAF8FF, Group = "anime" },
+        new() { Key = "eyeghoul", Id = "eyeghoul", Ua = "Канекі: какуган", En = "Kaneki: kakugan", Q = 1, Follow = true, Accent = 0xFFFF2030, Accent2 = 0xFF8A0A18, Group = "anime" },
+        new() { Key = "eyegeass", Id = "eyegeass", Ua = "Лелуш: Ґіас", En = "Lelouch: Geass", Q = 1, Follow = true, Accent = 0xFFFF3A7A, Accent2 = 0xFFA050FF, Group = "anime" },
+        new() { Key = "eyeciel", Id = "eyeciel", Ua = "Сіель: печать Себастьяна", En = "Ciel: the seal of Sebastian", Q = 1, Follow = true, Accent = 0xFFC070FF, Accent2 = 0xFFF4DCFF, Group = "anime" },
+        new() { Key = "eyebradley", Id = "eyebradley", Ua = "Кінг Бредлі: Уроборос", En = "King Bradley: Ouroboros", Q = 1, Follow = true, Accent = 0xFFFF3A30, Accent2 = 0xFFFFB0A0, Group = "anime" },
+        new() { Key = "eyeai", Id = "eyeai", Ua = "Ай Хошіно: зірка", En = "Ai Hoshino: the star", Q = 1, Follow = true, Accent = 0xFFFF6ADC, Accent2 = 0xFFB08CFF, Group = "anime" },
+        new() { Key = "eyeaqua", Id = "eyeaqua", Ua = "Аква Хошіно: чорна зірка", En = "Aqua Hoshino: the black star", Q = 1, Follow = true, Accent = 0xFF3A9CFF, Accent2 = 0xFF9AD8FF, Group = "anime" },
+        new() { Key = "eyekokushibo", Id = "eyekokushibo", Ua = "Кокушібо: перший місяць", En = "Kokushibo: Upper Moon One", Q = 1, Follow = true, Accent = 0xFFFFC83C, Accent2 = 0xFFFF3428, Group = "anime" },
+        new() { Key = "eyeakaza", Id = "eyeakaza", Ua = "Акадза: третій місяць", En = "Akaza: Upper Moon Three", Q = 1, Follow = true, Accent = 0xFFFFD23C, Accent2 = 0xFF7CC8FF, Group = "anime" },
+        new() { Key = "eyedoma", Id = "eyedoma", Ua = "Доума: другий місяць", En = "Doma: Upper Moon Two", Q = 1, Follow = true, Accent = 0xFFFF7AC8, Accent2 = 0xFF7CFFD8, Group = "anime" },
+        new() { Key = "eyejinwoo", Id = "eyejinwoo", Ua = "Сон Джіну: Монарх тіней", En = "Sung Jinwoo: Shadow Monarch", Q = 1, Follow = true, Accent = 0xFF7A6CFF, Accent2 = 0xFF4CC8FF, Group = "anime" },
+        new() { Key = "eyetitan", Id = "eyetitan", Ua = "Ерен: око титана", En = "Eren: eye of a titan", Q = 1, Follow = true, Accent = 0xFF4CFFA8, Accent2 = 0xFFD8785A, Group = "anime" },
+        new() { Key = "eyeshinigami", Id = "eyeshinigami", Ua = "Очі бога смерті", En = "Eyes of a shinigami", Q = 1, Follow = true, Accent = 0xFFFF2436, Accent2 = 0xFFFF8A7A, Group = "anime" },
+        new() { Key = "eyeblue", Id = "eyeblue", Ua = "Крижане око", En = "Eye of ice", Q = 1, Follow = true, Accent = 0xFF5CC8FF, Accent2 = 0xFFE4F6FF, Group = "eyes" },
+        new() { Key = "eyegreen", Id = "eyegreen", Ua = "Око в терміналі", En = "Terminal eye", Q = 1, Follow = true, Accent = 0xFF4CF08A, Accent2 = 0xFFC8FFD8, Group = "eyes" },
+        new() { Key = "eyetired", Id = "eyetired", Ua = "Втомлене око", En = "Tired eye", Q = 1, Follow = true, Accent = 0xFFA9BEFF, Accent2 = 0xFF9A7FE8, Group = "eyes" },
+        new() { Key = "eyeclaw", Id = "eyeclaw", Ua = "Подряпане око", En = "Scratched eye", Q = 1, Follow = true, Accent = 0xFFFF4048, Accent2 = 0xFFE8ECF6, Group = "eyes" },
+        new() { Key = "eyecat", Id = "eyecat", Ua = "Котяче око", En = "Eye of a cat", Q = 1, Follow = true, Accent = 0xFFC8F060, Accent2 = 0xFFFFE08A, Group = "eyes" },
+        new() { Key = "eyedragon", Id = "eyedragon", Ua = "Око дракона", En = "Eye of a dragon", Q = 1, Follow = true, Accent = 0xFFFFA028, Accent2 = 0xFF4FD88A, Group = "eyes" },
+        new() { Key = "eyegalaxy", Id = "eyegalaxy", Ua = "Око-галактика", En = "Galaxy eye", Q = 1, Follow = true, Accent = 0xFF9A8CFF, Accent2 = 0xFFFF9AD0, Group = "eyes" },
+        new() { Key = "eyesauron", Id = "eyesauron", Ua = "Око Саурона", En = "Eye of Sauron", Q = 1, Follow = true, Accent = 0xFFFF7A18, Accent2 = 0xFFFFD060, Group = "eyes" },
     };
     public static readonly List<Def> UserDefs = new();
+    /// <summary>the eyes of code stand together at the end of the list</summary>
+    public static readonly int FirstEye = Array.FindIndex(All, d => d.Follow);
     public static Def Find(string key)
     {
         foreach (Def d in All) if (d.Key == key || d.Id == key) return d;
@@ -95,7 +144,7 @@ static unsafe class Scenes
     }
 
     static readonly Dictionary<string, string> src = new(); static string head = "", common = "", gradeMain = "";
-    sealed class Prog { public uint P; public int R, T, M, D, A, G1, G2, GQ; }
+    sealed class Prog { public uint P; public int R, T, M, D, A, G1, G2, GQ, Tap; }
     static readonly Dictionary<string, Prog> progs = new(); static uint spec, noise, vao; static readonly byte[] specB = new byte[16];
     public const string VS = "#version 330 core\nvoid main(){ vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); gl_Position = vec4(p*2.0 - 1.0, 0.0, 1.0); }";
 
@@ -121,7 +170,7 @@ static unsafe class Scenes
                 int e = text.IndexOf('\n');
                 string baseName = (e < 0 ? text.Substring(6) : text.Substring(6, e - 6)).Trim();
                 string rest = e < 0 ? "" : text.Substring(e + 1);
-                text = rest + "\n#line 1 1\n" + Res("scenes/" + baseName + ".glsl");
+                text = OnBase(rest, Res("scenes/" + baseName + ".glsl"));
             }
             src[name] = text; native.Add(name);
         }
@@ -131,6 +180,13 @@ static unsafe class Scenes
         for (int i = 0; i < c.Length; i++) { q = unchecked((uint)((ulong)q * 1664525 + 1013904223)); c[i] = (byte)(q >> 24); }
         for (int y = 0; y < n; y++) for (int x = 0; x < n; x++) { int x1 = (x + 1) % n, y1 = (y + 1) % n; o[k++] = c[y * n + x]; o[k++] = c[y * n + x1]; o[k++] = c[y1 * n + x]; o[k++] = c[y1 * n + x1]; }
         noise = GL.Texture(GL.NEAREST, GL.REPEAT); fixed (byte* p = o) GL.TexImage2D(GL.TEXTURE_2D, 0, (int)GL.RGBA8, n, n, 0, GL.RGBA, GL.UBYTE, p);
+    }
+
+    /// <summary>a scene that begins with "#base name": its text comes before the base, or at the line //KIND of it, when the base has one (then it can use the tools above that line)</summary>
+    static string OnBase(string kind, string of)
+    {
+        int at = of.IndexOf("//KIND\n", StringComparison.Ordinal);
+        return at < 0 ? kind + "\n#line 1 1\n" + of : of.Substring(0, at) + kind + "\n" + of.Substring(at + 7);
     }
 
     public static string WallpapersDir(string dataDir) => Path.Combine(dataDir, "wallpapers");
@@ -195,7 +251,7 @@ static unsafe class Scenes
                         int e = text.IndexOf('\n');
                         string baseName = (e < 0 ? text.Substring(6) : text.Substring(6, e - 6)).Trim();
                         string rest = e < 0 ? "" : text.Substring(e + 1);
-                        if (src.TryGetValue(baseName, out string baseSrc)) text = rest + "\n#line 1 1\n" + baseSrc;
+                        if (src.TryGetValue(baseName, out string baseSrc)) text = OnBase(rest, baseSrc);
                     }
                     src[key] = text; native.Add(key);
                     UserDefs.Add(new Def { Key = key, Id = key, Ua = stem, En = stem, Q = .6f, Accent = Theme.AccentCyan, Accent2 = Theme.AccentViolet, User = true });
@@ -229,12 +285,13 @@ static unsafe class Scenes
         return list;
     }
 
-    public static bool VerifyAll(out List<string> errors)
+    public static bool VerifyAll(out List<string> errors, Func<string, bool> wanted = null)
     {
         errors = new List<string>();
         foreach (Def d in All)
         {
-            try { Make(d.Key); }
+            if (wanted != null && !wanted(d.Key)) continue;
+            try { GL.DeleteProgram(Make(d.Key).P); }
             catch (Exception e) { errors.Add($"{d.Key}: {e.Message.Replace('\n', ' ')}"); }
         }
         return errors.Count == 0;
@@ -252,7 +309,7 @@ static unsafe class Scenes
         string body = Regex.Replace(s.Replace("gl_FragCoord", "ydFC"), @"void\s+main\s*\(\s*\)", "void sceneMain()");
         string full = "#version 330 core\nout vec4 ydOut;\n" + head + "\n" + common + "\n#line 1 1\n" + body.Replace("gl_FragColor", "ydOut").Replace("texture2D(", "texture(") + "\n" + gradeMain;
         var r = new Prog { P = GL.Program(VS, full) }; GL.UseProgram(r.P); int L(string n) => GL.Loc(r.P, n);
-        r.R = L("R"); r.T = L("T"); r.M = L("M"); r.D = L("D"); r.A = L("A"); r.G1 = L("G1"); r.G2 = L("G2"); r.GQ = L("GQ"); GL.Uniform1i(L("S"), 0); GL.Uniform1i(L("N"), 1);
+        r.R = L("R"); r.T = L("T"); r.M = L("M"); r.D = L("D"); r.A = L("A"); r.G1 = L("G1"); r.G2 = L("G2"); r.GQ = L("GQ"); r.Tap = L("TAP"); GL.Uniform1i(L("S"), 0); GL.Uniform1i(L("N"), 1);
         return r;
     }
     /// <summary>the scenes that are not shown any more give their program back</summary>
@@ -260,13 +317,17 @@ static unsafe class Scenes
 
     public const double Pace = 1.6;
     public static bool Reacts;
+    /// <summary>the click on the desktop that the eyes feel: 1 = just now, then it falls to 0. TapSum: its sum over time, so what turns after a click never turns back (App.Click)</summary>
+    public static float Tap, TapSum;
+    /// <summary>how far a held button has turned the iris, in radians: 0 when the eye is left alone (App.StepEye)</summary>
+    public static float Turn;
     public static void Draw(string key, int w, int h, double time, float mx, float my, float day, in Tune t)
     {
         Prog p = Get(key); GL.UseProgram(p.P); GL.BindVertexArray(vao);
         bool hear = Reacts || Find(key).Key is "dots" or "eq"; float k = hear ? 1 : 0;
         for (int i = 0; i < 16; i++) specB[i] = (byte)(Math.Clamp(Music.Bars[i] * k, 0, 1) * 255);
         GL.Bind(0, spec); GL.PixelStorei(GL.UNPACK_ALIGNMENT, 1); fixed (byte* b = specB) GL.TexSubImage2D(GL.TEXTURE_2D, 0, 0, 0, 16, 1, GL.RED, GL.UBYTE, b);
-        GL.Bind(1, noise); GL.Uniform2f(p.R, w, h); GL.Uniform1f(p.T, (float)(time % 14400 * t.Speed * Pace)); GL.Uniform2f(p.M, mx, my); GL.Uniform1f(p.D, day); GL.Uniform4f(p.A, Music.Lv * k, Music.B * k, Music.M * k, Music.H * k);
+        GL.Bind(1, noise); GL.Uniform2f(p.R, w, h); GL.Uniform1f(p.T, (float)(time % 14400 * t.Speed * Pace)); GL.Uniform2f(p.M, mx, my); GL.Uniform1f(p.D, day); GL.Uniform3f(p.Tap, Tap, TapSum, Turn); GL.Uniform4f(p.A, Music.Lv * k, Music.B * k, Music.M * k, Music.H * k);
         void C(int l, uint c) => GL.Uniform3f(l, (c >> 16 & 255) / 255f, (c >> 8 & 255) / 255f, (c & 255) / 255f);
         C(p.G1, t.C1); C(p.G2, t.C2); GL.Uniform4f(p.GQ, t.Tint, t.Sat, t.Bright, t.Zoom); GL.DrawArrays(GL.TRIANGLES, 0, 3);
     }

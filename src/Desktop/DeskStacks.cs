@@ -83,7 +83,7 @@ sealed partial class Desk
         zoom = zoom == 0 ? p.Zoom : Math.Clamp(zoom, Config.WidMin, Config.WidMax);
         if (v == null || p.Pinned || !C.Places.Contains(p) || (w, h, zoom) == (p.W, p.H, p.Zoom) || Array.IndexOf(SizesOf(p), (w, h)) < 0) return false;
         Grid g = GridFor(v);
-        int x = Math.Min(p.X, g.Sx - Place.Steps(w, zoom)), y = Math.Min(p.Y, g.Sy - Place.Steps(h, zoom));
+        var (x, y) = Held(g, p, Place.Steps(w, zoom), Place.Steps(h, zoom));
         var before = Capture("Розмір віджета", "Resize widget", v);
         int ow = p.W, oh = p.H, oz = p.Zoom; p.W = w; p.H = h; p.Zoom = zoom;
         if (x < 0 || y < 0 || !Push(v, p, x, y))
@@ -116,7 +116,7 @@ sealed partial class Desk
             if (ViewOf(o) is not View v || o.Pinned) continue; if (o.Zoom == zoom) { ok = true; continue; }
             Grid g = GridFor(v); var now = C.Places.ConvertAll(q => (q, q.X, q.Y)); int was = o.Zoom;
             foreach (var (q, a, b) in zoomWas) if (C.Places.Contains(q) && ViewOf(q) == v) { q.X = a; q.Y = b; }
-            o.Zoom = zoom; int x = Math.Min(o.X, g.Sx - o.Sw), y = Math.Min(o.Y, g.Sy - o.Sh);
+            var (x, y) = Held(g, o, Place.Steps(o.W, zoom), Place.Steps(o.H, zoom)); o.Zoom = zoom;
             if (x >= 0 && y >= 0 && Push(v, o, x, y)) { o.Settle(); o.OnIcons = UnderIcon(o); ok = true; continue; }
             o.Zoom = was; foreach (var (q, a, b) in now) { q.X = a; q.Y = b; }
         }
@@ -125,10 +125,10 @@ sealed partial class Desk
     /// <summary>the widget gets the place, the ones that stand there step aside</summary>
     bool Push(View v, Place p, int x, int y)
     {
-        int ox = p.X, oy = p.Y; string om = p.Mon; p.X = x; p.Y = y; p.Mon = v.Main ? "" : v.Id; var back = new List<(Place, int, int)>();
+        int ox = p.X, oy = p.Y; string om = p.Mon; p.X = x; p.Y = y; p.Mon = v.Main ? "" : v.Id; var back = new List<(Place, int, int)>(); Grid g = GridFor(v); Area mine = AreaOf(g, p);
         foreach (Place q in C.Places)
         {
-            if (q == p || ViewOf(q) != v || !Over(x, y, p.Sw, p.Sh, q)) continue;
+            if (q == p || q.X < 0 || ViewOf(q) != v || !Close(mine, AreaOf(g, q))) continue;
             if (!q.Pinned && Near(v, q.X, q.Y, q.Sw, q.Sh, q, out int a, out int b, clear: true)) { back.Add((q, q.X, q.Y)); q.X = a; q.Y = b; }
             else { foreach (var r in back) { r.Item1.X = r.Item2; r.Item1.Y = r.Item3; } p.X = ox; p.Y = oy; p.Mon = om; return false; }
         }

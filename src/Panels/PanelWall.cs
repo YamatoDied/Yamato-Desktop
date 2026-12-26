@@ -7,23 +7,27 @@ namespace Yamato;
 /// <summary>Settings: the wallpaper page, the thumbnails of the scenes and of the user's own wallpapers, picking a picture.</summary>
 sealed partial class Panel
 {
-    int galleryFilter;
-    bool livePreview, wallAdjust;
+    int galleryFilter, eyeFilter;
+    bool livePreview, wallAdjust, eyesTab;   // the page has two parts: the scenes and the eyes
     double previewAt;
     readonly Target preview = new();
 
     List<Scenes.Def> Gallery()
     {
-        var result = new List<Scenes.Def>();
-        if (galleryFilter is 1 or 2)
+        var result = new List<Scenes.Def>(); int filter = eyesTab ? eyeFilter : galleryFilter;
+        if (filter == 1 || filter == 2 && !eyesTab)
         {
-            foreach (string key in galleryFilter == 1 ? C.Favorites : C.RecentScenes)
-                if (Array.Find(Scenes.All, d => d.Key == key) is Scenes.Def def) result.Add(def);
+            foreach (string key in filter == 1 ? C.Favorites : C.RecentScenes)
+                if (Array.Find(Scenes.All, d => d.Key == key) is Scenes.Def def && def.Follow == eyesTab) result.Add(def);
         }
-        else for (int i = 0; i < Scenes.All.Length; i++)
+        else if (eyesTab)
+        {
+            foreach (var d in Scenes.All) if (d.Follow && (filter == 0 || d.Group == (filter == 2 ? "naruto" : filter == 3 ? "anime" : "eyes"))) result.Add(d);
+        }
+        else for (int i = 0; i < Scenes.FirstEye; i++)
         {
             // Keep the on-disk scene indices stable while featuring the new collection.
-            var d = Scenes.All[(i + 21) % Scenes.All.Length];
+            var d = Scenes.All[(i + 21) % Scenes.FirstEye];
             bool warm = (d.Accent >> 16 & 255) > (d.Accent & 255);
             if (galleryFilter switch
             {
@@ -38,53 +42,22 @@ sealed partial class Panel
     {
         thumbWant = livePreview = false;
         float y = 70 - scroll; int cols = 3; float tw = (WW - 12 * (cols - 1)) / cols, th = tw * .5625f; bool made = false;
-        string wallDir = Scenes.WallpapersDir(app.P.DataDir);
-        // Folder bar for user wallpapers (.png/.jpg/.mp4/.glsl)
-        c.Rect(X0, y, WW, 56, Theme.RadiusRow, Theme.BgElevated);
-        c.Line(X0, y, WW, 56, Theme.RadiusRow, 1f, Theme.BorderHairline);
-        c.Icon(Ico.Folder, X0 + 14, y + 19, 18, Theme.AccentCyan);
-        c.Text(T("Папка шпалер: …\\YamatoDesktop\\wallpapers", "Wallpapers folder: …\\YamatoDesktop\\wallpapers"), X0 + 40, y + 23, 13.5f, Theme.InkPrimary, 2, 0, WW - 360);
-        c.Text(T("Покладіть фото, відео чи .glsl сюди", "Drop photos, videos, or .glsl here"), X0 + 40, y + 42, 11.5f, Theme.InkMuted, 1, 0, WW - 360);
-        string oLbl = T("Відкрити", "Open"), pLbl = T("Обрати…", "Browse…"), rLbl = T("Оновити", "Refresh");
-        float rw = c.Measure(rLbl, 13, 2) + 28, pwBtn = c.Measure(pLbl, 13, 2) + 28, owBtn = c.Measure(oLbl, 13, 2) + 44;
-        Chip("wdir_ref", rLbl, null, X0 + WW - rw - 10, y + 12, false, () =>
-        {
-            Scenes.EnsureWallpapersDir(app.P.DataDir);
-            Scenes.LoadUserScenes(wallDir);
-            wallFiles.Clear(); wallFiles.AddRange(Scenes.UserWallpapers(wallDir));
-            foreach (Target target in thumbs.Values) target.Free();
-            thumbs.Clear(); preview.Free(); FreeOwnThumbs();
-            if (app.Own?.Error != null) app.Own.Free();
-            app.Changed();
-            if (View != null) View.Dirty = true;
-        });
-        Chip("wdir_pick", pLbl, null, X0 + WW - rw - pwBtn - 18, y + 12, false, PickOwn);
-        Chip("wdir_open", oLbl, Ico.Folder, X0 + WW - rw - pwBtn - owBtn - 26, y + 12, false, () => { Scenes.EnsureWallpapersDir(app.P.DataDir); app.P.OpenUrl(wallDir); });
-        y += 66;
-
-        if (app.P.TubeOk || app.NoSave) y = TubeCard(y); else if (OperatingSystem.IsWindows()) y = NoTubeCard(y);
-        if (C.Scene == "own" && Tube.Is(C.Own) && app.Own?.Error != null)
-            y += DrawBanner(y, Theme.StatusWarn, Tube.Why(app.Own.Error, C.En), T("Знайти інше…", "Find another…"), () => app.P.BrowseTube(NearView, C.En, ""));
-        else if (C.Scene == "own" && (string.IsNullOrEmpty(C.Own) || app.Own?.Error != null))
-        {
-            bool missing = string.IsNullOrEmpty(C.Own) || app.Own?.Error == "no file";
-            y += DrawBanner(y, Theme.StatusWarn, missing
-                ? T("Файл недоступний. Під’єднайте диск і натисніть «Оновити».", "File unavailable. Reconnect your drive and press Refresh.")
-                : T("Не вдалося відкрити файл. Спробуйте інше фото чи відео.", "Unable to open this file. Try another photo or video."),
-                T("Змінити…", "Browse…"), PickOwn);
-        }
-        else if (C.Scene.StartsWith("user:", StringComparison.Ordinal) && !Scenes.Find(C.Scene).User)
-            y += DrawBanner(y, Theme.StatusWarn, T("Сцену не знайдено. Поверніть файл .glsl і натисніть «Оновити».", "Scene missing. Restore the .glsl file and press Refresh."), "", null);
+        float half = (WW - 8) / 2; void Part(bool eyes) { eyesTab = eyes; wallAdjust = false; scroll = scrollTo = 0; }
+        Theme.Button(c, ui, "wtab0", X0, y, half, 42, T("Сцени", "Scenes") + "  " + Scenes.FirstEye, () => Part(false), Ico.Picture, selected: !eyesTab, focused: !eyesTab);
+        Theme.Button(c, ui, "wtab1", X0 + half + 8, y, half, 42, T("Очі", "Eyes") + "  " + (Scenes.All.Length - Scenes.FirstEye), () => Part(true), Ico.Eye, selected: eyesTab, focused: eyesTab);
+        y += 54;
+        if (!eyesTab) y = WallSources(y);
+        else if (!wallAdjust) Num("eyetap", T("Зіниця на клік", "Pupil on a click"), C.EyeTap, 0, 200, "%", v => { if ((int)v == C.EyeTap) return; C.EyeTap = (int)v; if (app.Views.Count > 0) app.Click(app.Views[0], app.Views[0].LW / 2, app.Views[0].LH / 2); }, ref y, 5);   // the eye on the desktop shows at once how strong it is
         float filterX = X0;
-        string[] filters = { T("Усі", "All") + " " + Scenes.All.Length, T("Улюблені", "Favourites"), T("Недавні", "Recent"), T("Теплі", "Warm"), T("Холодні", "Cool"),
-            T("Природа", "Nature"), T("Місто", "City"), T("Космос", "Space"), T("Дизайн", "Design") };
+        string[] filters = eyesTab ? new[] { T("Усі", "All"), T("Улюблені", "Favourites"), T("Наруто", "Naruto"), T("Інші аніме", "Other anime"), T("Інші", "Other") } :
+            new[] { T("Усі", "All"), T("Улюблені", "Favourites"), T("Недавні", "Recent"), T("Теплі", "Warm"), T("Холодні", "Cool"), T("Природа", "Nature"), T("Місто", "City"), T("Космос", "Space"), T("Дизайн", "Design") };
         for (int i = 0; i < filters.Length; i++)
         {
             if (i == 5) { filterX = X0; y += 38; }
             int filter = i;
-            filterX += Chip("filter" + i, filters[i], null, filterX, y, galleryFilter == i, () =>
+            filterX += Chip((eyesTab ? "eyef" : "filter") + i, filters[i], null, filterX, y, (eyesTab ? eyeFilter : galleryFilter) == i, () =>
             {
-                galleryFilter = filter; wallAdjust = false; scroll = scrollTo = 0;
+                if (eyesTab) eyeFilter = filter; else galleryFilter = filter; wallAdjust = false; scroll = scrollTo = 0;
             }) + 8;
         }
         Theme.Button(c, ui, "adjustScene", X0 + WW - 194, y, 194, 34, wallAdjust ? T("До галереї", "Back to gallery") : T("Налаштувати", "Adjust wallpaper"), () =>
@@ -93,7 +66,7 @@ sealed partial class Panel
         }, Ico.Sliders, selected: wallAdjust);
         y += 44;
         if (wallAdjust) return SceneSettings(y);
-        int uCount = galleryFilter == 0 ? Scenes.UserDefs.Count + wallFiles.Count : 0;
+        int uCount = galleryFilter == 0 && !eyesTab ? Scenes.UserDefs.Count + wallFiles.Count : 0;
         if (uCount > 0)
         {
             Head(T("МОЇ ШПАЛЕРИ З ПАПКИ", "MY WALLPAPERS FOLDER"), ref y);
@@ -141,7 +114,7 @@ sealed partial class Panel
         }
 
         var gallery = Gallery();
-        Head(T("ЖИВІ СЦЕНИ", "LIVE SCENES") + "   /   " + gallery.Count, ref y);
+        Head((eyesTab ? T("ОЧІ ДИВЛЯТЬСЯ НА КУРСОР", "THE EYES WATCH THE CURSOR") : T("ЖИВІ СЦЕНИ", "LIVE SCENES")) + "   /   " + gallery.Count, ref y);
         for (int i = 0; i < gallery.Count; i++)
         {
             var d = gallery[i];
@@ -157,7 +130,8 @@ sealed partial class Panel
                 if (app.Now >= previewAt || preview.Tex == 0)
                 {
                     detailScene = ""; previewAt = app.Now + 1.0 / 24;
-                    Scenes.Render(d.Key, preview, 320, 180, app.Now + 40, .5f, .5f, .8f,
+                    float look = d.Follow ? (float)(app.Now % 1000) : 0;   // an eye looks around in its preview
+                    Scenes.Render(d.Key, preview, 320, 180, app.Now + 40, .5f + .42f * MathF.Sin(look * 1.3f), .5f + .36f * MathF.Sin(look * .9f), .8f,
                         C.Tunes.TryGetValue(d.Key, out var tune) ? tune : Tune.Def);
                 }
             }
@@ -184,13 +158,55 @@ sealed partial class Panel
         y += ((gallery.Count + cols - 1) / cols) * (th + 36) + 6;
         if (gallery.Count == 0)
         {
-            c.Text(galleryFilter == 1 ? T("Позначте сцени зіркою, щоб створити добірку.", "Star scenes to make a playlist.")
+            c.Text((eyesTab ? eyeFilter : galleryFilter) == 1 ? T("Позначте сцени зіркою, щоб створити добірку.", "Star scenes to make a playlist.")
                 : T("Виберіть сцену в розділі «Усі».", "Choose a scene in All."), X0 + 4, y + 22, 14, Theme.InkSecondary);
             y += 60;
         }
         return SceneSettings(y);
     }
 
+    /// <summary>where wallpapers of the user's own come from: the folder, YouTube, and what is wrong with the one chosen</summary>
+    float WallSources(float y)
+    {
+        string wallDir = Scenes.WallpapersDir(app.P.DataDir);
+        // Folder bar for user wallpapers (.png/.jpg/.mp4/.glsl)
+        c.Rect(X0, y, WW, 56, Theme.RadiusRow, Theme.BgElevated);
+        c.Line(X0, y, WW, 56, Theme.RadiusRow, 1f, Theme.BorderHairline);
+        c.Icon(Ico.Folder, X0 + 14, y + 19, 18, Theme.AccentCyan);
+        c.Text(T("Папка шпалер: …\\YamatoDesktop\\wallpapers", "Wallpapers folder: …\\YamatoDesktop\\wallpapers"), X0 + 40, y + 23, 13.5f, Theme.InkPrimary, 2, 0, WW - 360);
+        c.Text(T("Покладіть фото, відео чи .glsl сюди", "Drop photos, videos, or .glsl here"), X0 + 40, y + 42, 11.5f, Theme.InkMuted, 1, 0, WW - 360);
+        string oLbl = T("Відкрити", "Open"), pLbl = T("Обрати…", "Browse…"), rLbl = T("Оновити", "Refresh");
+        float rw = c.Measure(rLbl, 13, 2) + 28, pwBtn = c.Measure(pLbl, 13, 2) + 28, owBtn = c.Measure(oLbl, 13, 2) + 44;
+        Chip("wdir_ref", rLbl, null, X0 + WW - rw - 10, y + 12, false, () =>
+        {
+            Scenes.EnsureWallpapersDir(app.P.DataDir);
+            Scenes.LoadUserScenes(wallDir);
+            wallFiles.Clear(); wallFiles.AddRange(Scenes.UserWallpapers(wallDir));
+            foreach (Target target in thumbs.Values) target.Free();
+            thumbs.Clear(); preview.Free(); FreeOwnThumbs();
+            if (app.Own?.Error != null) app.Own.Free();
+            app.Changed();
+            if (View != null) View.Dirty = true;
+        });
+        Chip("wdir_pick", pLbl, null, X0 + WW - rw - pwBtn - 18, y + 12, false, PickOwn);
+        Chip("wdir_open", oLbl, Ico.Folder, X0 + WW - rw - pwBtn - owBtn - 26, y + 12, false, () => { Scenes.EnsureWallpapersDir(app.P.DataDir); app.P.OpenUrl(wallDir); });
+        y += 66;
+
+        if (app.P.TubeOk || app.NoSave) y = TubeCard(y); else if (OperatingSystem.IsWindows()) y = NoTubeCard(y);
+        if (C.Scene == "own" && Tube.Is(C.Own) && app.Own?.Error != null)
+            y += DrawBanner(y, Theme.StatusWarn, Tube.Why(app.Own.Error, C.En), T("Знайти інше…", "Find another…"), () => app.P.BrowseTube(NearView, C.En, ""));
+        else if (C.Scene == "own" && (string.IsNullOrEmpty(C.Own) || app.Own?.Error != null))
+        {
+            bool missing = string.IsNullOrEmpty(C.Own) || app.Own?.Error == "no file";
+            y += DrawBanner(y, Theme.StatusWarn, missing
+                ? T("Файл недоступний. Під’єднайте диск і натисніть «Оновити».", "File unavailable. Reconnect your drive and press Refresh.")
+                : T("Не вдалося відкрити файл. Спробуйте інше фото чи відео.", "Unable to open this file. Try another photo or video."),
+                T("Змінити…", "Browse…"), PickOwn);
+        }
+        else if (C.Scene.StartsWith("user:", StringComparison.Ordinal) && !Scenes.Find(C.Scene).User)
+            y += DrawBanner(y, Theme.StatusWarn, T("Сцену не знайдено. Поверніть файл .glsl і натисніть «Оновити».", "Scene missing. Restore the .glsl file and press Refresh."), "", null);
+        return y;
+    }
     View NearView => app.Views.Find(v => v.Main) ?? (app.Views.Count > 0 ? app.Views[0] : null);
     string tubeNote = ""; double tubeNoteAt;
     /// <summary>YouTube: find a video in our own window, or take the link from the clipboard; the videos chosen lately</summary>
@@ -243,7 +259,7 @@ sealed partial class Panel
     float SceneSettings(float y)
     {
         Head(T("АВТОЗМІНА СЦЕН", "ROTATION"), ref y);
-        Pick("rotate", C.Favorites.Count == 0 ? T("Усі вбудовані", "All built-ins") : T("Улюблені", "Favourites"),
+        Pick("rotate", C.Favorites.Count == 0 ? Scenes.Find(C.Scene).Follow ? T("Усі очі", "All the eyes") : T("Усі вбудовані", "All built-ins") : T("Улюблені", "Favourites"),
             new (string, bool, Action)[] {
                 (T("Вимк.", "Off"), C.RotateMinutes == 0, () => { C.RotateMinutes = 0; app.Save(); }),
                 (T("15 хв", "15 min"), C.RotateMinutes == 15, () => { C.RotateMinutes = 15; app.Save(); }),
@@ -320,6 +336,7 @@ sealed partial class Panel
     }
     public void Tick()
     {
+        SwapMini();
         string f = picked;
         if (f == null) return;
         picked = null;

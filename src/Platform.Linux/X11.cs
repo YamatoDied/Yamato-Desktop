@@ -203,6 +203,7 @@ sealed unsafe class X11 : Unix
         XFlush(d);
     }
     public override void Cursor(int kind) { View v = panel != null && hover == panel ? panel : hover; if (v != null && v.Wnd != 0) XDefineCursor(d, (nuint)v.Wnd, cursors[Math.Clamp(kind, 0, 2)]); }
+    public override bool LeftHeld => held != null && !heldRight;
     public override bool Pointer(out int x, out int y) { nuint r, c; int wx, wy; uint m; int a, b; bool ok = XQueryPointer(d, root, &r, &c, &a, &b, &wx, &wy, &m) != 0; x = a; y = b; return ok; }
 
     public override void Pump(double ms)

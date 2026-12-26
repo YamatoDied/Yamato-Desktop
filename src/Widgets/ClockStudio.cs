@@ -152,6 +152,46 @@ sealed partial class Clock
                 if (config.Sec) c.Ring(cx+.43f*u,cy,r*.94f,.013f*u,0,time.Second/60f,0xFF182240,0xFF182240);
                 return;
             }
+            case 18:   // TERMINAL: a command, its answer in large mono digits, a thin calm cursor (it does not blink), the date as a comment
+            {
+                const int mono = Theme.MonoW, bold = Theme.MonoBoldW;
+                float fs = MathF.Min(w * .90f / (c.MeasureT(Wide(value), 100, bold) / 100 + .16f), h * .60f), cap = fs * c.Font.Face(bold).CapH;
+                float tw = c.MeasureT(Wide(value), fs, bold), cur = MathF.Max(2, fs * .055f), small = Math.Clamp(fs * .165f, 11, 26), left = cx - (tw + fs * .08f + cur) / 2, y = cy + cap * .5f + small * .10f;
+                uint soft = Col.A(ink, .72f);
+                void Line(string s, float x, float yy, uint color, int weight) { c.Text(s, x + 1, yy + 1.5f, small, shadow, weight); c.Text(s, x, yy, small, color, weight); }
+                float top = y - cap - small * .85f, px = left + c.Measure("yamato", small, bold);
+                Line("yamato", left, top, tint, bold); Line(":~$ ", px, top, soft, mono); Line("date +%T", px + c.Measure(":~$ ", small, mono), top, ink, mono);
+                c.TextT(value, left, y + u * .012f, fs, shadow, bold); c.TextT(value, left, y, fs, ink, bold);
+                c.Rect(left + tw + fs * .08f, y - cap, cur, cap, 0, Col.A(tint, .6f));
+                Line("# " + date.ToLower(culture), left, y + small * 1.75f, soft, mono);
+                return;
+            }
+            case 19:   // CHARACTERS: large digits put together from small signs, like the eye of code. Every sign turns into another one in its own time, a few in a second
+            {
+                const string signs = "01#%&$@80XWM{}=+"; const int bold = Theme.MonoBoldW;
+                int cols = 0; foreach (char ch in value) cols += ch is >= '0' and <= '9' ? 12 : 4; cols -= 2;
+                float one = c.Measure("0", 100, bold) / 100, ds = Math.Clamp(h * .075f, 11, 30), size = MathF.Min(w * .96f / (cols * one), (h - ds * 2.3f) / (7 * one * 2 * .92f));
+                float cw = size * one, ch2 = cw * 2 * .92f, x0 = cx - cols * cw / 2, y0 = (h - 7 * ch2 - ds * 1.9f) / 2; uint seed = (uint)(time.Hour * 60 + time.Minute); bool still = config.ReducedMotion || Force >= 0; long now = time.Ticks / TimeSpan.TicksPerSecond;
+                for (int pass = 0; pass < 2; pass++)   // first a dark ground with a breath of light in the shape of the digits, then the signs
+                for (int row = 0; row < 7; row++)
+                {
+                    float x = x0, yy = y0 + (row + .5f) * ch2 + size * .35f; uint place = (uint)row * 977;
+                    foreach (char ch in value)
+                    {
+                        place += 131; bool digit = ch is >= '0' and <= '9'; int wide = digit ? 10 : 2;
+                        for (int k = 0; k < wide; k++)
+                        {
+                            bool on = digit ? Look.Lit(ch, k / 2, row) : ch == ':' && row is 2 or 4; if (!on) continue;
+                            uint own = unchecked((place + (uint)k * 7919) * 2654435761u); own ^= own >> 15; long turn = 12 + own % 9; uint q = unchecked(own + (still ? seed : (uint)((now + own % 180) / turn)) * 2246822519u); q ^= q >> 13; q = unchecked(q * 3266489917u); q ^= q >> 16; string sign = signs[(int)(q % (uint)signs.Length)].ToString();
+                            float gx = x + k * cw; if (pass == 0) { if (k % 2 == 0) { c.Rect(gx - cw * .3f, y0 + row * ch2 - cw * .3f, cw * 2.6f, ch2 + cw * .6f, cw * .5f, 0xC4000000u); } continue; }
+                            c.Rect(gx, y0 + row * ch2, cw, ch2, 0, Col.A(ink, .15f)); c.Text(sign, gx + 1, yy + 1.5f, size, shadow, bold); c.Text(sign, gx, yy, size, (q >> 8) % 7 == 0 ? tint : Col.A(ink, .78f + (q >> 16) % 5 * .055f), bold);
+                        }
+                        x += (wide + 2) * cw;
+                    }
+                }
+                float by = y0 + 7 * ch2 + ds * 1.5f; string line = "// " + date.ToLower(culture); c.Text(line, cx + 1, by + 1.5f, ds, shadow, Theme.MonoW, 1, w); c.Text(line, cx, by, ds, Col.A(ink, .8f), Theme.MonoW, 1, w);
+                return;
+            }
             default:
                 Digits(value,cx,cy-.056f*u,w*.92f,.43f*u,0,ink,.082f);
                 Caption(date.ToUpperInvariant(),cx,cy+.287f*u,.099f*u,w*.82f,ink);

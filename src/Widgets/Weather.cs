@@ -127,6 +127,8 @@ sealed class Weather : Widget
 
     const string Cloud = "M19.35 10.04A7.49 7.49 0 0 0 12 4C9.11 4 6.6 5.64 5.35 8.04A5.994 5.994 0 0 0 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96z";
     const string Moon = "M12 3a9 9 0 1 0 9 9c0-.46-.04-.92-.1-1.36a5.389 5.389 0 0 1-4.4 2.26 5.403 5.403 0 0 1-3.14-9.8c-.44-.06-.9-.1-1.36-.1z";
+    /// <summary>an hour that cannot be taken for a day of the month: 15:00 or 3pm</summary>
+    internal static string Hour(int h, bool h12) => h12 ? (h + 11) % 12 + 1 + (h < 12 ? "am" : "pm") : h.ToString("00") + ":00";
     static string Deg(float t) => ((int)MathF.Round(t)).ToString() + "°";
 
     /// <summary>a weather picture in a square of this size, drawn from shapes (crisp at every size)</summary>
@@ -168,7 +170,7 @@ sealed class Weather : Widget
         int n = Math.Min(12, w.Hours.Count); float cw = (d.W - p * 2) / 6;
         for (int i = 0; i < n; i++)
         {
-            var h = w.Hours[i]; float cx = p + cw * (i % 6 + .5f), ry = y + 6 * s + i / 6 * 84 * s; string hr = d.App.C.H12 ? ((h.h + 11) % 12 + 1) + (h.h < 12 ? "am" : "pm") : h.h.ToString("00");
+            var h = w.Hours[i]; float cx = p + cw * (i % 6 + .5f), ry = y + 6 * s + i / 6 * 84 * s; string hr = Hour(h.h, d.App.C.H12);
             c.TextT(hr, cx, ry + 18 * s, 12 * s, Theme.InkSecondary, 1, 1); Glyph(c, h.c, h.day, cx - 12 * s, ry + 28 * s, 24 * s); c.TextT(Deg(h.t), cx, ry + 74 * s, 14 * s, Theme.InkPrimary, 2, 1);
         }
         y += 10 * s + (n > 6 ? 168 : 84) * s; c.Rect(p, y, d.W - p * 2, 1, 0, Theme.BorderSubtle);
@@ -220,12 +222,12 @@ sealed class Weather : Widget
         c.Text(city, p, p + 14 * s, 15 * s, Theme.InkPrimary, 2, 0, 106 * s); c.TextT(Deg(w.T), p - 2 * s, p + 84 * s, 54 * s, Theme.InkPrimary, 0, 0, -1.5f * s);
         Glyph(c, w.Code, w.Day, p + 114 * s, p - 4 * s, 38 * s);
         c.Text(cond, p, hh - p - 20 * s, 13 * s, Theme.InkSecondary, 1, 0, 160 * s); c.Text(hl, p, hh - p - 2 * s, 12 * s, Theme.InkMuted, 1, 0, 160 * s);
-        int n = Math.Min(w.Hours.Count, 5); float x0 = 178 * s, cw = (d.W - x0 - p) / Math.Max(1, n);
+        int n = Math.Min(w.Hours.Count, 4); float x0 = 178 * s, cw = (d.W - x0 - p) / Math.Max(1, n), fs = 12.5f * s; fs *= MathF.Min(1, (cw - 6 * s) / MathF.Max(1, c.Measure(Hour(20, d.App.C.H12), fs, 1)));
         c.Rect(x0 - 12 * s, p + 4 * s, 1, hh - p * 2 - 8 * s, 0, Theme.BorderSubtle);
         for (int i = 0; i < n; i++)
         {
-            var h = w.Hours[i]; float cx = x0 + cw * (i + .5f); string hr = d.App.C.H12 ? ((h.h + 11) % 12 + 1) + (h.h < 12 ? "am" : "pm") : h.h.ToString("00");
-            c.TextT(hr, cx, p + 18 * s, 12.5f * s, Theme.InkMuted, 1, 1); Glyph(c, h.c, h.day, cx - 13 * s, hh / 2 - 15 * s, 26 * s); c.TextT(Deg(h.t), cx, hh - p - 4 * s, 15 * s, Theme.InkPrimary, 2, 1);
+            var h = w.Hours[i]; float cx = x0 + cw * (i + .5f); string hr = Hour(h.h, d.App.C.H12);
+            c.TextT(hr, cx, p + 18 * s, fs, Theme.InkSecondary, 1, 1); Glyph(c, h.c, h.day, cx - 13 * s, hh / 2 - 15 * s, 26 * s); c.TextT(Deg(h.t), cx, hh - p - 4 * s, 15 * s, Theme.InkPrimary, 2, 1);
         }
         if (d.Bh == 1) return;
         // the week: one row a day, the bar shows the day's range against the whole week

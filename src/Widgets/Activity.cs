@@ -156,7 +156,8 @@ sealed class Act : Widget
         {
             float lw = 150 * s;
             c.Text(d.T("Сьогодні", "Today"), p, p + 12 * s, 13 * s, soft, 2);
-            c.TextT(Dur(en, u.Today), p - 1 * s, p + 58 * s, 30 * s, Theme.InkPrimary, 2);
+            string today = Dur(en, u.Today); float ts = 30 * s; ts *= MathF.Min(1, (lw - p - 6 * s) / c.MeasureT(today, ts, 2));   // the list stands right of it
+            c.TextT(today, p - 1 * s, p + 58 * s, ts, Theme.InkPrimary, 2);
             c.Text(ses, p, p + 84 * s, 12.5f * s, Theme.InkSecondary, 1, 0, lw - p);
             if (u.Cur != "") c.Text(d.T("Зараз: ", "Now: ") + u.Cur, p, d.H - p + 2 * s, 11.5f * s, Theme.InkMuted, 1, 0, lw - p);
             List(d, u, lw, p - 2 * s, d.W - lw - p, d.H - p * 2 + 4 * s, 3);

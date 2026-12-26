@@ -5,7 +5,7 @@ namespace Yamato;
 /// <summary>Semantic colour palette for Yamato Desktop 2.0. Supports swapping to a future light theme without rewriting components.</summary>
 sealed class PaletteTheme
 {
-    public bool IsDark = true;
+    public bool IsDark = true, Clear;   // Clear: the menus and the panels over the desktop are clear glass (Look.Glass)
 
     // Surfaces
     public uint BgVoid = 0xFF080B10;
@@ -50,6 +50,23 @@ sealed class PaletteTheme
     public uint GlassTintL2 = 0xBE111620;
 
     public static readonly PaletteTheme GraphiteDark = new();
+    /// <summary>the code style: black, light grey letters, visible thin frames, one accent (Theme.CodeColours)</summary>
+    public static readonly PaletteTheme CodeDark = new()
+    {
+        BgVoid = 0xFF000000, BgBase = 0xFF050607, BgElevated = 0xFF0D0F12, BgSurfaceCard = 0xF0060709, BgSurfaceWidget = 0xF0050607,
+        BgSurfaceSubtle = 0x0FFFFFFF, BgSurfaceHover = 0x20FFFFFF, BgSurfacePressed = 0x30FFFFFF,
+        InkPrimary = 0xFFF0F4F2, InkSecondary = 0xFFB2BCB7, InkMuted = 0xFF87928C, InkOnAccent = 0xFF000000,
+        BorderHairline = 0x30FFFFFF, BorderSubtle = 0x22FFFFFF, BgAbyss = 0xFF000000, BgRaised = 0xFF111417, SlabFill = 0xF0060709, SlabHairline = 0x30FFFFFF, SpecularTop = 0,
+        GlassTintL1 = 0xE0050607, GlassTintL2 = 0xF0050607
+    };
+    /// <summary>the glass style: white letters straight on clear glass</summary>
+    public static readonly PaletteTheme GlassDark = new()
+    {
+        Clear = true, BgElevated = 0xF0232A36, BgSurfaceCard = 0x30FFFFFF, BgSurfaceWidget = 0x24FFFFFF,
+        BgSurfaceSubtle = 0x24FFFFFF, BgSurfaceHover = 0x38FFFFFF, BgSurfacePressed = 0x48FFFFFF,
+        InkPrimary = 0xFFFFFFFF, InkSecondary = 0xE0FFFFFF, InkMuted = 0xBEFFFFFF, InkOnAccent = 0xFF0B1220,
+        BorderHairline = 0x34FFFFFF, BorderSubtle = 0x24FFFFFF, SlabFill = 0x20FFFFFF, SlabHairline = 0x2CFFFFFF, BgRaised = 0x2CFFFFFF
+    };
     public static readonly PaletteTheme PanelDark = new()
     {
         BgBase = 0xFF10151F, BgVoid = 0xFF0B1019, BgElevated = 0xFF19212F,
@@ -90,8 +107,28 @@ readonly struct TypeRole
 static class Theme
 {
     public static PaletteTheme Cur = PaletteTheme.GraphiteDark;
+    /// <summary>the green of old terminals, when the accent does not come from the wallpaper</summary>
+    public const uint Phosphor = 0xFF7EE787;
+    /// <summary>the colours of the menus and the panels over the desktop (Config.Skin); with a style: of a widget. accent: of the wallpaper or the chosen pair</summary>
+    public static PaletteTheme Desktop(Config config, uint accent) => Desktop(config, accent, config.Skin);
+    public static PaletteTheme Desktop(Config config, uint accent, int style) => style switch { Look.Code => CodeColours(config, accent), Look.Glass => GlassColours(config, accent), _ => PaletteTheme.GraphiteDark };
+    static PaletteTheme GlassColours(Config config, uint accent)
+    {
+        var p = PaletteTheme.GlassDark;
+        p.AccentCyan = p.BorderFocus = Col.Mix(config.AutoAccent ? accent | 0xFF000000u : 0xFF5AC8FA, Col.White, .42f);
+        p.AccentCyanSoft = Col.A(p.AccentCyan, .26f); p.AccentViolet = Col.Mix(p.AccentCyan, Col.White, .4f); p.AccentVioletSoft = Col.A(p.AccentViolet, .2f);
+        return p;
+    }
+    static PaletteTheme CodeColours(Config config, uint accent)
+    {
+        var p = PaletteTheme.CodeDark;
+        p.AccentCyan = p.BorderFocus = config.AutoAccent ? AdaptiveAccent(accent | 0xFF000000u, p.BgBase) : Phosphor;
+        p.AccentCyanSoft = Col.A(p.AccentCyan, .18f); p.AccentViolet = Col.Mix(p.AccentCyan, Col.White, .45f); p.AccentVioletSoft = Col.A(p.AccentViolet, .15f);
+        return p;
+    }
     public static PaletteTheme Settings(Config config, uint accent)
     {
+        if (config.Skin == Look.Code && !config.LightPanel) return CodeColours(config, accent);
         var p = config.LightPanel ? PaletteTheme.PanelLight : PaletteTheme.PanelDark;
         uint basis = config.LightPanel ? 0xFF005C76 : 0xFF5ADCEE;
         p.AccentCyan = config.AutoAccent ? Col.Mix(basis, accent | 0xFF000000u, config.LightPanel ? .18f : .38f) : basis;
@@ -204,9 +241,32 @@ static class Theme
     /// <summary>Picks high-contrast ink over a solid accent or surface fill.</summary>
     public static uint InkOn(uint fill) => Col.Lum(fill) > 0.52f ? 0xFF081018 : 0xFFFFFFFF;
 
+    /// <summary>the card of the code style: a calm black sheet with soft corners and one thin even edge, nothing on it but the text</summary>
+    public static void SurfaceCode(Canvas c, float x, float y, float w, float h, float r, float hov = 0, bool lifted = false)
+    {
+        bool code = c.Code; c.Code = false; r = MathF.Min(r, MathF.Min(w, h) / 2);   // its corner is its own, not the square one of the small things
+        c.Shadow(x, y + 7, w, h, r, lifted ? 30 : 18, lifted ? 0x90000000u : 0x58000000u);
+        c.Grad(x, y, w, h, r, Col.Mix(0xEE0B0D10u, 0xF212151Au, hov), Col.Mix(0xEE050608u, 0xF20A0C10u, hov), 90);
+        c.Line(x, y, w, h, r, 1, Col.Mix(0x24FFFFFFu, Col.A(AccentCyan, .55f), hov));
+        c.Code = code;
+    }
+    /// <summary>clear glass, like the widgets and the clock of iOS 26: the wallpaper shows through, bent and bright at the edge. lite: no blurred copy of the wallpaper is made, a plain milky sheet</summary>
+    public static void SurfaceGlass(Canvas c, float x, float y, float w, float h, float r, float hov = 0, bool lifted = false, bool lite = false, float dark = 0)
+    {
+        c.Shadow(x, y + 9, w, h, r, lifted ? 34 : 24, lifted ? 0x50000000u : 0x30000000u);
+        if (lite)
+        {
+            c.Grad(x, y, w, h, r, Col.Mix(0x5CB8C6DCu, 0x74C8D4E8u, hov), Col.Mix(0x6A5A6880u, 0x7E6A7890u, hov), 90); c.Rect(x, y, w, h, r, Col.A(0xFF0A0E16u, .34f + dark * .5f));
+            c.Line(x, y, w, h, r, 1.2f, 0x66FFFFFF); return;
+        }
+        c.Lens(x, y, w, h, r, dark, (dark > 0 ? .06f : .025f) + hov * .05f);
+    }
+
     /// <summary>L1 Matte Canvas Glass for desktop widgets (or gradient fallback in Lite Glass mode).</summary>
     public static void SurfaceL1(Canvas c, float x, float y, float w, float h, float r, float hov, bool drag, uint a, uint b, bool glow, bool liteGlass)
     {
+        if (c.Code) { SurfaceCode(c, x, y, w, h, r, hov, drag); return; }
+        if (Cur.Clear) { SurfaceGlass(c, x, y, w, h, r, hov, drag, liteGlass); return; }
         c.Shadow(x, y + (drag ? 12 : 8), w, h, r, drag ? 28 : 20, drag ? 0x68000000u : 0x50000000u);
         float g = glow ? 1f : 0f;
         uint ga = Col.A(a, (.09f + hov * .05f) * g), gb = Col.A(b, (.07f + hov * .05f) * g);
@@ -226,6 +286,8 @@ static class Theme
     /// <summary>L2 Command Surface for Quick Panel, Command Palette, Peek and Toast overlays.</summary>
     public static void SurfaceL2(Canvas c, float x, float y, float w, float h, float r, uint a, uint b, bool liteGlass, bool glow = true, float hov = 0)
     {
+        if (c.Code) { SurfaceCode(c, x, y, w, h, MathF.Min(r, 14), hov); return; }
+        if (Cur.Clear) { SurfaceGlass(c, x, y, w, h, r, hov, false, liteGlass, .34f); return; }
         c.Shadow(x, y + 10, w, h, r, 24, 0x58000000u);
         if (liteGlass)
         {
@@ -387,7 +449,7 @@ static class Theme
         float tx = x + w - 58, ty = y + 16;
         uint track = on ? (hov > 0 && enabled ? Col.Mix(AccentCyan, Col.White, hov * .12f) : AccentCyan) : 0x36FFFFFFu;
         c.Rect(tx, ty, 42, 22, 11, track);
-        c.Dot(tx + (on ? 31 : 11), ty + 11, 8.5f, on ? InkOnAccent : InkPrimary);
+        c.Knob(tx + (on ? 31 : 11), ty + 11, 8.5f, on ? InkOnAccent : InkPrimary);
         c.Alpha = prevA;
         yNext = y + h + 6;
     }
@@ -443,7 +505,7 @@ static class Theme
         float v = Math.Clamp(val, 0f, 1f);
         c.Rect(sx, y + 23, sw, 6, 3, BgSurfacePressed);
         c.Grad(sx, y + 23, MathF.Max(6, sw * v), 6, 3, a0, b0, 0);
-        c.Dot(sx + sw * v, y + 26, 8 + hov * 2, InkPrimary);
+        c.Knob(sx + sw * v, y + 26, c.Code ? 6 + hov * 2 : 8 + hov * 2, InkPrimary);
         c.TextT(text, x + w - Sp4, y + 31, TypeBodyStrong.Size, InkSecondary, TypeBodyStrong.Weight, 2);
         c.Alpha = prevA;
         yNext = y + h + 6;

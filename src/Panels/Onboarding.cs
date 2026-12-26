@@ -146,7 +146,7 @@ sealed partial class Panel
     void DrawOnboardStep1(float cx, float cw)
     {
         c.Text(T("Налаштуй робочий стіл за 1 хвилину", "Set up your desktop in 1 minute"), cx, 106, 22, Theme.InkPrimary, 3, 0, cw);
-        c.Text(T("Крок 1 із 2 · Оберіть перший стіл. Усі 15 варіантів доступні в розділі «Пресети».", "Step 1 of 2 · Choose your first desktop. All 15 layouts are available in Presets."), cx, 130, 13, Theme.InkSecondary, 1, 0, cw);
+        c.Text(T($"Крок 1 із 2 · Оберіть перший стіл. Усі {Profiles.Sets.Length} варіантів доступні в розділі «Пресети».", $"Step 1 of 2 · Choose your first desktop. All {Profiles.Sets.Length} layouts are available in Presets."), cx, 130, 13, Theme.InkSecondary, 1, 0, cw);
 
         thumbWant = false; bool made = false;
         var cards = new (string sub, string tag)[]
@@ -193,7 +193,7 @@ sealed partial class Panel
         {
             (Ico.Win, T("Системні клавіші", "System shortcuts"), T("Звичне керування збережено", "Standard controls stay available")),
             (Ico.Lock, T("Приватність", "Privacy"), T("Без акаунта · IP-гео за згодою", "No account · optional IP location")),
-            (Ico.Folder, T("Прості шпалери", "Easy wallpapers"), T("Ваші фото й відео або 50 живих сцен", "Your photos, videos or 50 live scenes")),
+            (Ico.Folder, T("Прості шпалери", "Easy wallpapers"), T($"Ваші фото й відео або живі сцени ({Scenes.All.Length})", $"Your photos, videos or {Scenes.All.Length} live scenes")),
         };
         float gw = (cw - 36) / 3;
         for (int i = 0; i < 3; i++)
