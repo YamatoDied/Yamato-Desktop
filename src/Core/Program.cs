@@ -97,7 +97,8 @@ static unsafe class Program
 #endif
         if (Has("--guard")) return OperatingSystem.IsWindows() && int.TryParse(Arg("--guard", ""), out int gp) ? WinTasks.Guard(gp) : 0;   // puts back the taskbar / the icons if the program is killed
         Platform p = Pick();
-        if (Has("--shot")) return Test.Scenes(p, Arg("--shot", "out"), Arg("--scene", ""), float.Parse(Arg("--day", ".8"), System.Globalization.CultureInfo.InvariantCulture), float.Parse(Arg("--time", "40"), System.Globalization.CultureInfo.InvariantCulture));
+        float Num(string n, string d) => float.Parse(Arg(n, d), System.Globalization.CultureInfo.InvariantCulture);
+        if (Has("--shot")) return Test.Scenes(p, Arg("--shot", "out"), Arg("--scene", ""), Num("--day", ".8"), Num("--time", "40"), Num("--mx", ".5"), Num("--my", ".5"), Num("--tap", "0"), Num("--turn", "0"));
         if (Has("--sys")) return Test.SysInfo(p, Has("--net"));
         if (Has("--bench")) return Test.Bench(p, Arg("--bench", ""), Has("--lite"));
         string cmd = Has("--quit") ? "quit" : Has("--next") ? "next" : Has("--edit") ? "edit" : Has("--clean") ? "clean" : Has("--search") ? "palette" : "panel"; if (!p.Single(cmd) || cmd == "quit") return 0;

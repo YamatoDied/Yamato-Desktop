@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -93,6 +93,7 @@ static unsafe partial class Test
         c.Tasks.Clear(); c.Done.Clear(); c.Tasks.AddRange(new[] { "Купити хліб", "Записати кліп для TikTok", "Доробити третій етап", "Подзвонити" }); c.Done.AddRange(new[] { false, false, false, true }); c.Note = "Нативне ядро працює без браузера.\nПеревірити на ноутбуці та другому моніторі.";
         c.Rems.Clear(); c.Rems.AddRange(new Rem[] { new() { T = "Оплатити інтернет", D = Rems.Plus(-1) }, new() { T = "Забрати посилку", D = Rems.Today }, new() { T = "День народження Олі", D = Rems.Plus(1) }, new() { T = "Перевірити ядро на ноутбуці" }, new() { T = "Здати звіт", D = Rems.Plus(7) }, new() { T = "Купити подарунок", Done = true } });
         foreach (string k in new[] { "AC", "1", "2", "×", "3", "4", "+", "5", "0", ",", "5" }) Calc.Press(k); Usage.Fake();
+        if (dir.EndsWith("checks")) { int cb = DeskChecks(app, v, new Target(), dir); Console.WriteLine("checks: problems " + cb); return cb; }   // only the widgets under the mouse: a few seconds
         bool originalMotion = c.ReducedMotion;
         c.ReducedMotion = true; // Capture fully visible widgets even on their first frame.
         var all = new Place[][]
@@ -111,7 +112,7 @@ static unsafe partial class Test
             v.Dirty = true; t.Fit(1920, 1080); app.Frame(v, app.Now, true, t.Fb); GL.BindFramebuffer(GL.FRAMEBUFFER, t.Fb); Save(Path.Combine(dir, $"desk{n++}.png"), 1920, 1080);
         }
         // the widget styles (layout 0 and 1 in each) and smart stacks with their menu
-        for (int st = 1; st <= 3; st++) for (int li = 0; li < 2; li++)
+        for (int st = 1; st <= Look.Glass; st++) for (int li = 0; li < (st >= Look.Code ? 3 : 2); li++)
         {
             c.Style = st; c.Places.Clear(); c.Places.AddRange(Array.ConvertAll(all[li], o => o.Copy())); app.Desk.Arrange();
             v.Dirty = true; t.Fit(1920, 1080); app.Frame(v, app.Now, true, t.Fb); GL.BindFramebuffer(GL.FRAMEBUFFER, t.Fb); Save(Path.Combine(dir, $"style{st}-{li}.png"), 1920, 1080);
@@ -269,7 +270,7 @@ static unsafe partial class Test
           }
           app.Views[0] = v; t.Fit(1920, 1080);
         }
-        for (int st = 0; st <= 3; st++)
+        for (int st = 0; st <= Look.Code; st++)
         {
             const int K = Desk.K; c.Style = st; c.Places.Clear();
             var s1 = new Place { Key = "stack", Stk = new() { "now", "cal", "pc" }, X = 0, Y = 0, W = 2 }; var s2 = new Place { Key = "stack", Stk = new() { "timer", "face", "bat" }, X = 3 * K, Y = 0 }; var s3 = new Place { Key = "stack", Stk = new() { "cal", "wx", "rem" }, X = 5 * K, Y = 0, W = 2, H = 2, At = 1 };
@@ -290,7 +291,7 @@ static unsafe partial class Test
         { c.Places.Clear(); c.Places.AddRange(Array.ConvertAll(all[0], o => o.Copy())); int was = c.Places.Count; c.Profs.Clear(); c.ProfCur = c.ProfBack = ""; var pf = app.Desk.Prof;
           Prof g = pf.ApplySet("game"); Ok2(c.Profs.Count == 2 && c.ProfCur == g.Id && c.Style == 0 && c.Scene == "synth" && c.Places.Count == 4, "profile from a template", ref bad);
           pf.Go(c.Profs[0]); Ok2(c.Places.Count == was && c.Style == 0, "profile: back to my desktop", ref bad); pf.ApplySet("focus"); pf.Go(c.Profs[0]); g.Apps.Add(("obs64.exe", "OBS Studio")); app.Desk.ForgetUndo(); }
-        Mem("desktop"); bad += Shell(app, v, t, dir);
+        bad += DeskChecks(app, v, t, dir); Mem("desktop"); bad += Shell(app, v, t, dir);
         bad += Stage5Shots(app, v, t, dir, all[0]);
         var q = new View { Id = "panel", W = 1410, H = 960, Scale = 1.5f }; app.Desk.Panel.View = q; t.Fit(q.W, q.H);
         {   // two made-up photos in the wallpapers folder: the gallery must show real previews of them, not icons
@@ -334,9 +335,9 @@ static unsafe partial class Test
         Ok2(PressControl("homeSaver") && app.Saver.Active && PressControl("homeSaver") && !app.Saver.Active,
             "Overview power saver applies and restores", ref bad);
         app.Desk.Panel.Test("presets");
-        Ok2(PressControl("preset_kyoto") && PressControl("presetNext") && PressControl("presetPrevious")
+        Ok2(PressControl("preset_sharingan") && PressControl("presetNext") && PressControl("presetPrevious")
             && c.Snapshot().ToJsonString() == beforeSetup
-            && PressControl("presetApply") && c.Scene == "torii" && c.ClockLook == 11 && c.Places.Count == 2
+            && PressControl("presetApply") && c.Scene == "eyesharingan" && c.ClockLook == 5 && c.Style == Look.Code && c.Skin == 0 && c.Places.Count == 3
             && PressControl("pundo") && c.Snapshot().ToJsonString() == beforeSetup, "Preview is inert, Apply and Undo restore exact desktop via UI", ref bad);
         app.Desk.ForgetUndo();
         app.Desk.Panel.Test("wall");
@@ -349,6 +350,7 @@ static unsafe partial class Test
             if (q.Ui.Zones.Exists(z => z.Id == "dim" && z.H >= 24)) break;
             app.Desk.Panel.Input(q.Ui, Ev.Key, 0, 0, 10);
         }
+        for (int i = 0; i < 6 && !q.Ui.Zones.Exists(z => z.Id == "dim#" && z.Y + z.H < q.LH - 110); i++) { app.Desk.Panel.Input(q.Ui, Ev.Wheel, 0, 0, -1); q.Dirty = true; app.Frame(q, app.Now, true, t.Fb); }   // the bar with Undo comes over the lower edge: the slider stands above it
         Ok2(PressControl("rotate1") && c.RotateMinutes == 15, "Page Down and press/release change rotation below the first screen", ref bad);
         for (int i = 0; i < q.Ui.Zones.Count && c.Dim == startDim; i++)
         {
@@ -363,9 +365,24 @@ static unsafe partial class Test
         opened = PressControl("dim#"); Type("7"); app.Desk.Panel.Input(q.Ui, Ev.Key, 0, 0, 6); Ok2(opened && c.Dim == 80, "Esc leaves the old number", ref bad);
         app.Desk.ForgetUndo();
         c.Dim = startDim; c.RotateMinutes = startMinutes; c.ReducedMotion = motion;
+        {   // the eyes have their own part of the gallery; its button still leaves room for the one beside it, in both languages and styles
+            bool en0 = c.En, room = true; int style0 = c.Style; void Frames(int n) { for (int i = 0; i < n; i++) { q.Dirty = true; app.Frame(q, app.Now, true, t.Fb); } } bool Drawn() { Frames(4); return true; }
+            app.Desk.Panel.Test("wall"); Frames(2); bool picked = PressControl("wtab1"); Frames(30);
+            Ok2(picked && q.Ui.Zones.Exists(z => z.Id == "scene_eyesharingan") && !q.Ui.Zones.Exists(z => z.Id.StartsWith("scene_") && !z.Id.StartsWith("scene_eye")) && PressControl("eyef2") && Drawn() && q.Ui.Zones.Exists(z => z.Id == "scene_eyesharingan") && !q.Ui.Zones.Exists(z => z.Id == "scene_eye") && PressControl("eyef0"), "Gallery: the part Eyes shows the eyes and nothing else, its filters work", ref bad); Frames(4);
+            int tap0 = c.EyeTap; c.EyeTap = 20; bool weak = PressControl("eyetap") && c.EyeTap == 100; c.EyeTap = tap0; Ok2(weak, "Gallery: how strong the pupil answers a click is set beside the eyes", ref bad);
+            GL.BindFramebuffer(GL.FRAMEBUFFER, t.Fb); Save(Path.Combine(dir, "panel-wall-eyes.png"), q.W, q.H);
+            for (int k = 1; k < 6; k++) { app.Desk.Panel.Input(q.Ui, Ev.Wheel, 0, 0, -6); Frames(14); GL.BindFramebuffer(GL.FRAMEBUFFER, t.Fb); Save(Path.Combine(dir, $"panel-wall-eyes-{k}.png"), q.W, q.H); }
+            app.Desk.Panel.Test("wall");
+            foreach (int st in new[] { 0, Look.Code, Look.Glass }) foreach (bool en in new[] { false, true })
+            {
+                c.Style = c.Skin = st; c.En = en; foreach (string part in new[] { "wtab1", "wtab0" }) { PressControl(part); Frames(2); var f9 = q.Ui.Zones.FindLast(z => z.Id.StartsWith(part == "wtab1" ? "eyef" : "filter")); var adj = q.Ui.Zones.Find(z => z.Id == "adjustScene"); room &= f9.W > 0 && (f9.X + f9.W + 4 <= adj.X || f9.Y >= adj.Y + adj.H || f9.Y + f9.H <= adj.Y); }
+            }
+            Ok2(room, "Gallery: the buttons of the parts do not run into the button Adjust", ref bad);
+            c.Style = style0; c.Skin = 0; c.En = en0; PressControl("wtab0"); PressControl("filter0"); app.Desk.ForgetUndo();
+        }
         Theme.Track = true; Theme.Overflow.Clear();   // the words of the settings pages must fit their buttons, switches and picks
         c.Ais.Clear(); c.Ais.AddRange(new[] { new Ai { Id = "claude", Used = 72, Reset = DateTimeOffset.UtcNow.ToUnixTimeSeconds() + 7900 }, new Ai { Id = "claude", Used = 91, Hours = 168, Reset = DateTimeOffset.UtcNow.ToUnixTimeSeconds() + 190000 }, new Ai { Id = "gpt", Used = 35, Hours = 168, Reset = DateTimeOffset.UtcNow.ToUnixTimeSeconds() + 300000 }, new Ai { Id = "gemini", Used = 0, Hours = 24 } });
-        foreach (string s in new[] { "presets", "wall", "wid", "wid:wx", "wid:now", "wid:pc", "wid:ai", "clock", "look", "prof", "ctrl", "sys", "tasks", "rem", "note" })
+        foreach (string s in new[] { "presets", "wall", "wid", "wid:wx", "wid:now", "wid:pc", "wid:ai", "widlook", "clock", "look", "prof", "ctrl", "sys", "tasks", "rem", "note" })
         {
             app.Desk.Panel.Test(s); for (int i = 0; i < (s is "wall" or "prof" or "presets" or "clock" ? 18 : 1); i++) { q.Dirty = true; app.Frame(q, app.Now, true, t.Fb); }
             if (s == "wall") { System.Threading.Thread.Sleep(1500); for (int i = 0; i < 4; i++) { q.Dirty = true; app.Frame(q, app.Now, true, t.Fb); } }
@@ -373,6 +390,26 @@ static unsafe partial class Test
         }
         app.Desk.Panel.Test("prof", c.Profs[1].Id); for (int i = 0; i < 3; i++) { q.Dirty = true; app.Frame(q, app.Now, true, t.Fb); } GL.BindFramebuffer(GL.FRAMEBUFFER, t.Fb); Save(Path.Combine(dir, "panel-prof-edit.png"), q.W, q.H);
         bad += Stage6Shots(app, q, t, dir);
+        {   // the code style: every page in both languages. The mono letters are wider, the words must still fit; a light page keeps its letters readable
+            string scene0 = c.Scene; bool en0 = c.En; c.Style = c.Skin = Look.Code; c.Scene = "eye";
+            foreach (bool en in new[] { false, true }) foreach (string s in new[] { "home", "presets", "wall", "wid", "wid:wx", "wid:pc", "wid:ai", "widlook", "clock", "look", "viz", "prof", "power", "saver", "rules", "ctrl", "sys", "tasks", "rem", "note", "onboard" })
+            {
+                c.En = en; app.Desk.Panel.Test(s); for (int i = 0; i < (s is "wall" or "prof" or "presets" or "clock" ? 6 : 2); i++) { q.Dirty = true; app.Frame(q, app.Now, true, t.Fb); }
+                GL.BindFramebuffer(GL.FRAMEBUFFER, t.Fb); Save(Path.Combine(dir, "code-panel-" + s.Replace(':', '-') + (en ? "-en" : "") + ".png"), q.W, q.H);
+            }
+            c.En = false; app.Desk.Panel.Test("presets", "code"); for (int i = 0; i < 4; i++) { q.Dirty = true; app.Frame(q, app.Now, true, t.Fb); } GL.BindFramebuffer(GL.FRAMEBUFFER, t.Fb); Save(Path.Combine(dir, "code-preset.png"), q.W, q.H);
+            c.LightPanel = true; foreach (string s in new[] { "wid", "widlook", "look" }) { app.Desk.Panel.Test(s); for (int i = 0; i < 2; i++) { q.Dirty = true; app.Frame(q, app.Now, true, t.Fb); } GL.BindFramebuffer(GL.FRAMEBUFFER, t.Fb); Save(Path.Combine(dir, "code-light-" + s + ".png"), q.W, q.H); }
+            c.LightPanel = false; c.Style = c.Skin = 0; c.Scene = scene0; c.En = en0;
+            app.Desk.Panel.Test("wid"); q.Dirty = true; app.Frame(q, app.Now, true, t.Fb);
+            Ok2(PressControl("widtab1") && PressControl("style4") && c.Style == Look.Code && PressControl("pundo") && c.Style == 0 && PressControl("style5") && c.Style == Look.Glass && PressControl("style0") && c.Style == 0, "The style is chosen on its page, Undo brings the old one back", ref bad); app.Desk.ForgetUndo();
+            uint ink = Theme.Desktop(c, 0xFF66AAFF).BgBase; bool apart = PressControl("style4") && c.Skin == 0 && Theme.Desktop(c, 0xFF66AAFF).BgBase == ink; app.Desk.Panel.Test("look"); q.Dirty = true; app.Frame(q, app.Now, true, t.Fb); apart &= !q.Canvas.Code && PressControl("style0") == false;
+            c.Style = 0; foreach (var (id, skin) in new[] { ("uiskin2", Look.Code), ("uiskin1", Look.Glass), ("uiskin0", 0) }) apart &= PressControl(id) && c.Skin == skin && c.Style == 0;
+            Ok2(apart, "The style of the widgets leaves the windows and menus alone, and the other way round", ref bad); app.Desk.ForgetUndo();
+            // the look at the desktop: the button in the head asks for the small bar, its words fit in every style
+            bool peek = PressControl("peek") && app.Desk.Panel.SmallNext == 1; app.Desk.Panel.Test("home"); var bar = new View { Id = "panel", W = 606, H = 87, Scale = 1.5f }; app.Desk.Panel.View = bar; app.Desk.Panel.Small = true; t.Fit(bar.W, bar.H);
+            foreach (int skin in Look.Pick) foreach (bool en in new[] { false, true }) { c.Skin = skin; c.En = en; bar.Dirty = true; app.Frame(bar, app.Now, true, t.Fb); peek &= bar.Ui.Zones.Exists(z => z.Id == "miniback") && bar.Ui.Zones.Exists(z => z.Id == "minidone") && !bar.Ui.Zones.Exists(z => z.Id == "phome"); GL.BindFramebuffer(GL.FRAMEBUFFER, t.Fb); Save(Path.Combine(dir, $"panel-small-{skin}{(en ? "-en" : "")}.png"), bar.W, bar.H); }
+            app.Desk.Panel.Small = false; app.Desk.Panel.View = q; t.Fit(q.W, q.H); c.Skin = 0; c.En = en0; Ok2(peek, "The desktop can be looked at from the settings: a small bar with the way back", ref bad);
+        }
         // two screens: the menu and the bar of a widget, both desktops, the settings, every new button pressed like with the mouse
         {
             var side = new View { Id = "t2", X = 1920, W = 1920, H = 1080, WX = 1920, WW = 1920, WH = 1020, Scale = 1.25f, Wnd = 1 }; var kept = c.Places.ConvertAll(o => o.Copy()); bool still = c.ReducedMotion; c.ReducedMotion = true; int wasZoom = c.Zoom; c.Zoom = 100;
@@ -455,7 +492,7 @@ static unsafe partial class Test
             return Fp() != before;
         }
         int dead = 0, clicked = 0;
-        foreach (string page in pages.Length > 0 ? pages : new[] { "home", "presets", "wall", "wid", "wid:wx", "wid:now", "wid:pc", "clock", "look", "viz", "prof", "power", "rules", "saver", "ctrl", "sys", "tasks", "rem", "note", "wid:ai" })
+        foreach (string page in pages.Length > 0 ? pages : new[] { "home", "presets", "wall", "wid", "wid:wx", "wid:now", "wid:pc", "widlook", "clock", "look", "viz", "prof", "power", "rules", "saver", "ctrl", "sys", "tasks", "rem", "note", "wid:ai" })
         {
             app.Desk.ForgetUndo();
             var ids = Draw(page).ConvertAll(z => z.Id); var still = new List<string>();
@@ -525,6 +562,15 @@ static unsafe partial class Test
             Check(cr.UiZoom == 135 && cr.HoverMode == 3 && cr.TubeVol == 45 && cr.TubeCc && cr.EditHotkey == "" && cr.Places[0].Zoom == 175 && cr.Ais.Count == 2 && cr.Ais[1].Hours == 5 && cr.Ais[0].Id == "claude" && cr.Ais[0].Used == 61 && cr.Ais[0].Hours == 168 && cr.Ais[0].Reset == 1900000000, "sizes, hover mode, video sound and AI limits roundtrip");
             string raw = File.ReadAllText(Path.Combine(dn, "core.json")).Replace("\"uizoom\":135", "\"uizoom\":9000").Replace("\"uizoom\": 135", "\"uizoom\": 9000").Replace("\"claude\"", "\"nobody\""); File.WriteAllText(Path.Combine(dn, "core.json"), raw); cr = new Config(); cr.Load(dn);
             Check(cr.UiZoom == Config.UiMax && cr.Ais.Count == 0, "a size out of range is cut, an unknown AI is left out");
+            string da = Directory.CreateDirectory(Path.Combine(root, "anchors")).FullName; var ca = new Config(); ca.Load(da); ca.EyeTap = 145; ca.Style = Look.Glass; ca.Skin = Look.Code; ca.Places.Clear(); ca.Places.Add(new Place { Key = "wx", X = 3, Y = 2, W = 2, Ax = 1, Ay = 3, Style = Look.Code }); ca.Places.Add(new Place { Key = "pc", X = 16, Y = 8, W = 2, Ax = 2, Ay = 2 }); ca.Save(); var cb = new Config(); cb.Load(da);
+            Check(cb.EyeTap == 145 && cb.Style == Look.Glass && cb.Skin == Look.Code && new Config().Skin == 0 && cb.Places.Count == 2 && cb.Places[0].Ax == 1 && cb.Places[0].Ay == 3 && cb.Places[0].Style == Look.Code && cb.Places[1].Ax == 2 && cb.Places[1].Ay == 2 && cb.Places[1].Style == -1, "the edge or the middle a widget stands on, its own style, the glass style, the style of the windows and the click on the eye roundtrip");
+
+            // the style of the program: the code style is kept for the desktop and for a profile, a number nobody knows is cut, a style from before 2.1 is not taken over
+            string ds = Directory.CreateDirectory(Path.Combine(root, "style")).FullName; var cs = new Config(); cs.Load(ds); cs.Style = Look.Code; cs.ClockLook = 19; cs.Scene = "eyesharingan"; cs.Profs.Add(new Prof { Id = "c", Name = "C", Style = Look.Code }); cs.Save();
+            var csr = new Config(); csr.Load(ds); bool kept = csr.Style == Look.Code && csr.ClockLook == 19 && csr.Scene == "eyesharingan" && csr.Profs[0].Style == Look.Code;
+            File.WriteAllText(Path.Combine(ds, "core.json"), "{\"v\":8,\"scene\":\"glass\",\"style\":99,\"w\":[]}"); csr = new Config(); csr.Load(ds); bool cut = csr.Style == Look.Glass;
+            File.WriteAllText(Path.Combine(ds, "core.json"), "{\"v\":5,\"scene\":\"glass\",\"style\":3,\"w\":[]}"); csr = new Config(); csr.Load(ds);
+            Check(kept && cut && csr.Style == 0, "The code style survives reload, alone and in a profile; an unknown number is cut");
 
             // 3. v3 -> v5 migration + pre-migration backup
             string d3 = Path.Combine(root, "v3"); Directory.CreateDirectory(d3);
@@ -856,14 +902,14 @@ static unsafe partial class Test
 
             int under = 0, total = 0; bool sane = true;
             foreach (var s in Profiles.Sets) { Put(dk.Lay(s.Wid).ToArray()); dk.Arrange(); sane &= Sane(); total += at.Count; under += at.FindAll(dk.UnderIcon).Count; }
-            Check(sane, "Icons: 15 ready sets keep every widget on the screen and off the others");
+            Check(sane, $"Icons: {Profiles.Sets.Length} ready sets keep every widget on the screen and off the others");
             np.Icons = strip; Read(strip); int before = 0; under = 0; sane = true; string who = "";
             foreach (var s in Profiles.Sets)
             {
                 Put(dk.Lay(s.Wid).ToArray()); before += at.FindAll(dk.UnderIcon).Count; dk.Arrange(); sane &= Sane();
                 int n = at.FindAll(dk.UnderIcon).Count; under += n; if (n > 0) who += " " + s.Id + ":" + n;
             }
-            Check(before > 0 && under == 0 && sane, $"Icons: 15 ready sets on a full desktop: {before} of {total} widgets under icons before, {under} after{who}");
+            Check(before > 0 && under == 0 && sane, $"Icons: {Profiles.Sets.Length} ready sets on a full desktop: {before} of {total} widgets under icons before, {under} after{who}");
 
             ap.C.Profs.Clear(); Prof made = dk.Prof.ApplyOriginal(Profiles.SetOf("daily")); int count = ap.C.Profs.Count; Prof again = dk.Prof.ApplyOriginal(Profiles.SetOf("daily"));
             Check(made == again && ap.C.Profs.Count == count, "Icons: a ready set that stepped aside is still the original, no copies pile up");
@@ -1005,6 +1051,13 @@ static unsafe partial class Test
         Render("stage5-palette-search.png", true, "st", 0);
         Render("stage5-palette-calc.png", true, "12*7+15%", 0);
 
+        // 3) the same in the code style
+        string scene0 = c.Scene; c.Skin = Look.Code; c.Scene = "eye";
+        Render("code-quickpanel.png", false, "", 0);
+        Render("code-palette.png", true, "", 0);
+        Render("code-palette-search.png", true, "стиль", 0);
+        c.Skin = 0; c.Scene = scene0;
+
         app.Desk.Shell.CloseCenter();
         app.Desk.Shell.Close();
         return 0;
@@ -1028,7 +1081,7 @@ static unsafe partial class Test
         public override void Current(View v) { }
         public override void Swap(View v) { }
         public override void Pump(double ms) { }
-        public override void OpenPanel(View v, string title) => PanelCalls++;
+        public override void OpenPanel(View v, string title) { PanelCalls++; if (Windows) v.Dc = 1; }
         public override TaskSys Tasks() => FakeT;
         public override bool OpenOver(View v) { OverOpens++; v.Shown = true; return true; }
         public override void Show(View v, bool on) => v.Shown = on;
@@ -1039,9 +1092,10 @@ static unsafe partial class Test
         public override string[] Fonts(out List<string> spare) { spare = new(); return Array.Empty<string>(); }
         public override string DataDir => Path.Combine(Path.GetTempPath(), "yamato-shell-test");
         public override void OpenUrl(string s) { LastLaunched = s; }
-        public string Copied = ""; public bool Moved;
+        public string Copied = ""; public bool Moved, Pressed, Windows;   // Pressed: the left button is down; Windows: the settings get a (made-up) window
         public override bool SetClipboard(string s) { Copied = s; return true; }
         public override bool FrontMoved() => Moved;
+        public override bool LeftHeld => Pressed;
         public override void SetHotkeys(bool winKey, bool altSpace, string palette, string quickPanel, string edit) { HotkeyCalls++; LastWinOpt = winKey; LastAltSpOpt = altSpace; LastPalHk = palette ?? ""; LastQpHk = quickPanel ?? ""; }
     }
 
@@ -1189,11 +1243,28 @@ static unsafe partial class Test
         string sc0 = app.C.Scene; desk.Command("next"); bool nextT = app.C.Scene != sc0;
         desk.Command("quickpanel"); bool qpT = desk.Shell.IsQuickOpen; desk.Shell.CloseCenter();
         desk.Command("palette"); bool palT = desk.Shell.IsPaletteOpen; desk.Shell.CloseCenter();
+        int st0 = app.C.Style; desk.Command("code"); bool codeT = st0 == 0 && app.C.Style == Look.Code && desk.CanUndo; desk.Command("code"); codeT &= app.C.Style == 0; desk.Command("glass"); codeT &= app.C.Style == Look.Glass; desk.Command("glass"); codeT &= app.C.Style == 0; desk.ForgetUndo();
         int pc0 = p.PanelCalls; desk.Command("panel"); bool panelT = p.PanelCalls > pc0;
-        Check(editT && cleanT && bgT && ahT && nextT && qpT && palT && panelT, "Commands: edit / clean / pausebg / autohold / next / quickpanel / palette / panel each do something");
+        Check(editT && cleanT && bgT && ahT && nextT && qpT && palT && codeT && panelT, "Commands: edit / clean / pausebg / autohold / next / quickpanel / palette / code / panel each do something");
         desk.Shell.OpenCenter("qp"); var qpLabels = new List<string>(); foreach (string id in Commands.QuickPanel) qpLabels.Add(Commands.Short(desk, Commands.Get(id)));
         Check(qpLabels.Count == 4 && !qpLabels.Exists(string.IsNullOrEmpty), "Commands: Quick Panel tiles have words from the list");
         desk.Shell.CloseCenter();
+
+        // 6c. the eyes of code: where they look, how sharp they are drawn, each monitor its own eye
+        {
+            var (ex, ey) = App.Look(.9f, .2f, 0, 100); var (fx, fy) = App.Look(9, -9, 1, 100);
+            var seen = new HashSet<(float, float)>(); bool inside = true;
+            for (double at = 1000; at < 1060; at += .5) { var g = App.Look(.9f, .2f, App.Bored + 1, at); seen.Add(g); inside &= g.x is >= -.1f and <= 1.1f && g.y is >= 0 and <= 1; }
+            Check(ex == .9f && ey == .2f && fx == 2.5f && fy == -1.5f && inside && seen.Count is > 8 and < 30, "Eye: looks at the cursor, not beyond its limits; a resting cursor bores it and it looks around");
+            var eye = global::Yamato.Scenes.Find("eye"); var glass = global::Yamato.Scenes.Find("glass");
+            Check(App.SceneScale(eye, 1, 1920, 1080) == 1 && App.SceneScale(eye, 1, 3840, 2160) == 1 && App.SceneScale(eye, 1, 7680, 4320) == .5f && MathF.Abs(App.SceneScale(glass, 1, 3840, 2160) * 2 - App.SceneScale(glass, 1, 1920, 1080)) < .001f, "Eye: drawn point for point up to 4K, the other scenes as before");
+            var left = new View { Id = "e1", X = 0, Y = 0, W = 1920, H = 1080 }; var right = new View { Id = "e2", X = 1920, Y = 0, W = 1920, H = 1080 }; double now = 50;
+            void Turn(int px, int py) { p.PtrX = px; p.PtrY = py; for (int i = 0; i < 120; i++) { now += 1 / 60.0; app.Follow(left, now); app.Follow(right, now); } }
+            Turn(10, 10); Turn(1440, 270); bool a1 = MathF.Abs(left.GazeX - .75f) < .01f && MathF.Abs(left.GazeY - .75f) < .01f && MathF.Abs(right.GazeX + .25f) < .01f;
+            Turn(3360, 1080); bool a2 = MathF.Abs(left.GazeX - 1.75f) < .01f && MathF.Abs(right.GazeX - .75f) < .01f && MathF.Abs(right.GazeY) < .01f;
+            app.C.ReducedMotion = true; now += 60; for (int i = 0; i < 300; i++) { now += 1 / 60.0; app.Follow(left, now); } bool calm = MathF.Abs(left.GazeX - 1.75f) < .01f; app.C.ReducedMotion = false;
+            Check(a1 && a2 && calm, "Eye: on two monitors both look at the same cursor; with reduced motion it does not look around by itself");
+        }
 
         // 7. Corner trigger respects opt-in flag
         p.PtrX = 1919; p.PtrY = 1079;
@@ -1309,16 +1380,36 @@ static unsafe partial class Test
             foreach (string n in named) if (typeof(Config).GetField(n) == null) badField.Add(n);
             bool pagesOk = Array.TrueForAll(Panel.Settings, sd => Array.IndexOf(Panel.Pages, sd.Page.Split(':')[0]) >= 0 && (!sd.Page.StartsWith("wid:") || Widget.Get(sd.Page.Substring(4)) != null));
             Check(missing.Count == 0 && badField.Count == 0 && pagesOk, "Settings registry covers every Config setting, names only real fields and real pages" + (missing.Count + badField.Count > 0 ? " (missing: " + string.Join(",", missing) + "; unknown: " + string.Join(",", badField) + ")" : ""));
-            var glowHit = panel.SearchSettings("glow").Find(h => h.Key == "glow");
-            Check(glowHit.Adv && glowHit.Page == "look", "Search: a 'More' setting is found and marked");
+            var moreHit = panel.SearchSettings("fft").Find(h => h.Key == "vizn");
+            Check(moreHit.Adv && moreHit.Page == "viz", "Search: a 'More' setting is found and marked");
+            Check(Array.TrueForAll(new[] { "style", "pal", "zoom", "titles", "glow" }, k => Array.Exists(Panel.Settings, sd => sd.Key == k && sd.Page == "widlook")) && panel.SearchSettings("айфон").Exists(h => h.Key == "style") && panel.SearchSettings("шарінган").Exists(h => h.Page == "wall:eyes"),
+                "Search: how the widgets look is found on the page of the widgets, the eyes on their own part");
+            Check(string.Join(",", Array.ConvertAll(Widget.All, w => w.Key)).StartsWith("clock,face,now,pc,bat,wx,note,") && Widget.All.Length == 15, "Widgets: the ones people want most come first");
+            Check(Weather.Hour(15, false) == "15:00" && Weather.Hour(0, false) == "00:00" && Weather.Hour(15, true) == "3pm" && Weather.Hour(0, true) == "12am", "Weather: an hour is written as 15:00 or 3pm, not as a bare number that looks like a date");
+            Check(string.Join("|", Prog.Left(new DateTime(2026, 12, 26, 13, 10, 0), false)) == "ще 10 год|ще 1 день|ще 5 днів|ще 5 днів" && string.Join("|", Prog.Left(new DateTime(2026, 12, 31, 23, 20, 0), true)) == "40 min left|3 days left|last day|last day" && Prog.Left(new DateTime(2028, 1, 1), false)[3] == "ще 365 днів" && Prog.Left(new DateTime(2026, 5, 9), false)[2] == "ще 22 дні", "Progress: what is left of the day, week, month and year is said in words");
         }
 
         var keys = new HashSet<string>();
-        Check(global::Yamato.Scenes.All.Length == 58 && Array.TrueForAll(global::Yamato.Scenes.All, s =>
-            keys.Add(s.Key) && s.Group is "land" or "city" or "space" or "design"), "Gallery has 58 unique scene keys with categories");
+        Check(global::Yamato.Scenes.All.Length == 105 && Array.TrueForAll(global::Yamato.Scenes.All, s =>
+            keys.Add(s.Key) && s.Group is "land" or "city" or "space" or "design" or "eyes" or "naruto" or "anime"), "Gallery has 105 unique scene keys with categories");
+        int firstEye = Array.FindIndex(global::Yamato.Scenes.All, s => s.Follow);
+        Check(Array.TrueForAll(global::Yamato.Scenes.All, s => s.Follow == s.Key.StartsWith("eye") && s.Follow == s.Group is "eyes" or "naruto" or "anime") && global::Yamato.Scenes.All.Length - firstEye == 47
+            && Array.FindLastIndex(global::Yamato.Scenes.All, s => !s.Follow) == firstEye - 1, "Only the 47 eyes of code follow the cursor, they stand together at the end of the list");
+        {   // a click on the eye: the pupil shrinks at once and opens again; as strong as the user wants it, not at all on other wallpapers
+            string scene0 = app.C.Scene; int tap0 = app.C.EyeTap; float Peak(string scene, int strength) { app.C.Scene = scene; app.C.EyeTap = strength; float top = 0; app.Click(mon, 960, 540); for (int i = 0; i < 240; i++) { app.StepEye(.0166f); top = MathF.Max(top, global::Yamato.Scenes.Tap); } return top; }
+            float full = Peak("eyesharingan", 100), twice = Peak("eyesharingan", 200), none = Peak("eyesharingan", 0), other = Peak("glass", 100);
+            Check(full is > .6f and <= 1f && twice > full * 1.8f && none == 0 && other == 0 && global::Yamato.Scenes.Tap < .02f, $"A click makes the pupil shrink and it opens again ({full:0.00}; {twice:0.00} at 200%)"); app.C.Scene = scene0; app.C.EyeTap = tap0;
+            // the button stays down: the pupil stays shut, the iris turns without an end; let go, it comes back to its upright place
+            bool still0 = app.C.ReducedMotion; app.C.ReducedMotion = false; app.C.Scene = "eyesharingan"; app.C.EyeTap = 100; p.Pressed = true; app.Click(mon, 960, 540, true); float low = 9, path = 0, was = 0;
+            for (int i = 0; i < 600; i++) { app.StepEye(.0166f); if (i > 30) low = MathF.Min(low, global::Yamato.Scenes.Tap); path += (global::Yamato.Scenes.Turn - was + MathF.Tau * 1.5f) % MathF.Tau - MathF.PI; was = global::Yamato.Scenes.Turn; }
+            p.Pressed = false; for (int i = 0; i < 480; i++) app.StepEye(.0166f);
+            Check(low > .6f && path > MathF.Tau * 5 && global::Yamato.Scenes.Turn == 0 && global::Yamato.Scenes.Tap < .02f, $"A held button keeps the pupil shut ({low:0.00}) and turns the iris ({path / MathF.Tau:0.0} times in 10 s); let go, both come back");
+            app.C.ReducedMotion = true; p.Pressed = true; app.Click(mon, 960, 540, true); for (int i = 0; i < 120; i++) app.StepEye(.0166f); bool calm = global::Yamato.Scenes.Turn == 0 && global::Yamato.Scenes.Tap > .5f; p.Pressed = false; for (int i = 0; i < 300; i++) app.StepEye(.0166f);
+            Check(calm, "With reduced motion a held button shuts the pupil and turns nothing"); app.C.ReducedMotion = still0; app.C.Scene = scene0; app.C.EyeTap = tap0;
+        }
         var faces = new HashSet<int>(Clock.LookOrder);
-        Check(faces.Count == 18 && Clock.LookEn.Length == faces.Count && Clock.LookUa.Length == faces.Count &&
-              Array.TrueForAll(Clock.LookOrder, i => i >= 0 && i < faces.Count), "18 localized clock designs with distinct IDs");
+        Check(faces.Count == 20 && Clock.LookEn.Length == faces.Count && Clock.LookUa.Length == faces.Count &&
+              Array.TrueForAll(Clock.LookOrder, i => i >= 0 && i < faces.Count), "20 localized clock designs with distinct IDs");
         Check(panel.SearchSettings("пресет").Exists(h => h.Page == "presets"), "Search opens Presets directly");
         Check(panel.SearchSettings("Кіото").Exists(h => h.Key == "kyoto") && panel.SearchSettings("Orbit").Exists(h => h.Key == "orbit")
             && new HashSet<string>(Panel.Featured).Count == Profiles.Sets.Length
@@ -1347,7 +1438,7 @@ static unsafe partial class Test
             }
         }
         Desk.Zoom = 1;
-        Check(validLayouts && compositions.Count == 15, "15 geometrically distinct layouts, 315 size/DPI/zoom combinations fit with no overlap");
+        Check(validLayouts && compositions.Count == Profiles.Sets.Length, $"{compositions.Count} geometrically distinct layouts of {Profiles.Sets.Length}, {Profiles.Sets.Length * 21} size/DPI/zoom combinations fit with no overlap");
         panel.ApplyPreset(2);
         Check(desk.PositionClock(8,2,1) && app.C.Places[0].X == Desk.GridOf(mon).Sx - 8 &&
             app.C.Places[0].Y == Desk.GridOf(mon).Sy - 4, "Clock snaps to bottom right and changes size");
@@ -1364,6 +1455,13 @@ static unsafe partial class Test
         Check(app.C.Scene == "ridges" && app.C.Places.Count == 1 && app.C.Places[0].Key == "clock" && app.C.Places[0].H == 2, "ApplyPreset(2) sets Minimal layout (a big clock only)");
         panel.ApplyPreset(3);
         Check(app.C.Scene == "synth" && app.C.PcDetail == 2 && app.C.Places.Exists(x => x.Key == "pc" && x.W == 3 && x.H == 2), "ApplyPreset(3) sets Gaming + Monitor layout (PC 3x2 + Detail=2)");
+
+        {   // a look at the desktop: the settings become a small bar at the top and come back on the same page
+            p.Windows = true; panel.Show("clock"); int full = panel.View?.W ?? 0; panel.Shrink(true); panel.Tick(); bool bar = full > 0 && panel.Small && panel.View != null && panel.View.W < full / 2 && panel.View.H < 90 && panel.View.Y < mon.WY + 40 && !panel.Moving;
+            panel.Input(new Ui(app), Ev.Key, 0, 0, 6); panel.Tick(); bool back = !panel.Small && panel.View != null && panel.View.W == full && panel.Page == "clock";
+            panel.Shrink(true); panel.Tick(); panel.Show("wid"); bool other = !panel.Small && panel.View != null && panel.View.W == full && panel.Page == "wid"; panel.Shrink(true); panel.Tick(); panel.Close(); bool done = !panel.Small && panel.View == null; panel.Tick(); done &= panel.View == null; p.Windows = false;
+            Check(bar && back && other && done, $"Settings: the look at the desktop is a small bar ({bar}), Esc brings the same page back ({back}), another page opens big ({other}), Done closes ({done})");
+        }
 
         // 4. 2-step Onboarding complete flow (without IP geolocation enabled)
         app.C.Onboarded = false;
@@ -1417,7 +1515,11 @@ static unsafe partial class Test
             desk.UndoLast();
             Check(made && same && app.C.Profs.Count == 0 && app.C.ProfCur == "" && app.C.Scene == sc0 && app.C.Places.Count == w0 && !desk.CanUndo, "Sets: applied as their own set, the desktop of now kept, Undo restores it");
             bool ids = true; foreach (var s in Profiles.Sets) if (Profiles.SetOf(s.Id) != s || Array.Exists(s.Wid, x => Widget.Get(x.k) == null) || global::Yamato.Scenes.Find(s.Scene).Key != s.Scene) ids = false;
-            Check(ids && Profiles.Sets.Length == 15, "Sets: 15 sets, every widget and scene exists");
+            Check(ids && Profiles.Sets.Length == 34, "Sets: 34 sets, every widget and scene exists");
+            Check(Array.IndexOf(Panel.Featured, "sharingan") == 0 && desk.Prof.QuickItems().Exists(q => q.TplId == "sharingan") && new HashSet<string>(Array.ConvertAll(Profiles.Sets, s => s.Scene)).Count >= 33 && new HashSet<string>(Array.ConvertAll(Profiles.Sets, s => s.Ua)).Count == 34, "Sets: names of their own, hardly a wallpaper twice, the strongest stand first");
+            Prof cd = desk.Prof.ApplySet("code"); bool codeOn = app.C.Style == Look.Code && app.C.Scene == "eye" && app.C.ClockLook == 18 && cd.Style == Look.Code && desk.Prof.Matches(Profiles.SetOf("code"), cd);
+            desk.Prof.Go(app.C.Profs[0]); bool codeOff = app.C.Style == 0; desk.Prof.Go(cd); bool codeBack = app.C.Style == Look.Code && desk.Prof.Duplicate(cd).Style == Look.Code; desk.Prof.Go(app.C.Profs[0]);
+            Check(codeOn && codeOff && codeBack, "Sets: the Code preset brings its style, the desktop before it keeps its own"); app.C.Profs.RemoveRange(1, app.C.Profs.Count - 1); desk.ForgetUndo();
             Prof mset = desk.Prof.ApplySet("monitor"); desk.Prof.Go(app.C.Profs[0]); int n0 = app.C.Profs.Count;
             desk.Prof.Remove(mset); bool gone = app.C.Profs.Count == n0 - 1; desk.UndoLast();
             Place first = app.C.Places[0]; string fk = first.Key; desk.Remove(first); bool rm = !app.C.Places.Exists(x => x.Key == fk); desk.UndoLast();

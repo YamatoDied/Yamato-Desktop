@@ -48,7 +48,7 @@ sealed unsafe class App
             Saver.Connect(device, P.DataDir);
             display60 = device.Check(PowerStep.Refresh) == StepStatus.Done;
         }
-        C.Load(P.DataDir, display60); Usage.Use(P.DataDir); AppUse.Load(P.DataDir); Font = new Atlas(P.Fonts(out List<string> spare), spare, OperatingSystem.IsWindows() ? Atlas.FindMono(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "Fonts")) : null); Font.Init();
+        C.Load(P.DataDir, display60); Usage.Use(P.DataDir); AppUse.Load(P.DataDir); Font = new Atlas(P.Fonts(out List<string> spare), spare, OperatingSystem.IsWindows() ? Atlas.FindMono(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "Fonts")) : P.MonoFonts()); Font.Init();
         Own = new Picture { OpenTube = P.OpenTube }; Desk = new Desk(this); Desk.Prof.ResetSwitch(); P.Input = Desk.Input; P.Hit = Desk.Hit; P.Command = Desk.Command; if (OperatingSystem.IsWindows() && P is Win w) { w.Word = C.T; w.IsOn = id => Commands.IsOn(Desk, id); }
         if (SafeMode) P.Tasks()?.Restore();
         if (!hidden) P.SetHotkeys(C.WinKeyOptIn, C.AltSpaceOptIn, C.PaletteHotkey, C.QuickPanelHotkey, C.EditHotkey);
@@ -101,7 +101,7 @@ sealed unsafe class App
             // Check consumes the driver loss and rebuilds the presenter before any new chains are opened.
             if (now - checkAt > .5) { checkAt = now; Battery = P.OnBattery; if (P.Check(Views)) { P.AcknowledgeReset(); Monitors(); } Desk.Tick(); bool g = P.FullFront(); if (g != Game) { Game = g; Log.Add(g ? "a fullscreen program in front: the other monitors 30 FPS" : "no fullscreen program in front"); } }
             if (saveAt > 0 && now > saveAt) SaveNow();
-            float dt = (float)Math.Min(.1, now - lastStep); lastStep = now; Scenes.Reacts = C.WallMusic; Music.Step(dt); Desk.Step(dt);
+            float dt = (float)Math.Min(.1, now - lastStep); lastStep = now; Scenes.Reacts = C.WallMusic; Music.Step(dt); StepEye(dt); Desk.Step(dt);
             all.Clear(); all.AddRange(Views); if (Desk.Panel.View != null) all.Add(Desk.Panel.View); Desk.Shell.Add(all);
             foreach (View v in all)
             {
@@ -162,6 +162,58 @@ sealed unsafe class App
     }
     public void Mouse(View v, float x, float y) { v.Mx = x / v.LW; v.My = 1 - y / v.LH; mouseAt = Now; foreach (View o in Views) if (o != v) { o.Mx = v.Mx; o.My = v.My; } }
     float smx = .5f, smy = .5f; double smAt;
+    int ptrX = int.MinValue, ptrY; double ptrAt = -100;   // the cursor of the whole desktop and when it moved last (the eye sees it over any window)
+    public const double Bored = 7;
+    /// <summary>where an eye on a monitor looks: 0..1 from the left and from the bottom of it, beyond that when the cursor is on another monitor.
+    /// The cursor rests for a while: the eye gets bored and looks around by itself, one quick look every few seconds, until the cursor moves again</summary>
+    public static (float x, float y) Look(float px, float py, double rest, double now)
+    {
+        if (rest < Bored) return (Math.Clamp(px, -1.5f, 2.5f), Math.Clamp(py, -1.5f, 2.5f));
+        uint h = unchecked((uint)((long)Math.Floor(now / 2.6) * 2654435761L)); h ^= h >> 15; h = unchecked(h * 2246822519u); h ^= h >> 13;
+        if (h % 4 == 0) return (.5f, .5f);   // now and then straight at the one who sits in front of it
+        return (.5f + ((h >> 4 & 1023) / 1023f - .5f) * 1.1f, .5f + ((h >> 14 & 1023) / 1023f - .5f) * .8f);
+    }
+    /// <summary>how large a scene is drawn against its monitor. The scenes made of letters: point for point up to 4K, a smaller picture made larger would blur the letters</summary>
+    public static float SceneScale(Scenes.Def d, float q, int w, int h) => d.Follow
+        ? q * MathF.Min(1f, MathF.Sqrt(8294400f / ((float)w * h)))
+        : Math.Clamp(d.Q * 1.15f, .55f, 1f) * q * MathF.Min(1f, MathF.Sqrt(2073600f / (w * h)));
+    /// <summary>the eye of this monitor turns to the cursor: quickly at first, softly at the end</summary>
+    internal void Follow(View v, double now)
+    {
+        if (P.Pointer(out int px, out int py) && (px != ptrX || py != ptrY)) { if (ptrX != int.MinValue) ptrAt = now; ptrX = px; ptrY = py; }
+        bool known = ptrX != int.MinValue;
+        var (x, y) = Look(known ? (ptrX - v.X) / (float)v.W : .5f, known ? 1 - (ptrY - v.Y) / (float)v.H : .5f, C.ReducedMotion ? 0 : now - ptrAt, now);
+        float k = 1 - MathF.Exp(-(float)Math.Clamp(now - v.GazeAt, 0, .25) * 11); v.GazeAt = now; v.GazeX += (x - v.GazeX) * k; v.GazeY += (y - v.GazeY) * k;
+    }
+
+    float pull;   // what the clicks ask of the pupil, 0..1; Scenes.Tap runs after it
+    float hold, holdFor, turnV, turnTo; bool turning;   // the button stays down: how far the pupil is kept shut, for how long already; how fast the iris turns, where it comes to rest
+    /// <summary>a click on the wallpaper. On the eye the pupil shrinks at full strength, beside it the eye only winces; clicks one after another add up.
+    /// press: a real button went down, and for as long as it stays down the pupil stays shut and the iris turns</summary>
+    public void Click(View v, float x, float y, bool press = false)
+    {
+        if (C.EyeTap == 0 || BgPaused || SafeMode || !Scenes.Find(SceneOf(v)).Follow) return;
+        float a = (x / v.LW - .5f) * v.LW / v.LH / .72f, b = (y / v.LH - .5f) / .36f, off = MathF.Max(0, MathF.Sqrt(a * a + b * b) - 1);
+        pull = MathF.Min(1, pull + MathF.Max(.4f, 1 - off)); hold = press && P.LeftHeld ? pull : 0; holdFor = 0; Animate(.8);
+    }
+    const float TurnSpeed = 4.6f;   // of the iris under a held button, radians per second
+    /// <summary>shut in a tenth of a second, open again in one or two. A held button keeps it shut and sets the iris turning; let go, the iris runs on softly to its upright place</summary>
+    internal void StepEye(float dt)
+    {
+        if (hold > 0 && !P.LeftHeld) hold = 0;
+        if (hold > 0) { pull = MathF.Max(pull, hold); holdFor += dt; ptrAt = Now; Animate(.2); }   // it does not get bored in the meantime
+        if (hold > 0 && holdFor > .22f && !C.ReducedMotion) { turning = true; turnV += (TurnSpeed - turnV) * (1 - MathF.Exp(-dt * 3.5f)); Scenes.Turn = (Scenes.Turn + turnV * dt) % MathF.Tau; }
+        else if (turning || Scenes.Turn != 0)
+        {
+            if (turning) { turning = false; turnTo = MathF.Floor((Scenes.Turn + turnV * .5f) / MathF.Tau + .75f) * MathF.Tau; }   // the next whole turn; only just begun, it goes back
+            turnV += (9 * (turnTo - Scenes.Turn) - 6 * turnV) * dt; Scenes.Turn += turnV * dt; Animate(.2);
+            if (MathF.Abs(turnTo - Scenes.Turn) < .003f && MathF.Abs(turnV) < .02f) Scenes.Turn = turnV = 0;
+        }
+        if (pull == 0 && Scenes.Tap == 0) return;
+        float s = C.EyeTap / 100f, t = Scenes.Tap + (pull * s - Scenes.Tap) * (1 - MathF.Exp(-dt * 20)); pull *= MathF.Exp(-dt * 2.2f);
+        if (pull < .004f) pull = 0; if (pull == 0 && t < .004f) t = 0;
+        Scenes.Tap = t; if (!C.ReducedMotion) Scenes.TapSum += t * dt * 1.1f;   // what a click sets turning (the chain of Denji) goes on from there
+    }
 
     public void Frame(View v, double now, bool live, uint target = 0)
     {
@@ -180,7 +232,7 @@ sealed unsafe class App
         }
         string key = SafeMode ? "glass" : SceneOf(v);
         float tx = v.Mx, ty = v.My; double wall = (DateTime.UtcNow - DateTime.UnixEpoch).TotalSeconds;
-        { double k = wall % 14400; tx = .5f + MathF.Sin((float)k * .31f) * .22f + MathF.Sin((float)k * .113f) * .08f; ty = .5f + MathF.Sin((float)k * .23f + 1) * .14f; }   // the user's wish (2026-12-05): the wallpaper never follows the cursor, it moves by itself
+        { double k = wall % 14400; tx = .5f + MathF.Sin((float)k * .31f) * .22f + MathF.Sin((float)k * .113f) * .08f; ty = .5f + MathF.Sin((float)k * .23f + 1) * .14f; }   // the user's wish (2026-12-05): the wallpaper never follows the cursor, it moves by itself; only the eyes of code do (2026-12-25, Scenes.Def.Follow)
         float s = (float)Math.Min(1, (now - smAt) * 2.5); if (v == Views[0] || Views[0].Covered) { smx += (tx - smx) * s; smy += (ty - smy) * s; smAt = now; }
         if (live || !v.SceneOk || !BgPaused && key == "own")
         {
@@ -189,11 +241,11 @@ sealed unsafe class App
             {
                 var d = Scenes.Find(key == "own" ? "glass" : key);
                 if (v.SceneKey != d.Key) { v.SceneKey = d.Key; v.Q = 1; v.Skip = 1; v.GpuMs = v.CutMs = 0; v.CutAt = 0; v.CutHold = 60; v.QAt = now; v.SW = 0; }   // another scene, another cost: it starts sharp
-                float q = Math.Clamp(d.Q * 1.15f, .55f, 1f) * v.Q * MathF.Min(1f, MathF.Sqrt(2073600f / (v.W * v.H)));
+                float q = SceneScale(d, v.Q, v.W, v.H); float mx = smx, my = smy; if (d.Follow) { Follow(v, now); mx = v.GazeX; my = v.GazeY; }
                 if (!v.SceneOk || v.Frames % 60 == 0 || v.SW == 0) { v.SW = Math.Max(64, (int)(v.W * q)); v.SH = Math.Max(36, (int)(v.H * q)); }   // the size changes at most once a second
                 Tune t = C.Tunes.TryGetValue(d.Key, out Tune u) ? u : Tune.Def; bool probe = !v.QueryOn && v.Frames % 8 == 0;
                 if (probe) { if (v.Query == 0) { uint id; GL.GenQueries(1, &id); v.Query = id; } GL.BeginQuery(GL.TIME_ELAPSED, v.Query); }
-                DateTime n = DateTime.Now; Scenes.Render(d.Key, v.Hdr, v.Glow, v.Scene, v.SW, v.SH, wall, smx, smy, (float)(n.TimeOfDay.TotalHours / 24), t, !SafeMode && !Saver.Lite && C.PowerMode != 2);
+                DateTime n = DateTime.Now; Scenes.Render(d.Key, v.Hdr, v.Glow, v.Scene, v.SW, v.SH, wall, mx, my, (float)(n.TimeOfDay.TotalHours / 24), t, !SafeMode && !Saver.Lite && C.PowerMode != 2);
                 if (probe) { GL.EndQuery(GL.TIME_ELAPSED); v.QueryOn = true; }
                 Quality(v, now);
             }

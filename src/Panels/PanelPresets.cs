@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 
 namespace Yamato;
@@ -8,11 +8,13 @@ sealed partial class Panel
     string presetId = "", detailScene = "";
     float presetScroll;
     int presetFilter;
-    internal static readonly string[] Featured = { "kyoto", "orbit", "studio", "loft", "forest", "cabin", "music", "focus", "minimal", "game", "daily", "night", "monitor", "battery", "cinema" };
+    /// <summary>the order of the gallery: the strongest ones first</summary>
+    internal static readonly string[] Featured = { "sharingan", "liquid", "hole", "gojo", "sakura", "code", "itachi", "rainy", "kyoto", "rinnegan", "north", "hyper", "denji", "loft", "meadow", "jinwoo", "orbit", "planet", "kaneki", "chrome", "matrix", "koi", "cabin", "studio", "music", "game", "forest", "night", "monitor", "focus", "daily", "minimal", "cinema", "battery" };
     static int Collection(string id) => id switch
     {
-        "kyoto" or "minimal" or "night" or "forest" or "cinema" => 1,
-        "studio" or "focus" or "daily" or "monitor" or "battery" => 2,
+        "sharingan" or "gojo" or "itachi" or "rinnegan" or "denji" or "jinwoo" or "kaneki" or "code" or "matrix" => 4,
+        "kyoto" or "minimal" or "night" or "forest" or "cinema" or "sakura" or "koi" or "north" or "planet" or "liquid" or "meadow" => 1,
+        "studio" or "focus" or "daily" or "monitor" or "battery" or "cabin" => 2,
         _ => 3
     };
 
@@ -48,11 +50,11 @@ sealed partial class Panel
         bool made = false;
         float y = 74 - scroll, x = X0;
         if (Profiles.SetOf(presetId) is Profiles.SetDef selected) return PresetDetails(selected, y, ref made);
-        string[] groups = { T("Усі", "All") + " " + Featured.Length, T("Спокій", "Calm"), T("Робота", "Work"), T("Дозвілля", "Play") };
+        string[] groups = { T("Усі", "All") + " " + Featured.Length, T("Очі", "Eyes"), T("Спокій", "Calm"), T("Робота", "Work"), T("Дозвілля", "Play") };
         for (int i = 0; i < groups.Length; i++)
         {
-            int index = i;
-            x += Chip("presetFilter" + i, groups[i], null, x, y, i == presetFilter,
+            int index = i == 0 ? 0 : i == 1 ? 4 : i - 1;   // the number of a collection
+            x += Chip("presetFilter" + i, groups[i], null, x, y, index == presetFilter,
                 () => { presetFilter = index; scroll = scrollTo = 0; }) + 8;
         }
         Theme.Button(c, ui, "savedDesktops", X0 + WW - 153, y, 153, 34, T("Мої столи", "My desktops"), () => Go("prof"), Ico.User);
@@ -164,16 +166,18 @@ sealed partial class Panel
             c.Image(preview.Tex, x, y, w, h, r, 0, 1, 1, 0);
         }
         else Pic(s.Scene, x, y, w, h, r, ref made);
-        c.Rect(x, y, w, h, r, Col.A(0xFF020617, s.Dim / 100f));
+        uint under = w >= 500 ? preview.Tex : thumbs.TryGetValue(scene.Key, out Target small) ? small.Tex : 0;
+        c.Rect(x, y, w, h, r, Col.A(0xFF020617, s.Dim / 100f)); if (under != 0) c.Behind(x, y, w, h, under);
         var main = app.Views.Find(v => v.Main) ?? app.Views[0];
         var layout = Desk.Compose(Desk.GridOf(main), s.Wid);
-        PreviewLayout(main, layout, s.Clock, s.Pal == "mono" ? 0xFFB8C4D8 : scene.Accent, s.Pal == "mono" ? 0xFF8794AC : scene.Accent2, x, y, w, h);
+        PreviewLayout(main, layout, s.Clock, s.Pal == "mono" ? 0xFFB8C4D8 : scene.Accent, s.Pal == "mono" ? 0xFF8794AC : scene.Accent2, x, y, w, h, s.Style);
+        if (under != 0) c.Behind(0, 0, 0, 0);
     }
 
-    void PreviewLayout(View main, List<Place> layout, int face, uint a, uint b, float x, float y, float w, float h)
+    void PreviewLayout(View main, List<Place> layout, int face, uint a, uint b, float x, float y, float w, float h, int style = 0)
     {
         if (main.LW <= 0 || main.LH <= 0) return;
-        var grid = Desk.GridOf(main);
+        var grid = Desk.GridOf(main); bool was = c.Code, code = style == global::Yamato.Look.Code; c.Code = code;   // a preset is shown in its own style
         foreach (var p in layout)
         {
             if (p.Mon != "" && p.Mon != main.Id && app.Views.Exists(v => v.Id == p.Mon)) continue;
@@ -181,70 +185,47 @@ sealed partial class Panel
             float bw = ((grid.S + Desk.Gap) * p.W - Desk.Gap) / main.LW * w;
             float bh = ((grid.S + Desk.Gap) * p.H - Desk.Gap) / main.LH * h;
             if (bx < x || by < y || bx + bw > x + w || by + bh > y + h || bw < 3 || bh < 3) continue;
-            if (p.Shown == "clock") { PreviewClock(face, bx, by, bw, bh, p.W, p.H, a, b); continue; }
-            // Compact silhouettes keep personal tasks, notes and media out of template previews.
-            float unit = Math.Min(bh, bw), r = unit*.19f;
-            c.Rect(bx, by, bw, bh, r, 0xCF111827);
-            c.Line(bx, by, bw, bh, r, .7f, 0x55FFFFFF);
-            uint accent = Col.Mix(a, Col.White, .30f);
-            if (p.Shown is "pc" or "act")
+            if (p.Shown == "clock") { PreviewClock(face, bx, by, bw, bh, p.W, p.H, a, b, style); continue; }
+            if (Widget.Get(p.Shown) is Widget g) Mini(g, bx, by, bw, bh, p.W, p.H, a, b, p.Style >= 0 ? p.Style : style, Sample());
+        }
+        c.Code = was;
+    }
+
+    Data sample; bool sampleEn;
+    /// <summary>what the widgets of a preset show in the gallery: made-up music, weather and readings, never the user's own</summary>
+    Data Sample()
+    {
+        if (sample == null || sampleEn != C.En)
+        {
+            sampleEn = C.En; var w = new Wx { T = 18, Feels = 17, Hum = 54, Code = 2, Wind = 9, Day = true, City = T("Кіото", "Kyoto") };
+            for (int i = 0; i < 12; i++) w.Hours.Add(((14 + i) % 24, 18 - i * .6f, i % 4 == 3 ? 3 : i % 2 + 1, i < 6));
+            for (int i = 0; i < 7; i++) w.Days.Add((DateTime.Today.AddDays(i), 19 + i % 3, 9 + i % 4, i % 3 == 2 ? 61 : i % 2 + 1));
+            sample = new Data(app)
             {
-                for (int k = 0; k < 3; k++)
-                {
-                    float yy = by + bh*(.25f + .23f*k);
-                    c.Rect(bx+bw*.13f, yy, bw*.74f, bh*.085f, 2, 0x40FFFFFF);
-                    c.Rect(bx+bw*.13f, yy, bw*(k==1 ? .37f : k==2 ? .49f : .61f), bh*.085f, 2, k==1 ? b : accent);
-                }
-            }
-            else if (p.Shown is "tasks" or "note" or "rem")
-            {
-                for (int k=0;k<3;k++)
-                {
-                    float yy=by+bh*(.26f+.24f*k);
-                    c.Dot(bx+.16f*bw,yy,.042f*unit,accent);
-                    c.Rect(bx+bw*.28f,yy-.03f*unit,bw*(k==2?.34f:.54f),.06f*unit,1,0xBDFFFFFF);
-                }
-            }
-            else if (p.Shown == "cal")
-            {
-                DateTime t = DateTime.Now;
-                bool wide = bw > bh*1.4f;
-                float dx = bx + (wide && bw >= 36 ? bw*.25f : bw*.5f);
-                if (wide || bw < 36)
-                    c.Text(t.Day.ToString(),dx,by+bh*.67f,unit*.48f,Col.White,2,1);
-                if (bw >= 36)
-                {
-                    int days = DateTime.DaysInMonth(t.Year,t.Month);
-                    int offset = ((int)new DateTime(t.Year,t.Month,1).DayOfWeek + 6) % 7;
-                    float cell = (wide ? .42f : .83f)*bw/7, left = bx + (wide ? .53f : .085f)*bw;
-                    float step = bh*.106f;
-                    c.Text(Widget.Month(C.En, t),wide ? dx : bx+bw/2,by+bh*(wide?.86f:.19f),unit*.105f,accent,2,1,bw*.42f);
-                    for (int i=0; i<days; i++)
-                    {
-                        int k = i+offset;
-                        float gx = left+cell*(k%7+.5f), gy = by+bh*(wide?.24f:.32f)+step*(k/7);
-                        if (i+1 == t.Day) c.Dot(gx,gy,cell*.46f,accent);
-                        if (bw>=80) c.TextT((i+1).ToString(),gx,gy+step*.24f,step*.64f,i+1 == t.Day ? 0xFF111827 : Col.White,1,1);
-                        else if (i+1 != t.Day) c.Dot(gx,gy,cell*.16f,0xBBFFFFFF);
-                    }
-                }
-            }
-            else
-            {
-                string path = p.Shown switch { "now" => Ico.Music, "timer" => Ico.Clock, "bat" => Ico.Battery,
-                    "prog" => Ico.Chart, _ => Widget.Get(p.Shown)?.Icon ?? Ico.Grid };
-                float size=unit*.55f, mx=bx+(bw>bh*1.6f?bw*.25f:bw*.5f);
-                c.Icon(path,mx-size/2,by+(bh-size)/2,size,accent);
-                if (bw>bh*1.6f)
-                {
-                    c.Rect(bx+bw*.47f,by+bh*.36f,bw*.4f,bh*.09f,1,0xEDFFFFFF);
-                    c.Rect(bx+bw*.47f,by+bh*.55f,bw*.26f,bh*.08f,1,0x88FFFFFF);
-                }
-            }
+                Title = T("Нічне місто", "City at night"), Artist = "Yamato", Len = 214, Pos = 76, Playing = true, Wx = w, Cpu = .37f, Gpu = .62f, Ram = .55f, RamGb = 8.8, RamAll = 16, Disk = .7f, DiskGb = 350, DiskAll = 500, CpuT = 58, GpuT = 61,
+                CpuName = "CPU", GpuName = "GPU", Bats = new() { new Dev { N = T("Ноутбук", "Laptop"), Icon = Ico.Laptop, P = 76, Ch = true }, new Dev { N = T("Навушники", "Headphones"), Icon = Ico.Phones, P = 60 }, new Dev { N = T("Мишка", "Mouse"), Icon = Ico.Mouse, P = 24 } }
+            };
+            for (int i = 0; i < 60; i++) { sample.CpuH[i] = .34f + .2f * MathF.Sin(i * .4f); sample.GpuH[i] = .52f + .26f * MathF.Cos(i * .23f); sample.RamH[i] = .5f + .06f * MathF.Sin(i * .1f); sample.DiskH[i] = .1f + (i % 7) * .05f; sample.NetDownH[i] = 4 + i % 9; sample.NetUpH[i] = 1 + i % 3; }
+        }
+        sample.PosAt = Environment.TickCount64; return sample;
+    }
+    /// <summary>a widget with things of the user (tasks, notes, programs) in a preset: only its name and lines instead of words</summary>
+    void Outline(Widget g, float w, float h, float s, uint a, uint b)
+    {
+        float p = 20 * s, y = 34 * s; uint soft = Col.A(Theme.InkPrimary, .62f); c.Text(C.En ? g.En : g.Ua, p, y, 14 * s, Theme.InkPrimary, 2, 0, w - p * 2);
+        if (g.Key is "act" or "ai") for (int i = 0; y + (28 + i * 30) * s < h - 12 * s; i++)
+        {
+            float yy = y + (24 + i * 30) * s, full = w - p * 2, part = i switch { 0 => .72f, 1 => .46f, 2 => .3f, _ => .18f };
+            c.Rect(p, yy, full, 7 * s, 3.5f * s, Col.A(Theme.InkPrimary, .14f)); c.Rect(p, yy, full * part, 7 * s, 3.5f * s, i % 2 == 0 ? a : b);
+        }
+        else for (int i = 0; y + (32 + i * 30) * s < h - 8 * s; i++)
+        {
+            float yy = y + (28 + i * 30) * s, x = p; if (g.Key != "note") { c.Ring(p + 7 * s, yy, 7 * s, 1.8f * s, 0, 1, a, a); x += 26 * s; }
+            c.Rect(x, yy - 4 * s, (w - x - p) * (i % 3 == 0 ? .82f : i % 3 == 1 ? .6f : .7f), 8 * s, 4 * s, soft);
         }
     }
 
-    void PreviewClock(int face, float x, float y, float w, float h, int bw, int bh, uint a, uint b)
+    void PreviewClock(int face, float x, float y, float w, float h, int bw, int bh, uint a, uint b, int style = 0)
     {
         float width = bw * (172 + Desk.Gap) - Desk.Gap, height = bh * (172 + Desk.Gap) - Desk.Gap;
         float scale = Math.Min(w/width, h/height), k = c.K, dx = c.Dx, dy = c.Dy;
@@ -255,9 +236,9 @@ sealed partial class Panel
             c.Dy = (dy + y + (h-height*scale)/2)/scale;
             c.K = k*scale;
             Clock.Force = face;
-            var (ia, ib) = global::Yamato.Look.Ink(0, a, b);
+            var (ia, ib) = global::Yamato.Look.Ink(style, a, b);
             Widget.Get("clock").Draw(new Draw { C = c, Ui = Pv, App = app, Data = desk.Data, W = width, H = height,
-                Bw = bw, Bh = bh, S = 1, A = ia, B = ib, Style = 0 });
+                Bw = bw, Bh = bh, S = 1, A = ia, B = ib, Style = style });
         }
         finally { Clock.Force = old; c.Dx = dx; c.Dy = dy; c.K = k; }
     }

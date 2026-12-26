@@ -152,7 +152,7 @@ sealed unsafe class Wayland : Unix
     [UnmanagedCallersOnly] static void PButton(nint data, nint p, uint serial, uint time, uint button, uint state)
     {
         var w = me; if (w?.over == null) return; View v = w.over.V; bool down = state == 1;
-        if (button == 0x110) w.Add(v, down ? Ev.Down : Ev.Up, w.px, w.py, 0);
+        if (button == 0x110) { w.leftDown = down; w.Add(v, down ? Ev.Down : Ev.Up, w.px, w.py, 0); }
         else if (button == 0x111) { if (down) w.rightDown = true; else if (w.rightDown) { w.rightDown = false; if (w.byView.TryGetValue(v, out Wv q) && q.V != w.panel && w.Hit(v, w.px, w.py) == 0) w.cmd = "panel"; else w.Add(v, Ev.Right, w.px, w.py, 0); } }   // no tray: a right click on the empty desktop opens the settings
     }
     [UnmanagedCallersOnly] static void PAxis(nint data, nint p, uint time, uint axis, int value) { var w = me; if (w?.over == null || axis != 0) return; int n = w.disc != 0 ? -w.disc : value > 0 ? -1 : 1; w.disc = 0; w.Add(w.over.V, Ev.Wheel, w.px, w.py, n); }   // down is positive here, up is positive in the program
@@ -281,6 +281,7 @@ sealed unsafe class Wayland : Unix
         if (q.Cb == 0) { q.Cb = New(q.Surf, 3, iCallback); Listen(q.Cb, pCb, q.Id); q.CbAt = Environment.TickCount64 / 1000.0; }   // frame callback: tells whether the surface is seen
         eglSwapBuffers(egl, q.Egl);
     }
+    bool leftDown; public override bool LeftHeld => leftDown;
     public override bool Pointer(out int x, out int y) { x = gx; y = gy; return gx != int.MinValue; }
 
     public override void Pump(double ms)

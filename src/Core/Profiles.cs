@@ -15,7 +15,7 @@ sealed class Profiles
     /// it becomes a set (profile) of its own and the old desktop stays as "My desktop". Clock: Clock.LookUa index; Viz: 0 off .. (Viz.cs); Pc: the PC widget detail, -1 = leave it</summary>
     // Ax/Ay are relative to the free space for the widget, offsets are in whole block units.
     public readonly record struct Slot(string k, int w, int h, float Ax, float Ay, float Dx = 0, float Dy = 0);
-    public sealed record SetDef(string Id, string Ua, string En, string SubUa, string SubEn, string Ico, string Scene, string Pal, int Dim, int Clock, int Viz, bool Game, int Pc, Slot[] Wid);
+    public sealed record SetDef(string Id, string Ua, string En, string SubUa, string SubEn, string Ico, string Scene, string Pal, int Dim, int Clock, int Viz, bool Game, int Pc, Slot[] Wid, int Style = 0);
     public static readonly SetDef[] Sets =
     {
         new("daily", "Щоденний", "Everyday", "Час угорі й чотири картки вздовж нижнього краю", "Time above a dock of four everyday widgets",
@@ -29,12 +29,12 @@ sealed class Profiles
         new("game", "Ігри", "Games", "Показники ПК, музика й заряд. Автозапуск разом із грою", "PC stats, music and battery. Switches on with a game",
             "game", "synth", "scene", 10, 5, 1, true, 2,
             [new("clock",2,1,1,0), new("pc",3,2,0,0), new("now",2,1,0,1), new("bat",2,1,1,1)]),
-        new("music", "Музика", "Music", "Великий плеєр у центрі, спектр і погода", "A central record sleeve with spectrum and weather",
+        new("music", "Музика", "Music", "Скляний плеєр у центрі, спектр і погода", "A glass player in the middle with spectrum and weather",
             "music", "waves", "scene", 8, 16, 1, false, -1,
-            [new("clock",2,1,.5f,.5f,1,-.5f), new("now",2,2,.5f,.5f,-1), new("wx",2,1,.5f,.5f,1,.5f)]),
-        new("monitor", "Моніторинг", "Monitoring", "Єдина панель навантаження, активності й заряду внизу", "A lower console for system load, activity and battery",
-            "monitor", "blackhole", "scene", 15, 6, 0, false, 2,
-            [new("clock",2,1,.5f,1,-2,-1), new("pc",4,2,.5f,1,2), new("act",2,1,.5f,1,-3), new("bat",2,1,.5f,1,-1)]),
+            [new("clock",2,1,.5f,.5f,1,-.5f), new("now",2,2,.5f,.5f,-1), new("wx",2,1,.5f,.5f,1,.5f)], Look.Glass),
+        new("monitor", "Моніторинг", "Monitoring", "Навантаження ПК ліворуч, програми й заряд праворуч", "System load on the left, programs and battery on the right",
+            "monitor", "blackhole", "scene", 8, 6, 0, false, 2,
+            [new("clock",3,2,0,0), new("pc",4,2,0,1), new("act",2,1,1,1), new("bat",2,1,1,1,0,-1)]),
         new("night", "Ніч", "Night", "Приглушене місячне світло й таймер для читання", "A quiet reading timer in the moonlight",
             "calm", "lunar", "mono", 28, 2, 0, false, -1, [new("clock",3,2,.72f,.14f), new("timer",1,1,.5f,.88f)]),
         new("cinema", "Кіно", "Cinema", "Панорама без віджетів у легкому режимі, 30 FPS", "An uninterrupted panorama in Lite at 30 FPS",
@@ -54,9 +54,50 @@ sealed class Profiles
             "daily", "snowfall", "mono", 8, 15, 0, false, -1, [new("clock",4,2,.5f,0), new("wx",2,2,0,1), new("tasks",2,1,1,1)]),
         new("forest", "Лісова пауза", "Forest break", "Час словами серед сосен і маленький таймер", "Time in words among the pines with a small timer",
             "calm", "taiga", "scene", 19, 9, 0, false, -1, [new("clock",4,2,.52f,.62f), new("timer",1,1,.52f,.62f,0,-1.5f)]),
+        new("liquid", "Скло", "Glass", "Прозорі віджети й скляний годинник, як на iPhone", "Clear widgets and a glass clock, like on an iPhone",
+            "calm", "fjord", "scene", 0, 1, 0, false, -1,
+            [new("clock",4,2,.5f,.12f), new("now",2,1,.5f,1,-2), new("wx",2,1,.5f,1), new("cal",2,1,.5f,1,2)], Look.Glass),
+        new("code", "Код", "Code", "Око з рядків коду стежить за курсором, віджети як у терміналі", "An eye made of code follows the cursor, the widgets look like a terminal",
+            "code", "eye", "scene", 0, 18, 0, false, -1,
+            [new("clock",3,2,0,1), new("pc",2,1,1,1), new("tasks",2,1,1,1,0,-1)], Look.Code),
+        new("matrix", "Термінал", "Terminal", "Зелене око, показники ПК і час із символів", "A green eye, PC stats and a time made of characters",
+            "code", "eyegreen", "scene", 0, 19, 0, false, 2,
+            [new("clock",3,2,.5f,1), new("pc",2,2,0,1), new("act",2,1,1,1), new("now",2,1,1,1,0,-1)], Look.Code),
+        new("sharingan", "Шарінган", "Sharingan", "Червоне око в темряві, неоновий час, плеєр і ПК", "A red eye in the dark, a neon time, the player and the PC",
+            "eye", "eyesharingan", "scene", 0, 5, 0, false, -1, [new("clock",3,2,0,1), new("now",2,1,1,1), new("pc",2,1,1,1,-2)], Look.Code),
+        new("gojo", "Безмежність", "Infinity", "Блакитне око Ґоджо й прозоре скло", "The blue eye of Gojo and clear glass",
+            "eye", "eyegojo", "scene", 0, 1, 0, false, -1, [new("clock",2,1,.5f,1), new("now",2,1,0,1), new("wx",2,1,1,1)], Look.Glass),
+        new("itachi", "Цукуйомі", "Tsukuyomi", "Мангекьо Ітачі, тонкий час і плеєр. Більше нічого", "The Mangekyo of Itachi, a thin time and the player. Nothing else",
+            "eye", "eyeitachi", "scene", 0, 2, 0, false, -1, [new("clock",3,2,1,1), new("now",2,1,0,1)]),
+        new("rinnegan", "Шість шляхів", "Six Paths", "Кільця Рінегана й час на такій самій орбіті", "The rings of the Rinnegan and a time on an orbit like them",
+            "eye", "eyerinnegan", "scene", 0, 10, 0, false, -1, [new("clock",3,2,0,1), new("cal",2,1,1,1), new("prog",1,1,1,1,-1,-1), new("bat",1,1,1,1,0,-1)], Look.Glass),
+        new("denji", "Бензопила", "Chainsaw", "Око Денджі, табло з часом, ПК і музика", "The eye of Denji, a display with the time, the PC and music",
+            "eye", "eyedenji", "scene", 0, 6, 0, false, 2, [new("clock",3,2,0,1), new("pc",2,2,1,1), new("now",2,1,1,1,-2)], Look.Code),
+        new("jinwoo", "Монарх тіней", "Shadow Monarch", "Задачі як щоденні квести, час із символів", "Tasks as daily quests and a time made of characters",
+            "eye", "eyejinwoo", "scene", 0, 19, 0, false, -1, [new("clock",3,2,1,1), new("tasks",2,1,0,1), new("act",2,1,0,1,2)], Look.Code),
+        new("kaneki", "Какуган", "Kakugan", "Око Канекі, нотатка й великий час", "The eye of Kaneki, a note and a big time",
+            "eye", "eyeghoul", "scene", 0, 12, 0, false, -1, [new("clock",4,2,0,1), new("note",2,1,1,1), new("now",2,1,1,1,0,-1)]),
+        new("hole", "Горизонт подій", "Event horizon", "Сліпуча чорна діра, скло й показники ПК", "A blazing black hole, glass and PC readings",
+            "monitor", "blaze", "scene", 0, 12, 0, false, -1, [new("clock",3,2,0,0), new("pc",2,1,1,1), new("bat",2,1,1,1,-2), new("now",2,1,0,1)], Look.Glass),
+        new("sakura", "Квітень", "April", "Кіото в цвіту за прозорим склом", "Kyoto in blossom behind clear glass",
+            "calm", "sakura", "scene", 0, 16, 0, false, -1, [new("clock",3,2,0,0), new("cal",2,2,0,1), new("now",2,1,0,1,2)], Look.Glass),
+        new("rainy", "Дощовий вечір", "Rainy evening", "Краплі на склі, вогні міста, плеєр і прогноз", "Drops on the window, city lights, the player and the forecast",
+            "music", "rain", "scene", 0, 14, 0, false, -1, [new("clock",4,2,.5f,.2f), new("now",2,2,.5f,1,-1), new("wx",2,2,.5f,1,1)], Look.Glass),
+        new("north", "Полярна ніч", "Polar night", "Північне сяйво, скляний час і стрілковий годинник", "Northern lights, a glass time and a dial",
+            "calm", "aurora", "scene", 0, 1, 0, false, -1, [new("clock",4,2,.5f,.12f), new("face",2,2,0,1), new("wx",2,2,1,1)], Look.Glass),
+        new("hyper", "Гіперпростір", "Hyperspace", "Політ крізь зорі, неоновий час і стан ПК", "A flight through the stars, a neon time and the state of the PC",
+            "game", "warp", "scene", 0, 5, 0, false, 2, [new("clock",4,2,.5f,1), new("pc",2,2,0,1), new("now",2,1,1,1), new("bat",2,1,1,1,0,-1)], Look.Glass),
+        new("meadow", "Літній день", "Summer day", "Календар, погода й задачі над теплою водою", "Calendar, weather and tasks above warm water",
+            "daily", "lagoon", "scene", 0, 1, 0, false, -1, [new("clock",4,2,.5f,.08f), new("cal",2,2,0,1), new("wx",2,2,1,1), new("tasks",2,1,.5f,1)], Look.Glass),
+        new("planet", "На орбіті", "In orbit", "Земля внизу, тонкий час над нею", "The Earth below and a thin time above it",
+            "calm", "horizon", "scene", 0, 2, 0, false, -1, [new("clock",4,2,1,0), new("wx",2,1,1,1), new("cal",2,1,1,1,-2)], Look.Glass),
+        new("koi", "Ставок", "Koi pond", "Коропи, час стовпчиком і таймер для паузи", "Koi, a stacked time and a timer for a break",
+            "calm", "koi", "scene", 0, 3, 0, false, -1, [new("clock",3,2,1,0), new("cal",2,1,1,1), new("timer",1,1,1,1,-2)], Look.Glass),
+        new("chrome", "Рідкий хром", "Liquid chrome", "Лише величезний скляний час на живому металі", "Only a huge glass time on living metal",
+            "minimal", "liquid", "scene", 0, 1, 0, false, -1, [new("clock",5,3,.5f,.45f)], Look.Glass),
     };
     public static SetDef SetOf(string id) => Array.Find(Sets, s => s.Id == id);
-    public static string IcoOf(string ic) => ic switch { "work" or "focus" => Ico.Check, "game" => Ico.Pad, "music" => Ico.Music, "calm" or "minimal" => Ico.Drop, "battery" => Ico.Battery, "cinema" => Ico.Play, "daily" => Ico.Screen, "monitor" => Ico.Chart, _ => Ico.User };
+    public static string IcoOf(string ic) => ic switch { "work" or "focus" => Ico.Check, "game" => Ico.Pad, "music" => Ico.Music, "calm" or "minimal" => Ico.Drop, "battery" => Ico.Battery, "cinema" => Ico.Play, "daily" => Ico.Screen, "monitor" => Ico.Chart, "code" => Ico.Code, "eye" => Ico.Eye, _ => Ico.User };
     public Prof Cur => C.Profs.Find(p => p.Id == C.ProfCur);
     public Prof Find(string id) => C.Profs.Find(p => p.Id == id);
     static string NewId() => Guid.NewGuid().ToString("N").Substring(0, 8);
@@ -142,7 +183,7 @@ sealed class Profiles
     public void Put(SetDef s)
     {
         if (s == null) return;
-        C.Own = ""; C.Fit = 0; C.Style = 0; C.CleanDesktop = s.Id == "cinema"; C.Scene = s.Scene; C.Dim = s.Dim; C.Palette = s.Pal; C.ClockLook = s.Clock; C.VizStyle = s.Viz; if (s.Pc >= 0) C.PcDetail = s.Pc;
+        C.Own = ""; C.Fit = 0; C.Style = s.Style; C.CleanDesktop = s.Id == "cinema"; C.Scene = s.Scene; C.Dim = s.Dim; C.Palette = s.Pal; C.ClockLook = s.Clock; C.VizStyle = s.Viz; if (s.Pc >= 0) C.PcDetail = s.Pc;
         C.Places.Clear(); C.Places.AddRange(desk.Lay(s.Wid)); desk.Arrange(); app.Save(); app.Animate(.5);
     }
     // The gallery always offers the authored original. Edited copies remain available in My desktops.
@@ -151,7 +192,7 @@ sealed class Profiles
         if (p == null) return false;
         if (p == Cur) { p = new Prof(); Snap(p); }
         if (p.Scene != s.Scene || p.Pal != s.Pal || p.Zoom >= 0 && C.Zoom != p.Zoom || p.Dim != s.Dim || p.ClockLook != s.Clock || p.VizStyle != s.Viz
-            || p.Style != 0 || p.Hidden != (s.Id == "cinema") || p.Screens.Count != 0 || s.Pc >= 0 && p.PcDetail != s.Pc
+            || p.Style != s.Style || p.Hidden != (s.Id == "cinema") || p.Screens.Count != 0 || s.Pc >= 0 && p.PcDetail != s.Pc
             || s.Id is "battery" or "cinema" && (p.FrameLimit != 30 || !p.Lite) || s.Id == "battery" && !p.SaveBattery) return false;
         var layout = desk.Lay(s.Wid);
         if (layout.Count != p.Places.Count) return false;
@@ -179,7 +220,7 @@ sealed class Profiles
         desk.Remember("Пресет «" + s.Ua + "»", "Preset · " + s.En);
         if (ex != null) { Go(ex); return ex; }
         Home();
-        var n = new Prof { Id = NewId(), Name = (english ?? C.En) ? s.En : s.Ua, Ico = s.Ico, Tp = s.Id, Scene = s.Scene, Pal = s.Pal, Dim = s.Dim, Style = 0, Game = s.Game, C1 = C.C1, C2 = C.C2, Glow = C.Glow,
+        var n = new Prof { Id = NewId(), Name = (english ?? C.En) ? s.En : s.Ua, Ico = s.Ico, Tp = s.Id, Scene = s.Scene, Pal = s.Pal, Dim = s.Dim, Style = s.Style, Game = s.Game, C1 = C.C1, C2 = C.C2, Glow = C.Glow,
             ClockLook = s.Clock, VizStyle = s.Viz, Titles = C.Titles, VizMirror = C.VizMirror, Rich = true, Zoom = C.Zoom, Places = desk.Lay(s.Wid) };
         if (previous != null)
         {
@@ -245,10 +286,10 @@ sealed class Profiles
                 : p.Trigger > 0 ? RuleName(p.Trigger) : L("Мій стіл", "My desktop");
             list.Add(new QuickItem(p, p.Tp, p.Name, sub, IcoOf(p.Ico), active, autoRule));
         }
-        foreach (SetDef s in Sets)
+        foreach (string id in Panel.Featured)
         {
             if (list.Count >= limit) break;
-            if (usedTpl.Contains(s.Id)) continue;
+            SetDef s = SetOf(id); if (usedTpl.Contains(s.Id)) continue;
             string sub = s.Game ? L("Пресет · авто з грою", "Preset · auto with a game") : L("Готовий пресет", "Desktop preset");
             list.Add(new QuickItem(null, s.Id, C.En ? s.En : s.Ua, sub, IcoOf(s.Ico), false, s.Game));
         }

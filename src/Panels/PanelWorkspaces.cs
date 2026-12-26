@@ -177,7 +177,7 @@ sealed partial class Panel
         if (!C.CleanDesktop)
         {
             var (accent, accent2) = desk.Colors(main);
-            PreviewLayout(main, C.Places, C.ClockLook, accent, accent2, x, top, width, h);
+            PreviewLayout(main, C.Places, C.ClockLook, accent, accent2, x, top, width, h, C.Style);
         }
         c.Line(x, top, width, h, 12, 1.5f, hover > 0 ? Theme.AccentCyan : 0x35FFFFFF);
         float left = x + width + 23, limit = WW - width - 60;

@@ -17,6 +17,10 @@ sealed class Place
     // The icons of Windows stand in front of the widgets, so a widget steps aside. HomeX / HomeY = where it really belongs (-1 = where it stands): it goes back when the icons are gone.
     // OnIcons = the user put it on the icons: there it stays
     public int HomeX = -1, HomeY = -1; public bool OnIcons;
+    /// <summary>the style of this widget alone: -1 = like all the others (Config.Style), 0 Graphite, 4 Code, 5 Glass</summary>
+    public int Style = -1;
+    /// <summary>what its steps are counted from: 0 the grid, 1 the left (upper) edge of the screen, 3 the right (lower) one, 2 exactly in the middle of the screen (only while X (Y) is the step next to it). Desk.StandX</summary>
+    public int Ax, Ay;
     public int WantX => HomeX >= 0 ? HomeX : X; public int WantY => HomeX >= 0 ? HomeY : Y;
     /// <summary>this is its place now: nothing to go back to</summary>
     public void Settle() { HomeX = HomeY = -1; Fitted = false; }
@@ -27,7 +31,7 @@ sealed class Place
     public void Keep() { Was ??= new(); Was.RemoveAll(w => w.on == On); if (Was.Count > 3) Was.RemoveAt(0); Was.Add((On, Math.Max(0, WantX), Math.Max(0, WantY), W, H, Zoom)); }
     public string Shown => Stk != null && Stk.Count > 0 ? Stk[Math.Clamp(At, 0, Stk.Count - 1)] : Key;
     public bool Holds(string k) => Key == k || Stk != null && Stk.Contains(k);
-    public Place Copy() => new() { Key = Key, Mon = Mon, X = X, Y = Y, W = W, H = H, Stk = Stk == null ? null : new List<string>(Stk), At = At, Auto = Auto, Pinned = Pinned, Opacity = Opacity, Zoom = Zoom, HomeX = HomeX, HomeY = HomeY, OnIcons = OnIcons, On = On, Fitted = Fitted, Was = Was == null ? null : new(Was) };
+    public Place Copy() => new() { Key = Key, Mon = Mon, X = X, Y = Y, W = W, H = H, Stk = Stk == null ? null : new List<string>(Stk), At = At, Auto = Auto, Pinned = Pinned, Opacity = Opacity, Zoom = Zoom, HomeX = HomeX, HomeY = HomeY, OnIcons = OnIcons, Style = Style, Ax = Ax, Ay = Ay, On = On, Fitted = Fitted, Was = Was == null ? null : new(Was) };
 }
 /// <summary>a profile: a whole desktop (wallpaper, colours, widget style, widgets) switched with one click or by itself (Game = with a game in front, Apps = with these programs in front: exe file names). Lock = it always comes back as it was saved</summary>
 sealed class Prof
@@ -53,8 +57,9 @@ sealed class Config
     public uint C1 = 0xFF22D3EE, C2 = 0xFF8B5CF6; public readonly Dictionary<string, Tune> Tunes = new(); public readonly Dictionary<string, string> MonScene = new(); public readonly List<Place> Places = new();
     public readonly List<string> Tasks = new(); public readonly List<bool> Done = new(); public string Note = ""; public readonly List<Rem> Rems = new();
     public double WLat = double.NaN, WLon = double.NaN; public string WCity = ""; public bool WF;   // вибране місто погоди (NaN = не обрано) та Фаренгейти
-    public int Style;   // the widget style: always 0 (Yamato Graphite) since 2.1; 1..3 stay only for the --desk pictures of Look.cs
-    public int VizPos, VizCol, VizCount = 64, VizGain = 100, VizAlpha = 90; public bool VizMirror = true, WallMusic;   // where (0 bottom, 1 top, 2 middle), colour (0 wallpaper, 1 widgets, 2 rainbow, 3 white), bars, sensitivity %, opacity %, bass in the middle; WallMusic: the wallpapers themselves move with the music (off by default: only the visualizer scenes and the spectrum do)
+    public int Style;   // the style of the widgets: 0 Yamato Graphite, 4 Code (Look.Code), 5 Glass (Look.Glass); 1..3 stay only for the --desk pictures of Look.cs
+    public int Skin;    // the style of the menus, the search, the control centre and the settings, apart from the widgets: 0 the usual one, 4 Code, 5 Glass (the menus)
+    public int VizPos, VizCol, VizCount = 64, VizGain = 100, VizAlpha = 90; public bool VizMirror = true, WallMusic; public int EyeTap = 100;   // EyeTap: how strongly the pupil of an eye answers a click on it, %; where (0 bottom, 1 top, 2 middle), colour (0 wallpaper, 1 widgets, 2 rainbow, 3 white), bars, sensitivity %, opacity %, bass in the middle; WallMusic: the wallpapers themselves move with the music (off by default: only the visualizer scenes and the spectrum do)
     public int VizStyle = 1, VizH = 24;   // the spectrum along the bottom edge: 0 off, 1 bars, 2 round, 3 LED, 4 wave; its height in % of the screen (Viz.cs)
     public int ClockLook, Zoom = 100, UiZoom = 100; public bool Titles;   // the design of the big clock (Clock.Looks), the size of the widgets in % of the usual, the size of the windows, menus and buttons of the program in %, names under the widgets
     public bool Onboarded, LiteGlass, ReducedMotion, CleanDesktop, IpGeoConsent;
@@ -76,7 +81,7 @@ sealed class Config
     public bool NewerFormat => loadedVer > Ver;
     public bool WriteFailed { get; private set; }
     public const int ZoomMin = 80, ZoomMax = 200, UiMin = 80, UiMax = 175, WidMin = 75, WidMax = 250;   // the limits of the three sizes, %: all widgets, the windows of the program, one widget
-    internal static string Wallpaper(string key) => key == "own" || key.StartsWith("user:", StringComparison.Ordinal) ? key : Scenes.Find(key).Key;
+    internal static string Wallpaper(string key) => key == "own" || key.StartsWith("user:", StringComparison.Ordinal) ? key : Scenes.Find(key).Key is var k && k != key && key.StartsWith("eye", StringComparison.Ordinal) ? "eye" : k;   // an eye that is no longer there: the plain one
     public const int Ver = 8; // 8: workspace rules, power presets, history controls.
        // 1: state.json. 2: whole blocks. 3: half blocks. 4: Desk.K steps. 5: Yamato 2.0 schema + safe defaults. 6: Yamato 2.1: borrowed styles (iOS/Pixel/Nothing) retired, one Graphite look. 7: 2.2: the retired dock / top bar and settings no screen used are no longer kept
 
@@ -153,7 +158,7 @@ sealed class Config
         ReadKeys(o["recent"], RecentScenes, 8);
         Tubes.Clear(); if (o["tubes"] is JsonArray tubes) foreach (var x in tubes) if (x is JsonArray a && a.Count == 2 && Tube.ValidId(S(a[0], "")) && Tubes.Count < 9) Tubes.Add((S(a[0], ""), S(a[1], "")));
         RotateMinutes = I(o["rotate"], 0, 0, 1440);
-        LightPanel = B(o["lightPanel"], false); AutoAccent = B(o["autoAccent"], true);
+        LightPanel = B(o["lightPanel"], false); Skin = I(o["skin"], 0, 0, Look.Glass); if (!Look.Own(Skin)) Skin = 0; AutoAccent = B(o["autoAccent"], true);
         RememberApps = B(o["rememberApps"], false);
         TrackActivity = B(o["activity"], true);
         SearchFiles = B(o["fileSearch"], true);
@@ -161,7 +166,7 @@ sealed class Config
         if (o["mon"] is JsonObject m) foreach (var k in m) MonScene[k.Key] = Wallpaper(S(k.Value, "glass"));
         if (o["tune"] is JsonObject t) foreach (var k in t) if (k.Value is JsonArray a && a.Count >= 4) MonTune(k.Key, a);
         if (o["w"] is JsonArray w) Places.AddRange(PlacesOf(w, bk));
-        Style = ver < 6 ? 0 : I(o["style"], 0, 0, 3); if (ver >= 2 && ver < 6 && I(o["style"], 0, 0, 3) != 0) Log.Add("2.1 migration: widget style " + I(o["style"], 0, 0, 3) + " retired, switched to Yamato Graphite"); ClockLook = I(o["clk"], 0, 0, 60); Zoom = I(o["zoom"], 100, ZoomMin, ZoomMax); UiZoom = I(o["uizoom"], 100, UiMin, UiMax); HoverMode = I(o["hover"], 1, 0, 3); TubeVol = I(o["tvol"], 0, 0, 100); TubeCc = B(o["tcc"], false); Titles = B(o["titles"], false); VizStyle = I(o["viz"], 1, 0, 9); VizH = I(o["vizh"], 24, 8, 60); VizPos = I(o["vizp"], 0, 0, 2); VizCol = I(o["vizc"], 0, 0, 3); VizCount = I(o["vizn"], 64, 16, 160); VizGain = I(o["vizg"], 100, 30, 250); VizAlpha = I(o["viza"], 90, 20, 100); VizMirror = B(o["vizm"], true); WallMusic = B(o["wmusic"], false); ProfCur = S(o["pcur"], ""); ProfBack = S(o["pback"], "");
+        Style = ver < 6 ? 0 : I(o["style"], 0, 0, Look.Glass); if (ver >= 2 && ver < 6 && I(o["style"], 0, 0, 3) != 0) Log.Add("2.1 migration: widget style " + I(o["style"], 0, 0, 3) + " retired, switched to Yamato Graphite"); ClockLook = I(o["clk"], 0, 0, 60); Zoom = I(o["zoom"], 100, ZoomMin, ZoomMax); UiZoom = I(o["uizoom"], 100, UiMin, UiMax); HoverMode = I(o["hover"], 1, 0, 3); TubeVol = I(o["tvol"], 0, 0, 100); TubeCc = B(o["tcc"], false); Titles = B(o["titles"], false); VizStyle = I(o["viz"], 1, 0, 9); VizH = I(o["vizh"], 24, 8, 60); VizPos = I(o["vizp"], 0, 0, 2); VizCol = I(o["vizc"], 0, 0, 3); VizCount = I(o["vizn"], 64, 16, 160); VizGain = I(o["vizg"], 100, 30, 250); VizAlpha = I(o["viza"], 90, 20, 100); VizMirror = B(o["vizm"], true); WallMusic = B(o["wmusic"], false); EyeTap = I(o["eyetap"], 100, 0, 200); ProfCur = S(o["pcur"], ""); ProfBack = S(o["pback"], "");
         if (ver < 5)
         {
             Onboarded = true; LiteGlass = false; ReducedMotion = false; CleanDesktop = false;
@@ -190,7 +195,7 @@ sealed class Config
         }
         if (o["prof"] is JsonArray pl) foreach (JsonNode n in pl) if (n is JsonObject p && S(p["id"], "") != "")
         {
-            var f = new Prof { Id = S(p["id"], ""), Name = S(p["n"], "?"), Ico = S(p["ic"], "home"), Tp = S(p["tp"], ""), Scene = S(p["sc"], "glass"), Own = S(p["own"], ""), Pal = S(p["pal"], "scene"), Fit = I(p["fit"], 0, 0, 2), Style = ver < 6 ? 0 : I(p["st"], 0, 0, 3), Dim = I(p["dim"], 0, 0, 80),
+            var f = new Prof { Id = S(p["id"], ""), Name = S(p["n"], "?"), Ico = S(p["ic"], "home"), Tp = S(p["tp"], ""), Scene = S(p["sc"], "glass"), Own = S(p["own"], ""), Pal = S(p["pal"], "scene"), Fit = I(p["fit"], 0, 0, 2), Style = ver < 6 ? 0 : I(p["st"], 0, 0, Look.Glass), Dim = I(p["dim"], 0, 0, 80),
                 C1 = Col.Hex(S(p["c1"], ""), C1), C2 = Col.Hex(S(p["c2"], ""), C2), Glow = B(p["gl"], true), Game = B(p["g"], false), Lock = B(p["lk"], false),
                 PcDetail = I(p["pc"], -1, -1, 2), ClockLook = I(p["ck"], -1, -1, 60), Zoom = I(p["zm"], -1, -1, ZoomMax), VizStyle = I(p["vs"], -1, -1, 9), VizPos = I(p["vp"], -1, -1, 2), VizCol = I(p["vc"], -1, -1, 3), VizH = I(p["vh"], -1, -1, 60), Titles = B(p["tt"], false), VizMirror = B(p["vm"], true), Rich = B(p["rich"], false) };
             f.Trigger = I(p["trigger"], 0, 0, 6); f.Priority = I(p["priority"], 1, 0, 2);
@@ -221,7 +226,7 @@ sealed class Config
         {
             if (n is not JsonObject p) continue; var q = new Place { Pinned = B(p["pin"], false), Opacity = I(p["opacity"], 100, 30, 100), Zoom = I(p["z"], 100, WidMin, WidMax), Key = S(p["k"], ""), Mon = S(p["m"], ""), X = I(p["x"], 0, 0, 480) * bk, Y = I(p["y"], 0, 0, 320) * bk, W = I(p["w"], 1, 1, 5), H = I(p["h"], 1, 1, 4) };
             if (p["hx"] != null && p["hy"] != null) { q.HomeX = I(p["hx"], -1, -1, 480); q.HomeY = q.HomeX < 0 ? -1 : I(p["hy"], 0, 0, 320); }
-            q.OnIcons = B(p["ico"], false);
+            q.OnIcons = B(p["ico"], false); q.Style = I(p["st"], -1, -1, 99); if (!Look.Own(q.Style)) q.Style = -1; q.Ax = I(p["ax"], 0, 0, 3); q.Ay = I(p["ay"], 0, 0, 3);
             if (p["on"] != null && bk == 1)
             {
                 q.On = S(p["on"], ""); q.Fitted = B(p["fit"], false);
@@ -246,6 +251,9 @@ sealed class Config
             var o = new JsonObject { ["pin"] = p.Pinned, ["opacity"] = p.Opacity, ["k"] = p.Key, ["m"] = p.Mon, ["x"] = p.X, ["y"] = p.Y, ["w"] = p.W, ["h"] = p.H };
             if (p.HomeX >= 0) { o["hx"] = p.HomeX; o["hy"] = p.HomeY; }
             if (p.OnIcons) o["ico"] = true;
+            if (p.Style >= 0) o["st"] = p.Style;
+            if (p.Ax != 0) o["ax"] = p.Ax;
+            if (p.Ay != 0) o["ay"] = p.Ay;
             if (p.Zoom != 100) o["z"] = p.Zoom;
             if (p.On != "") o["on"] = p.On;
             if (p.Fitted) o["fit"] = true;
@@ -327,12 +335,12 @@ sealed class Config
             ["saver"] = new JsonObject { ["fps"] = SaverFps, ["games"] = GameLimit, ["lite"] = SaverLite,
                 ["windows"] = SaverWindows, ["silent"] = SaverSilent, ["gpu"] = SaverGpu, ["display60"] = Saver60Hz },
             ["favorites"] = KeyList(Favorites), ["recent"] = KeyList(RecentScenes), ["tubes"] = new JsonArray(Tubes.ConvertAll(x => (JsonNode)new JsonArray((JsonNode)x.id, (JsonNode)x.title)).ToArray()), ["rotate"] = RotateMinutes,
-            ["lightPanel"] = LightPanel, ["autoAccent"] = AutoAccent,
+            ["lightPanel"] = LightPanel, ["skin"] = Skin, ["autoAccent"] = AutoAccent,
             ["rememberApps"] = RememberApps, ["activity"] = TrackActivity, ["fileSearch"] = SearchFiles,
             ["v"] = Ver, ["tipdrag"] = TipDrag, ["onboarded"] = Onboarded, ["lite"] = LiteGlass, ["rmotion"] = ReducedMotion, ["clean"] = CleanDesktop, ["ipgeo"] = IpGeoConsent,
             ["lang"] = En ? "en" : "uk", ["scene"] = Scene, ["own"] = Own, ["fit"] = Fit, ["fps"] = Fps, ["dim"] = Dim, ["eco"] = Eco, ["h12"] = H12, ["sec"] = Sec, ["glow"] = Glow, ["sync"] = Sync, ["pal"] = Palette,
             ["c1"] = "#" + (C1 & 0xFFFFFF).ToString("x6"), ["c2"] = "#" + (C2 & 0xFFFFFF).ToString("x6"), ["note"] = settingsOnly ? "" : Note, ["mon"] = mon, ["tune"] = tune, ["w"] = w, ["tasks"] = q, ["rem"] = rem, ["wx"] = wxo, ["hk"] = hk, ["qp"] = qp, ["pc"] = pco,
-            ["style"] = Style, ["clk"] = ClockLook, ["zoom"] = Zoom, ["uizoom"] = UiZoom, ["hover"] = HoverMode, ["tvol"] = TubeVol, ["tcc"] = TubeCc, ["ais"] = new JsonArray(Ais.ConvertAll(a => (JsonNode)new JsonObject { ["id"] = a.Id, ["used"] = a.Used, ["h"] = a.Hours, ["reset"] = a.Reset }).ToArray()), ["titles"] = Titles, ["viz"] = VizStyle, ["vizh"] = VizH, ["vizp"] = VizPos, ["vizc"] = VizCol, ["vizn"] = VizCount, ["vizg"] = VizGain, ["viza"] = VizAlpha, ["vizm"] = VizMirror, ["wmusic"] = WallMusic, ["prof"] = prof, ["pcur"] = ProfCur, ["pback"] = ProfBack
+            ["style"] = Style, ["clk"] = ClockLook, ["zoom"] = Zoom, ["uizoom"] = UiZoom, ["hover"] = HoverMode, ["tvol"] = TubeVol, ["tcc"] = TubeCc, ["ais"] = new JsonArray(Ais.ConvertAll(a => (JsonNode)new JsonObject { ["id"] = a.Id, ["used"] = a.Used, ["h"] = a.Hours, ["reset"] = a.Reset }).ToArray()), ["titles"] = Titles, ["viz"] = VizStyle, ["vizh"] = VizH, ["vizp"] = VizPos, ["vizc"] = VizCol, ["vizn"] = VizCount, ["vizg"] = VizGain, ["viza"] = VizAlpha, ["vizm"] = VizMirror, ["wmusic"] = WallMusic, ["eyetap"] = EyeTap, ["prof"] = prof, ["pcur"] = ProfCur, ["pback"] = ProfBack
         };
         return o;
     }
@@ -437,10 +445,10 @@ sealed class Config
         C1 = 0xFF22D3EE; C2 = 0xFF8B5CF6;
         Fps = 60; Eco = true; Glow = true; Sync = true; H12 = false; Sec = false;
         Style = 0; ClockLook = 0; Zoom = UiZoom = 100; Titles = false; HoverMode = 1; TubeVol = 0; TubeCc = false; Ais.Clear();
-        VizStyle = 1; VizH = 24; VizPos = 0; VizCol = 0; VizCount = 64; VizGain = 100; VizAlpha = 90; VizMirror = true; WallMusic = false;
+        VizStyle = 1; VizH = 24; VizPos = 0; VizCol = 0; VizCount = 64; VizGain = 100; VizAlpha = 90; VizMirror = true; WallMusic = false; EyeTap = 100;
         SaverFps = 30; GameLimit = 0; SaverLite = true; SaverWindows = SaverSilent = SaverGpu = false; Saver60Hz = default60Hz;
         Favorites.Clear(); RecentScenes.Clear(); Tubes.Clear(); RotateMinutes = 0;
-        LightPanel = false; AutoAccent = true;
+        LightPanel = false; AutoAccent = true; Skin = 0;
         RememberApps = false; TrackActivity = true; SearchFiles = true;
         LiteGlass = false; ReducedMotion = false; CleanDesktop = false;
         IpGeoConsent = false; WCity = ""; WLat = double.NaN; WLon = double.NaN; WF = false;

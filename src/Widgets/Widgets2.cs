@@ -66,21 +66,32 @@ sealed class Prog : Widget
         DateTime t = DateTime.Now; double day = t.TimeOfDay.TotalHours / 24; int wd = ((int)t.DayOfWeek + 6) % 7;
         return new[] { (float)day, (float)((wd + day) / 7), (float)((t.Day - 1 + day) / DateTime.DaysInMonth(t.Year, t.Month)), (float)((t.DayOfYear - 1 + day) / (DateTime.IsLeapYear(t.Year) ? 366 : 365)) };
     }
+    /// <summary>what is left of the day, the week, the month and the year, in words</summary>
+    internal static string[] Left(DateTime t, bool en)
+    {
+        int min = 1440 - (int)t.TimeOfDay.TotalMinutes, h = min / 60;
+        string Days(int n) => n == 0 ? en ? "last day" : "останній день" : en ? n + (n == 1 ? " day left" : " days left") : "ще " + n + (n % 10 == 1 && n % 100 != 11 ? " день" : n % 10 is >= 2 and <= 4 && n % 100 is < 12 or > 14 ? " дні" : " днів");
+        return new[] { en ? (h > 0 ? h + " h left" : min + " min left") : "ще " + (h > 0 ? h + " год" : min + " хв"), Days(6 - ((int)t.DayOfWeek + 6) % 7), Days(DateTime.DaysInMonth(t.Year, t.Month) - t.Day), Days((DateTime.IsLeapYear(t.Year) ? 366 : 365) - t.DayOfYear) };
+    }
     public override void Draw(in Draw d)
     {
-        Canvas c = d.C; float s = d.S; float[] v = Now(); uint g = Theme.StatusOk, o = Theme.StatusWarn;
-        var all = new (string n, string sh, uint a, uint b)[] { (d.T("День", "Day"), d.T("Д", "D"), d.A, Col.Mix(d.A, Theme.InkPrimary, .35f)), (d.T("Тиждень", "Week"), d.T("Т", "W"), d.B, Col.Mix(d.B, Theme.InkPrimary, .35f)), (d.T("Місяць", "Month"), d.T("М", "M"), g, Col.Mix(g, Theme.InkPrimary, .35f)), (d.T("Рік", "Year"), d.T("Р", "Y"), o, Col.Mix(o, Theme.InkPrimary, .35f)) };
-        string P(float x) => ((int)(x * 100)).ToString();
+        Canvas c = d.C; float s = d.S; float[] v = Now(); uint g = Theme.StatusOk, o = Theme.StatusWarn; string[] left = Left(DateTime.Now, d.App.C.En);
+        var all = new (string n, uint a, uint b)[] { (d.T("День", "Day"), d.A, Col.Mix(d.A, Theme.InkPrimary, .35f)), (d.T("Тиждень", "Week"), d.B, Col.Mix(d.B, Theme.InkPrimary, .35f)), (d.T("Місяць", "Month"), g, Col.Mix(g, Theme.InkPrimary, .35f)), (d.T("Рік", "Year"), o, Col.Mix(o, Theme.InkPrimary, .35f)) };
+        string P(float x) => (int)(x * 100) + "%";
         if (d.Bw == 1)
         {
-            float cx = d.W / 2, cy = d.H / 2 - 8 * s; for (int i = 0; i < 4; i++) d.Ring(cx, cy, (60 - i * 13) * s, 9 * s, v[i], all[i].a, all[i].b);
-            for (int i = 0; i < 4; i++) { float x = d.W * (.14f + i * .24f); string t = all[i].sh + " " + P(v[i]); c.Dot(x - c.MeasureT(t, 11 * s, 2) / 2 - 6 * s, d.H - 13 * s, 3 * s, all[i].a); c.TextT(t, x, d.H - 9 * s, 11 * s, Theme.InkPrimary, 2, 1); }
+            float p = Pad(d), top = p * .9f, rh = (d.H - top * 2) / 4, bw = d.W - p * 2, bh = 6 * s;
+            for (int i = 0; i < 4; i++)
+            {
+                float y = top + rh * i + rh / 2; c.Text(all[i].n, p, y + 1 * s, 13 * s, Theme.InkSecondary, 1, 0, bw - 44 * s); c.TextT(P(v[i]), d.W - p, y + 1 * s, 13.5f * s, Theme.InkPrimary, 2, 2);
+                c.Rect(p, y + 7 * s, bw, bh, bh / 2, Theme.BgSurfacePressed); c.Grad(p, y + 7 * s, MathF.Max(bh, bw * v[i]), bh, bh / 2, all[i].a, all[i].b, 0);
+            }
             return;
         }
         for (int i = 0; i < 4; i++)
         {
-            float cx = d.W * (i + .5f) / 4 + (1.5f - i) * 4 * s, cy = d.H / 2 - 12 * s; d.Ring(cx, cy, 33 * s, 7 * s, v[i], all[i].a, all[i].b);
-            c.TextT(P(v[i]), cx, cy + 7 * s, 19 * s, Theme.InkPrimary, 2, 1); c.Text(all[i].n, cx, cy + 56 * s, 12.5f * s, Theme.InkSecondary, 1, 1);
+            float cx = d.W * (i + .5f) / 4 + (1.5f - i) * 4 * s, cy = d.H / 2 - 20 * s, w = d.W / 4 - 8 * s; d.Ring(cx, cy, 34 * s, 7 * s, v[i], all[i].a, all[i].b);
+            c.TextT(P(v[i]), cx, cy + 6 * s, 16.5f * s, Theme.InkPrimary, 2, 1); c.Text(all[i].n, cx, cy + 57 * s, 13.5f * s, Theme.InkPrimary, 2, 1, w); c.Text(left[i], cx, cy + 74 * s, 12 * s, Theme.InkSecondary, 1, 1, w);
         }
     }
 }

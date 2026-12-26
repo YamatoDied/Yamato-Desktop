@@ -12,7 +12,7 @@ sealed class View
     public Target Scene = new(); public Target[] Blur = { new(), new(), new(), new() }; public Canvas Canvas = new();
     public Target Hdr = new(true); public Target[] Glow = { new(true), new(true), new(true), new(true), new(true) };   // a native scene draws light brighter than white here, then the glow and the tone curve make Scene of it
     public string SceneKey = ""; public int Skip = 1; public float CutQ, CutMs; public double CutAt, CutHold = 60;   // App.Judge: every how many frames the scene comes; the last cut of its sharpness (from CutQ, when it took CutMs), when the next one may be tried
-    public int SW, SH; public float Q = 1, Mx = .5f, My = .5f; public double Last, QAt; public int Frames; public bool SceneOk, Dirty = true; public int OwnGen = -1, FontGen = -1; public uint Query; public bool QueryOn; public float GpuMs;
+    public int SW, SH; public float Q = 1, Mx = .5f, My = .5f, GazeX = .5f, GazeY = .5f; public double Last, QAt, GazeAt; public int Frames; public bool SceneOk, Dirty = true; public int OwnGen = -1, FontGen = -1; public uint Query; public bool QueryOn; public float GpuMs;
     public Ui Ui; public volatile float[] Boxes = Array.Empty<float>(); public bool Slide; public float Dt = .016f; public double DrawAt;   // the widgets: places for the mouse, is something gliding
     public float LW => W / Scale; public float LH => H / Scale;
     public byte[] Lum; public int LumW, LumH; public double LumAt;   // how light the wallpaper is: the smallest blurred copy, read every 2 s (row 0 = the bottom)
@@ -23,7 +23,7 @@ sealed class View
     public volatile bool Full;   // a monitor: a program in front fills it completely (a game, a video): the dock and the bar step aside
 }
 
-enum Ev { Move, Down, Up, Right, Wheel, Leave, Key, Char, Middle }
+enum Ev { Move, Down, Up, Right, Wheel, Leave, Key, Char, Middle, Click }   // Click: on the empty desktop, where nothing of ours stands; n = 1: not on an icon either, the button may be held
 
 /// <summary>What the operating system does for the program. Windows: Win.cs. Linux: X11.cs and Wayland.cs</summary>
 abstract class Platform
@@ -54,6 +54,7 @@ abstract class Platform
     public virtual bool Pointer(out int x, out int y) { x = y = 0; return false; }
     public virtual bool Single(string cmd) => true;                     // false: the program already runs, it got the command
     public abstract string[] Fonts(out List<string> spare);             // light, regular, semibold, bold
+    public virtual string[] MonoFonts() => null;                        // regular, bold; null = the usual font is used instead
     protected string TestDirectory { get; private set; }
     public void IsolateTests() => TestDirectory = System.IO.Directory.CreateTempSubdirectory("Yamato-preview-").FullName;
     public abstract string DataDir { get; }
@@ -94,6 +95,7 @@ abstract class Platform
     public virtual void Keys(View v) { }                                // the keyboard goes to v (Char / Key) although it never takes the focus; null = nobody
     public virtual void SetHotkeys(bool winKey, bool altSpace, string palette, string quickPanel, string edit) { }
     public virtual bool CtrlHeld => false;
+    public virtual bool LeftHeld => false;                              // the left button of the mouse is down right now
     public virtual bool TestHotkey(string spec) => true;
     public virtual bool Paused => false;
     public virtual bool NeedsReset => false;

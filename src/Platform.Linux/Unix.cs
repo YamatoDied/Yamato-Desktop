@@ -83,6 +83,12 @@ abstract unsafe class Unix : Platform
         spare = new(); foreach (string q in new[] { "sans-serif:lang=uk", "sans-serif:lang=ja", "sans-serif:lang=ko", "sans-serif:lang=zh-cn", "sans-serif:lang=th", "sans-serif:lang=hi", "sans-serif:lang=ar", "DejaVu Sans", "symbol" }) { string f = F(q); if (f != null && !spare.Contains(f)) spare.Add(f); }
         return new[] { light, reg, semi, bold };
     }
+    public override string[] MonoFonts()
+    {
+        static string F(string q) { string r = Lx.Run("fc-match", 3000, "-f", "%{file}", q + ":fontformat=TrueType"); return !string.IsNullOrEmpty(r) && File.Exists(r) ? r : null; }
+        string reg = F("monospace") ?? Known("DejaVuSansMono.ttf", "NotoSansMono-Regular.ttf", "LiberationMono-Regular.ttf", "UbuntuMono-R.ttf");
+        return new[] { reg, F("monospace:bold") ?? reg };
+    }
     static string Known(params string[] names)
     {
         foreach (string root in new[] { "/usr/share/fonts", "/usr/local/share/fonts", Path.Combine(Lx.Home, ".local/share/fonts"), Path.Combine(Lx.Home, ".fonts") })

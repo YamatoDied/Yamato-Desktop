@@ -1,6 +1,6 @@
 // Shared uniform declarations and noise/audio/solar helpers for all Yamato Desktop 2.0 OpenGL 3.3 scenes.
 uniform vec2 R; uniform float T; uniform vec2 M; uniform float D; uniform vec4 A; uniform sampler2D S; uniform sampler2D N;
-uniform vec3 G1; uniform vec3 G2; uniform vec4 GQ;   // GQ: x tint amount, y saturation, z brightness, w zoom (density)
+uniform vec3 G1; uniform vec3 G2; uniform vec4 GQ; uniform vec3 TAP;   // TAP: x how strongly a click still works, 0..1, y all clicks together (Scenes.Tap), z how far a held button has turned the iris (Scenes.Turn); GQ: x tint amount, y saturation, z brightness, w zoom (density)
 vec4 ydFC;
 
 float h11(float p){ return fract(sin(p*127.1)*43758.5453); }

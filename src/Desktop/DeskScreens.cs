@@ -123,7 +123,11 @@ sealed partial class Desk
             var block = Together(left); int x0 = int.MaxValue, y0 = int.MaxValue, x1 = 0, y1 = 0;
             foreach (Place p in block) { x0 = Math.Min(x0, p.X); y0 = Math.Min(y0, p.Y); x1 = Math.Max(x1, p.X + p.Sw); y1 = Math.Max(y1, p.Y + p.Sh); }
             int dx = Shift(x0, fx - (x1 - x0), to.Sx - (x1 - x0)), dy = Shift(y0, fy - (y1 - y0), to.Sy - (y1 - y0));
-            foreach (Place p in block) { p.X += dx; p.Y += dy; }
+            foreach (Place p in block)
+            {
+                p.X += dx; p.Y += dy; int mx = MidX(to, p.Sw), my = MidY(to, p.Sh);
+                if (p.Ax == 2 && Math.Abs(p.X - mx) <= 1) p.X = mx; if (p.Ay == 2 && Math.Abs(p.Y - my) <= 1) p.Y = my;
+            }
         }
     }
     static int Shift(int at, int from, int to) => (to <= 0 ? 0 : from <= 0 ? to / 2 : Math.Clamp((int)MathF.Round((float)at * to / from), 0, to)) - at;
