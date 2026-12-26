@@ -1,6 +1,6 @@
-# Yamato Desktop 2.5
+# Yamato Desktop 2.6
 
-**New in 2.5.** Widgets, text and buttons can be made bigger. The buttons of a widget no longer jump out under the mouse unless you want them to. YouTube wallpapers have volume and captions. A new widget shows the limits of your AIs and opens a quick chat. Eight new wallpapers, and a click on a percentage lets you type your own. [What is new](docs/RELEASE-2.5.md).
+**New in 2.6.** 47 dark wallpapers with an eye made of lines of code: 22 from Naruto and Boruto, 16 from other anime (Denji, Makima, Gojo, Kaneki, Lelouch and more) and 9 others. Each one follows the cursor, blinks, looks around, and its pupil shrinks when you click on it. Hold the button and the iris spins. Glass widgets like on an iPhone, and a Code style that makes them look like a terminal. A right click on a widget now holds its settings. 34 presets, 8 redrawn wallpapers and two more clock faces. [What is new](docs/RELEASE-2.6.md).
 
 **History and ranking.** System settings expose separate switches for file search, activity and app ranking, plus history removal. Ranking is off by default. If enabled, path hashes, counts and last launch times are retained for 30 days. The activity widget tracks app names for a day. The file index stays in memory.
 
@@ -8,12 +8,12 @@
 
 **A native interactive desktop for Windows 10 / 11: GPU wallpapers, glassy widgets and a keyboard-first Command Center under your desktop icons — one native program, not a web page.**
 
-[![Version](https://img.shields.io/badge/version-2.5.0-22D3EE.svg?style=for-the-badge)](docs/RELEASE-2.5.md)
-[![Platform](https://img.shields.io/badge/Windows-10%20%7C%2011%20x64-0078D6.svg?style=for-the-badge&logo=windows)](docs/RELEASE-2.5.md)
+[![Version](https://img.shields.io/badge/version-2.6.0-22D3EE.svg?style=for-the-badge)](docs/RELEASE-2.6.md)
+[![Platform](https://img.shields.io/badge/Windows-10%20%7C%2011%20x64-0078D6.svg?style=for-the-badge&logo=windows)](docs/RELEASE-2.6.md)
 [![Runtime](https://img.shields.io/badge/.NET%2010-OpenGL%203.3%20%2B%20DXGI-8B5CF6.svg?style=for-the-badge)](YamatoCore.csproj)
 [![License](https://img.shields.io/badge/license-GPL--3.0-2ea44f.svg?style=for-the-badge)](LICENSE)
 
-[**Release Notes (2.5)**](docs/RELEASE-2.5.md) • [Folder Layout](#folder-layout) • [Features](#features) • [Performance](#performance) • [Build & Install](#build-from-source) • [Українською](README.uk.md)
+[**Release Notes (2.6)**](docs/RELEASE-2.6.md) • [Folder Layout](#folder-layout) • [Features](#features) • [Performance](#performance) • [Build & Install](#build-from-source) • [Українською](README.uk.md)
 
 </div>
 
@@ -32,7 +32,7 @@
 
 ---
 
-## What Yamato Desktop 2.5 Is
+## What Yamato Desktop 2.6 Is
 
 Yamato Desktop renders live GPU wallpapers and interactive desktop widgets **behind your Windows desktop icons** (`Progman` / `WorkerW` via `OpenGL 3.3` + `DXGI` / DirectComposition), alongside an independent **Command Center** (`Quick Panel` and `Command Palette`).
 
@@ -57,11 +57,11 @@ YamatoDesktop/
 │   ├── System/           Background telemetry, app usage, file search, platform contract
 │   ├── Platform.Windows/ Win32 / DXGI / DirectComposition / IUIAutomation / PDH / SMTC
 │   └── Platform.Linux/   Unix, X11/GLX, Wayland/EGL, /proc/MPRIS/UPower readers
-├── wallpapers/           All 58 built-in GLSL scenes + shared shader headers
+├── wallpapers/           All 105 built-in GLSL scenes + shared shader headers
 ├── installer/            Windows Inno Setup 6 script, icons & Linux build/install scripts
 ├── docs/                 Status, benchmarks, test plan, release notes & docs/specs/
 ├── YamatoCore.exe        Ready-to-run native binary (built by Build.bat)
-├── YamatoDesktop-2.5-Setup.exe  Windows installer (built by Build.bat)
+├── YamatoDesktop-2.6-Setup.exe  Windows installer (built by Build.bat)
 ├── YamatoCore.csproj     Single native .NET 10 project
 └── Build.bat             Canonical build, test & installer script
 ```
@@ -71,14 +71,16 @@ YamatoDesktop/
 ## Features
 
 ### Living Desktop & Wallpapers Folder
-- **58 live scenes** in the [GLSL collection](wallpapers/). Browse nature, city, space and design, filter by colour or build a favourites list.
+- **105 live scenes** in the [GLSL collection](wallpapers/). Browse nature, city, space, design and eyes, filter by colour or build a favourites list. 47 of them are different eyes made of lines of code that follow the cursor.
 - **Simple user `wallpapers/` folder (`%LOCALAPPDATA%\YamatoDesktop\wallpapers\` or portable `wallpapers\` next to `YamatoCore.exe`):** drop any `.png`, `.jpg`, `.webp`, `.bmp`, `.mp4`, `.mkv`, `.webm`, `.mov`, or custom `.glsl` file and click **Refresh** in *Settings → Wallpapers*, or pick via browser dialog (`Fill`, `Fit`, `Stretch` via Media Foundation / WIC)
 - **YouTube video as the wallpaper:** *Settings → Wallpapers → Find a video* or *Paste a link*, or type `youtube rain` in the search. The official embedded player starts without sound and captions; both can be turned on in the same place. The video is not saved to disk, so an advertisement can appear.
 - **WASAPI speaker audio reaction & spectrum visualizer (`Viz`)** — reacts to system audio output only (never microphone)
 
 ### Widgets, Pro PC Telemetry & `Yamato Graphite`
 - **Yamato Graphite** design system (`#0D1118` / `#10151F`, `#22D3EE` / `#8B5CF6` cyan/violet accents, **`Lite Glass`** without GPU blur for laptops/iGPUs, `Reduced Motion`) with a monospace voice for telemetry and keycaps (`Cascadia Mono` / `Consolas`). The web version's iOS / Pixel / Nothing styles are retired in 2.1 (config v6; `core.backup-v5.json` is kept before the migration)
-- **15 presets** with distinct layouts for work, quiet time and games. Choose one of 18 faces, adjust the size, position and time format in Clock.
+- **Glass style** (*Settings → Widgets → How they look*): clear cards that bend the wallpaper under them. One widget can have a style of its own (right click on it).
+- **Code style** (same place): black cards with a thin frame, mono letters and square corners for the widgets. The accent comes from the wallpaper. Windows, menus and search have a style of their own in *Settings → Appearance*.
+- **34 presets** with distinct layouts: anime eyes, space, nature, work, quiet time and games. **View desktop** at the top of Settings folds the window into a small bar. Choose one of 20 faces, adjust the size, position and time format in Clock.
 - **15 widgets** support direct dragging. Drag the bottom-right corner to pick a size or to make the whole widget bigger, with its text and buttons. The buttons and the highlight show while the settings window is open; "With Ctrl", "Only while editing" or "Always" can be chosen in *Settings → Widgets*. Locked widgets stay in place. With two or more screens, the screen icon above a widget moves it to the next one, and a right click can put it on all of them. `F2` or `Ctrl+Alt+E` shows the grid and resize handles.
 - **Three sizes**: all widgets (80–200 %), the windows, menus and buttons of the program (80–175 %), and one widget (75–250 %).
 - **AI limits**: pick ChatGPT, Claude, Gemini, Copilot, Grok, DeepSeek or Perplexity and which limits to show (3 h, 5 h, day, week, month, or several at once). You type how much is used, because the services do not share it with other programs. Yamato counts down to the reset. A click on a name opens the official site in a small window.
@@ -134,7 +136,7 @@ When windows cover a monitor or Windows enters Sleep / Lock, Yamato suspends ren
 **Prerequisites (Windows x64):** [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) (plus optional [Inno Setup 6](https://jrsoftware.org/isinfo.php) to compile the installer).
 
 ```cmd
-:: Build YamatoCore.exe + YamatoDesktop-2.5-Setup.exe right in root + run all L1/L2 tests:
+:: Build YamatoCore.exe + YamatoDesktop-2.6-Setup.exe right in root + run all L1/L2 tests:
 Build.bat
 
 :: Build YamatoCore.exe only (skip installer / tests):
@@ -143,7 +145,7 @@ Build.bat --skip-tests --no-setup
 
 Build outputs are written directly to the root folder (`YamatoDesktop\`):
 - `YamatoCore.exe` (self-contained single-file Windows x64 executable)
-- `YamatoDesktop-2.5-Setup.exe` (when Inno Setup 6 is installed)
+- `YamatoDesktop-2.6-Setup.exe` (when Inno Setup 6 is installed)
 - `docs\SHA256SUMS.txt` (SHA-256 checksums in `sha256sum -c` format)
 
 The version lives in one place, `<Version>` in [YamatoCore.csproj](YamatoCore.csproj) (plus `assemblyIdentity` in `app.manifest`); the installer and `build-linux.sh` read it from there.
@@ -166,7 +168,7 @@ See [docs/LINUX_COMPATIBILITY_2.0.md](docs/LINUX_COMPATIBILITY_2.0.md) for the c
 
 ## Project Documentation
 
-- [docs/RELEASE-2.5.md](docs/RELEASE-2.5.md) — Release notes for 2.5
+- [docs/RELEASE-2.6.md](docs/RELEASE-2.6.md) — Release notes for 2.6
 - [docs/RELEASE-2.4.md](docs/RELEASE-2.4.md) — Release notes for 2.4
 - [docs/RELEASE-2.1.md](docs/RELEASE-2.1.md) — Release notes for 2.1
 - [docs/RELEASE-2.0.md](docs/RELEASE-2.0.md) — Release notes for 2.0 RC1, verified L0–L5 checks
