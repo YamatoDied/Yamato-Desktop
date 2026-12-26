@@ -379,7 +379,7 @@ sealed partial class Panel
         new("widlook", "style", "Стиль віджетів: Графіт, Скло чи Код", "Style of the widgets: Graphite, Glass or Code", "Віджети · вигляд", "Widgets · look", "style glass liquid iphone ios transparent code terminal mono ascii hacker graphite look стиль скло скляний прозорий айфон код термінал моноширинний хакер графіт вигляд", false, "Style"),
         new("widlook", "pal", "Кольори й акценти віджетів", "Widget colours & accents", "Віджети · вигляд", "Widgets · look", "palette color two mono style theme graphite кольори палітра акцент стиль тема вигляд", false, "Palette,C1,C2"),
         new("widlook", "zoom", "Розмір віджетів", "Widget size", "Віджети · вигляд", "Widgets · look", "zoom size scale масштаб розмір віджетів текст більше", false, "Zoom"),
-        new("look", "uizoom", "Розмір вікон, меню й кнопок", "Size of windows, menus and buttons", "Вигляд", "Appearance", "zoom size scale text buttons bigger масштаб розмір текст кнопки більше вікно меню", false, "UiZoom"),
+        new("look", "uizoom", "Розмір вікон і меню", "Size of windows and menus", "Вигляд", "Appearance", "zoom size scale text buttons bigger масштаб розмір текст кнопки більше вікно меню", false, "UiZoom"),
         new("wid", "hover", "Підсвітка й кнопки віджетів під мишкою", "Highlight and buttons of widgets under the mouse", "Віджети", "Widgets", "hover highlight toolbar ctrl підсвітка наведення кнопки мишка вимкнути", false, "HoverMode"),
         new("wid:ai", "ailist", "Ліміти ШІ: ChatGPT, Claude, Gemini та інші", "AI limits: ChatGPT, Claude, Gemini and others", "Віджети · ШІ", "Widgets · AI", "ai chatgpt claude gemini copilot grok limit quota chat ші ліміт чат", false, "Ais"),
         new("wall", "tvol", "YouTube: гучність і субтитри", "YouTube: volume and captions", "Шпалери", "Wallpapers", "youtube volume sound mute captions subtitles ютуб звук гучність субтитри", false, "TubeVol,TubeCc"),
@@ -558,7 +558,7 @@ sealed partial class Panel
         Switch("accent", T("Акцент із палітри столу", "Desktop accent"),
             T("Колір кнопок підлаштовується до шпалер або вибраної пари", "Tint controls using your wallpaper or colour pair"),
             C.AutoAccent, () => { C.AutoAccent = !C.AutoAccent; app.Save(); }, ref y);
-        Num("uizoom", T("Розмір вікон, меню й кнопок", "Size of windows and menus"), C.UiZoom, Config.UiMin, Config.UiMax, "%", v => { if ((int)v != C.UiZoom) { C.UiZoom = (int)v; desk.Arrange(); } }, ref y, 5);
+        Num("uizoom", T("Розмір вікон і меню", "Size of windows and menus"), C.UiZoom, Config.UiMin, Config.UiMax, "%", v => { if ((int)v != C.UiZoom) { C.UiZoom = (int)v; desk.Arrange(); } }, ref y, 5);
         y += 6;
         Theme.Row(c, ui, "towidlook", X0, y, WW, 56, T("Стиль, кольори й розмір віджетів", "Style, colours and size of the widgets"), T("скло, код чи графіт: лише віджети на столі", "glass, code or graphite: only the widgets on the desktop"), Ico.Grid, () => Go("widlook"), rightText: T("Відкрити →", "Open →")); y += 64;
         return y;
