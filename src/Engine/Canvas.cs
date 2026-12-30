@@ -52,7 +52,7 @@ sealed unsafe class Canvas
     bool Shaded(uint c, out uint dark) { dark = 0; if (Shade <= 0 || tk != 1 || Dry || Col.Lum(c) < .45f) return false; dark = Col.A(0xFF03060Bu, Shade * (c >> 24) / 255f); return true; }
     public void Begin(Atlas f, float scale) { Font = f; N = 0; K = scale; U = 1; Dx = Dy = 0; Alpha = 1; Shade = 0; Code = Dry = false; behind = default; Thin = 1; Soft = 0; rl = rt = 1e9f; rr = rb = -1e9f; Runs.Clear(); NoClip(); }
     /// <summary>only measured, nothing is drawn: no letter is made and no GL is asked. Reach() tells how far everything goes</summary>
-    public bool Dry; float rl, rt, rr, rb;
+    public bool Dry; public int Cuts; float rl, rt, rr, rb;
     void Far(string s, float x, float y, float w, float size, int weight)
     {
         bool low = false; foreach (char ch in s) if (char.IsLower(ch) || ch is ',' or '/' or '(' or '_') { low = true; break; }
@@ -176,6 +176,7 @@ sealed unsafe class Canvas
         float w = align != 0 || max > 0 ? Measure(s, size, weight, track) : 0;
         if (max > 0 && w > max)
         {
+            Cuts++;   // the tests ask whether something important was cut
             float dots = Measure("…", size, weight), sum = 0; int cut = 0;
             foreach (Rune r in s.EnumerateRunes()) { sum += Font.Advance(r.Value, weight, size * K) / K + track; if (sum > max - dots) break; cut += r.Utf16SequenceLength; }
             s = s.Substring(0, cut).TrimEnd() + "…"; w = Measure(s, size, weight, track);

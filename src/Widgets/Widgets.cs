@@ -305,22 +305,35 @@ sealed class Timer : Widget
     }
 }
 
+/// <summary>a task: its words, whether it is done and whether it is an important one (a star)</summary>
+sealed class Todo { public string T = ""; public bool Done, Star; }
+
 sealed class Tasks : Widget
 {
-    public Tasks() { Key = "tasks"; Ua = "Задачі"; En = "Tasks"; Sizes = new[] { (2, 1), (1, 1), (2, 2) }; }
+    /// <summary>a new task: at the top of the list or at its end, as the user has set it</summary>
+    public static Todo Add(Config c, string words) { var t = new Todo { T = words.Trim() }; c.Tasks.Insert(c.TaskLast ? c.Tasks.Count : 0, t); return t; }
+    /// <summary>the numbers of the tasks in the order they are shown: the done ones below, in their own places or, on the desktop only, not at all (Config.TaskDone)</summary>
+    public static List<int> Order(Config c, bool desktop = true)
+    {
+        var l = new List<int>(); for (int i = 0; i < c.Tasks.Count; i++) if (c.TaskDone == 1 || !c.Tasks[i].Done) l.Add(i);
+        if (c.TaskDone == 0 || c.TaskDone == 2 && !desktop) for (int i = 0; i < c.Tasks.Count; i++) if (c.Tasks[i].Done) l.Add(i);
+        return l;
+    }
+    /// <summary>the task shown at the place a goes to the place b (both as in the settings: with every done one)</summary>
+    public static void Move(Config c, int a, int b) { var o = Order(c, false); Todo t = c.Tasks[o[a]]; c.Tasks.RemoveAt(o[a]); c.Tasks.Insert(o[b], t); }    public Tasks() { Key = "tasks"; Ua = "Задачі"; En = "Tasks"; Sizes = new[] { (2, 1), (1, 1), (2, 2) }; }
     public override bool Live(Config c, Data d, int s) => false;
     public override void Draw(in Draw d)
     {
-        Canvas c = d.C; Config f = d.App.C; App app = d.App; float p = Pad(d), s = d.S, y = p + 34 * s, rh = 28 * s; int left = 0; foreach (bool b in f.Done) if (!b) left++;
+        Canvas c = d.C; Config f = d.App.C; App app = d.App; float p = Pad(d), s = d.S, y = p + 34 * s, rh = 28 * s; int left = 0; foreach (Todo t in f.Tasks) if (!t.Done) left++;
         c.Text(d.T("Задачі", "Tasks"), p, p + 14 * s, 16 * s, Theme.InkPrimary, 2); if (f.Tasks.Count > 0) c.TextT(left.ToString(), p + c.Measure(d.T("Задачі", "Tasks"), 16 * s, 2) + 9 * s, p + 14 * s, 15 * s, Col.Mix(d.A, Theme.InkPrimary, .4f), 2);
         d.Btn("tadd", Ico.Plus, d.W - p - 9 * s, p + 8 * s, 14 * s, () => app.Desk.Panel.Show("tasks"));
-        if (f.Tasks.Count == 0) { d.Empty("taddc", Ico.Check, d.T("Список порожній", "The list is empty"), d.T("Додати задачу", "Add a task"), () => app.Desk.Panel.Show("tasks"), true); return; }
-        int n = (int)((d.H - y - p * .5f) / rh); var order = new List<int>(); for (int k = 0; k < 2; k++) for (int i = 0; i < f.Tasks.Count; i++) if (f.Done[i] == (k == 1)) order.Add(i);
+        var order = Order(f); if (order.Count == 0) { d.Empty("taddc", Ico.Check, f.Tasks.Count > 0 ? d.T("Усе зроблено", "All done") : d.T("Список порожній", "The list is empty"), d.T("Додати задачу", "Add a task"), () => app.Desk.Panel.Show("tasks"), true); return; }
+        int n = (int)((d.H - y - p * .5f) / rh);
         for (int r = 0; r < order.Count && r < n; r++)
         {
-            int i = order[r]; float ry = y + r * rh, cy = ry + rh / 2, h = d.Ui.Button(c, "tk" + i, p - 6, ry, d.W - p * 2 + 12, rh, () => { if (i < f.Done.Count) { f.Done[i] = !f.Done[i]; app.Save(); } }); bool on = f.Done[i]; float cr = 8.5f * s;
-            if (on) { c.Dot(p + cr, cy, cr, d.A); c.Icon(Ico.Check, p + cr - 6 * s, cy - 6 * s, 12 * s, Theme.InkOn(d.A)); } else c.Line(p, cy - cr, cr * 2, cr * 2, cr, 1.8f * s, Col.A(Theme.InkSecondary, .5f + h * .4f));
-            c.Text(f.Tasks[i], p + cr * 2 + 10 * s, cy + 5 * s, 14 * s, on ? Theme.InkMuted : Theme.InkPrimary, 1, 0, d.W - p * 2 - cr * 2 - 10 * s);
+            int i = order[r]; Todo it = f.Tasks[i]; float ry = y + r * rh, cy = ry + rh / 2, h = d.Ui.Button(c, "tk" + i, p - 6, ry, d.W - p * 2 + 12, rh, () => { it.Done = !it.Done; app.Save(); }); bool on = it.Done, star = it.Star && !on; float cr = 8.5f * s;
+            if (on) { c.Dot(p + cr, cy, cr, d.A); c.Icon(Ico.Check, p + cr - 6 * s, cy - 6 * s, 12 * s, Theme.InkOn(d.A)); } else c.Line(p, cy - cr, cr * 2, cr * 2, cr, 1.8f * s, star ? Theme.StatusWarn : Col.A(Theme.InkSecondary, .5f + h * .4f));
+            c.Text(it.T, p + cr * 2 + 10 * s, cy + 5 * s, 14 * s, on ? Theme.InkMuted : Theme.InkPrimary, star ? 2 : 1, 0, d.W - p * 2 - cr * 2 - 10 * s);
         }
     }
 }

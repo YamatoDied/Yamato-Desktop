@@ -20,6 +20,8 @@ sealed partial class Clock : Widget
     public static DateTime? At; public static readonly DateTime[] Widest = { new(2026, 11, 30, 20, 58, 58), new(2026, 9, 30, 12, 38, 38), new(2026, 9, 28, 10, 48, 48) };
     /// <summary>the biggest size at which s fits w x h (cap height)</summary>
     static float Fit(Canvas c, string s, int weight, float w, float h, float track = 0) { float w1 = c.MeasureT(Wide(s), 100, weight, track * 100) / 100; return MathF.Min(w / MathF.Max(.01f, w1), h / MathF.Max(.3f, c.Font.Face(weight).CapH)); }
+    /// <summary>the size of a date that has to go into the width w: a little smaller where the widget is narrow, never cut</summary>
+    static float Whole(Canvas c, string s, float size, int weight, float w, float track = 0) { float need = c.Measure(s, size, weight, track); return need > w ? size * w / need * .985f : size; }
     public override void Draw(in Draw d)
     {
         DateTime t = At ?? DateTime.Now; Config cf = d.App.C; string s = Time(cf, t); if (cf.Sec) s += t.Second.ToString(":00"); string date = DateText(cf.En, t) + (cf.H12 ? (t.Hour < 12 ? "  AM" : "  PM") : ""); Canvas c = d.C; float x = d.W / 2;
@@ -75,7 +77,7 @@ sealed partial class Clock : Widget
         c.TextT(s, pad, base_, size, fg, 0, 0, -size * .02f);
         c.Rect(pad, lineY, lw, 1, 0, Col.A(fg, .24f));
         c.Rect(pad, lineY - 1, 3f * 14, Theme.DatumTick, 1.5f, lt ? Col.Mix(d.A, 0xFF101114, .35f) : Theme.AccentCyan);
-        c.Text(date, pad, dateY, ds, sh, 1, 0, lw); c.Text(date, pad, dateY - 1.2f, ds, soft, 1, 0, lw);
+        float z = Whole(c, date, ds, 1, W - pad * 2); c.Text(date, pad, dateY, z, sh, 1); c.Text(date, pad, dateY - 1.2f, z, soft, 1);
         float room = lw - c.Measure(date, ds, 1) - ds;   // a small clock: the numeric date without the year, or none, but never a cut one
         foreach (string f in Numeric) { string n = t.ToString(f); if (c.Measure(n, ds * .86f, Theme.MonoW) > room) continue; c.Text(n, pad + lw, dateY - 1.2f, ds * .86f, muted, Theme.MonoW, 2); break; }
     }
@@ -110,7 +112,7 @@ sealed partial class Clock : Widget
         Canvas c = d.C; Config cf = d.App.C; float W = d.W, H = d.H, x = W / 2; bool tall = d.Bh > 1, lt = d.Light;
         uint fg = lt ? 0xF2141519 : 0xF8FFFFFF, soft = lt ? 0xB8141519 : 0xE0FFFFFF, sh = lt ? 0x36FFFFFFu : 0x3A000000u, acc = lt ? Col.Mix(d.A, 0xFF101114, .35f) : Col.Mix(d.A, Col.White, .35f);
         float ds = MathF.Max(13, MathF.Min(H * (tall ? .075f : .13f), d.Bh > 2 ? 40 : 28));
-        void Date(float y, int w = 2, float track = 0, bool caps = false) { string q = caps ? date.ToUpperInvariant() : date; c.Text(q, x, y + 1.5f, ds, sh, w, 1, W, track); c.Text(q, x, y, ds, soft, w, 1, W, track); }
+        void Date(float y, int w = 2, float track = 0, bool caps = false) { string q = caps ? date.ToUpperInvariant() : date; float z = Whole(c, q, ds, w, W, track); track *= z / ds; c.Text(q, x, y + 1.5f, z, sh, w, 1, W, track); c.Text(q, x, y, z, soft, w, 1, W, track); }
         int col = s.IndexOf(':'); string hh = s.Substring(0, col), mm = s.Substring(col + 1, 2);
         if (cf.Sec && look is 3 or 9) date += "   ·   " + t.ToString("ss") + (cf.En ? " s" : " с");
         switch (look)
@@ -155,25 +157,25 @@ sealed partial class Clock : Widget
             {
                 float size = Fit(c, s, 1, W * .9f, H * (tall ? .6f : .7f) - ds * 1.5f), cap = size * c.Font.Face(1).CapH, y = (H + cap - ds * 1.8f) / 2; uint glow = Col.Mix(d.A, Col.White, .15f);
                 for (int k = 0; k < 2; k++) { float rr = size * (k == 0 ? .05f : .022f); for (int i = 0; i < 10; i++) { float a = i * MathF.Tau / 10; c.TextT(s, x + MathF.Cos(a) * rr, y + MathF.Sin(a) * rr, size, Col.A(glow, k == 0 ? .07f : .13f), 1, 1); } }
-                c.TextT(s, x, y, size, Col.Mix(d.A, Col.White, .78f), 1, 1); c.Text(date, x, y + ds * 1.9f, ds, Col.A(Col.Mix(d.A, Col.White, .6f), .95f), 1, 1, W, ds * .06f); return;
+                c.TextT(s, x, y, size, Col.Mix(d.A, Col.White, .78f), 1, 1); float z = Whole(c, date, ds, 1, W, ds * .06f); c.Text(date, x, y + ds * 1.9f, z, Col.A(Col.Mix(d.A, Col.White, .6f), .95f), 1, 1, W, z * .06f); return;
             }
             case 6:   // LCD: seven segments, the unlit ones faintly there
             {
                 float dh = MathF.Min(H * (tall ? .5f : .62f) - ds, W * .9f / (s.Length * .62f)), dw = dh * .52f, gp = dh * .14f, cw2 = dh * .22f; uint on = Col.Mix(d.A, Col.White, .62f), off = Col.A(on, lt ? .1f : .07f);
                 float tw = 0; foreach (char ch in s) tw += ch == ':' ? cw2 : dw + gp; tw -= gp; float px = x - tw / 2, y0 = (H - dh - ds * 2) / 2;
                 foreach (char ch in s) { if (ch == ':') { c.Dot(px + cw2 / 2 - gp / 2, y0 + dh * .3f, dh * .055f, on); c.Dot(px + cw2 / 2 - gp / 2, y0 + dh * .7f, dh * .055f, on); px += cw2; continue; } Seg(c, ch, px, y0, dw, dh, on, off); px += dw + gp; }
-                c.Text(date.ToUpperInvariant(), x, y0 + dh + ds * 1.8f, ds * .9f, Col.A(on, .85f), 2, 1, W, ds * .12f); return;
+                string q = date.ToUpperInvariant(); float z = Whole(c, q, ds * .9f, 2, W, ds * .12f); c.Text(q, x, y0 + dh + ds * 1.8f, z, Col.A(on, .85f), 2, 1, W, z * .133f); return;
             }
             case 7:   // DOTS: a dot matrix, the dark dots faintly there
             {
                 float h = MathF.Min(H * (tall ? .5f : .6f) - ds, W * .92f / MathF.Max(1, Look.DotsW(s, 1))), top = (H - h - ds * 2.2f) / 2;
-                Look.Dots(c, s, x, top, h, fg, 1, Col.A(fg, .08f)); c.Text(date.ToUpperInvariant(), x, top + h + ds * 2f, ds * .9f, soft, 1, 1, W, ds * .16f); return;
+                Look.Dots(c, s, x, top, h, fg, 1, Col.A(fg, .08f)); string q = date.ToUpperInvariant(); float z = Whole(c, q, ds * .9f, 1, W, ds * .16f); c.Text(q, x, top + h + ds * 2f, z, soft, 1, 1, W, z * .177f); return;
             }
             case 8:   // SIDE: the time and the date at the left edge, like the lock screen of Windows
             {
                 float px = d.W * .04f, size = Fit(c, s, 2, W * .7f, H * (tall ? .5f : .6f) - ds), cap = size * c.Font.Face(2).CapH, y = (H + cap - ds * 1.9f) / 2;
                 c.TextT(s, px, y + 3, size, sh, 2, 0, -size * .02f); c.TextT(s, px, y, size, fg, 2, 0, -size * .02f);
-                c.Text(date, px + size * .04f + 1, y + ds * 1.9f + 1.5f, ds * 1.05f, sh, 1); c.Text(date, px + size * .04f, y + ds * 1.9f, ds * 1.05f, soft, 1); return;
+                float left = px + size * .04f, z = Whole(c, date, ds * 1.05f, 1, W - left - 2); c.Text(date, left + 1, y + ds * 1.9f + 1.5f, z, sh, 1); c.Text(date, left, y + ds * 1.9f, z, soft, 1); return;
             }
             case 9:   // IN WORDS: "за чверть п’ята", the hour in the accent
             {

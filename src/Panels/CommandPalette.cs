@@ -149,7 +149,7 @@ sealed class CommandPalette
         if (q.StartsWith("+") && q.Length > 1 && q.Substring(1).Trim().Length > 0)
         {
             string task = q.Substring(1).Trim();
-            list.Add(new Entry { Group = 1, GroupUa = "ШВИДКИЙ ВВІД", GroupEn = "QUICK ADD", Title = L("Додати задачу: ", "Add task: ") + task, Sub = L("Enter — у список задач на столі", "Enter adds it to the desktop task list"), Ico = Ico.Plus, Hint = L("Задача", "Task"), Run = () => { C.Tasks.Add(task); C.Done.Add(false); app.Save(); app.Changed(); } });
+            list.Add(new Entry { Group = 1, GroupUa = "ШВИДКИЙ ВВІД", GroupEn = "QUICK ADD", Title = L("Додати задачу: ", "Add task: ") + task, Sub = L("Enter — у список задач на столі", "Enter adds it to the desktop task list"), Ico = Ico.Plus, Hint = L("Задача", "Task"), Run = () => { Tasks.Add(C, task); app.Save(); app.Changed(); } });
         }
         else if (q == "")
         {
