@@ -43,8 +43,8 @@ static class Commands
     public static readonly string[] PaletteQuick = { "edit", "clean", "next", "quickpanel" };
     /// <summary>the tray menu (Windows); "-" is a separator</summary>
     public static readonly string[] Tray = { "quickpanel", "palette", "aichat", "-", "panel", "next", "edit", "clean", "auto", "-", "quit" };
-    /// <summary>asked by the program itself, not offered anywhere (a full-screen program came or left)</summary>
-    static readonly string[] Internal = { "full", "ctrl" };
+    /// <summary>asked by the program itself, not offered anywhere (a full-screen program came or left, a click on the notice of a new version)</summary>
+    static readonly string[] Internal = { "full", "ctrl", "news" };
 
     public static CommandDef Get(string id) => Array.Find(All, d => d.Id == id);
     public static bool Known(string id) => Get(id) != null || Array.IndexOf(Internal, id) >= 0;

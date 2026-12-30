@@ -45,6 +45,7 @@ sealed partial class Desk
         if (editMode && !CanUndo && drag == null && resizing == null && (v.Main || App.Views.Count > 0 && v == App.Views[0])) DrawLayoutHint(v, c);
         Toast(v, c);
         Tip(v, c, a, b);
+        NewsPlate(v, c, g);
         if (menu != null && menuV == v) Menu(v, c, g, a, b);
         v.Boxes = box.ToArray();
     }

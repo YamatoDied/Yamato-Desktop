@@ -392,6 +392,7 @@ sealed unsafe partial class Win
             if (m == 0x8002) { Command(w == 1 ? "quit" : w == 2 ? "next" : w == 3 ? "palette" : w == 4 ? "quickpanel" : w == 5 ? "edit" : w == 6 ? "clean" : "panel"); return true; }
             if (m == 0x8003 && (l & 0xFFFF) is 0x202 or 0x400) { Command("quickpanel"); return true; }
             if (m == 0x8003 && (l & 0xFFFF) is 0x205 or 0x7B) { Menu(); return true; }
+            if (m == 0x8003 && (l & 0xFFFF) == 0x405) { if (noticed != "") Command(noticed); return true; }   // a click on the notice
             if (m == taskbar && taskbar != 0) { Tray(0); return false; }
             if (m == 0x11) { r = 1; return true; }
             if (m == 0x16) { if (w != 0) Quit = true; return true; }
@@ -416,6 +417,14 @@ sealed unsafe partial class Win
     }
     W32.NID Nid() { var d = new W32.NID { Size = sizeof(W32.NID), Wnd = helper, Id = 1, Flags = 7, Msg = 0x8003, Icon = W32.LoadIconW(W32.GetModuleHandleW(null), 32512) }; if (d.Icon == 0) d.Icon = W32.LoadIconW(0, 32512); "Yamato Core".AsSpan().CopyTo(new Span<char>(d.Tip, 128)); return d; }
     void Tray(uint what) { W32.NID d = Nid(); if (!W32.Shell_NotifyIconW(what, ref d) && what == 0) Log.Add("the tray icon was not added"); }
+    string noticed = "";
+    public override void Notice(string title, string words, string command)
+    {
+        W32.NID d = Nid(); d.Flags |= 0x10; d.InfoFlags = 0x84; noticed = command;   // with our own icon; Windows keeps it back while the user does not want to be disturbed
+        static ReadOnlySpan<char> Fit(string s, int n) => s.AsSpan(0, Math.Min(s.Length, n - 1));
+        Fit(title, 64).CopyTo(new Span<char>(d.Title, 64)); Fit(words, 256).CopyTo(new Span<char>(d.Info, 256));
+        if (!W32.Shell_NotifyIconW(1, ref d)) Log.Add("the notice was not shown");
+    }
     public Func<string, string, string> Word = (a, b) => a; public Func<string, bool> IsOn = _ => false;
     /// <summary>the tray menu: the commands of Commands.Tray, in their words; a switch (edit, clean, autostart) shows a check mark while it is on</summary>
     void Menu()

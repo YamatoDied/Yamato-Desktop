@@ -9,8 +9,8 @@ using System.Threading.Tasks;
 
 namespace Yamato;
 
-/// <summary>Updates from the project's GitHub Releases. Only on the user's own click (Settings → System) or --update-check: there is no
-/// background check, and the request carries nothing but the program's User-Agent. The installer is downloaded next to SHA256SUMS.txt of the
+/// <summary>Updates from the project's GitHub Releases. The question whether there is a new version is asked by the user (Settings → System, --update-check)
+/// or by the program itself (Desk.WatchNews, a switch in the same place); it carries nothing but the program's User-Agent. Only a click downloads. The installer is downloaded next to SHA256SUMS.txt of the
 /// same release and is used only if its SHA-256 matches. The check protects against a broken or swapped download, not against a compromised
 /// release: that needs a signed installer (docs/RELEASE_CHECKLIST.md).</summary>
 static class Updates
@@ -173,6 +173,16 @@ static class Updates
         public volatile string Note = "";
         public Release? Found; public string? Setup;
         public bool Busy => Stage is 1 or 4;
+        /// <summary>the version that can be installed, whatever the row is doing now; null = none is known</summary>
+        public Release? New => Found is Release r && r.Ver > Local ? r : null;
+        volatile bool asking; public volatile bool Missed;   // Missed: the last quiet question got no answer
+        /// <summary>the question the program asks by itself: nothing is shown while it waits, nor when no answer comes</summary>
+        public void Ask()
+        {
+            if (Busy || asking || Stage == 5) return; asking = true;
+            new Thread(() => { Release? r = Latest(out _); if (r != null) Take(r); else Missed = true; asking = false; }) { IsBackground = true, Name = "update-ask" }.Start();
+        }
+        internal void Take(Release r) { if (Busy || Stage == 5) return; Found = r; Stage = r.Ver > Local ? 3 : 2; }
 
         public void Check(Action dirty)
         {

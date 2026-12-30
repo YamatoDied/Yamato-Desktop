@@ -55,7 +55,9 @@ sealed class Config
     public static int ValidLimit(int fps) => fps is 30 or 45 or 60 ? fps : 0;
     public bool En, Sync = true, Glow = true, Sec; public string Scene = "glass", Own = "", Palette = "scene"; public int Fit, Fps = 60, Dim; public bool Eco = true, H12;
     public uint C1 = 0xFF22D3EE, C2 = 0xFF8B5CF6; public readonly Dictionary<string, Tune> Tunes = new(); public readonly Dictionary<string, string> MonScene = new(); public readonly List<Place> Places = new();
-    public readonly List<string> Tasks = new(); public readonly List<bool> Done = new(); public string Note = ""; public readonly List<Rem> Rems = new();
+    public bool TaskLast; public int TaskDone;   // where a new task goes (false: to the top of the list); the done ones: 0 below the others, 1 where they were, 2 not on the desktop at all
+    public bool UpdateCheck = true; public string UpdateSeen = "", UpdateTold = "";   // ask GitHub from time to time whether there is a new version; the version whose plate the user has answered; the one the system has already said (DeskNews.cs)
+    public readonly List<Todo> Tasks = new(); public string Note = ""; public readonly List<Rem> Rems = new();
     public double WLat = double.NaN, WLon = double.NaN; public string WCity = ""; public bool WF;   // вибране місто погоди (NaN = не обрано) та Фаренгейти
     public int Style;   // the style of the widgets: 0 Yamato Graphite, 4 Code (Look.Code), 5 Glass (Look.Glass); 1..3 stay only for the --desk pictures of Look.cs
     public int Skin;    // the style of the menus, the search, the control centre and the settings, apart from the widgets: 0 the usual one, 4 Code, 5 Glass (the menus)
@@ -166,7 +168,7 @@ sealed class Config
         if (o["mon"] is JsonObject m) foreach (var k in m) MonScene[k.Key] = Wallpaper(S(k.Value, "glass"));
         if (o["tune"] is JsonObject t) foreach (var k in t) if (k.Value is JsonArray a && a.Count >= 4) MonTune(k.Key, a);
         if (o["w"] is JsonArray w) Places.AddRange(PlacesOf(w, bk));
-        Style = ver < 6 ? 0 : I(o["style"], 0, 0, Look.Glass); if (ver >= 2 && ver < 6 && I(o["style"], 0, 0, 3) != 0) Log.Add("2.1 migration: widget style " + I(o["style"], 0, 0, 3) + " retired, switched to Yamato Graphite"); ClockLook = I(o["clk"], 0, 0, 60); Zoom = I(o["zoom"], 100, ZoomMin, ZoomMax); UiZoom = I(o["uizoom"], 100, UiMin, UiMax); HoverMode = I(o["hover"], 1, 0, 3); TubeVol = I(o["tvol"], 0, 0, 100); TubeCc = B(o["tcc"], false); Titles = B(o["titles"], false); VizStyle = I(o["viz"], 1, 0, 9); VizH = I(o["vizh"], 24, 8, 60); VizPos = I(o["vizp"], 0, 0, 2); VizCol = I(o["vizc"], 0, 0, 3); VizCount = I(o["vizn"], 64, 16, 160); VizGain = I(o["vizg"], 100, 30, 250); VizAlpha = I(o["viza"], 90, 20, 100); VizMirror = B(o["vizm"], true); WallMusic = B(o["wmusic"], false); EyeTap = I(o["eyetap"], 100, 0, 200); ProfCur = S(o["pcur"], ""); ProfBack = S(o["pback"], "");
+        Style = ver < 6 ? 0 : I(o["style"], 0, 0, Look.Glass); if (ver >= 2 && ver < 6 && I(o["style"], 0, 0, 3) != 0) Log.Add("2.1 migration: widget style " + I(o["style"], 0, 0, 3) + " retired, switched to Yamato Graphite"); ClockLook = I(o["clk"], 0, 0, 60); Zoom = I(o["zoom"], 100, ZoomMin, ZoomMax); UiZoom = I(o["uizoom"], 100, UiMin, UiMax); HoverMode = I(o["hover"], 1, 0, 3); TubeVol = I(o["tvol"], 0, 0, 100); TubeCc = B(o["tcc"], false); Titles = B(o["titles"], false); VizStyle = I(o["viz"], 1, 0, 9); VizH = I(o["vizh"], 24, 8, 60); VizPos = I(o["vizp"], 0, 0, 2); VizCol = I(o["vizc"], 0, 0, 3); VizCount = I(o["vizn"], 64, 16, 160); VizGain = I(o["vizg"], 100, 30, 250); VizAlpha = I(o["viza"], 90, 20, 100); VizMirror = B(o["vizm"], true); WallMusic = B(o["wmusic"], false); EyeTap = I(o["eyetap"], 100, 0, 200); TaskLast = B(o["tlast"], false); TaskDone = I(o["tdone"], 0, 0, 2); UpdateCheck = B(o["upcheck"], true); ProfCur = S(o["pcur"], ""); ProfBack = S(o["pback"], "");
         if (ver < 5)
         {
             Onboarded = true; LiteGlass = false; ReducedMotion = false; CleanDesktop = false;
@@ -212,9 +214,8 @@ sealed class Config
         if (!Profs.Exists(f => f.Id == ProfCur)) ProfCur = ""; if (!Profs.Exists(f => f.Id == ProfBack)) ProfBack = "";
         if (o["wx"] is JsonObject wx) Weather(wx);
         if (settingsOnly) return;
-        if (o["tasks"] is JsonArray q) foreach (JsonNode n in q) { string s = S(n, ""); if (s.Length > 1) { Tasks.Add(s.Substring(1)); Done.Add(s[0] == '+'); } }
-        while (Done.Count < Tasks.Count) Done.Add(false);
-        if (Done.Count > Tasks.Count) Done.RemoveRange(Tasks.Count, Done.Count - Tasks.Count);
+        UpdateSeen = S(o["upseen"], ""); UpdateTold = S(o["uptold"], "");
+        if (o["tasks"] is JsonArray q) foreach (JsonNode n in q) if (S(n, "") is { Length: > 1 } s) Tasks.Add(new Todo { T = s.Substring(1), Done = s[0] is '+' or '#', Star = s[0] is '*' or '#' });   // - open, + done, * important, # important and done (before 2.7 only the first two)
         if (o["rem"] is JsonArray rl) foreach (JsonNode n in rl) if (n is JsonArray r && r.Count >= 3 && S(r[0], "") != "") Rems.Add(new Rem { T = S(r[0], ""), D = Day(S(r[1], "")), Done = B(r[2], false) });
     }
     static string Day(string d) => d.Length == 10 && d[4] == '-' && d[7] == '-' ? d : "";
@@ -280,8 +281,8 @@ sealed class Config
             if (s["gt"] is JsonObject gt && gt["s"] is JsonObject ts) foreach (var k in ts) if (k.Value is JsonObject v)
                 Tunes[Scenes.Find(k.Key).Key] = new Tune { Speed = I(v["sp"], 100, 0, 300) / 100f, Zoom = 1, Sat = I(v["sat"], 100, 0, 200) / 100f, Bright = I(v["br"], 100, 20, 160) / 100f, C1 = Col.White, C2 = Col.White };
             if (s["mybg"] is JsonObject b && B(b["on"], false)) { string f = Path.Combine(dir, "media", S(b["f"], "")); if (File.Exists(f)) { Own = f; Scene = "own"; } }
-            if (s["daily"] is JsonObject d && d["tasks"] is JsonArray l) foreach (JsonNode n in l) if (n is JsonObject q && S(q["t"], "") != "") { Tasks.Add(S(q["t"], "")); Done.Add(B(q["d"], false)); }
-            if (s["sq"] is JsonObject sq && sq["rem"] is JsonObject re && re["items"] is JsonArray ri) foreach (JsonNode n in ri) if (n is JsonObject r && S(r["t"], "") != "" && Rems.Count < 40) Rems.Add(new Rem { T = S(r["t"], ""), D = Day(S(r["d"], "")), Done = B(r["done"], false) });
+            if (s["daily"] is JsonObject d && d["tasks"] is JsonArray l) foreach (JsonNode n in l) if (n is JsonObject q && S(q["t"], "") != "") Tasks.Add(new Todo { T = S(q["t"], ""), Done = B(q["d"], false) });
+            if (s["sq"] is JsonObject sq && sq["rem"] is JsonObject re && re["items"] is JsonArray ri) foreach (JsonNode n in ri) if (n is JsonObject r && S(r["t"], "") != "" && Rems.Count < Yamato.Rems.Max) Rems.Add(new Rem { T = S(r["t"], ""), D = Day(S(r["d"], "")), Done = B(r["done"], false) });
             Note = S(s["note"], ""); if (Note == "" && s["nts"] is JsonObject nt && nt["l"] is JsonArray pages && pages.Count > 0) Note = S(pages[0], "");
             if (s["clk"] is JsonObject ck) Sec = B(ck["sec"], false);
             if (s["weather"] is JsonObject we) { Weather(we); if (B(we["auto"], true)) { WLat = WLon = double.NaN; WCity = ""; } }
@@ -319,7 +320,7 @@ sealed class Config
                 ["id"] = f.Id, ["n"] = f.Name, ["ic"] = f.Ico, ["tp"] = f.Tp, ["sc"] = f.Scene, ["own"] = f.Own, ["pal"] = f.Pal, ["fit"] = f.Fit, ["st"] = f.Style, ["dim"] = f.Dim, ["c1"] = "#" + (f.C1 & 0xFFFFFF).ToString("x6"), ["c2"] = "#" + (f.C2 & 0xFFFFFF).ToString("x6"), ["gl"] = f.Glow, ["g"] = f.Game, ["lk"] = f.Lock, ["w"] = PlacesJson(f.Places), ["ap"] = ap, ["pc"] = f.PcDetail, ["ck"] = f.ClockLook, ["zm"] = f.Zoom, ["vs"] = f.VizStyle, ["vp"] = f.VizPos, ["vc"] = f.VizCol, ["vh"] = f.VizH, ["tt"] = f.Titles, ["vm"] = f.VizMirror, ["rich"] = f.Rich });
         }
         var wxo = new JsonObject { ["city"] = WCity, ["unit"] = WF ? "F" : "C" }; if (!double.IsNaN(WLat) && !double.IsNaN(WLon)) { wxo["lat"] = WLat; wxo["lon"] = WLon; }
-        var q = new JsonArray(); if (!settingsOnly) for (int i = 0; i < Tasks.Count; i++) q.Add((JsonNode)JsonValue.Create(((i < Done.Count && Done[i]) ? "+" : "-") + Tasks[i]));
+        var q = new JsonArray(); if (!settingsOnly) foreach (Todo t in Tasks) q.Add((JsonNode)JsonValue.Create((t.Star ? t.Done ? "#" : "*" : t.Done ? "+" : "-") + t.T));
         var rem = new JsonArray(); if (!settingsOnly) foreach (Rem r in Rems) rem.Add((JsonNode)new JsonArray(r.T, r.D, r.Done));
         var hk = new JsonObject { ["pal"] = PaletteHotkey, ["qp"] = QuickPanelHotkey, ["edit"] = EditHotkey, ["win"] = WinKeyOptIn, ["altsp"] = AltSpaceOptIn };
         var qp = new JsonObject { ["corner"] = CornerTrigger };
@@ -340,8 +341,9 @@ sealed class Config
             ["v"] = Ver, ["tipdrag"] = TipDrag, ["onboarded"] = Onboarded, ["lite"] = LiteGlass, ["rmotion"] = ReducedMotion, ["clean"] = CleanDesktop, ["ipgeo"] = IpGeoConsent,
             ["lang"] = En ? "en" : "uk", ["scene"] = Scene, ["own"] = Own, ["fit"] = Fit, ["fps"] = Fps, ["dim"] = Dim, ["eco"] = Eco, ["h12"] = H12, ["sec"] = Sec, ["glow"] = Glow, ["sync"] = Sync, ["pal"] = Palette,
             ["c1"] = "#" + (C1 & 0xFFFFFF).ToString("x6"), ["c2"] = "#" + (C2 & 0xFFFFFF).ToString("x6"), ["note"] = settingsOnly ? "" : Note, ["mon"] = mon, ["tune"] = tune, ["w"] = w, ["tasks"] = q, ["rem"] = rem, ["wx"] = wxo, ["hk"] = hk, ["qp"] = qp, ["pc"] = pco,
-            ["style"] = Style, ["clk"] = ClockLook, ["zoom"] = Zoom, ["uizoom"] = UiZoom, ["hover"] = HoverMode, ["tvol"] = TubeVol, ["tcc"] = TubeCc, ["ais"] = new JsonArray(Ais.ConvertAll(a => (JsonNode)new JsonObject { ["id"] = a.Id, ["used"] = a.Used, ["h"] = a.Hours, ["reset"] = a.Reset }).ToArray()), ["titles"] = Titles, ["viz"] = VizStyle, ["vizh"] = VizH, ["vizp"] = VizPos, ["vizc"] = VizCol, ["vizn"] = VizCount, ["vizg"] = VizGain, ["viza"] = VizAlpha, ["vizm"] = VizMirror, ["wmusic"] = WallMusic, ["eyetap"] = EyeTap, ["prof"] = prof, ["pcur"] = ProfCur, ["pback"] = ProfBack
+            ["style"] = Style, ["clk"] = ClockLook, ["zoom"] = Zoom, ["uizoom"] = UiZoom, ["hover"] = HoverMode, ["tvol"] = TubeVol, ["tcc"] = TubeCc, ["ais"] = new JsonArray(Ais.ConvertAll(a => (JsonNode)new JsonObject { ["id"] = a.Id, ["used"] = a.Used, ["h"] = a.Hours, ["reset"] = a.Reset }).ToArray()), ["titles"] = Titles, ["viz"] = VizStyle, ["vizh"] = VizH, ["vizp"] = VizPos, ["vizc"] = VizCol, ["vizn"] = VizCount, ["vizg"] = VizGain, ["viza"] = VizAlpha, ["vizm"] = VizMirror, ["wmusic"] = WallMusic, ["eyetap"] = EyeTap, ["tlast"] = TaskLast, ["tdone"] = TaskDone, ["upcheck"] = UpdateCheck, ["prof"] = prof, ["pcur"] = ProfCur, ["pback"] = ProfBack
         };
+        if (!settingsOnly) { o["upseen"] = UpdateSeen; o["uptold"] = UpdateTold; }
         return o;
     }
 
@@ -450,6 +452,7 @@ sealed class Config
         Favorites.Clear(); RecentScenes.Clear(); Tubes.Clear(); RotateMinutes = 0;
         LightPanel = false; AutoAccent = true; Skin = 0;
         RememberApps = false; TrackActivity = true; SearchFiles = true;
+        TaskLast = false; TaskDone = 0; UpdateCheck = true;
         LiteGlass = false; ReducedMotion = false; CleanDesktop = false;
         IpGeoConsent = false; WCity = ""; WLat = double.NaN; WLon = double.NaN; WF = false;
         WinKeyOptIn = false; AltSpaceOptIn = false; CornerTrigger = false;

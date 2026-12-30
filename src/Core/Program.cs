@@ -78,7 +78,7 @@ static unsafe class Program
             e.SetObserved();
         };
         if (Has("--power-status")) return OperatingSystem.IsWindows() ? WinPower.Probe() : 2;
-        if (Has("--update-check")) return Updates.Cli();   // network: one request to GitHub Releases, only on this explicit flag
+        if (Has("--update-check")) return Updates.Cli();   // network: one request to GitHub Releases, asked by this flag
 #if YAMATO_TESTS
         if (Has("--text")) return Test.LinuxText();
         if (Has("--test-config")) return Test.ConfigTests();

@@ -122,6 +122,7 @@ sealed class QuickPanel
 
         float rx = px + Width - 18, by = py + 22;
         DrawHeadBtn(c, ui, "qpset", rx - 32, by, Ico.Gear, false, () => { shell.CloseCenter(); desk.Panel.Show(); });
+        if (desk.Panel.Upd.New != null) c.Dot(rx - 4, by + 4, 4.5f, Theme.AccentCyan);   // a new version waits in the settings
         DrawHeadBtn(c, ui, "qppal", rx - 70, by, Ico.Search, false, () => shell.OpenCenter("pal"));
         DrawHeadBtn(c, ui, "qphold", rx - 108, by, Ico.Lock, desk.Prof.AutoHold, () => desk.Command("autohold"));
         c.Rect(ix, py + 88, iw, 1, .5f, Theme.BorderHairline);

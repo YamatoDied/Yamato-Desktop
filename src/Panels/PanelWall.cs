@@ -231,8 +231,9 @@ sealed partial class Panel
             for (int i = 0; i < C.Tubes.Count; i++)
             {
                 var (id, title) = C.Tubes[i]; string t = title == "" ? id : title; while (t.Length > 4 && c.Measure(t, 13, 2) > 190) t = t[..^(t.EndsWith('…') ? 2 : 1)].TrimEnd() + "…";
-                float w = c.Measure(t, 13, 2) + 28; if (x + w > X0 + WW - 12) break;
-                Chip("tube_" + i, t, null, x, y + 57, id == now, () => desk.SetTube(id, title)); x += w + 8;
+                float w = c.Measure(t, 13, 2) + 28; if (x + w + 22 > X0 + WW - 12) break;
+                Chip("tube_" + i, t, null, x, y + 57, id == now, () => desk.SetTube(id, title)); x += w;
+                float off = ui.Button(c, "tubex" + i, x, y + 57, 22, 32, () => { C.Tubes.RemoveAll(v => v.id == id); app.Save(); }); c.Icon(Ico.Close, x + 5, y + 67, 12, Col.Mix(Theme.InkMuted, Theme.StatusError, off)); x += 26;
             }
         }
         y += h + 6; if (!has) return y + 4;
@@ -336,7 +337,7 @@ sealed partial class Panel
     }
     public void Tick()
     {
-        SwapMini();
+        SwapMini(); if (goneBack != null && app.Now > goneUntil) { goneBack = null; if (View != null) View.Dirty = true; }
         string f = picked;
         if (f == null) return;
         picked = null;

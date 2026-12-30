@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -90,9 +90,10 @@ static unsafe partial class Test
         for (int i = 0; i < 60; i++) { d.CpuH[i] = .3f + .25f * MathF.Sin(i * .4f); d.GpuH[i] = .5f + .3f * MathF.Cos(i * .23f); d.RamH[i] = .5f + .08f * MathF.Sin(i * .1f); d.DiskH[i] = .1f + (i % 7) * .08f; d.NetDownH[i] = 4f + i % 9; d.NetUpH[i] = 1f + i % 3; }
         d.Bats = new() { new Dev { N = "Laptop", Icon = Ico.Laptop, P = 76, Ch = true }, new Dev { N = "OPPO Enco Buds2", Icon = Ico.Phones, P = 60 }, new Dev { N = "MX Master 3S Mouse", Icon = Ico.Mouse, P = 15 }, new Dev { N = "Galaxy Phone", Icon = Ico.Phone, P = 38 } };
         var wx = new Wx { T = -3.4f, Feels = -7, Hum = 81, Code = 2, Wind = 14, Day = true, City = "Львів" }; int[] hc = { 1, 3, 45, 61, 71, 95 }; for (int i = 0; i < 6; i++) wx.Hours.Add((15 + i, -3 + i * .7f, hc[i], i < 2)); int[] dc = { 2, 0, 61, 73, 95, 1, 3 }; for (int i = 0; i < 7; i++) wx.Days.Add((DateTime.Today.AddDays(i), 1 + i % 3 * 2.5f, -6 + i % 4, dc[i])); d.Wx = wx;
-        c.Tasks.Clear(); c.Done.Clear(); c.Tasks.AddRange(new[] { "Купити хліб", "Записати кліп для TikTok", "Доробити третій етап", "Подзвонити" }); c.Done.AddRange(new[] { false, false, false, true }); c.Note = "Нативне ядро працює без браузера.\nПеревірити на ноутбуці та другому моніторі.";
+        c.Tasks.Clear(); c.Tasks.AddRange(new Todo[] { new() { T = "Купити хліб", Star = true }, new() { T = "Записати кліп для TikTok" }, new() { T = "Доробити третій етап" }, new() { T = "Подзвонити", Done = true } }); c.Note = "Нативне ядро працює без браузера.\nПеревірити на ноутбуці та другому моніторі.";
         c.Rems.Clear(); c.Rems.AddRange(new Rem[] { new() { T = "Оплатити інтернет", D = Rems.Plus(-1) }, new() { T = "Забрати посилку", D = Rems.Today }, new() { T = "День народження Олі", D = Rems.Plus(1) }, new() { T = "Перевірити ядро на ноутбуці" }, new() { T = "Здати звіт", D = Rems.Plus(7) }, new() { T = "Купити подарунок", Done = true } });
         foreach (string k in new[] { "AC", "1", "2", "×", "3", "4", "+", "5", "0", ",", "5" }) Calc.Press(k); Usage.Fake();
+        if (dir.EndsWith("lists")) { int lb = Lists(app, v, new Target(), dir); Console.WriteLine("lists: problems " + lb); return lb; }   // only the lists of the settings and the notice of a new version
         if (dir.EndsWith("checks")) { int cb = DeskChecks(app, v, new Target(), dir); Console.WriteLine("checks: problems " + cb); return cb; }   // only the widgets under the mouse: a few seconds
         bool originalMotion = c.ReducedMotion;
         c.ReducedMotion = true; // Capture fully visible widgets even on their first frame.
@@ -205,12 +206,12 @@ static unsafe partial class Test
               app.Desk.TestPose(null, null, null); v.Dirty = true; app.Frame(v, app.Now, true, t.Fb);   // the widgets get their places first
               app.Desk.TestPose(at, pk == "wx" ? new Place { Key = "note", X = 0, Y = 0, W = 2 } : null, null); v.Dirty = true; app.Frame(v, app.Now, true, t.Fb); GL.BindFramebuffer(GL.FRAMEBUFFER, t.Fb); Save(Path.Combine(dir, $"more-{pk}.png"), 1920, 1080);
           }
-          c.Titles = false; var bats = d.Bats; var wxs = d.Wx; var tasks = new List<string>(c.Tasks); var done = new List<bool>(c.Done); var rems = new List<Rem>(c.Rems); string noteSav = c.Note;
-          d.Bats = new(); d.Wx = null; d.WxFail = true; c.WLat = 49.84; c.WLon = 24.02; c.Tasks.Clear(); c.Done.Clear(); c.Rems.Clear(); c.Note = "";
+          c.Titles = false; var bats = d.Bats; var wxs = d.Wx; var tasks = new List<Todo>(c.Tasks); var rems = new List<Rem>(c.Rems); string noteSav = c.Note;
+          d.Bats = new(); d.Wx = null; d.WxFail = true; c.WLat = 49.84; c.WLon = 24.02; c.Tasks.Clear(); c.Rems.Clear(); c.Note = "";
           c.Places.Clear(); c.Places.AddRange(new[] { new Place { Key = "bat", X = 0, Y = 0 }, new Place { Key = "bat", X = K, Y = 0, W = 2 }, new Place { Key = "tasks", X = 3 * K, Y = 0 }, new Place { Key = "tasks", X = 4 * K, Y = 0, W = 2 }, new Place { Key = "rem", X = 6 * K, Y = 0 }, new Place { Key = "rem", X = 7 * K, Y = 0, W = 2 }, new Place { Key = "wx", X = 0, Y = K }, new Place { Key = "wx", X = K, Y = K, W = 2 }, new Place { Key = "now", X = 3 * K, Y = K, W = 2 }, new Place { Key = "note", X = 5 * K, Y = K, W = 2 } });
           string ti = d.Title; d.Title = ""; app.Desk.Arrange(); app.Desk.TestPose(null, null, null); v.Dirty = true; app.Frame(v, app.Now, true, t.Fb); GL.BindFramebuffer(GL.FRAMEBUFFER, t.Fb); Save(Path.Combine(dir, "empty.png"), 1920, 1080);
           c.WLat = c.WLon = double.NaN; c.IpGeoConsent = false; d.WxFail = false; c.En = true; v.Dirty = true; app.Frame(v, app.Now, true, t.Fb); GL.BindFramebuffer(GL.FRAMEBUFFER, t.Fb); Save(Path.Combine(dir, "stage4-empty-en.png"), 1920, 1080);
-          c.En = false; d.Bats = bats; d.Wx = wxs; d.WxFail = false; c.Tasks.AddRange(tasks); c.Done.AddRange(done); c.Rems.AddRange(rems); c.Note = noteSav; d.Title = ti;
+          c.En = false; d.Bats = bats; d.Wx = wxs; d.WxFail = false; c.Tasks.AddRange(tasks); c.Rems.AddRange(rems); c.Note = noteSav; d.Title = ti;
           c.Places.Clear(); c.Places.AddRange(Array.ConvertAll(all[0], o => o.Copy())); app.Desk.Arrange(); Place dr = c.Places.Find(o => o.Key == "pc" && o.W == 1); var g = Desk.GridOf(v);
           dr.X = 4 * K; dr.Y = 3 * K + 0; Place under = c.Places.Find(o => o != dr && o.X == dr.X && o.Y == dr.Y); if (under != null) c.Places.Remove(under);
           app.Desk.TestPose(null, null, dr, g.Px(dr.X) + 20, g.Py(dr.Y) - 14); v.Dirty = true; app.Frame(v, app.Now, true, t.Fb); GL.BindFramebuffer(GL.FRAMEBUFFER, t.Fb); Save(Path.Combine(dir, "drag-guides.png"), 1920, 1080);
@@ -380,6 +381,7 @@ static unsafe partial class Test
             Ok2(room, "Gallery: the buttons of the parts do not run into the button Adjust", ref bad);
             c.Style = style0; c.Skin = 0; c.En = en0; PressControl("wtab0"); PressControl("filter0"); app.Desk.ForgetUndo();
         }
+        bad += Lists(app, v, t, dir); app.Desk.Panel.View = q; t.Fit(q.W, q.H);
         Theme.Track = true; Theme.Overflow.Clear();   // the words of the settings pages must fit their buttons, switches and picks
         c.Ais.Clear(); c.Ais.AddRange(new[] { new Ai { Id = "claude", Used = 72, Reset = DateTimeOffset.UtcNow.ToUnixTimeSeconds() + 7900 }, new Ai { Id = "claude", Used = 91, Hours = 168, Reset = DateTimeOffset.UtcNow.ToUnixTimeSeconds() + 190000 }, new Ai { Id = "gpt", Used = 35, Hours = 168, Reset = DateTimeOffset.UtcNow.ToUnixTimeSeconds() + 300000 }, new Ai { Id = "gemini", Used = 0, Hours = 24 } });
         foreach (string s in new[] { "presets", "wall", "wid", "wid:wx", "wid:now", "wid:pc", "wid:ai", "widlook", "clock", "look", "prof", "ctrl", "sys", "tasks", "rem", "note" })
@@ -450,7 +452,7 @@ static unsafe partial class Test
     /// Skipped: buttons that touch the real system (autostart, global hotkeys, network, file dialogs, Explorer) or close the test window.</summary>
     static int ButtonAudit(App app, View q, Target t, params string[] pages)
     {
-        string[] skip = { "homeSaver", "saverAction", "saverCheck", "saverSettings", "saverGraphics", "pundo", "psave", "hmbn", "privacyclear", "close", "quit", "hmedit", "auto", "palhk", "qphk", "altsp", "wink", "sysupd", "sysdiag", "wdir_pick", "wdir_open", "wxgo", "wxip", "s0", "aicgpt", "aicclaude", "aicgemini", "tubewv" };
+        string[] skip = { "homeSaver", "saverAction", "saverCheck", "saverSettings", "saverGraphics", "pundo", "psave", "hmbn", "privacyclear", "close", "quit", "hmedit", "auto", "palhk", "qphk", "altsp", "wink", "sysupd", "sysnews", "sysdiag", "wdir_pick", "wdir_open", "wxgo", "wxip", "s0", "aicgpt", "aicclaude", "aicgemini", "tubewv" };
         bool Skip(string id) { string bare = id.TrimEnd('0', '1', '2', '3', '4', '5', '6', '7', '8', '9').TrimEnd('_'); return Array.IndexOf(skip, id) >= 0 || Array.IndexOf(skip, bare) >= 0; }
         var fl = System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
         string Fp()
@@ -462,7 +464,7 @@ static unsafe partial class Test
                 foreach (var f in ty.GetFields(fl))
                 {
                     // Input restarts the caret timer even when a control does nothing.
-                    if (f.Name is "blink" or "previewAt" or "nextSample" or "lastSample" or "cpuMilliseconds" or "focusId") continue;
+                    if (f.Name is "blink" or "previewAt" or "nextSample" or "lastSample" or "cpuMilliseconds" or "focusId" or "downX") continue;
                     object v = f.GetValue(o);
                     if (f.FieldType.IsPrimitive || f.FieldType == typeof(string) || f.FieldType.IsEnum) sb.Append(f.Name).Append('=').Append(v).Append(';');
                     else if (v is System.Collections.IEnumerable en) { int n = 0; sb.Append(f.Name).Append('#'); foreach (object x in en) { n++; if (x is string || x != null && x.GetType().IsPrimitive) sb.Append(x).Append(','); } sb.Append(n).Append(';'); }
@@ -542,7 +544,7 @@ static unsafe partial class Test
             string d1 = Path.Combine(root, "s1"); Directory.CreateDirectory(d1);
             File.WriteAllText(Path.Combine(d1, "state.json"), "{\"uiLang\":\"EN\",\"scene\":225,\"ys\":4,\"pn\":{\"b\":1,\"a\":1,\"w\":1},\"daily\":{\"tasks\":[{\"t\":\"Task A\",\"d\":true}]},\"hidden\":{\"heroGroup\":false,\"weather\":false}}");
             var c1 = new Config(); c1.Load(d1);
-            Check(c1.Fresh && c1.En && c1.Scene == "aurora" && c1.Style == 0 && !c1.Onboarded && !c1.IpGeoConsent && !c1.WinKeyOptIn && !c1.AltSpaceOptIn && !c1.CornerTrigger && c1.PaletteHotkey == "Ctrl+Alt+Y" && c1.Tasks.Count == 1 && c1.Done[0] && c1.Places.Exists(p => p.Key == "clock") && c1.Places.Exists(p => p.Key == "wx"), "state.json -> v5 safe defaults & import");
+            Check(c1.Fresh && c1.En && c1.Scene == "aurora" && c1.Style == 0 && !c1.Onboarded && !c1.IpGeoConsent && !c1.WinKeyOptIn && !c1.AltSpaceOptIn && !c1.CornerTrigger && c1.PaletteHotkey == "Ctrl+Alt+Y" && c1.Tasks.Count == 1 && c1.Tasks[0].Done && c1.Places.Exists(p => p.Key == "clock") && c1.Places.Exists(p => p.Key == "wx"), "state.json -> v5 safe defaults & import");
             c1.Save();
             var c1r = new Config(); c1r.Load(d1);
             Check(!c1r.Fresh && c1r.Scene == "aurora" && c1r.PaletteHotkey == "Ctrl+Alt+Y" && !c1r.Onboarded, "v5 roundtrip after state.json import");
@@ -551,7 +553,7 @@ static unsafe partial class Test
             string d2 = Path.Combine(root, "v2"); Directory.CreateDirectory(d2);
             File.WriteAllText(Path.Combine(d2, "core.json"), "{\"v\":2,\"lang\":\"uk\",\"scene\":\"silk\",\"w\":[{\"k\":\"clock\",\"m\":\"\",\"x\":2,\"y\":1,\"w\":4,\"h\":1}],\"tasks\":[\"+Buy milk\"],\"prof\":[{\"id\":\"p1\",\"n\":\"Work\",\"w\":[{\"k\":\"pc\",\"m\":\"\",\"x\":1,\"y\":2,\"w\":1,\"h\":1}]}]}");
             var c2 = new Config(); c2.Load(d2);
-            Check(c2.Scene == "silk" && c2.Places.Count == 1 && c2.Places[0].X == 2 * Desk.K && c2.Places[0].Y == 1 * Desk.K && c2.Profs.Count == 1 && c2.Profs[0].Places[0].X == 1 * (Desk.K / 2) && c2.Tasks.Count == 1 && c2.Done[0] && c2.Onboarded && !c2.IpGeoConsent, "v2 -> v5 migration");
+            Check(c2.Scene == "silk" && c2.Places.Count == 1 && c2.Places[0].X == 2 * Desk.K && c2.Places[0].Y == 1 * Desk.K && c2.Profs.Count == 1 && c2.Profs[0].Places[0].X == 1 * (Desk.K / 2) && c2.Tasks.Count == 1 && c2.Tasks[0].Done && c2.Tasks[0].T == "Buy milk" && c2.Onboarded && !c2.IpGeoConsent, "v2 -> v5 migration");
             c2.Save();
             Check(File.Exists(Path.Combine(d2, "core.backup-v2.json")), "v2 pre-migration backup created");
             Check(c2.HoverMode == 1 && c2.UiZoom == 100 && c2.Places[0].Zoom == 100 && c2.TubeVol == 0 && !c2.TubeCc && c2.EditHotkey == "Ctrl+Alt+E", "old settings get the defaults of the new ones");
@@ -562,6 +564,8 @@ static unsafe partial class Test
             Check(cr.UiZoom == 135 && cr.HoverMode == 3 && cr.TubeVol == 45 && cr.TubeCc && cr.EditHotkey == "" && cr.Places[0].Zoom == 175 && cr.Ais.Count == 2 && cr.Ais[1].Hours == 5 && cr.Ais[0].Id == "claude" && cr.Ais[0].Used == 61 && cr.Ais[0].Hours == 168 && cr.Ais[0].Reset == 1900000000, "sizes, hover mode, video sound and AI limits roundtrip");
             string raw = File.ReadAllText(Path.Combine(dn, "core.json")).Replace("\"uizoom\":135", "\"uizoom\":9000").Replace("\"uizoom\": 135", "\"uizoom\": 9000").Replace("\"claude\"", "\"nobody\""); File.WriteAllText(Path.Combine(dn, "core.json"), raw); cr = new Config(); cr.Load(dn);
             Check(cr.UiZoom == Config.UiMax && cr.Ais.Count == 0, "a size out of range is cut, an unknown AI is left out");
+            string dt = Directory.CreateDirectory(Path.Combine(root, "tasks")).FullName; var ct = new Config(); ct.Load(dt); ct.TaskLast = true; ct.TaskDone = 2; ct.UpdateCheck = false; ct.UpdateSeen = "v3.0.0"; ct.UpdateTold = "v3.1.0"; ct.Tasks.AddRange(new Todo[] { new() { T = "+a" }, new() { T = "b", Done = true }, new() { T = "*c", Star = true }, new() { T = "d", Star = true, Done = true } }); ct.Save(); var cu = new Config(); cu.Load(dt);
+            Check(new Config().UpdateCheck && !new Config().TaskLast && cu.TaskLast && cu.TaskDone == 2 && !cu.UpdateCheck && cu.UpdateSeen == "v3.0.0" && cu.UpdateTold == "v3.1.0" && string.Join("|", cu.Tasks.ConvertAll(x => x.T + x.Done + x.Star)) == "+aFalseFalse|bTrueFalse|*cFalseTrue|dTrueTrue" && !ct.Snapshot(true).ToJsonString().Contains("v3."), "tasks with a star, where they go, the notice of a new version roundtrip");
             string da = Directory.CreateDirectory(Path.Combine(root, "anchors")).FullName; var ca = new Config(); ca.Load(da); ca.EyeTap = 145; ca.Style = Look.Glass; ca.Skin = Look.Code; ca.Places.Clear(); ca.Places.Add(new Place { Key = "wx", X = 3, Y = 2, W = 2, Ax = 1, Ay = 3, Style = Look.Code }); ca.Places.Add(new Place { Key = "pc", X = 16, Y = 8, W = 2, Ax = 2, Ay = 2 }); ca.Save(); var cb = new Config(); cb.Load(da);
             Check(cb.EyeTap == 145 && cb.Style == Look.Glass && cb.Skin == Look.Code && new Config().Skin == 0 && cb.Places.Count == 2 && cb.Places[0].Ax == 1 && cb.Places[0].Ay == 3 && cb.Places[0].Style == Look.Code && cb.Places[1].Ax == 2 && cb.Places[1].Ay == 2 && cb.Places[1].Style == -1, "the edge or the middle a widget stands on, its own style, the glass style, the style of the windows and the click on the eye roundtrip");
 
@@ -1070,7 +1074,9 @@ static unsafe partial class Test
         public int OverOpens, OverCloses, PanelCalls, HotkeyCalls, PtrX, PtrY;
         public string LastLaunched = "", LastPalHk = "", LastQpHk = "";
         public bool LastWinOpt, LastAltSpOpt, IsPaused, NeedReset;
-        public int AckCount;
+        public int AckCount, Notices; public bool Full;
+        public override void Notice(string title, string words, string command) => Notices++;
+        public override bool FullFront() => Full;
         public override bool Paused => IsPaused;
         public override bool NeedsReset => NeedReset;
         public override void AcknowledgeReset() { NeedReset = false; AckCount++; }
@@ -1573,8 +1579,27 @@ static unsafe partial class Test
         Check(Calc.Eval(Calc.Nice(1e-11) + "*2") == 2e-11 && double.IsNaN(Calc.Eval("(2+3")),
             "Scientific notation round-trips and broken expressions are rejected");
 
+        // 7d. the lists without a window: where a new task goes, the shown order, a move, the AIs, the reminders of one day
+        {
+            Config lc = new(); foreach (string w in new[] { "c", "b", "a" }) Tasks.Add(lc, w); lc.Tasks[1].Done = true; string L(bool onDesk) => string.Join("", Tasks.Order(lc, onDesk).ConvertAll(i => lc.Tasks[i].T));
+            bool order = L(true) == "acb" && (lc.TaskDone = 1) == 1 && L(true) == "abc" && (lc.TaskDone = 2) == 2 && L(true) == "ac" && L(false) == "acb"; lc.TaskLast = true; Tasks.Add(lc, " d "); order &= lc.Tasks[3].T == "d"; lc.TaskDone = 0; Tasks.Move(lc, 0, 2); order &= L(false) == "cdab"; Tasks.Move(lc, 2, 0); order &= L(false) == "acdb";
+            var al = new List<Ai> { new() { Id = "gpt" }, new() { Id = "claude" }, new() { Id = "gpt", Hours = 168 } }; Ai.Move(al, 1, 0); bool ais = string.Join(",", al.ConvertAll(a => a.Key)) == "claude-5,gpt-5,gpt-168";
+            foreach (var (w, dd) in new[] { ("x", "2027-01-02"), ("y", "2027-01-01"), ("z", "2027-01-02"), ("n", "") }) lc.Rems.Add(new Rem { T = w, D = dd }); string R() => string.Join("", Rems.Order(lc).ConvertAll(r => r.T)); bool days = R() == "yxzn"; Rems.Move(lc, 1, 2); days &= R() == "yzxn";
+            string cut = ""; bool gone = true; for (int m = 1; m <= 12; m++) { cut += Rems.When(false, "2031-" + m.ToString("00") + "-15", out bool late)[3..]; gone &= !late; } days &= gone && cut == "січ.лют.бер.квіт.трав.черв.лип.серп.вер.жовт.лист.груд.";
+            Check(order && ais && days, $"Lists: new tasks, the order with the done ones, moves of tasks, AIs and reminders ({order}, {ais}, {days})");
+        }
+        {   // 7e. a new version: said once by the system, kept as a plate until the answer, never asked for in tests or when it is switched off
+            app.C.Onboarded = true; app.C.UpdateCheck = true; app.C.UpdateSeen = app.C.UpdateTold = ""; p.Notices = 0; var job = panel.Upd; Updates.Release Ver(int n) => new() { Tag = "v" + n + ".0.0", Ver = new Version(n, 0, 0) };
+            desk.WatchNews(); bool quiet = desk.News == null && job.New == null && !desk.NewsAsk && p.Notices == 0; job.Take(new Updates.Release { Tag = "v" + AppInfo.Full, Ver = Updates.Local }); desk.WatchNews(); quiet &= desk.News == null && job.Stage == 2 && p.Notices == 0;
+            p.Full = true; job.Take(Ver(90)); desk.WatchNews(); bool said = desk.News?.Tag == "v90.0.0" && p.Notices == 0; p.Full = false; desk.WatchNews(); desk.WatchNews(); said &= p.Notices == 1; app.C.UpdateCheck = false; said &= desk.News == null && job.New != null; app.C.UpdateCheck = true;
+            desk.NewsSeen(false); desk.WatchNews(); bool later = desk.News == null && job.New != null && p.Notices == 1; job.Take(Ver(91)); desk.WatchNews(); later &= desk.News?.Tag == "v91.0.0" && p.Notices == 2; desk.Command("news"); later &= desk.News == null && panel.Page == "sys" && job.Stage == 3;
+            app.NoSave = false; bool asks = desk.NewsAsk; app.SafeMode = true; asks &= !desk.NewsAsk; app.SafeMode = false; app.C.UpdateCheck = false; asks &= !desk.NewsAsk; app.C.UpdateCheck = true; app.NoSave = true;
+            Check(quiet && said && later && asks, $"New version: quiet when there is none ({quiet}), said once and not over a game ({said}), Later lasts until the next one ({later}), the switch and the safe mode stop the questions ({asks})");
+            job.Found = null; job.Stage = 0; app.C.UpdateSeen = app.C.UpdateTold = "";
+        }
+
         // 8. Config.ResetDefaults preserves personal Tasks/Rems/Note and restores safe v5 defaults
-        app.C.Tasks.Add("Keep task"); app.C.Done.Add(false);
+        app.C.Tasks.Clear(); app.C.Tasks.Add(new Todo { T = "Keep task" });
         app.C.Rems.Add(new Rem { T = "Keep rem", D = "2026-12-10" });
         app.C.Note = "Keep note";
         app.C.WinKeyOptIn = true; app.C.AltSpaceOptIn = true; app.C.CornerTrigger = true; app.C.IpGeoConsent = true;
@@ -1684,7 +1709,7 @@ static unsafe partial class Test
 
         // 6. Diagnostics.BuildSnapshot excludes all personal/PII fields
         app.C.Note = "SECRET_NOTE_42";
-        app.C.Tasks.Add("SECRET_TASK_99"); app.C.Done.Add(false);
+        app.C.Tasks.Add(new Todo { T = "SECRET_TASK_99" });
         app.C.Rems.Add(new Rem { T = "SECRET_REM_77", D = "2026-12-10" });
         app.C.WCity = "SECRET_CITY_KYIV";
         app.C.Own = @"C:\Users\secret\Pictures\SECRET_PHOTO.png";

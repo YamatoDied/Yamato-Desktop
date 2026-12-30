@@ -34,7 +34,7 @@ sealed partial class Clock
         void Caption(string s, float x, float y, float size, float width, uint color)
         {
             float track = size * .10f;
-            size *= Math.Min(1, width / Math.Max(1, c.Measure(s, size, 2, track)));
+            float need = c.Measure(s, size, 2, track); if (need > width) size *= width / need * .985f;   // a little less than the room: a size that fits it exactly was cut by the rounding of the letters
             c.Text(s, x, y + size * .44f, size, shadow, 2, 1, width, size * .10f);
             c.Text(s, x, y + size * .36f, size, color, 2, 1, width, size * .10f);
         }

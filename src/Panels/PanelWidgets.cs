@@ -143,17 +143,22 @@ sealed partial class Panel
             x += Chip("aik_" + k.Id, k.Name, null, x, y, on, () => { if (on) C.Ais.RemoveAll(a => a.Id == k.Id); else Ai.Toggle(C.Ais, k.Id, k.Hours); S(); }) + 8;
         }
         y += 48; HighlightIf("ailist", y0, y - y0 - 12);
-        string before = "";
+        Rows((a, b) => Ai.Move(C.Ais, a, b)); var names = Ai.Names(C.Ais); if (names.Count == 0) return;
+        float High(string id) { float h = 42; foreach (Ai a in C.Ais) if (a.Id == id) h += a.Fresh().Used > 0 ? 124 : 66; return h; }   // the line with the name; every limit: one slider, or two while its time runs
+        for (int i = 0; i < names.Count; i++) { float h = High(names[i]); if (Stand(names[i], y, h, 0, names.Count - 1, out float at)) AiGroup(i, names[i], at); y += h; }
+        if (Lifted(out int hand, out float hy)) { float h = High(names[hand]) - 4; c.Shadow(X0 - 6, hy, WW + 12, h, Theme.RadiusRow, 20, 0x60000000); c.Rect(X0 - 6, hy - 4, WW + 12, h, Theme.RadiusRow, Theme.BgBase); c.Line(X0 - 6, hy - 4, WW + 12, h, Theme.RadiusRow, 1.5f, Theme.BorderFocus); AiGroup(hand, names[hand], hy); }
+    }
+    /// <summary>one AI: its name, which of its limits are shown, its chat; under it the limits. The first AI of the list is the one the chat opens with</summary>
+    void AiGroup(int i, string id, float y)
+    {
+        void S() { app.Save(); View.Dirty = true; }
+        Ai.Kind k = Ai.Find(id); float x = X0 + 4; if (slots[i].Hi > 0) { Grip(i, X0 - 4, y, 32); x += 22; }
+        c.Text(k.Name, x, y + 21, 15, Theme.InkPrimary, 2); x += MathF.Max(98, c.Measure(k.Name, 15, 2) + 14);
+        foreach (var w in Ai.Windows) x += Chip("aiw" + w.h + id, T(w.ua, w.en), null, x, y, C.Ais.Exists(o => o.Id == id && o.Hours == w.h), () => { Ai.Toggle(C.Ais, id, w.h); S(); }) + 6;
+        float cw = c.Measure(T("Чат", "Chat"), 13, 2) + 44; Chip("aic" + id, T("Чат", "Chat"), Ico.Chat, X0 + WW - cw, y, false, () => app.P.Chat(C.En, k)); y += 42;
         foreach (Ai one in C.Ais.ToArray())
         {
-            Ai a = one.Fresh(); Ai.Kind k = a.Of;
-            if (a.Id != before)   // the name of the AI, which of its limits are shown, its chat
-            {
-                before = a.Id; x = X0 + 4; c.Text(k.Name, x, y + 21, 15, Theme.InkPrimary, 2); x += MathF.Max(98, c.Measure(k.Name, 15, 2) + 14);
-                foreach (var w in Ai.Windows) x += Chip("aiw" + w.h + a.Id, T(w.ua, w.en), null, x, y, C.Ais.Exists(o => o.Id == k.Id && o.Hours == w.h), () => { Ai.Toggle(C.Ais, k.Id, w.h); S(); }) + 6;
-                float cw = c.Measure(T("Чат", "Chat"), 13, 2) + 44; Chip("aic" + a.Id, T("Чат", "Chat"), Ico.Chat, X0 + WW - cw, y, false, () => app.P.Chat(C.En, k)); y += 42;
-            }
-            string name = a.Window(C.En, false); Num("ai:" + a.Key, char.ToUpper(name[0]) + name[1..] + T(", використано", ", used"), a.Used, 0, 100, "%", v => a.Use((int)v), ref y);
+            if (one.Id != id) continue; Ai a = one.Fresh(); string name = a.Window(C.En, false); Num("ai:" + a.Key, char.ToUpper(name[0]) + name[1..] + T(", використано", ", used"), a.Used, 0, 100, "%", v => a.Use((int)v), ref y);
             if (a.Used > 0)
             {
                 bool days = a.Hours > 24; int left = a.Minutes;
@@ -194,6 +199,7 @@ sealed partial class Panel
         }
         if (p != null && !p.Pinned && p.Stk == null && g.Sizes.Length > 1) foreach (var s in g.Sizes) { int sw = s.w, sh = s.h; AddChip("wsz" + sw + sh, sw + "×" + sh, null, p.W == sw && p.H == sh, () => { desk.ResizeCopies(p, sw, sh); S(); }); }
         if (key == "wx") { AddChip("wxc", "°C", null, !C.WF, () => { C.WF = false; S(); }); AddChip("wxf", "°F", null, C.WF, () => { C.WF = true; S(); }); }
+        if (key is "tasks" or "rem" or "note") AddChip("wlist", key == "note" ? T("Відкрити нотатку", "Open the note") : T("Відкрити список", "Open the list"), Ico.Pen, false, () => Go(key));
         if (key is "clock" or "face") AddChip("wclk", T("Вигляд годинника", "Clock look"), Ico.Clock, false, () => Go("clock"));
         if (p != null) AddChip("wrm", T("Прибрати", "Remove"), Ico.Trash, false, () => { desk.Remove(p, everywhere: true); widgetTarget = null; widSel = ""; S(); });
         else AddChip("wad", T("Поставити на стіл", "Put on the desktop"), Ico.Plus, false, () => { desk.Toggle(key); S(); });

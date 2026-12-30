@@ -59,6 +59,7 @@ abstract class Platform
     public void IsolateTests() => TestDirectory = System.IO.Directory.CreateTempSubdirectory("Yamato-preview-").FullName;
     public abstract string DataDir { get; }
     public abstract void OpenUrl(string s);
+    public virtual void Notice(string title, string words, string command) { }   // a notice of the system itself, seen over the windows; a click on it gives the command
     public virtual bool Autostart { get => false; set { } }
     public virtual void RepairAutostart() { }                           // autostart is on, but its program was moved or deleted: this copy takes its place
     public virtual int[] DeskIcons => Array.Empty<int>();               // the icons of the desktop, real pixels of the screen: left, top, right, bottom of each

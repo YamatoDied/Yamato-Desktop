@@ -14,18 +14,21 @@ sealed class Rems : Widget
     public override bool Live(Config c, Data d, int s) => s == 0 && DateTime.Now.Minute == 0 && DateTime.Now.Hour == 0;
     public static string Today => DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
     public static string Plus(int days) => DateTime.Now.AddDays(days).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-    /// <summary>the open ones by day (no day last), then the done ones</summary>
+    public const int Max = 40;
+    /// <summary>the open ones by day (no day last), then the done ones; inside a day as the user has put them</summary>
     public static List<Rem> Order(Config c)
     {
-        var l = new List<Rem>(c.Rems); l.Sort((a, b) => a.Done != b.Done ? (a.Done ? 1 : -1) : a.D == b.D ? 0 : a.D == "" ? 1 : b.D == "" ? -1 : string.CompareOrdinal(a.D, b.D)); return l;
+        var l = new List<Rem>(c.Rems); l.Sort((a, b) => a.Done != b.Done ? (a.Done ? 1 : -1) : a.D == b.D ? c.Rems.IndexOf(a) - c.Rems.IndexOf(b) : a.D == "" ? 1 : b.D == "" ? -1 : string.CompareOrdinal(a.D, b.D)); return l;
     }
+    /// <summary>the reminder shown at the place a goes to the place b</summary>
+    public static void Move(Config c, int a, int b) { var o = Order(c); int to = c.Rems.IndexOf(o[b]); c.Rems.Remove(o[a]); c.Rems.Insert(to, o[a]); }
     /// <summary>"Сьогодні", "Завтра", "5 груд." ...; late = the day has gone</summary>
     public static string When(bool en, string d, out bool late)
     {
         late = false; if (d == "" || !DateTime.TryParseExact(d, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime t)) return "";
         int n = (int)(t.Date - DateTime.Now.Date).TotalDays; late = n < 0;
         if (n == 0) return en ? "Today" : "Сьогодні"; if (n == 1) return en ? "Tomorrow" : "Завтра"; if (n == -1) return en ? "Yesterday" : "Вчора";
-        string m = Month(en, t); return en ? m.Substring(0, 3) + " " + t.Day : t.Day + " " + m.Substring(0, Math.Min(4, m.Length)).ToLowerInvariant() + ".";
+        string m = Month(en, t); return en ? m.Substring(0, 3) + " " + t.Day : t.Day + " " + m.Substring(0, m[3] is 'е' or 'и' ? 3 : 4).ToLowerInvariant() + ".";   // січ., лют., бер., but квіт., трав., груд.
     }
     public override void Draw(in Draw d)
     {

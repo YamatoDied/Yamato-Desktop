@@ -36,6 +36,8 @@ sealed partial class Panel
             y += DrawBanner(y, Theme.StatusError, T("Не вдалося прочитати core.json (збереження призупинено)", "Failed to read core.json (saving paused to protect data)"), T("Скинути", "Reset"), () => { C.ResetDefaults(); ApplyPreset(0); ApplyHotkeys(); });
         else if (C.ConfigRecoveredFromBackup)
             y += DrawBanner(y, Theme.StatusWarn, T("Конфігурацію відновлено з резервної копії core.json.bak", "Configuration recovered from backup core.json.bak"), "OK", () => { C.ConfigRecoveredFromBackup = false; app.Save(); });
+        else if (Upd.New is Updates.Release fresh)
+            y += DrawBanner(y, Theme.AccentCyan, T("Доступне оновлення ", "Update available: ") + fresh.Ver, T("Оновити", "Update"), () => ShowUpdate(true), Ico.Load);
 
         thumbWant = false;
         OverviewHero(y, ref made);
@@ -80,11 +82,11 @@ sealed partial class Panel
         return y + 46;
     }
 
-    float DrawBanner(float y, uint col, string msg, string btnText, Action onClick)
+    float DrawBanner(float y, uint col, string msg, string btnText, Action onClick, string ico = null)
     {
         c.Rect(X0, y, WW, 44, Theme.RadiusRow, Col.A(col, .16f));
         c.Line(X0, y, WW, 44, Theme.RadiusRow, 1, Col.A(col, .55f));
-        c.Icon(Ico.Warn, X0 + 14, y + 13, 18, col);
+        c.Icon(ico ?? Ico.Warn, X0 + 14, y + 13, 18, col);
         float rightReserve = btnText != "" ? 120 : 20;
         c.Text(msg, X0 + 42, y + 27, 13, Theme.InkPrimary, 1, 0, WW - 48 - rightReserve);
         if (btnText != "" && onClick != null)
@@ -194,21 +196,30 @@ sealed partial class Panel
         Chip("pfhold", holdLbl, Ico.Lock, X0 + WW - hw - 10, y + 11, pf.AutoHold, () => pf.ToggleAutoHold());
         y += 66;
 
-        foreach (Prof p in C.Profs.ToArray())
+        const float rh = 76; Rows((a, b) => { Prof t = C.Profs[a]; C.Profs.RemoveAt(a); C.Profs.Insert(b, t); });
+        void Row(int i, float at)
         {
-            bool on = p.Id == C.ProfCur, open = sel == p.Id; const float rh = 76; Prof q = p;
-            float h = ui.Button(c, "pf" + p.Id, X0, y, WW - 58, rh, () => { pf.Go(q); View.Dirty = true; });
-            c.Rect(X0, y, WW, rh, Theme.RadiusPanel, on ? Theme.AccentCyanSoft : Col.Mix(Theme.BgElevated, Theme.BgSurfaceHover, h * .6f));
-            c.Line(X0, y, WW, rh, Theme.RadiusPanel, on ? 1.5f : 1, on ? Theme.AccentCyan : Theme.BorderHairline);
-            Pic(p.Scene, X0 + 12, y + 11, 96, 54, Theme.RadiusCard, ref made);
-            c.Dot(X0 + 100, y + 60, 13, Theme.BgVoid); c.Icon(Profiles.IcoOf(p.Ico), X0 + 92, y + 52, 16, on ? Theme.AccentCyan : Theme.InkPrimary);
-            c.Text(p.Name, X0 + 128, y + 33, 15.5f, Theme.InkPrimary, 2, 0, WW - 200);
-            c.Text(pf.Note(p) + (p.Lock ? T(" · зафіксовано", " · locked") : ""), X0 + 128, y + 55, 12.5f, on ? Theme.AccentCyan : Theme.InkSecondary, 1, 0, WW - 200);
-            float e = ui.Button(c, "pe" + p.Id, X0 + WW - 50, y + 20, 36, 36, () => { sel = open ? "" : q.Id; text = q.Name; caret = text.Length; sure = false; });
-            c.Dot(X0 + WW - 32, y + 38, 18, Col.Mix(Theme.BgSurfaceSubtle, Theme.BgSurfaceHover, open ? .7f : e));
-            c.Icon(open ? Ico.Close : Ico.Pen, X0 + WW - 41, y + 29, 18, Theme.InkPrimary);
+            Prof q = C.Profs[i]; bool on = q.Id == C.ProfCur, open = sel == q.Id, up = dragAt == i; float gx = C.Profs.Count > 1 ? 22 : 0;
+            float h = ui.Button(c, "pf" + q.Id, X0 + gx, at, WW - 58 - gx, rh, () => { pf.Go(q); View.Dirty = true; });
+            if (up) c.Shadow(X0, at + 8, WW, rh, Theme.RadiusPanel, 20, 0x60000000);
+            if (up || on) c.Rect(X0, at, WW, rh, Theme.RadiusPanel, Theme.BgElevated);   // the soft accent of the row in use lies on it
+            c.Rect(X0, at, WW, rh, Theme.RadiusPanel, on ? Theme.AccentCyanSoft : Theme.BgElevated); if (!on && (up || h > 0)) c.Rect(X0, at, WW, rh, Theme.RadiusPanel, Col.A(Theme.BgSurfaceHover, up ? .7f : h * .7f));
+            c.Line(X0, at, WW, rh, Theme.RadiusPanel, on || up ? 1.5f : 1, up ? Theme.BorderFocus : on ? Theme.AccentCyan : Theme.BorderHairline);
+            Grip(i, X0 + 2, at, rh);
+            Pic(q.Scene, X0 + gx + 12, at + 11, 96, 54, Theme.RadiusCard, ref made);
+            c.Dot(X0 + gx + 100, at + 60, 13, Theme.BgVoid); c.Icon(Profiles.IcoOf(q.Ico), X0 + gx + 92, at + 52, 16, on ? Theme.AccentCyan : Theme.InkPrimary);
+            c.Text(q.Name, X0 + gx + 128, at + 33, 15.5f, Theme.InkPrimary, 2, 0, WW - 200 - gx);
+            c.Text(pf.Note(q) + (q.Lock ? T(" · зафіксовано", " · locked") : ""), X0 + gx + 128, at + 55, 12.5f, on ? Theme.AccentCyan : Theme.InkSecondary, 1, 0, WW - 200 - gx);
+            float e = ui.Button(c, "pe" + q.Id, X0 + WW - 50, at + 20, 36, 36, () => { sel = open ? "" : q.Id; text = q.Name; caret = text.Length; sure = false; });
+            c.Dot(X0 + WW - 32, at + 38, 18, Col.Mix(Theme.BgSurfaceSubtle, Theme.BgSurfaceHover, open ? .7f : e));
+            c.Icon(open ? Ico.Close : Ico.Pen, X0 + WW - 41, at + 29, 18, Theme.InkPrimary);
+        }
+        for (int n = 0; n < C.Profs.Count; n++)
+        {
+            Prof p = C.Profs[n], q = p;
+            if (Stand(p.Id, y, rh, 0, C.Profs.Count - 1, out float at)) Row(n, at);
             y += rh + 8;
-            if (!open) continue;
+            if (sel != p.Id || dragAt == n) continue;
 
             Field(y, 48, T("Назва столу", "Desktop name")); y += 58;
             Switch("pg" + p.Id, T("Вмикати разом із грою", "Switch on with a game"), T("коли гру закрито, повернеться попередній стіл", "the previous desktop comes back when the game exits"), p.Game, () => { q.Game = !q.Game; S(); }, ref y);
@@ -230,6 +241,7 @@ sealed partial class Panel
             Chip("pd" + p.Id, sure ? T("Точно видалити?", "Really delete?") : T("Видалити", "Delete"), Ico.Trash, x, y, sure, () => { if (!sure) { sure = true; return; } sure = false; sel = ""; pf.Remove(q); S(); });
             y += 50;
         }
+        if (Lifted(out int hand, out float hy)) Row(hand, hy);
 
         HighlightIf("pnew", y, 46);
         float nh = ui.Button(c, "pnew", X0, y, WW, 46, () => { Prof n = pf.Add(); sel = n.Id; text = n.Name; caret = text.Length; View.Dirty = true; });
@@ -296,7 +308,8 @@ sealed partial class Panel
         else if (app.SafeMode)
             y += DrawBanner(y, Theme.StatusWarn, T("Safe Mode активний: хуки вимкнені, розмиття вимкнене, ліміт 30 FPS", "Safe Mode active: hooks off, blur off, 30 FPS cap"), "", null);
 
-        // sections: language, startup, performance, monitors (only with more than one), updates, diagnostics, the danger zone
+        // sections: a new version if there is one, language, startup, performance, monitors (only with more than one), updates, diagnostics, the danger zone
+        bool news = Upd.New != null; if (news) { Head(T("ОНОВЛЕННЯ", "UPDATE"), ref y); UpdateRow(ref y); }
         Head(T("МОВА", "LANGUAGE"), ref y);
         Pick("lang", T("Мова інтерфейсу", "Interface language"), new (string, bool, Action)[] { ("Українська", !C.En, () => { C.En = false; app.Save(); }), ("English", C.En, () => { C.En = true; app.Save(); }) }, ref y);
         Head(T("ЗАПУСК", "STARTUP"), ref y);
@@ -336,42 +349,8 @@ sealed partial class Panel
         HighlightIf("diag", dy0, 54);
         y += 62;
 
-        // Updates: only on this click (no background check), GitHub Releases + SHA-256 of the release's SHA256SUMS.txt (src/System/Update.cs)
-        float uy0 = y; var u = upd; int st = u.Stage; Updates.Release fr = u.Found;
-        bool canFetch = OperatingSystem.IsWindows() && fr?.SetupUrl != null;
-        string ubtn = st switch
-        {
-            1 => T("Перевіряю…", "Checking…"),
-            3 => canFetch ? T("Завантажити ", "Download ") + fr.Tag : T("Сторінка релізу", "Release page"),
-            4 => T("Завантажую…", "Downloading…"),
-            5 => T("Встановити", "Install"),
-            _ => T("Перевірити оновлення", "Check for updates"),
-        };
-        float ubw = MathF.Max(148, c.Measure(ubtn, 13, 2) + 28);
-        c.Rect(X0, y, WW, 54, Theme.RadiusRow, Theme.BgElevated);
-        c.Text(T("Оновлення · версія ", "Updates · version ") + AppInfo.Full, X0 + 16, y + 23, 14, Theme.InkPrimary, 1, 0, WW - ubw - 36);
-        string usub = st switch
-        {
-            1 => T("Запит до GitHub Releases…", "Asking GitHub Releases…"),
-            2 => T("У вас найновіша версія (", "You have the latest version (") + fr?.Tag + ")",
-            3 => T("Доступна нова версія ", "A new version is available: ") + fr?.Tag,
-            4 => T("Завантаження й перевірка SHA-256…", "Downloading and checking SHA-256…"),
-            5 => T("SHA-256 збігається: ", "SHA-256 matches: ") + System.IO.Path.GetFileName(u.Setup),
-            9 => T("Не вдалося: ", "Failed: ") + u.Note,
-            _ => T("Лише за натисканням: один запит до GitHub Releases", "Only on click: one request to GitHub Releases"),
-        };
-        c.Text(usub, X0 + 16, y + 42, 12, st is 3 or 5 ? Theme.AccentCyan : st == 9 ? Theme.StatusWarn : Theme.InkSecondary, 1, 0, WW - ubw - 36);
-        Chip("sysupd", ubtn, null, X0 + WW - ubw - 12, y + 11, false, () =>
-        {
-            void Dirty() { if (View != null) View.Dirty = true; }
-            if (u.Busy) return;
-            if (st == 3 && canFetch) u.Download(System.IO.Path.Combine(System.IO.Path.GetTempPath(), "YamatoDesktop-update"), Dirty);
-            else if (st == 3 && fr != null) app.P.OpenUrl(fr.Page);
-            else if (st == 5 && u.Setup != null) app.P.OpenUrl(u.Setup);   // the installer closes the running Yamato itself (--quit, then taskkill)
-            else u.Check(Dirty);
-        });
-        HighlightIf("upd", uy0, 54);
-        y += 62;
+        if (!news) UpdateRow(ref y);
+        Switch("upauto", T("Повідомляти про нові версії", "Tell me about new versions"), T("питає GitHub після запуску й двічі на день, без даних про тебе", "asks GitHub after the start and twice a day, with no data about you"), C.UpdateCheck, () => { C.UpdateCheck = !C.UpdateCheck; app.Save(); }, ref y);
 
         string bak = C.BackupInfo();
         if (bak != "") c.Text(T("Остання резервна копія: core.json.bak (", "Latest backup: core.json.bak (") + bak + ")", X0 + 4, y + 12, 12.5f, Theme.InkMuted, 1, 0, WW - 8);
@@ -390,6 +369,53 @@ sealed partial class Panel
             resetSure = false; desk.Remember("Налаштування скинуто", "Settings reset"); C.ResetDefaults(); ApplyPreset(0); ApplyHotkeys();
         }, Ico.Reset, danger: resetSure);
         Theme.Button(c, ui, "quit", X0 + rbw + 12, y + 6, qbw, 42, quitT, () => { if (!quitSure) { quitSure = true; return; } app.P.Quit = true; }, Ico.Close, danger: true);
-        c.Text(T("Задачі, нагадування й нотатка лишаються після скидання", "Tasks, reminders and the note stay after a reset"), X0 + 4, y + 72, 12, Theme.InkMuted, 1, 0, WW - 8);        return y + 96;
+        c.Text(T("Задачі, нагадування й нотатка лишаються після скидання", "Tasks, reminders and the note stay after a reset"), X0 + 4, y + 72, 12, Theme.InkMuted, 1, 0, WW - 8);
+        return y + 96;
+    }
+
+    /// <summary>the page of the system at the row of the updates; start: the download begins at once (the user has pressed "Update")</summary>
+    internal void ShowUpdate(bool start) { Show("sys"); highlightKey = "upd"; highlightUntil = app.Now + 3.5; scrolledToHit = false; if (start && Upd.Stage == 3) UpdateStep(); }
+    static bool CanFetch(Updates.Release r) => OperatingSystem.IsWindows() && r?.SetupUrl != null;
+    /// <summary>what the button of the row does now: asks, downloads or installs</summary>
+    void UpdateStep()
+    {
+        void Dirty() { if (View != null) View.Dirty = true; }
+        var u = Upd; int st = u.Stage; Updates.Release r = u.Found; if (u.Busy) return;
+        if (st == 3 && CanFetch(r)) u.Download(System.IO.Path.Combine(System.IO.Path.GetTempPath(), "YamatoDesktop-update"), Dirty);
+        else if (st == 3 && r != null) app.P.OpenUrl(r.Page);
+        else if (st == 5 && u.Setup != null) app.P.OpenUrl(u.Setup);   // the installer closes the running Yamato itself (--quit, then taskkill)
+        else u.Check(Dirty);
+    }
+    /// <summary>GitHub Releases + SHA-256 of the release's SHA256SUMS.txt (src/System/Update.cs)</summary>
+    void UpdateRow(ref float y)
+    {
+        float uy0 = y; var u = Upd; int st = u.Stage; Updates.Release fr = u.Found; bool canFetch = CanFetch(fr), news = u.New != null;
+        string ubtn = st switch
+        {
+            1 => T("Перевіряю…", "Checking…"),
+            3 => canFetch ? T("Завантажити ", "Download ") + fr.Tag : T("Сторінка релізу", "Release page"),
+            4 => T("Завантажую…", "Downloading…"),
+            5 => T("Встановити", "Install"),
+            _ => T("Перевірити оновлення", "Check for updates"),
+        };
+        float ubw = MathF.Max(148, news ? Theme.ButtonWidth(c, ubtn, Ico.Load) : c.Measure(ubtn, 13, 2) + 28), end = X0 + WW - ubw - 12, h = news ? 64 : 54;
+        c.Rect(X0, y, WW, h, Theme.RadiusRow, news ? Theme.AccentCyanSoft : Theme.BgElevated); if (news) c.Line(X0, y, WW, h, Theme.RadiusRow, 1, Theme.AccentCyan);
+        if (news) { string what = T("Що нового", "What is new"); float nw = Theme.ButtonWidth(c, what); end -= nw + 8; Theme.Button(c, ui, "sysnews", end, y + 13, nw, 38, what, () => app.P.OpenUrl(fr.Page)); }
+        c.Text(news ? T("Доступне оновлення ", "Update available: ") + fr.Ver : T("Оновлення · версія ", "Updates · version ") + AppInfo.Full, X0 + 16, y + (news ? 28 : 23), 14, Theme.InkPrimary, news ? 2 : 1, 0, end - X0 - 28);
+        string usub = st switch
+        {
+            1 => T("Запит до GitHub Releases…", "Asking GitHub Releases…"),
+            2 => T("У вас найновіша версія (", "You have the latest version (") + fr?.Tag + ")",
+            3 => T("Зараз стоїть ", "You have ") + AppInfo.Full + T(". Налаштування лишаться", ". Your settings stay"),
+            4 => T("Завантаження й перевірка SHA-256…", "Downloading and checking SHA-256…"),
+            5 => T("SHA-256 збігається: ", "SHA-256 matches: ") + System.IO.Path.GetFileName(u.Setup),
+            9 => T("Не вдалося: ", "Failed: ") + u.Note,
+            _ => T("Один запит до GitHub Releases", "One request to GitHub Releases"),
+        };
+        c.Text(usub, X0 + 16, y + (news ? 47 : 42), 12, st == 5 || news && st == 4 ? Theme.AccentCyan : st == 9 ? Theme.StatusWarn : Theme.InkSecondary, 1, 0, end - X0 - 28);
+        if (news) Theme.Button(c, ui, "sysupd", X0 + WW - ubw - 12, y + 13, ubw, 38, ubtn, UpdateStep, u.Busy ? null : Ico.Load, primary: true, enabled: !u.Busy);
+        else Chip("sysupd", ubtn, null, X0 + WW - ubw - 12, y + 11, false, UpdateStep);
+        HighlightIf("upd", uy0, h);
+        y += h + 8;
     }
 }

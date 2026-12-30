@@ -369,7 +369,7 @@ sealed partial class Desk
         }
         if (App.Saver.Poll()) App.Changed();
         if (C.HoverMode == 2 && App.P.CtrlHeld != ctrl) App.Changed();   // Ctrl pressed while the mouse stands still on a widget
-        Panel.Tick(); Panel.FitWindow(); Shell.Tick(); Prof.Tick(); RotateScene(); keys.Clear();
+        WatchNews(); Panel.Tick(); Panel.FitWindow(); Shell.Tick(); Prof.Tick(); RotateScene(); keys.Clear();
         if (!C.TipDrag && C.Onboarded && App.Now > 5 && C.Places.Count > 0 && Panel.View == null && !C.CleanDesktop && App.Views.Count > 0) { C.TipDrag = true; App.Save(); ShowTip(C.T("Тягни віджет мишкою. Розмір і налаштування: правий клік", "Drag a widget to move it. Size and settings: right click") + (C.EditHotkey == "" || !OperatingSystem.IsWindows() ? "" : C.T(" або ", " or ") + C.EditHotkey), 10); }
         bool pcBig = false;
         if (!C.CleanDesktop || editMode) foreach (Place p in C.Places) { if (p.Stk != null) keys.UnionWith(p.Stk); else keys.Add(p.Key); if (p.Shown == "pc" && (p.W >= 3 || p.H >= 2 && C.PcDetail == 2)) pcBig = true; }
@@ -431,6 +431,7 @@ sealed partial class Desk
             case "edit": SetEditMode(!editMode); break;
             case "clean": SetCleanDesktop(!C.CleanDesktop); break;
             case "ctrl": case "dock": Panel.Show("ctrl"); break;
+            case "news": NewsSeen(false); Panel.ShowUpdate(false); break;
             case "full": Shell.Full(); break;
             case "quit": App.P.Quit = true; break;
             case "next": NextScene(); break;

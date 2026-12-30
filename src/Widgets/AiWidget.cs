@@ -29,6 +29,14 @@ sealed class Ai
         if (l.RemoveAll(a => a.Id == id && a.Hours == hours) > 0) return; int at = l.FindIndex(a => a.Id == id && a.Hours > hours); if (at < 0) at = l.FindLastIndex(a => a.Id == id) + 1; if (at == 0 && !l.Exists(a => a.Id == id)) at = l.Count;
         l.Insert(at, new Ai { Id = id, Hours = hours });
     }
+    /// <summary>the AIs of the list in their order, each once</summary>
+    public static List<string> Names(List<Ai> l) { var o = new List<string>(); foreach (Ai a in l) if (!o.Contains(a.Id)) o.Add(a.Id); return o; }
+    /// <summary>the AI number a goes to the place b with all its limits</summary>
+    public static void Move(List<Ai> l, int a, int b)
+    {
+        var names = Names(l); string t = names[a]; names.RemoveAt(a); names.Insert(b, t);
+        var was = l.ToArray(); l.Clear(); foreach (string id in names) foreach (Ai x in was) if (x.Id == id) l.Add(x);
+    }
     public static Kind Find(string id) => Array.Find(Known, k => k.Id == id);
     public Kind Of => Find(Id);
     static long Now => DateTimeOffset.UtcNow.ToUnixTimeSeconds();

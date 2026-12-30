@@ -16,7 +16,7 @@ sealed partial class Panel
     readonly List<string> wallFiles = new();
     volatile List<GeoCity> wxCities = new(); volatile bool wxSearching; string wxErr = ""; int wxReq;
     string searchText = ""; int searchCaret, searchSel; bool searchFocus;
-    string highlightKey = "", diagSaved = ""; double highlightUntil; bool scrolledToHit; readonly Updates.Job upd = new();
+    string highlightKey = "", diagSaved = ""; double highlightUntil; bool scrolledToHit; internal readonly Updates.Job Upd = new();
     public string Page => page;
     string T(string uk, string en) => C.En ? en : uk;
 
@@ -58,7 +58,7 @@ sealed partial class Panel
     }
     public void Close()
     {
-        EndNum(false); DiscardDraft(); mini = false; miniNext = 0;
+        EndNum(false); DragEnd(true); EndEdit(true); DiscardDraft(); mini = false; miniNext = 0;
         if (View == null) return; desk.Prof.Watch = false; app.P.Current(View); foreach (Target t in thumbs.Values) t.Free(); thumbs.Clear(); preview.Free(); FreeOwnThumbs(); View.Free(); app.P.Close(View); View = null; app.P.Current(app.Views[0]);
         var used = new HashSet<string>(); foreach (View v in app.Views) used.Add(app.SceneOf(v)); Scenes.Keep(used); app.Changed();
     }
@@ -72,6 +72,7 @@ sealed partial class Panel
     string widSel = "";   // "wid:key": the page of the widgets opens with this widget picked (two clicks on it on the desktop)
     void Go(string p)
     {
+        DragEnd(true); EndEdit(true); goneBack = null; calFor = ""; slots.Clear(); glide.Clear(); showKey = null; showRow = -1; fieldMany = false; half = '\0';
         if (page == "onboard" && p != page) DiscardDraft();
         clearSure = false; clearResult = ""; focusId = ""; numId = ""; miniNext = 0;
         widgetTarget = null; presetId = ""; presetScroll = 0; clockNotice = "";
@@ -118,6 +119,7 @@ sealed partial class Panel
             "look" or "viz" => desk.BeginAdjustment("Вигляд", "Appearance"),
             "power" => desk.BeginAdjustment("Продуктивність", "Performance"),
             "rules" => desk.BeginAdjustment("Автоматизація", "Automation"),
+            "prof" when id.StartsWith("grip") => desk.BeginAdjustment("Порядок столів", "Order of the desktops"),
             _ => null
         };
     }
@@ -125,23 +127,29 @@ sealed partial class Panel
     {
         switch (e)
         {
-            case Ev.Move: if (u.Move(x, y)) { app.P.Cursor(u.Hot is "" or "text" or "psearch" ? 0 : 1); View.Dirty = true; app.Animate(); } return;
+            case Ev.Move:
+                if (dragAt >= 0) { dragMouse = y; app.P.Cursor(2); View.Dirty = true; app.Animate(); return; }
+                if (u.Move(x, y)) { app.P.Cursor(u.Hot is "" or "text" or "psearch" or "lbar" ? 0 : u.Hot.StartsWith("grip") ? 2 : 1); View.Dirty = true; app.Animate(); } return;
             case Ev.Down:
                 focusId = "";
                 int z = u.At(x, y);
-                string zid = z >= 0 ? u.Zones[z].Id : "";
+                string zid = z >= 0 ? u.Zones[z].Id : ""; downX = x;
                 if (zid != numId + "#") EndNum(true);
                 if (zid == "psearch") { searchFocus = true; searchCaret = searchText.Length; }
                 else if (zid != "psclr") searchFocus = false;
                 endAdjustment = x >= 216 && y >= 66 ? BeginAdjustment(zid) : null;
+                if (zid == "text") caret = CaretAt(x, y);
+                if (zid.StartsWith("grip") && int.TryParse(zid.AsSpan(4), out int row)) DragStart(row, y);
                 u.Press(x, y); break;
             case Ev.Up:
+                DragEnd(true);
                 u.Release(x, y);
                 endAdjustment?.Invoke(); endAdjustment = null;
                 break;
-            case Ev.Wheel: if (mini) break; scrollTo = Math.Clamp(scrollTo - n * 90, 0, maxScroll); break;
+            case Ev.Wheel: if (mini) break; if (page == "note" && fieldMany && searchText == "") { fieldTop = Math.Clamp(fieldTop - n * 3, 0, Math.Max(0, lines.Count - fieldRows)); break; } scrollTo = Math.Clamp(scrollTo - n * 90, 0, maxScroll); break;
             case Ev.Leave: u.Leave(); break;
             case Ev.Key:
+                if (dragAt >= 0) { if (n == 6) DragEnd(false); break; }
                 if (mini) { if (n == 6) Shrink(false); else if (n is 11 or 12) FocusNext(u, n == 11 ? 1 : -1); break; }
                 if (numId != "")
                 {
@@ -155,6 +163,7 @@ sealed partial class Panel
                 {
                     if (searchText != "" || searchFocus) { searchText = ""; searchCaret = 0; searchSel = 0; searchFocus = false; break; }
                     if (page == "onboard") { SkipOnboarding(); return; }
+                    if (calFor != "") { calFor = ""; break; } if (editing != null) { EndEdit(false); break; }
                     if (page == "presets" && presetId != "") { BackToPresets(); break; }
                     Close(); return;
                 }
@@ -181,10 +190,11 @@ sealed partial class Panel
                     break;
                 }
                 if (page == "presets" && presetId != "" && n is 1 or 2) { BrowsePresets(n == 1 ? -1 : 1); break; }
-                if (n == 1) caret = Math.Max(0, caret - 1); if (n == 2) caret = Math.Min(text.Length, caret + 1); if (n == 3) caret = 0; if (n == 4) caret = text.Length;
-                if (n == 5 && caret < text.Length) { text = text.Remove(caret, 1); Typed(); } break;
+                if (n is 1 or 2) caret = Hop(text, caret, n == 1 ? -1 : 1); if (n is 3 or 4) CaretEdge(n == 4); if (n is 7 or 8) CaretLine(n == 7 ? -1 : 1); caret = Math.Clamp(caret, 0, text.Length);
+                if (n == 5 && caret < text.Length) { text = text.Remove(caret, Hop(text, caret, 1) - caret); Typed(); } break;
             case Ev.Char:
                 if (n == 9 || mini && focusId == "") break;
+                if (n == 26 && goneBack != null) { BringBack(); break; }   // Ctrl+Z
                 if (numId != "")
                 {
                     string add = n == 22 ? new string(Array.FindAll((app.P.Clipboard() ?? "").ToCharArray(), char.IsAsciiDigit)) : n is >= '0' and <= '9' ? ((char)n).ToString() : "";
@@ -207,24 +217,27 @@ sealed partial class Panel
                     if (n == 8) { if (searchCaret > 0) { searchCaret--; searchText = searchText.Remove(searchCaret, 1); searchSel = 0; } }
                     else if (n == 13) { var hits = SearchSettings(searchText); if (hits.Count > 0) ActivateSearchHit(hits[Math.Clamp(searchSel, 0, hits.Count - 1)]); }
                     else if (n == 22) PutSearch((app.P.Clipboard() ?? "").Replace("\r", "").Replace('\n', ' ').Replace('\t', ' '));
-                    else if (n >= 32) PutSearch(((char)n).ToString());
+                    else if (n >= 32 && n != 127) PutSearch(((char)n).ToString());
                     break;
                 }
                 if (page != "tasks" && page != "note" && page != "ctrl" && page != "rem" && !(page == "prof" && sel != "") && !(page == "wid" && widSel == "wx") && !(page == "onboard" && onbStep == 2)) break;
-                if (n == 8) { if (caret > 0) { int k = caret > 1 && char.IsLowSurrogate(text[caret - 1]) ? 2 : 1; caret -= k; text = text.Remove(caret, k); Typed(); } }
-                else if (n == 13) { if (page == "tasks") AddTask(); else if (page == "rem") AddRem(); else if (page == "prof") sel = ""; else if (page == "wid" && widSel == "wx" || page == "onboard" && onbStep == 2) SearchCity(); else Put("\n"); }
+                if (n is 8 or 127 && caret > 0)
+                {
+                    int to = Hop(text, caret, -1); if (n == 127) { while (to > 0 && text[to] == ' ') to--; while (to > 0 && text[to - 1] is not (' ' or '\n')) to--; }   // Ctrl+Backspace: the whole word
+                    text = text.Remove(to, caret - to); caret = to; Typed();
+                }
+                else if (n is 8 or 127) break;
+                else if (n == 13) { if (editing != null) EndEdit(true); else if (page == "tasks") AddTask(); else if (page == "rem") AddRem(); else if (page == "prof") sel = ""; else if (page == "wid" && widSel == "wx" || page == "onboard" && onbStep == 2) SearchCity(); else Put("\n"); }
                 else if (n == 22) Put((app.P.Clipboard() ?? "").Replace("\r", "").Replace('\t', ' '));
+                else if (char.IsHighSurrogate((char)n)) half = (char)n;   // an emoji comes in two halves: one alone cannot be saved
+                else if (char.IsLowSurrogate((char)n)) { if (half != '\0') Put(half.ToString() + (char)n); half = '\0'; }
                 else if (n >= 32) Put(((char)n).ToString());
                 break;
         }
         blink = app.Now; app.Animate(); if (View != null) View.Dirty = true;
     }
+    char half;
     void PutSearch(string s) { if (searchText.Length + s.Length > 80) return; searchText = searchText.Insert(searchCaret, s); searchCaret += s.Length; searchSel = 0; }
-    void Put(string s) { if (page != "note") s = s.Replace('\n', ' '); if (text.Length + s.Length > 4000) return; text = text.Insert(caret, s); caret += s.Length; Typed(); }
-    void Typed() { if (page == "note") { C.Note = text; app.Save(); } if (page == "prof" && desk.Prof.Find(sel) is Prof p && text.Trim() != "") { p.Name = text.Trim(); app.Save(); } }
-    string remDay = "";
-    void AddRem() { if (text.Trim() == "" || C.Rems.Count >= 40) return; C.Rems.Insert(0, new Rem { T = text.Trim(), D = remDay }); text = ""; caret = 0; app.Save(); }
-    void AddTask() { if (text.Trim() == "") return; C.Tasks.Insert(0, text.Trim()); C.Done.Insert(0, false); text = ""; caret = 0; app.Save(); }
 
     uint A, B;
     public void Draw(Canvas cv, Ui u)
@@ -275,7 +288,7 @@ sealed partial class Panel
             c.Rect(14, y, 188, 36, Theme.RadiusCard, on ? Theme.AccentCyanSoft : Col.A(Theme.BgSurfaceHover, h));
             if (on) c.Rect(14, y + 8, 3, 20, 1.5f, Theme.AccentCyan);
             c.Icon(m.ico, 26, y + 9, 18, on ? Theme.AccentCyan : Col.Mix(Theme.InkMuted, Theme.InkSecondary, h));
-            c.Text(m.n, 54, y + 23, 13.5f, on ? Theme.InkPrimary : Col.Mix(Theme.InkSecondary, Theme.InkPrimary, h), on ? 2 : 1, 0, 140); y += 37;
+            c.Text(m.n, 54, y + 23, 13.5f, on ? Theme.InkPrimary : Col.Mix(Theme.InkSecondary, Theme.InkPrimary, h), on ? 2 : 1, 0, 140); if (id == "sys" && Upd.New != null) c.Dot(188, y + 18, 4.5f, Theme.AccentCyan); y += 37;   // the dot: a new version waits there
         }
         c.Rect(14, PH - 85, 188, 66, 12, Theme.BgElevated);
         c.Line(14, PH - 85, 188, 66, 12, 1, Theme.BorderHairline);
@@ -309,11 +322,12 @@ sealed partial class Panel
             _ => NotePage()
         };
         maxScroll = MathF.Max(0, end + scroll - PH + 24 + footer); if (scrollTo > maxScroll) scrollTo = maxScroll;
-        c.NoClip(); c.Dx = 0;
+        if (goneBack != null) maxScroll += 60;
+        c.NoClip(); c.Dx = 0; GoneBar(footer);
         if (footer > 0) desk.ChangeBar(c, ui, 216 + (PW - 216) / 2f, PH - 12, PW - 216 - 48, true);
 
         // Top Content Header (title + inline search + Close); what is rarely needed waits under "More" in its own section
-        string title = searchText.Trim() != "" ? T("Пошук", "Search") : page switch { "clock" => T("Годинник", "Clock"), "viz" => T("Звук і спектр", "Sound & visuals"), "widlook" => T("Віджети", "Widgets"), _ => Array.Find(menu, m => m.id == page).n ?? "Yamato" };
+        string title = searchText.Trim() != "" ? T("Пошук", "Search") : page switch { "clock" => T("Годинник", "Clock"), "viz" => T("Звук і спектр", "Sound & visuals"), "widlook" => T("Віджети", "Widgets"), "tasks" or "rem" or "note" => T("Мої записи", "My notes"), _ => Array.Find(menu, m => m.id == page).n ?? "Yamato" };
         c.Text(title, 244, 44, Theme.TypeTitleLg.Size, Theme.InkPrimary, Theme.TypeTitleLg.Weight, 0, 228);
         DrawSearchBox(PW - 444, 16, 222, 34);
         Theme.Button(c, ui, "peek", PW - 214, 16, 154, 34, T("Перегляд столу", "View desktop"), () => Shrink(true), Ico.Eye);   // look at the desktop before the settings are closed
@@ -410,14 +424,16 @@ sealed partial class Panel
         new("power", "fps", "Кадрів на секунду (FPS)", "Frames per second (FPS)", "Система · продуктивність", "System · performance", "fps 30 60 120 240 кадри частота", false, "Fps"),
         new("sys", "sync", "Кілька моніторів: спільна чи окрема сцена", "Several monitors: one scene or each its own", "Система · монітори", "System · monitors", "monitor multi sync монітор кілька екранів", false, "Sync"),
         new("sys", "upd", "Перевірити оновлення (GitHub Releases, SHA-256)", "Check for updates (GitHub Releases, SHA-256)", "Система · оновлення", "System · updates", "update updates version release github оновлення версія реліз", false),
+        new("sys", "upauto", "Повідомляти про нові версії", "Tell me about new versions", "Система · оновлення", "System · updates", "update notice automatic new version check оновлення нова версія сповіщення плашка автоматично перевірка", false, "UpdateCheck"),
         new("sys", "diag", "Зберегти діагностику (без приватних даних)", "Export privacy-safe diagnostics", "Система · діагностика", "System · diagnostics", "diag crash log report backup діагностика звіт збій резервна копія", false),
         new("sys", "rst", "Скинути налаштування", "Reset to defaults", "Система · небезпечна зона", "System · danger zone", "reset defaults скинути заводські", false),
-        new("tasks", "tasks", "Список задач", "Tasks checklist", "Мої записи", "My notes", "tasks todo задачі справи", false),
+        new("tasks", "tasks", "Список задач", "Tasks checklist", "Мої записи", "My notes", "tasks todo add edit задачі справи додати редагувати", false),
+        new("tasks", "tplace", "Задачі: куди йдуть нові й зроблені", "Tasks: where new and completed ones go", "Мої записи · задачі", "My notes · tasks", "tasks order sort top end completed done hide задачі порядок сортування зроблені ховати згори знизу", true, "TaskLast,TaskDone"),
         new("rem", "rem", "Нагадування", "Reminders", "Мої записи", "My notes", "reminders нагадування календар", false),
         new("note", "note", "Нотатка робочого столу", "Desktop note", "Мої записи", "My notes", "note нотатка текст", false, "Note"),
     };
     /// <summary>Config fields that are state, not settings (the L1 registry test skips them)</summary>
-    internal static readonly string[] NotSettings = { "Onboarded", "ConfigRecoveredFromBackup", "ReadFailedWithoutBackup", "TipDrag", "ProfCur", "ProfBack", "WLat", "WLon" };
+    internal static readonly string[] NotSettings = { "Onboarded", "ConfigRecoveredFromBackup", "ReadFailedWithoutBackup", "TipDrag", "ProfCur", "ProfBack", "WLat", "WLon", "UpdateSeen", "UpdateTold" };
     internal static readonly string[] Pages = { "home", "presets", "wall", "power", "saver", "rules", "wid", "widlook", "look", "clock", "viz", "prof", "ctrl", "sys", "tasks", "rem", "note" };
 
     public List<SearchHit> SearchSettings(string raw)
@@ -569,17 +585,5 @@ sealed partial class Panel
     {
         if (scene != "own" && thumbs.TryGetValue(Scenes.Find(scene).Key, out Target t)) { c.Image(t.Tex, x, y, w, h, r, 0, 1, 1, 0); return; }
         c.Grad(x, y, w, h, r, Col.A(A, .5f), Col.A(B, .5f), 45); if (scene != "own" && !made) { made = true; Thumb(Scenes.Find(scene)); } if (scene != "own") thumbWant = true;
-    }
-    void Field(float y, float h, string hint) => FieldAt(X0, y, WW, h, hint);
-    void FieldAt(float fx, float y, float fw, float h, string hint)
-    {
-        ui.Button(c, "text", fx, y, fw, h, null); c.Rect(fx, y, fw, h, Theme.RadiusRow, Theme.BgElevated); c.Line(fx, y, fw, h, Theme.RadiusRow, 1.5f, Theme.BorderFocus); if (text == "") c.Text(hint, fx + 18, y + 30, 15, Theme.InkMuted, 1, 0, fw - 36);
-        float ly = y + 30; int at = 0; bool editing = !searchFocus && focusId is "" or "text"; bool cur = editing && (app.Now - blink) % 1.1 < .6; if (editing) app.Animate(.6);
-        foreach (string l in Lines(text, fw - 36)) { if (ly < y + h - 6) { c.Text(l, fx + 18, ly, 15, Theme.InkPrimary, 1); if (cur && caret >= at && caret <= at + l.Length && (caret < at + l.Length + 1)) { c.Rect(fx + 18 + c.Measure(l.Substring(0, caret - at), 15), ly - 14, 1.6f, 18, .8f, Theme.AccentCyan); cur = false; } } at += l.Length + (at + l.Length < text.Length && text[at + l.Length] is '\n' or ' ' ? 1 : 0); ly += 22; }
-    }
-    List<string> Lines(string t, float w)   // like Note.Wrap, but every letter keeps its number: the text cursor needs it
-    {
-        var o = new List<string>(); int s = 0, sp = -1; for (int i = 0; i < t.Length; i++) { if (t[i] == '\n') { o.Add(t.Substring(s, i - s)); s = i + 1; sp = -1; } else { if (t[i] == ' ') sp = i; if (sp > s && c.Measure(t.Substring(s, i - s + 1), 15) > w) { o.Add(t.Substring(s, sp - s)); s = sp + 1; sp = -1; } } }
-        o.Add(t.Substring(Math.Min(s, t.Length))); return o;
     }
 }

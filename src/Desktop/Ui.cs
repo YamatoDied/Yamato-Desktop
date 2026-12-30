@@ -73,6 +73,7 @@ static class Ico
     public const string Back ="M9 5h11a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-6-7zM11.4 8.6 10 10l2 2-2 2 1.4 1.4 2-2 2 2 1.4-1.4-2-2 2-2-1.4-1.4-2 2z";
     public const string Battery ="M3 7h15a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1zM4 9v6h13V9zM20 10h1.5v4H20z", Chart = "M4 20v-8h3.5v8zM10.25 20V4h3.5v16zM16.5 20v-5.5H20V20z", Dock = "M3 15h18v5H3zM5 9h3.5v4.5H5zM10.25 9h3.5v4.5h-3.5zM15.5 9H19v4.5h-3.5z";
     public const string Lock = "M6 10H18V21H6ZM8 10V7C8 4.8 9.8 3 12 3C14.2 3 16 4.8 16 7V10H14V7C14 5.9 13.1 5 12 5C10.9 5 10 5.9 10 7V10Z", Warn = "M12 3L2 20H22ZM11 9.5H13V14.5H11ZM11 16H13V18H11Z";
+    public const string Grip = "M8 4.500h3v3H8zM13 4.500h3v3h-3zM8 10.500h3v3H8zM13 10.500h3v3h-3zM8 16.500h3v3H8zM13 16.500h3v3h-3z", Star = "M12 2.600 14.900 8.600 21.500 9.500 16.700 14.100 17.900 20.700 12 17.500 6.100 20.700 7.300 14.100 2.500 9.500 9.100 8.600z", Load = "M11 3h2v8.800l3.300-3.300 1.400 1.400L12 15.600 6.300 9.900l1.400-1.400 3.300 3.300zM4 18h16v2.500H4z", Left = "M15 6 9 12l6 6 1.600-1.600L12.200 12l4.400-4.400z", Right = "M9 6l6 6-6 6-1.600-1.600L11.800 12 7.400 7.600z";   // a row that can be dragged, an important task, a new version to download, the months of a calendar
     /// <summary>the icon of a device by its name</summary>
     public static string Of(string n)
     {
