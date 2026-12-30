@@ -1,6 +1,8 @@
-# Yamato Desktop 2.6
+# Yamato Desktop 2.7
 
-**New in 2.6.** 47 dark wallpapers with an eye made of lines of code: 22 from Naruto and Boruto, 16 from other anime (Denji, Makima, Gojo, Kaneki, Lelouch and more) and 9 others. Each one follows the cursor, blinks, looks around, and its pupil shrinks when you click on it. Hold the button and the iris spins. Glass widgets like on an iPhone, and a Code style that makes them look like a terminal. A right click on a widget now holds its settings. 34 presets, 8 redrawn wallpapers and two more clock faces. [What is new](docs/RELEASE-2.6.md).
+**New in 2.7.** Tasks and reminders can be edited, dragged, starred and brought back after a deletion. When a new version is out, a plate on the desktop and the settings tell you. [What is new](docs/RELEASE-2.7.md).
+
+**Since 2.6.** 47 dark wallpapers with an eye made of lines of code: 22 from Naruto and Boruto, 16 from other anime (Denji, Makima, Gojo, Kaneki, Lelouch and more) and 9 others. Each one follows the cursor, blinks, looks around, and its pupil shrinks when you click on it. Hold the button and the iris spins. Glass widgets like on an iPhone, and a Code style that makes them look like a terminal. A right click on a widget now holds its settings. 34 presets, 8 redrawn wallpapers and two more clock faces. [What is new](docs/RELEASE-2.6.md).
 
 **History and ranking.** System settings expose separate switches for file search, activity and app ranking, plus history removal. Ranking is off by default. If enabled, path hashes, counts and last launch times are retained for 30 days. The activity widget tracks app names for a day. The file index stays in memory.
 
@@ -8,12 +10,12 @@
 
 **A native interactive desktop for Windows 10 / 11: GPU wallpapers, glassy widgets and a keyboard-first Command Center under your desktop icons — one native program, not a web page.**
 
-[![Version](https://img.shields.io/badge/version-2.6.0-22D3EE.svg?style=for-the-badge)](docs/RELEASE-2.6.md)
-[![Platform](https://img.shields.io/badge/Windows-10%20%7C%2011%20x64-0078D6.svg?style=for-the-badge&logo=windows)](docs/RELEASE-2.6.md)
+[![Version](https://img.shields.io/badge/version-2.7.0-22D3EE.svg?style=for-the-badge)](docs/RELEASE-2.7.md)
+[![Platform](https://img.shields.io/badge/Windows-10%20%7C%2011%20x64-0078D6.svg?style=for-the-badge&logo=windows)](docs/RELEASE-2.7.md)
 [![Runtime](https://img.shields.io/badge/.NET%2010-OpenGL%203.3%20%2B%20DXGI-8B5CF6.svg?style=for-the-badge)](YamatoCore.csproj)
 [![License](https://img.shields.io/badge/license-GPL--3.0-2ea44f.svg?style=for-the-badge)](LICENSE)
 
-[**Release Notes (2.6)**](docs/RELEASE-2.6.md) • [Folder Layout](#folder-layout) • [Features](#features) • [Performance](#performance) • [Build & Install](#build-from-source) • [Українською](README.uk.md)
+[**Release Notes (2.7)**](docs/RELEASE-2.7.md) • [Folder Layout](#folder-layout) • [Features](#features) • [Performance](#performance) • [Build & Install](#build-from-source) • [Українською](README.uk.md)
 
 </div>
 
@@ -32,7 +34,7 @@
 
 ---
 
-## What Yamato Desktop 2.6 Is
+## What Yamato Desktop 2.7 Is
 
 Yamato Desktop renders live GPU wallpapers and interactive desktop widgets **behind your Windows desktop icons** (`Progman` / `WorkerW` via `OpenGL 3.3` + `DXGI` / DirectComposition), alongside an independent **Command Center** (`Quick Panel` and `Command Palette`).
 
@@ -61,7 +63,7 @@ YamatoDesktop/
 ├── installer/            Windows Inno Setup 6 script, icons & Linux build/install scripts
 ├── docs/                 Status, benchmarks, test plan, release notes & docs/specs/
 ├── YamatoCore.exe        Ready-to-run native binary (built by Build.bat)
-├── YamatoDesktop-2.6-Setup.exe  Windows installer (built by Build.bat)
+├── YamatoDesktop-2.7-Setup.exe  Windows installer (built by Build.bat)
 ├── YamatoCore.csproj     Single native .NET 10 project
 └── Build.bat             Canonical build, test & installer script
 ```
@@ -110,7 +112,7 @@ Yamato leaves standard Windows behaviour intact:
 - **Zero hotkey hooks in fullscreen apps/games** (`FullInFront()` bypass + automatic 30 FPS cap on background monitors).
 - **Diagnostics without PII**: Crash and system reports redact user/machine paths and exclude notes, tasks, reminders, weather city, media paths, and pinned apps.
 
-The "Search Google" row hands your text to the browser only when you choose it. Manual update checks and downloads contact GitHub Releases. Other network requests occur when you use Weather city search/forecast (`geocoding-api.open-meteo.com`, `api.open-meteo.com`) choose a YouTube video (`youtube.com`, `youtube-nocookie.com` and the Google addresses they use; cookies stay in `%LOCALAPPDATA%\YamatoDesktop\web`), open an AI chat (the site of that service and its sign-in pages, cookies in the same folder), or explicitly opt into IP location (`ipwho.is`, falling back to `ipapi.co`). The `--sys` diagnostic never locates by IP and touches the network only with `--net` (a forecast for a fixed city).
+The "Search Google" row hands your text to the browser only when you choose it. After the start and twice a day the program asks GitHub Releases whether there is a new version; the request carries only the name and the version of Yamato. *Settings → System → Tell me about new versions* turns it off. Nothing is downloaded before you click. Other network requests occur when you use Weather city search/forecast (`geocoding-api.open-meteo.com`, `api.open-meteo.com`) choose a YouTube video (`youtube.com`, `youtube-nocookie.com` and the Google addresses they use; cookies stay in `%LOCALAPPDATA%\YamatoDesktop\web`), open an AI chat (the site of that service and its sign-in pages, cookies in the same folder), or explicitly opt into IP location (`ipwho.is`, falling back to `ipapi.co`). The `--sys` diagnostic never locates by IP and touches the network only with `--net` (a forecast for a fixed city).
 
 ---
 
@@ -136,7 +138,7 @@ When windows cover a monitor or Windows enters Sleep / Lock, Yamato suspends ren
 **Prerequisites (Windows x64):** [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) (plus optional [Inno Setup 6](https://jrsoftware.org/isinfo.php) to compile the installer).
 
 ```cmd
-:: Build YamatoCore.exe + YamatoDesktop-2.6-Setup.exe right in root + run all L1/L2 tests:
+:: Build YamatoCore.exe + YamatoDesktop-2.7-Setup.exe right in root + run all L1/L2 tests:
 Build.bat
 
 :: Build YamatoCore.exe only (skip installer / tests):
@@ -145,7 +147,7 @@ Build.bat --skip-tests --no-setup
 
 Build outputs are written directly to the root folder (`YamatoDesktop\`):
 - `YamatoCore.exe` (self-contained single-file Windows x64 executable)
-- `YamatoDesktop-2.6-Setup.exe` (when Inno Setup 6 is installed)
+- `YamatoDesktop-2.7-Setup.exe` (when Inno Setup 6 is installed)
 - `docs\SHA256SUMS.txt` (SHA-256 checksums in `sha256sum -c` format)
 
 The version lives in one place, `<Version>` in [YamatoCore.csproj](YamatoCore.csproj) (plus `assemblyIdentity` in `app.manifest`); the installer and `build-linux.sh` read it from there.
@@ -168,7 +170,7 @@ See [docs/LINUX_COMPATIBILITY_2.0.md](docs/LINUX_COMPATIBILITY_2.0.md) for the c
 
 ## Project Documentation
 
-- [docs/RELEASE-2.6.md](docs/RELEASE-2.6.md) — Release notes for 2.6
+- [docs/RELEASE-2.7.md](docs/RELEASE-2.7.md) — Release notes for 2.7
 - [docs/RELEASE-2.4.md](docs/RELEASE-2.4.md) — Release notes for 2.4
 - [docs/RELEASE-2.1.md](docs/RELEASE-2.1.md) — Release notes for 2.1
 - [docs/RELEASE-2.0.md](docs/RELEASE-2.0.md) — Release notes for 2.0 RC1, verified L0–L5 checks
