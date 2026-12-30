@@ -1076,6 +1076,7 @@ static unsafe partial class Test
         public bool LastWinOpt, LastAltSpOpt, IsPaused, NeedReset;
         public int AckCount, Notices; public bool Full;
         public override void Notice(string title, string words, string command) => Notices++;
+        public string Setup = ""; public bool SetupOpens; public override bool Install(string setup) { Setup = setup; return SetupOpens; }
         public override bool FullFront() => Full;
         public override bool Paused => IsPaused;
         public override bool NeedsReset => NeedReset;
@@ -1594,8 +1595,10 @@ static unsafe partial class Test
             p.Full = true; job.Take(Ver(90)); desk.WatchNews(); bool said = desk.News?.Tag == "v90.0.0" && p.Notices == 0; p.Full = false; desk.WatchNews(); desk.WatchNews(); said &= p.Notices == 1; app.C.UpdateCheck = false; said &= desk.News == null && job.New != null; app.C.UpdateCheck = true;
             desk.NewsSeen(false); desk.WatchNews(); bool later = desk.News == null && job.New != null && p.Notices == 1; job.Take(Ver(91)); desk.WatchNews(); later &= desk.News?.Tag == "v91.0.0" && p.Notices == 2; desk.Command("news"); later &= desk.News == null && panel.Page == "sys" && job.Stage == 3;
             app.NoSave = false; bool asks = desk.NewsAsk; app.SafeMode = true; asks &= !desk.NewsAsk; app.SafeMode = false; app.C.UpdateCheck = false; asks &= !desk.NewsAsk; app.C.UpdateCheck = true; app.NoSave = true;
+            job.Setup = "new.exe"; job.Stage = 5; p.SetupOpens = false; panel.UpdateStep(); bool closes = !p.Quit && job.Stage == 9 && job.New != null && p.Setup == "new.exe"; job.Stage = 5; p.SetupOpens = true; panel.UpdateStep(); closes &= p.Quit; p.Quit = false;
+            Check(closes, "New version: Yamato closes itself for the installer, and stays when the installer did not open");
             Check(quiet && said && later && asks, $"New version: quiet when there is none ({quiet}), said once and not over a game ({said}), Later lasts until the next one ({later}), the switch and the safe mode stop the questions ({asks})");
-            job.Found = null; job.Stage = 0; app.C.UpdateSeen = app.C.UpdateTold = "";
+            job.Found = null; job.Setup = null; job.Stage = 0; app.C.UpdateSeen = app.C.UpdateTold = "";
         }
 
         // 8. Config.ResetDefaults preserves personal Tasks/Rems/Note and restores safe v5 defaults

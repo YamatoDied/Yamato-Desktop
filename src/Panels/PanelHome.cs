@@ -377,13 +377,17 @@ sealed partial class Panel
     internal void ShowUpdate(bool start) { Show("sys"); highlightKey = "upd"; highlightUntil = app.Now + 3.5; scrolledToHit = false; if (start && Upd.Stage == 3) UpdateStep(); }
     static bool CanFetch(Updates.Release r) => OperatingSystem.IsWindows() && r?.SetupUrl != null;
     /// <summary>what the button of the row does now: asks, downloads or installs</summary>
-    void UpdateStep()
+    internal void UpdateStep()
     {
         void Dirty() { if (View != null) View.Dirty = true; }
         var u = Upd; int st = u.Stage; Updates.Release r = u.Found; if (u.Busy) return;
         if (st == 3 && CanFetch(r)) u.Download(System.IO.Path.Combine(System.IO.Path.GetTempPath(), "YamatoDesktop-update"), Dirty);
         else if (st == 3 && r != null) app.P.OpenUrl(r.Page);
-        else if (st == 5 && u.Setup != null) app.P.OpenUrl(u.Setup);   // the installer closes the running Yamato itself (--quit, then taskkill)
+        else if (st == 5 && u.Setup != null)
+        {   // the installer closes nobody and refuses to work over a running Yamato, so Yamato leaves by itself; the last page of the installer starts it again
+            if (app.P.Install(u.Setup)) { desk.Command("quit"); return; }
+            u.Note = T("інсталятор не відкрився", "the installer did not open"); u.Stage = 9; Dirty();
+        }
         else u.Check(Dirty);
     }
     /// <summary>GitHub Releases + SHA-256 of the release's SHA256SUMS.txt (src/System/Update.cs)</summary>
@@ -408,7 +412,7 @@ sealed partial class Panel
             2 => T("У вас найновіша версія (", "You have the latest version (") + fr?.Tag + ")",
             3 => T("Зараз стоїть ", "You have ") + AppInfo.Full + T(". Налаштування лишаться", ". Your settings stay"),
             4 => T("Завантаження й перевірка SHA-256…", "Downloading and checking SHA-256…"),
-            5 => T("SHA-256 збігається: ", "SHA-256 matches: ") + System.IO.Path.GetFileName(u.Setup),
+            5 => T("Yamato закриється, відкриється інсталятор", "Yamato closes, the installer opens"),
             9 => T("Не вдалося: ", "Failed: ") + u.Note,
             _ => T("Один запит до GitHub Releases", "One request to GitHub Releases"),
         };

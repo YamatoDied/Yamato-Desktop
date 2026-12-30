@@ -137,6 +137,10 @@ sealed unsafe partial class Win : Platform
         if (!allowed) return;
         try { using var p = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(t) { UseShellExecute = true }); } catch (Exception err) { Log.Once("open link", err); }
     }
+    public override bool Install(string setup)
+    {
+        try { using var p = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(setup) { UseShellExecute = true }); return p != null; } catch (Exception err) { Log.Once("installer", err); return false; }
+    }
 
     static nint Proc(nint h, uint m, nint w, nint l)
     {
